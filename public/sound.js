@@ -13,14 +13,16 @@
 // To hear one effect on its own, run sound.preview('card') in the console (names are in FX below), and
 // set sound.log = true to see each effect named as it plays.
 window.sound = (() => {
-  const MUSIC = { src: 'music.mp3', start: .2, loopStart: 21.478186, loopEnd: 62.329252, fadeIn: 3.5 };
+  const MUSIC = { src: new URL('music.mp3', document.currentScript.src), start: .2, loopStart: 21.478186, loopEnd: 62.329252, fadeIn: 3.5 };
   const LEVEL = { music: .5, fx: .55, duck: .12 };   // duck: the music's share while a video plays
   const frame = document.getElementById('frame');
   const finaleBg = frame.querySelector('.finale-bg');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;   // no effects: everything spawns at once
   const RATE = 44100;   // the music's own rate: the live context runs at it too, so the track plays without resampling
   let ctx = null, kit = null, bus = null, fxBus = null, muteGain = null, pauseGain = null, musicBus = null;
+  let pageGain = null, pageAway = false, disposeAudio = false, pageAudioTimer = 0;
   let track = null, music = null, begun = false, paused = false, muted = false, suspendTimer = 0, soft = 0, lastTick = 0;
+  let musicCueVideo = null, musicFadeIn = MUSIC.fadeIn;
 
   // The music loads and decodes behind the start screen, so it can start the moment the story does.
   // Decoding needs a context, and an offline one is allowed before any tap.
@@ -193,6 +195,11 @@ window.sound = (() => {
       const v = voice(k, dest, { gain: .4, pan, wet: .04 });
       hiss(k, v, t, { f: 3400, q: 3, a: .0005, peak: .5, d: .004 });
       tone(k, v, t, { f: 2100, a: .0005, peak: .08, d: .008 });
+    },
+    fanDrum(k, dest, t, { pan = 0 }) {
+      const v = voice(k, dest, { gain:.24, pan, wet:.10 });
+      tone(k, v, t, { f:186, to:128, glide:.06, a:.001, peak:.38, d:.07 });
+      hiss(k, v, t, { f:2500, q:.72, a:.001, peak:.65, d:.055 });
     },
     // a number landing: a knock for small ones, a bell for the big ones
     land(k, dest, t, { pan = 0, value = 0 }) {
@@ -384,10 +391,12 @@ window.sound = (() => {
     limiter.attack.value = .003;
     limiter.release.value = .2;
     pauseGain = ctx.createGain();
+    pageGain = ctx.createGain();
+    pageGain.gain.value = document.hidden || pageAway ? 0 : 1;
     muteGain = ctx.createGain();
     muteGain.gain.value = muted ? 0 : 1;
     bus = ctx.createGain();
-    bus.connect(muteGain).connect(pauseGain).connect(limiter).connect(ctx.destination);
+    bus.connect(muteGain).connect(pauseGain).connect(limiter).connect(pageGain).connect(ctx.destination);
     musicBus = ctx.createGain();
     musicBus.gain.value = LEVEL.music;
     musicBus.connect(bus);
@@ -429,7 +438,7 @@ window.sound = (() => {
     g.level.gain.setTargetAtTime(1 - .45 * soft, ctx.currentTime, .1);
   }
 
-  const live = () => ctx && begun && !muted && !reduceMotion && ctx.state === 'running';
+  const live = () => ctx && begun && !muted && !paused && !pageAway && !document.hidden && !reduceMotion && ctx.state === 'running';
   function play(name, key, opts = {}) {
     if (!live()) return;
     if (api.log) console.log('sound:', name, opts);
@@ -438,7 +447,7 @@ window.sound = (() => {
 
   // ---------- Music ----------
   function startMusic() {
-    if (!track || !begun || music) return;
+    if (!track || !begun || music || musicCueVideo) return;
     const src = ctx.createBufferSource(), fade = ctx.createGain();
     src.buffer = track;
     src.loop = true;
@@ -446,7 +455,7 @@ window.sound = (() => {
     src.loopEnd = MUSIC.loopEnd;
     const t = ctx.currentTime + .05;
     fade.gain.setValueAtTime(0, t);
-    fade.gain.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) => (i / 63) ** 2), t, MUSIC.fadeIn);
+    fade.gain.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) => (i / 63) ** 2), t, musicFadeIn);
     src.connect(fade).connect(musicBus);
     src.start(t, MUSIC.start);
     music = { src, fade };
@@ -475,13 +484,19 @@ window.sound = (() => {
   // iPhone only plays a video with sound if it was first started from a tap. On the tap that starts the
   // story, each one starts (silently, since its sound isn't open) and stops again at once.
   function prime() {
-    for (const v of frame.querySelectorAll('.slide.story video')) {
+    for (const v of frame.querySelectorAll('.slide.story video:not([data-entry-clip])')) {
       attach(v);
       v.muted = false;
       const p = v.play();
       if (p) p.then(() => { if (!v.closest('.slide').classList.contains('active')) { v.pause(); v.currentTime = 0; } }).catch(() => {});
     }
   }
+
+  frame.addEventListener('timeupdate', e => {
+    if (e.target !== musicCueVideo || musicCueVideo.currentTime < Number(musicCueVideo.dataset.musicCue)) return;
+    musicCueVideo = null;
+    startMusic();
+  }, true);
 
   // ---------- Cues ----------
   const slideOf = el => el.closest('.slide') || (finaleBg.contains(el) ? finaleBg : null);
@@ -500,6 +515,9 @@ window.sound = (() => {
   // What each slides.css spawn sounds like as it starts. Plain text fading or rising in stays quiet,
   // and so do the despawns and the slide changes.
   const CUES = {
+    'scoreboard-power': el => cue('lights', el),
+    'pack-tear': el => cue('unfurl', el),
+    'pack-card-flip': el => cue('shing', el),
     'fx-flicker': (el, e) => !e.pseudoElement && cue('lights', el),
     'fx-deal': el => el.matches('.pass') ? cue('pass', el, { n: nth(el) }) : cue('deal', el),
     'fx-pop': (el, e) => e.pseudoElement ? null : el.matches('.gem') ? cue('shing', el, { pitch: el.matches('.r') ? 1.26 : 1 }) : cue('pop', el, { big: el.matches('.script') }),
@@ -528,9 +546,31 @@ window.sound = (() => {
   new MutationObserver(() => { if (!frame.classList.contains('finale')) release(finaleBg); })
     .observe(frame, { attributes: true, attributeFilter: ['class'] });
 
-  // A hidden tab goes quiet; coming back (or any tap, if the phone suspended the audio) picks up again
-  const wake = () => { if (ctx && !paused && !document.hidden && ctx.state !== 'running') ctx.resume().catch(() => {}); };
-  document.addEventListener('visibilitychange', () => { if (ctx && document.hidden) ctx.suspend().catch(() => {}); else wake(); });
+  const wake = () => {
+    if (ctx && begun && !paused && !pageAway && !document.hidden && ctx.state !== 'closed') ctx.resume().catch(() => {});
+  };
+  function syncPageAudio() {
+    clearTimeout(pageAudioTimer);
+    if (!ctx || ctx.state === 'closed') return;
+    const audible = !document.hidden && !pageAway;
+    const now = ctx.currentTime;
+    pageGain.gain.cancelScheduledValues(now);
+    pageGain.gain.setTargetAtTime(audible ? 1 : 0, now, audible ? .045 : .008);
+    if (audible) wake();
+    else pageAudioTimer = setTimeout(() => (disposeAudio ? ctx.close() : ctx.suspend()).catch(() => {}), 55);
+  }
+  document.addEventListener('visibilitychange', syncPageAudio);
+  addEventListener('pagehide', event => {
+    pageAway = true;
+    disposeAudio = !event.persisted;
+    clearTimeout(suspendTimer);
+    syncPageAudio();
+  });
+  addEventListener('pageshow', () => {
+    pageAway = false;
+    disposeAudio = false;
+    syncPageAudio();
+  });
   addEventListener('pointerdown', wake, true);
   addEventListener('keydown', wake, true);
 
@@ -555,10 +595,12 @@ window.sound = (() => {
   const api = {
     log: false,
     // On the tap that starts the story: the music fades in (as soon as it's decoded) and the effects start
-    begin() {
+    begin(openingVideo) {
       unlock();
       if (!ctx) return;
       begun = true;
+      musicCueVideo = openingVideo?.hasAttribute('data-music-cue') ? openingVideo : null;
+      musicFadeIn = musicCueVideo ? .72 : MUSIC.fadeIn;
       prime();
       stopMusic(.05);
       startMusic();
@@ -567,6 +609,7 @@ window.sound = (() => {
     end() {
       if (!ctx) return;
       begun = false;
+      musicCueVideo = null;
       stopMusic(paused ? 0 : .6);
       for (const key of [...groups.keys()]) release(key);
     },
@@ -583,9 +626,14 @@ window.sound = (() => {
     // From app.js: the video now showing, or null
     showing(v) {
       if (!ctx) return;
+      if (musicCueVideo && musicCueVideo !== v) {
+        musicCueVideo = null;
+        startMusic();
+      }
       const t = ctx.currentTime, on = v && videos.has(v) && !v.error;
       for (const [el, g] of videos) g.gain.setTargetAtTime(el === v ? 1 : 0, t, .05);
-      musicBus.gain.setTargetAtTime(LEVEL.music * (on ? LEVEL.duck : 1), t, on ? .25 : .5);
+      const duck = v?.hasAttribute('data-music-cue') ? .25 : LEVEL.duck;
+      musicBus.gain.setTargetAtTime(LEVEL.music * (on ? duck : 1), t, on ? .25 : .5);
     },
     mute(m) {
       muted = m;
@@ -598,6 +646,8 @@ window.sound = (() => {
       cue('tick', el);
     },
     land(el, value) { if (live()) cue('land', el, { value }); },
+    packFoil(el, drop) { if (live()) cue(drop ? 'drop' : 'unfurl', el); },
+    fanDrum(el) { if (live()) cue('fanDrum', el); },
     firework(kind, x, style) { if (isOn(finaleBg)) play(kind, finaleBg, { pan: (x * 2 - 1) * .8, style }); },
     soften(p) { soft = p; if (ctx) applySoft(); },
     // Hear one effect now, from the console

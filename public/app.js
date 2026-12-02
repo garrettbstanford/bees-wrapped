@@ -1,5 +1,6 @@
 (() => {
   const frame = document.getElementById('frame');
+  const theme = window.storyTheme;
   const slides = [...frame.querySelectorAll('.slide')];
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
@@ -13,12 +14,14 @@
   // /?s=<key>.<expiry>.<signature>, signed at the edge (infra/access.js); opening one shows just that slide,
   // marked as someone else's. Locally there's no edge, so links are plain /?s=<key>.
   const keyOf = s => (s.className.match(/\bs-([a-z0-9-]+)/) || [, 'pregame'])[1];
-  const sharedKey = (new URLSearchParams(location.search).get('s') || '').split('.')[0];
-  const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey) ? slides.findIndex(s => s.classList.contains('s-' + sharedKey)) : -1;
-  const shared = sharedIndex > 0;
+  const requestedKey = (new URLSearchParams(location.search).get('s') || '').split('.')[0];
+  const sharedKey = theme && requestedKey === 'pregame' ? 'games' : requestedKey;
+  const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey)
+    ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
+  const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
   const shareTokens = {};   // key -> signed token ('' when this server can't sign, e.g. the local dev server)
   function mintShareLink(key) {
-    if (shared || key in shareTokens) return;
+    if (theme || shared || key in shareTokens) return;
     shareTokens[key] = '';
     fetch('/__share?slide=' + key, { credentials: 'same-origin', cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
@@ -28,27 +31,75 @@
   function shareUrl() {
     if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
     const key = keyOf(slides[cur]);
+    if (theme) {
+      const url = new URL(location.pathname, location.origin);
+      url.searchParams.set('s', key);
+      return url.href;
+    }
     return location.origin + '/?s=' + (shareTokens[key] || key);
   }
 
-  const segs = slides.map((_, i) => {
+  const segs = slides.map((slide, i) => {
     const b = document.createElement('button');
     b.className = 'seg';
-    b.setAttribute('aria-label', 'Go to slide ' + (i + 1));
+    b.setAttribute('aria-label', (theme && slide.getAttribute('aria-label')) || 'Go to slide ' + (i + 1));
     b.innerHTML = '<span class="fill"></span>';
-    b.addEventListener('click', e => { e.stopPropagation(); go(i); });
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      if (closed && theme) startStory(i);
+      else go(i);
+    });
     nav.appendChild(b);
     return b;
   });
   const fills = segs.map(s => s.querySelector('.fill'));
 
-  const videoOf = i => slides[i].querySelector('video:not(.hit-clip)');   // the intro clip is run by the intro
+  const videoOf = i => slides[i].querySelector('video:not(.hit-clip,[data-entry-clip])');
+  const handoffVideoOf = i => frame.classList.contains('moment-handoff') && slides[i].querySelector('.moment-cut video');
+  let handoffTime = 0, handoffWait = 0;
+  let handoffFallback = null, openingFallback = null;
+  function paintHandoff(slide, progress) {
+    slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, progress / .12, (1 - progress) / .24)));
+    slide.style.setProperty('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
+    slide.style.setProperty('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
+    slide.style.setProperty('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
+  }
+  function useHandoffFrames(video) {
+    if (handoffVideoOf(cur) !== video || handoffFallback) return;
+    const canvas = video.parentElement.querySelector('canvas');
+    const context = canvas?.getContext('2d');
+    if (!context) {
+      paintHandoff(slides[cur], 1);
+      return;
+    }
+    const image = new Image();
+    image.src = canvas.dataset.source;
+    handoffFallback = { canvas, context, image, time:video.currentTime * 1000, lastFrame:-1 };
+    handoffWait = 0;
+    video.pause();
+  }
+  function playHandoff(video) {
+    video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
+  }
+  function useOpeningImage(video) {
+    if (videoOf(cur) !== video || openingFallback || !video.dataset.motionImage) return;
+    const image = new Image();
+    image.className = 'opening-motion';
+    image.alt = '';
+    image.src = video.dataset.motionImage;
+    openingFallback = { image, time:0, wait:0 };
+    video.after(image);
+    video.pause();
+    sound.showing(null);
+  }
   // Decode a slide's images ahead of time, so a big one (like the MVP card) doesn't decode in the middle
   // of its slide's entrance animation, and start loading its embeds (an Instagram post takes a moment)
   const warm = s => {
     if (!s) return;
     s.querySelectorAll('img').forEach(img => img.decode && img.decode().catch(() => {}));
     s.querySelectorAll('iframe[data-src]').forEach(f => { f.src = f.dataset.src; f.removeAttribute('data-src'); });
+    const upcomingClip = s.querySelector('video[data-entry-clip]');
+    if (upcomingClip) upcomingClip.preload = 'auto';
   };
 
   function go(i) {
@@ -58,20 +109,41 @@
       return;
     }
     if (i < 0 || i >= slides.length) return;
+    const leaving = slides[cur];
     frame.dispatchEvent(new CustomEvent('slideleave', { detail: slides[cur] }));   // slides.js notes where it got to
     watch(null);
-    const old = videoOf(cur); if (old) old.pause();
+    const old = videoOf(cur) || handoffVideoOf(cur); if (old) old.pause();
+    leaving.querySelector('.cut-using-frames')?.classList.remove('cut-using-frames');
+    handoffFallback = null;
+    openingFallback?.image.remove();
+    openingFallback = null;
+    if (theme) {
+      frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
+      frame.classList.toggle('field-handoff', i !== cur && slides[cur].hasAttribute('data-shared-field') && slides[i].hasAttribute('data-shared-field'));
+      frame.classList.toggle('moment-handoff', !shared && !reduceMotion && i > cur && !frame.classList.contains('is-picking') &&
+        !!slides[i].querySelector('.moment-cut video'));
+    }
+    const hasCut = !!handoffVideoOf(i);
+    if (theme) slides[i].classList.toggle('has-current-cut', hasCut);
+    if (hasCut) {
+      handoffTime = handoffWait = 0;
+      paintHandoff(slides[i], 0);
+    }
     cur = i; elapsed = 0; last = null;
     slides.forEach((s, k) => {
       s.classList.toggle('before', k < cur);
+      if (theme) s.classList.toggle('is-exiting', s === leaving && k !== cur && s.classList.contains('active') && !frame.classList.contains('snap'));
       s.classList.remove('active');
     });
     void frame.offsetWidth;                 // restart the slide's animations
     slides[cur].classList.add('active');
     warm(slides[cur]); warm(slides[cur + 1]);
+    if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     segs.forEach((s, k) => {
       s.classList.toggle('done', k < cur);
       s.classList.toggle('current', k === cur);
+      if (theme && k === cur) s.setAttribute('aria-current', 'step');
+      else s.removeAttribute('aria-current');
       fills[k].style.transform = 'scaleY(0)';
     });
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
@@ -79,11 +151,22 @@
     if (!introRunning) mintShareLink(keyOf(slides[cur]));   // a link to this slide, ready for the share button
     tip.slideChanged();
     sky.showing(cur === 0);
+    const handoff = handoffVideoOf(cur);
+    if (handoff) handoff.currentTime = 0;
     setPaused(false);
     const v = videoOf(cur);
     // a phone that won't play it with sound still shows it, silently
-    if (v) { v.currentTime = 0; v.muted = muted; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+    if (v) {
+      v.currentTime = 0;
+      v.muted = muted;
+      v.play().catch(error => {
+        if (error.name === 'AbortError' || closed || paused || cur !== i) return;
+        v.muted = true;
+        v.play().catch(retry => { if (retry.name !== 'AbortError') useOpeningImage(v); });
+      });
+    }
     sound.showing(v);   // its sound comes up, and the music ducks under it
+    if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
   }
 
   const pauseAnims = (anims, p) => anims.forEach(a => {
@@ -98,10 +181,12 @@
     if (introRunning) pauseAnims(introAnims, p);
     pauseAnims(idleAnims, p);
     tip.pause(p);
-    sound.pause(p || !!watching);
+    sound.pause(p || isWatching());
     if (introRunning && hitPlaying) p ? clipEl.pause() : clipEl.play().catch(() => {});
     const v = videoOf(cur);
-    if (v) p ? v.pause() : v.play().catch(() => {});
+    if (v && !openingFallback) p ? v.pause() : v.play().catch(() => {});
+    const handoff = handoffVideoOf(cur);
+    if (handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
     if (p) { cancelAnimationFrame(tickRaf); tickRaf = 0; last = null; }
     else requestTick();
   }
@@ -109,6 +194,13 @@
   function requestTick() {
     if (!tickRaf && !paused && !closed && !document.hidden) tickRaf = requestAnimationFrame(tick);
   }
+  frame.addEventListener('packrevealed', event => {
+    if (event.detail !== slides[cur]) return;
+    elapsed = 0;
+    last = null;
+    fills[cur].style.transform = 'scaleY(0)';
+    requestTick();
+  });
 
   function tick(t) {
     tickRaf = 0;
@@ -116,13 +208,45 @@
     const dt = last == null ? 0 : Math.min(t - last, 100); last = t;   // capped: a frame after the page was hidden counts as one frame
     let prog = 0;
     const v = videoOf(cur);
-    if (v && isFinite(v.duration) && v.duration > 0) {
+    const handoff = handoffVideoOf(cur);
+    if (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden') {
+      if (handoffFallback) {
+        const fallback = handoffFallback;
+        if (fallback.image.complete && fallback.image.naturalWidth) {
+          const { canvas, context, image } = fallback;
+          // The short cuts are packed as 24 fps frames in rows of eight, with the final cell unused.
+          const frameIndex = Math.min(30, Math.floor(fallback.time * .024));
+          if (frameIndex !== fallback.lastFrame) {
+            context.drawImage(image, frameIndex % 8 * canvas.width, Math.floor(frameIndex / 8) * canvas.height,
+              canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+            fallback.lastFrame = frameIndex;
+          }
+          canvas.parentElement.classList.add('cut-using-frames');
+          fallback.time += dt;
+          paintHandoff(slides[cur], Math.min(1, fallback.time / 1300));
+        } else if ((fallback.image.complete && !fallback.image.naturalWidth) || (handoffWait += dt) > 4000) {
+          paintHandoff(slides[cur], 1);
+        }
+      } else {
+        handoffWait = handoff.currentTime > handoffTime ? 0 : handoffWait + dt;
+        handoffTime = handoff.currentTime;
+        if (handoff.error || handoffWait > 3500) useHandoffFrames(handoff);
+        else if (handoff.duration > 0) paintHandoff(slides[cur], handoff.ended ? 1 : Math.min(1, handoff.currentTime / handoff.duration));
+      }
+    }
+    if (openingFallback) {
+      const { image } = openingFallback;
+      if (image.complete && image.naturalWidth) openingFallback.time += dt;
+      else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) openingFallback.time = 4100;
+      prog = openingFallback.time / 4100;
+    } else if (v && isFinite(v.duration) && v.duration > 0) {
       prog = v.currentTime / v.duration;
       if (v.ended) prog = 1;
     } else if (slides[cur].hasAttribute('data-hold')) {
       prog = 0;                             // a held slide stays until the viewer moves on
     } else {
-      if (!paused && !closed && !introRunning && !watching) elapsed += dt;
+      if (!paused && !closed && !introRunning && !isWatching() &&
+          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open]')) elapsed += dt;
       prog = elapsed / (+slides[cur].dataset.duration || 6000);
     }
     if (prog >= 1) {
@@ -157,32 +281,43 @@
   // (the page loses focus to it). From then until the viewer taps back on the story or moves on, the
   // slide's timer stops and the music pauses. Coming back reloads the post, the one way to stop its video.
   let watching = null, backAt = 0;   // the frame being watched; until when a tap counts as coming back
+  const isWatching = () => !!watching || slides[cur].hasAttribute('data-watching-highlights');
   function watch(f) {
     if (f === watching) return;
     if (watching) watching.src = watching.src;
     watching = f;
-    sound.pause(paused || !!watching);
+    sound.pause(paused || isWatching());
   }
   addEventListener('blur', () => {
     const f = document.activeElement;
-    if (!closed && f && f.tagName === 'IFRAME' && slides[cur].contains(f)) watch(f);
+    if (!closed && f?.matches('.embed iframe') && slides[cur].contains(f)) watch(f);
   });
   addEventListener('focus', () => { if (watching) { watch(null); backAt = performance.now() + 600; } });
 
   // Mouse wheel / trackpad scroll
-  let wheelLock = false;
+  let wheelLock = false, wheelRelease;
   frame.addEventListener('wheel', e => {
     e.preventDefault();
-    if (closed || wheelLock || Math.abs(e.deltaY) < 20) return;
+    if (theme && wheelLock && e.deltaY) {
+      clearTimeout(wheelRelease);
+      wheelRelease = setTimeout(() => wheelLock = false, 240);
+      return;
+    }
+    if (theme && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
+    if (closed || wheelLock || Math.abs(delta) < 20) return;
     wheelLock = true;
-    go(e.deltaY > 0 ? cur + 1 : cur - 1);
-    setTimeout(() => wheelLock = false, 700);
+    go(delta > 0 ? cur + 1 : cur - 1);
+    wheelRelease = setTimeout(() => wheelLock = false, theme ? 240 : 700);
   }, { passive: false });
+  frame.addEventListener('click', e => {
+    if (!closed && slides[cur].contains(e.target) && e.target.closest('[data-next-slide]')) go(cur + 1);
+  });
 
   document.addEventListener('keydown', e => {
     if (closed) return;
-    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1); }
-    if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) go(cur + 1); }
+    if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) go(cur - 1); }
     if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
   });
 
@@ -197,6 +332,7 @@
   const muteBtn = document.getElementById('mute');
   muteBtn.addEventListener('click', () => {
     muted = !muted;
+    if (theme) frame.classList.toggle('muted', muted);
     slides.forEach((_, i) => { const v = videoOf(i); if (v) v.muted = muted; });
     muteBtn.querySelector('.on').style.display = muted ? 'none' : '';
     muteBtn.querySelector('.off').style.display = muted ? '' : 'none';
@@ -211,22 +347,27 @@
   // doesn't. Otherwise it shares the link, or copies it. The image is made ahead of time, because phones only
   // allow share() straight from a tap.
   const shareCard = (() => {
-    let file = null, making = null;
+    const files = new Map(), pending = new Map();
     const load = src => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
     const value = (sel, fallback) => { const el = frame.querySelector(sel); return el ? Number(el.dataset.value).toLocaleString('en-US') : fallback; };
-    const GOLD = '#E9B949', CREAM = '#F4EAD5', COND = 'extra-condensed';
+    const GOLD = theme?.accent || '#E9B949', CREAM = theme?.paper || '#F4EAD5';
+    const fontFamily = theme?.fontFamily || 'Archivo';
+    const displayStyle = theme?.fontFamily ? 'italic 900' : '900 extra-condensed';
 
-    async function make() {
+    async function make(kind) {
+      const fan = kind === 'fan' ? theme?.fanShare : null;
       const W = 1080, H = 1920, c = document.createElement('canvas');
       c.width = W; c.height = H;
       const g = c.getContext('2d');
-      await Promise.all([`900 ${COND} 100px Archivo`, '800 40px Archivo', '700 40px Archivo']
+      await Promise.all([`${displayStyle} 100px ${fontFamily}`, `800 40px ${fontFamily}`, `700 40px ${fontFamily}`]
         .map(f => document.fonts.load(f).catch(() => {})));
-      const [wordmark, logo] = await Promise.all([load('bees-wordmark.png'), load('bees-circle-logo.png')]);
+      const [wordmark, logo] = await Promise.all(theme
+        ? [theme.wordmark, fan?.emblem || theme.emblem].map(src => src && load(src).catch(() => null))
+        : [load('bees-wordmark.png'), load('bees-circle-logo.png')]);
 
       // The season, read off the slides so the image always matches the story
       const recap = [...frame.querySelectorAll('.att-recap .wheel')].map(w => Number(w.dataset.value).toLocaleString('en-US'));
-      const stats = [
+      const stats = theme?.stats || [
         [value('.s-games .wheel', '28'), 'Games'],
         [recap[0] || '252', 'Innings'],
         [recap[2] || '62', 'Home runs'],
@@ -236,7 +377,7 @@
       // text helpers: wide-tracked caps (drawn letter by letter, since canvas letter-spacing isn't everywhere)
       // and condensed display type that shrinks to fit
       function tracked(text, x, y, size, color, weight = 800, track = .3) {
-        g.font = `${weight} ${size}px Archivo`; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        g.font = `${weight} ${size}px ${fontFamily}`; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
         const chars = [...text.toUpperCase()], gap = size * track;
         const w = chars.reduce((sum, ch) => sum + g.measureText(ch).width, 0) + gap * (chars.length - 1);
         let cx = x - w / 2;
@@ -245,35 +386,92 @@
       function display(text, x, y, size, color, maxW) {
         g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
         let s = size;
-        do { g.font = `900 ${COND} ${s}px Archivo`; s -= 4; } while (g.measureText(text).width > maxW && s > 20);
+        do { g.font = `${displayStyle} ${s}px ${fontFamily}`; s -= 4; } while (g.measureText(text).width > maxW && s > 20);
         g.fillText(text, x, y);
+      }
+      async function imageFile(filename) {
+        const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+        return blob && new File([blob], filename, { type: 'image/png' });
+      }
+
+      if (fan) {
+        g.fillStyle = theme.background;
+        g.fillRect(0, 0, W, H);
+        const glow = g.createRadialGradient(W / 2, H * .57, 0, W / 2, H * .57, 740);
+        glow.addColorStop(0, GOLD);
+        glow.addColorStop(1, 'transparent');
+        g.fillStyle = glow;
+        g.globalAlpha = .29;
+        g.fillRect(0, 0, W, H);
+        g.strokeStyle = GOLD;
+        g.globalAlpha = .51;
+        g.lineWidth = 3;
+        g.strokeRect(52, 52, W - 104, H - 104);
+        g.globalAlpha = 1;
+        if (logo) {
+          const ratio = Math.min(275 / logo.width, 180 / logo.height);
+          const w = logo.width * ratio, h = logo.height * ratio;
+          g.drawImage(logo, (W - w) / 2, 205 - h / 2, w, h);
+        } else {
+          display(theme.monogram, W / 2, 250, 130, CREAM, 780);
+        }
+        tracked(theme.subtitle, W / 2, 410, 37, CREAM, 800, .18);
+        tracked('My fan type', W / 2, 620, 40, GOLD, 800, .22);
+        const titleLines = fan.name.toUpperCase().split(/ (?=\S+$)/);
+        titleLines.forEach((line, i) => display(line, W / 2, 814 + 160 * i, 192, CREAM, 880));
+        g.fillStyle = GOLD;
+        g.fillRect(W / 2 - 90, 1047, 180, 4);
+        g.font = `700 42px ${fontFamily}`;
+        g.textAlign = 'center';
+        g.fillStyle = CREAM;
+        const detailLines = [''];
+        for (const word of fan.detail.split(' ')) {
+          const line = detailLines.at(-1);
+          if (line && g.measureText(line + ' ' + word).width > 800) detailLines.push(word);
+          else detailLines[detailLines.length - 1] = line ? line + ' ' + word : word;
+        }
+        detailLines.forEach((line, i) => g.fillText(line, W / 2, 1180 + 62 * i));
+        display(theme.team.toUpperCase(), W / 2, 1755, 63, CREAM, 820);
+        return imageFile(fan.filename);
       }
 
       // background: plain black (flat, so the PNG stays small)
-      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.fillStyle = theme?.background || '#000'; g.fillRect(0, 0, W, H);
 
       // One column, centered both ways: the wordmark, "2026 Season Wrapped", the logo, the four stats.
       // CAP is the stat numbers' cap height, ROW the step from one stat row to the next, STATS the block's height.
-      const mw = 760, mh = Math.round(mw * wordmark.height / wordmark.width);
+      const mw = 760, mh = wordmark ? Math.min(240, Math.round(mw * wordmark.height / wordmark.width)) : 100;
       const LOGO = 440, CAP = 108, ROW = 250, STATS = ROW + CAP + 48;
       let y = Math.round((H - (mh + 74 + 90 + LOGO + 110 + STATS)) / 2);
 
       // the wordmark, tinted gold (the PNG is black on clear)
-      const tint = document.createElement('canvas');
-      tint.width = mw; tint.height = mh;
-      const t = tint.getContext('2d');
-      t.drawImage(wordmark, 0, 0, mw, mh); t.globalCompositeOperation = 'source-in'; t.fillStyle = GOLD; t.fillRect(0, 0, mw, mh);
-      g.drawImage(tint, (W - mw) / 2, y);
+      if (wordmark) {
+        const tint = document.createElement('canvas');
+        tint.width = mw; tint.height = mh;
+        const t = tint.getContext('2d');
+        t.drawImage(wordmark, 0, 0, mw, mh); t.globalCompositeOperation = 'source-in'; t.fillStyle = GOLD; t.fillRect(0, 0, mw, mh);
+        g.drawImage(tint, (W - mw) / 2, y);
+      } else {
+        display(theme.team, W / 2, y + mh, 116, CREAM, 930);
+      }
       y += mh + 74;
-      tracked('2026 Season Wrapped', W / 2, y, 40, CREAM);
+      tracked(theme?.subtitle || '2026 Season Wrapped', W / 2, y, 40, CREAM);
       y += 90;
 
       // the Bees logo
-      g.drawImage(logo, (W - LOGO) / 2, y, LOGO, LOGO);
+      if (logo) {
+        const h = theme ? Math.min(LOGO, LOGO * logo.height / logo.width) : LOGO;
+        const w = theme ? h * logo.width / logo.height : LOGO;
+        g.drawImage(logo, (W - w) / 2, y + (LOGO - h) / 2, w, h);
+      } else {
+        g.fillStyle = GOLD;
+        g.fillRect((W - LOGO) / 2, y, LOGO, LOGO);
+        display(theme.monogram, W / 2, y + 290, 210, theme.background, LOGO - 60);
+      }
       y += LOGO + 110;
 
       // the four stats, two by two, split by hairlines
-      g.fillStyle = 'rgba(233,185,73,.22)';
+      g.fillStyle = theme ? 'rgba(255,255,255,.20)' : 'rgba(233,185,73,.22)';
       g.fillRect(W / 2 - 1, y - 12, 2, STATS + 24); g.fillRect(W / 2 - 390, y + STATS / 2 - 1, 780, 2);
       stats.forEach(([n, label], i) => {
         const x = W / 2 + (i % 2 ? 215 : -215), top = y + (i > 1 ? ROW : 0);
@@ -281,35 +479,53 @@
         tracked(label, x, top + CAP + 48, 30, CREAM, 700, .22);
       });
 
-      const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
-      return new File([blob], 'bees-wrapped-2026.png', { type: 'image/png' });
+      return imageFile(theme?.filename || 'bees-wrapped-2026.png');
     }
 
     return {
-      prepare() { return making ||= make().then(f => (file = f)).catch(() => null); },
-      get file() { return file; },
+      prepare(kind = 'season') {
+        if (!pending.has(kind)) pending.set(kind, make(kind).then(file => files.set(kind, file)).catch(() => null));
+        return pending.get(kind);
+      },
+      get(kind) { return files.get(kind); },
     };
   })();
 
-  document.getElementById('share').addEventListener('click', async () => {
+  async function shareStory(kind) {
     tip.hide();
     // Hold the story while the share sheet is up (and while they're off in another app posting it), then pick
     // up where it was. If they'd paused it themselves, it stays paused.
     const wasPaused = paused;
     setPaused(true);
     // the link opens the slide being shared; the image (when the device can send one) is for Instagram and co.
-    const title = 'My Salt Lake Bees Wrapped', url = shareUrl(), file = shareCard.file;
+    const fan = kind === 'fan' ? theme?.fanShare : null;
+    const title = fan ? `My fan type: ${fan.name}` : theme?.title || 'My Salt Lake Bees Wrapped';
+    const file = shareCard.get(kind);
     try {
-      if (file && navigator.canShare && navigator.canShare({ files: [file], url })) await navigator.share({ files: [file], url, title });
-      else if (navigator.share) await navigator.share({ title, url });
-      else { await navigator.clipboard.writeText(url); showToast('Link copied'); }
+      const payload = fan ? { title, text:fan.detail } : { title, url:shareUrl() };
+      if (file && navigator.canShare?.({ ...payload, files:[file] })) await navigator.share({ ...payload, files:[file] });
+      else if (fan && file) {
+        const url = URL.createObjectURL(file);
+        const download = document.createElement('a');
+        download.href = url;
+        download.download = file.name;
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        showToast('Fan type image downloaded');
+      } else if (navigator.share) await navigator.share(payload);
+      else {
+        await navigator.clipboard.writeText(fan ? `${title}. ${fan.detail}` : payload.url);
+        showToast(fan ? 'Fan type copied' : 'Link copied');
+      }
     } catch (e) {
       if (e && e.name !== 'AbortError') showToast('Sharing isn’t available here');   // AbortError: they closed the sheet
     }
     if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', ok, { once: true }));
     if (!wasPaused && !closed) setPaused(false);
-    shareCard.prepare();   // in case it wasn't ready yet
-  });
+    shareCard.prepare(kind);   // in case it wasn't ready yet
+  }
+  document.getElementById('share').addEventListener('click', () => shareStory('season'));
+  frame.querySelector('[data-share-fan]')?.addEventListener('click', () => shareStory('fan'));
 
   // ---------- Fan-type pennant lettering ----------
   // Real felt pennants taper their lettering with the felt: big at the pole, smaller toward the tip. Each
@@ -419,6 +635,7 @@
 
   // Impact starbursts: three hand-drawn-looking variations, gold spikes with white ones inside
   const bursts = (() => {
+    if (!burstEl) return [];
     let seed = 11;
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const star = (spikes, inner, outer, turn) => {
@@ -461,6 +678,7 @@
   // beat between, the camera coasts.
   const sky = (() => {
     const canvas = frame.querySelector('.sky-lines');
+    if (!canvas) return { showing() {} };
     const ctx = canvas.getContext('2d');
     const CRUISE = 1.8, MAX = 5;   // the ball's flying speed and the camera's top speed, in screen widths a second
     const rand = (a, b) => a + Math.random() * (b - a);
@@ -826,6 +1044,7 @@
   // Gray cells whose brightness drifts slowly with a smooth noise field.
   const comb = (() => {
     const canvas = frame.querySelector('.comb-bg');
+    if (!canvas) return { start() {}, stop() {} };
     const ctx = canvas.getContext('2d');
     let W = 0, H = 0, R = 16, running = false, raf = 0, t0 = 0;
 
@@ -963,28 +1182,34 @@
     sound.end();
     tip.reset();
     frame.classList.add('is-picking');
+    if (theme) segs[cur].removeAttribute('aria-current');
     comb.start();
     frame.querySelector('.choice').focus({ preventScroll: true });
   }
   document.getElementById('close').addEventListener('click', openPicker);
-  frame.querySelectorAll('.choice').forEach(btn => btn.addEventListener('click', () => {
+  function startStory(index = 0) {
     // Straight back to the start: .snap turns the slide transition off, so the slides in between
     // don't sweep past on the way. It stays on until the next frame, which is when the finale
     // backdrop (slides.js) has gone too.
-    sound.begin();   // the music starts with the story (browsers only let audio start from a tap like this one)
-    frame.classList.add('intro', 'snap');
+    sound.begin(videoOf(index));   // unlock audio on the tap and honor the opening film's music cue
+    frame.classList.add('snap');
+    if (clipEl) frame.classList.add('intro');
     introRunning = false;
     closed = false;
-    go(0);
+    go(index);
     requestAnimationFrame(() => { void frame.offsetWidth; frame.classList.remove('snap'); });
     frame.classList.remove('is-picking');
     setTimeout(comb.stop, 700);
-    runIntro();
-  }));
+    if (clipEl) runIntro();
+    else shareCard.prepare();
+  }
+  frame.querySelectorAll('.choice').forEach(btn => btn.addEventListener('click', () => startStory()));
 
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('page-hidden', document.hidden);
+    const handoff = handoffVideoOf(cur);
+    if (handoff && !handoff.ended && !handoffFallback) paused || document.hidden ? handoff.pause() : playHandoff(handoff);
     last = null;
     if (document.hidden) { cancelAnimationFrame(tickRaf); tickRaf = 0; }
     else requestTick();

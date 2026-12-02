@@ -233,7 +233,7 @@
     const scene = document.createElement('canvas'), sctx = scene.getContext('2d');
     const pass = document.createElement('canvas'), pctx = pass.getContext('2d');
     const TAPS = [[-3, 1 / 64], [-2, 6 / 64], [-1, 15 / 64], [0, 20 / 64], [1, 15 / 64], [2, 6 / 64], [3, 1 / 64]];
-    const COLORS = ['255,214,120', '255,244,218', '233,185,73', '226,72,52', '255,250,244', '255,170,84'];
+    const COLORS = window.storyTheme?.fireworks || ['255,214,120', '255,244,218', '233,185,73', '226,72,52', '255,250,244', '255,170,84'];
     const STYLES = ['peony', 'peony', 'twotone', 'ring', 'willow', 'crackle'];
     const rand = (a, b) => a + Math.random() * (b - a);
     const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -258,7 +258,8 @@
       } catch (_) {}
       resize();
     };
-    photo.src = (getComputedStyle(photoEl).backgroundImage.match(/url\(["']?(.*?)["']?\)/) || [])[1] || '';
+    const photoSrc = getComputedStyle(photoEl).backgroundImage.match(/url\(["']?(.*?)["']?\)/)?.[1];
+    if (photoSrc) photo.src = photoSrc;
 
     function resize() {
       W = canvas.clientWidth; H = canvas.clientHeight;
@@ -469,7 +470,7 @@
   // the canvas, so nothing is redrawn while a page sits still.
   const soften = (() => {
     const blurCanvas = frame.querySelector('.ballpark-blur');
-    if (!blurCanvas) return () => {};
+    if (!blurCanvas) return target => { fireworks?.mix(target); sound.soften(target); };
     const bctx = blurCanvas.getContext('2d');
     const [sharpPhoto, softPhoto] = frame.querySelectorAll('.ballpark-photo');
     const veil = frame.querySelector('.ballpark-veil');
@@ -627,8 +628,8 @@
   }
 
   // ---------- Slide lifecycle ----------
-  // The ballpark backdrop belongs to the last two slides: it shows, and the fireworks run, while either is up
-  const finaleFrom = slides.findIndex(s => s.classList.contains('s-final')), lastPage = slides.at(-1);
+  // Start the shared backdrop on the recap or the closing slide, whichever comes first.
+  const finaleFrom = slides.findIndex(s => s.matches('.s-final,.s-next')), lastPage = slides.at(-1);
 
   let wheelRaf = 0;
   function updateWheels() {
@@ -648,7 +649,8 @@
   function sync() {
     cancelAnimationFrame(wheelRaf);
     updateWheels();
-    const finale = finaleFrom >= 0 && slides.findIndex(isActive) >= finaleFrom;
+    const activeIndex = slides.findIndex(isActive);
+    const finale = finaleFrom >= 0 && activeIndex >= finaleFrom && !slides[activeIndex].classList.contains('has-custom-finale');
     if (finale && !frame.classList.contains('finale') && soften.prepare) soften.prepare();   // ready before the last page
     frame.classList.toggle('finale', finale);
     if (fireworks) finale ? fireworks.start() : fireworks.stop();

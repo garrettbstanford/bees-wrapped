@@ -1,0 +1,47 @@
+{
+  "id": "southern-utah-2026",
+  "team": "Southern Utah",
+  "shots": [
+    {
+      "id": "stadium",
+      "seconds": 2,
+      "start": 1.85,
+      "direction": "Start dark. A quick aerial pan settles on Eccles Coliseum at night. Fade to black."
+    },
+    {
+      "id": "helmet-silhouette",
+      "seconds": 2,
+      "direction": "Anonymous, head down, in full gear. Hard light crosses the helmet and shoulder pads."
+    },
+    {
+      "id": "ball-laces",
+      "seconds": 1.5,
+      "direction": "Macro on laces and gloved hands. Dip to black mid-turn."
+    },
+    {
+      "id": "ball-reveal",
+      "seconds": 1.5,
+      "direction": "Match the turn from the previous shot. Composite the official Thunderbird mark onto the leather before approving this clip."
+    },
+    {
+      "id": "captain",
+      "seconds": 1.5,
+      "direction": "Use a school-cleared portrait clip. The first featured athlete lifts their head and makes eye contact with the lens."
+    },
+    {
+      "id": "portrait-two",
+      "seconds": 0.75,
+      "direction": "School-cleared helmet portrait from a slight side angle."
+    },
+    {
+      "id": "portrait-three",
+      "seconds": 0.75,
+      "direction": "School-cleared helmet portrait from a second angle. Quick cut to the tunnel."
+    },
+    {
+      "id": "tunnel",
+      "seconds": 3,
+      "direction": "School-cleared low follow shot from behind. Use readable, accurate jersey names and numbers. End on bright stadium lights for the handoff to the live title."
+    }
+  ]
+}

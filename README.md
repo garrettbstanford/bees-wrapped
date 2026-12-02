@@ -14,6 +14,25 @@ npm run dev:lan    # same thing, also reachable from a phone on your Wi-Fi
 
 Saving any file in `public/` reloads the page. If port 3000 is taken, the server tries the next free port. Set `PORT=4000` to pick one.
 
+## College football preview
+
+Open `http://localhost:3000/college-football/` for the Southern Utah concept.
+[southern-utah.js](public/college-football/southern-utah.js) holds the school identity, palette, ticket link, schedule, and sample fan data. The recap derives its totals from that data. To make a preview for another school, provide its season file in the same format and load it ahead of `season.js` in the football page.
+
+The attendance checklist lists home games in date order. For a real attendance feed, set a unique `id` on each game and supply the fan’s attended game IDs in `footballFan.attended`. The sample uses ISO dates for games without an ID. Set `artwork.recapField` to customize the backdrop shared by Kickoff and Games Attended.
+
+Add an `athletes` pool to enable the pack chapter. Each record has an `id`, `name`, `number`, `position`, `stats` as value/label pairs, and local `action` and `portrait` image paths. Use `focus: [x, y]` between zero and one to position the action photo and `cardZoom` to tune its crop. The pack uses the school's palette and emblem. Set `artwork.cardPack` for a different foil wrapper. Use `footballFan.id` for a stable per-recipient draw, or set `footballFan.cardId` to assign a specific card. Tap or swipe to flip the revealed card.
+
+Add finished artwork under `public/college-football/` and set the corresponding filename in `artwork`. A stadium image is used on the start screen and the finale. An optional matching transparent foreground lets the fireworks sit behind the stands. The football, rivalry image, wordmark, and share-card emblem are also optional.
+
+### Opening film production
+
+Use the [SUU shot list](tools/football-intros/southern-utah-2026.json) and [uniform references](tools/football-intros/suu-helmet-refs) to create the clips. Run `node tools/football-intro.mjs plan` to see their filenames and cut lengths. Give each new school and season a unique manifest ID and pass the new manifest as the first argument after `plan` or `assemble`.
+
+Drop the MP4s into `.intro-media/southern-utah-2026/approved/` using the shot IDs as filenames, such as `stadium.mp4`. Each clip should contain at least the shot's `seconds` of usable footage after its optional `start` offset. With FFmpeg installed, run `node tools/football-intro.mjs assemble` to get a silent, vertical H.264 rough cut at `.intro-media/southern-utah-2026/intro.mp4`.
+
+Copy the finished MP4 into `public/college-football/art/` and set `introVideo` in the season config to its relative path. **Start the Recap** plays the film and advances to **This season was HYPE!**. The same film plays for all recipients of that school and season.
+
 ## Live deployment
 
 The new 3D tote page has a separate app and deployment at `totebag.builtbyaether.com`.
