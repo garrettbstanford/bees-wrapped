@@ -289,7 +289,7 @@
     video.defaultMuted = true;
     video.muted = true;
     video.playsInline = true;
-    video.preload = 'metadata';
+    video.preload = 'auto';
     video.poster = asset(clip.poster);
     video.src = asset(clip.video);
     cut.append(video);

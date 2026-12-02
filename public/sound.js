@@ -483,12 +483,19 @@ window.sound = (() => {
   }
   // iPhone only plays a video with sound if it was first started from a tap. On the tap that starts the
   // story, each one starts (silently, since its sound isn't open) and stops again at once.
-  function prime() {
-    for (const v of frame.querySelectorAll('.slide.story video:not([data-entry-clip])')) {
-      attach(v);
-      v.muted = false;
+  function prime(openingVideo, entryClip) {
+    for (const v of frame.querySelectorAll('.slide.story video')) {
+      if (!v.hasAttribute('data-entry-clip')) {
+        attach(v);
+        v.muted = false;
+      }
+      if (v === openingVideo || v === entryClip || (v.hasAttribute('data-entry-clip') && !v.closest('.moment-cut'))) continue;
       const p = v.play();
-      if (p) p.then(() => { if (!v.closest('.slide').classList.contains('active')) { v.pause(); v.currentTime = 0; } }).catch(() => {});
+      if (p) p.then(() => {
+        if (v.closest('.slide').classList.contains('active')) return;
+        v.pause();
+        v.currentTime = 0;
+      }).catch(() => {});
     }
   }
 
@@ -595,13 +602,13 @@ window.sound = (() => {
   const api = {
     log: false,
     // On the tap that starts the story: the music fades in (as soon as it's decoded) and the effects start
-    begin(openingVideo) {
+    begin(openingVideo, entryClip) {
       unlock();
       if (!ctx) return;
       begun = true;
       musicCueVideo = openingVideo?.hasAttribute('data-music-cue') ? openingVideo : null;
       musicFadeIn = musicCueVideo ? .72 : MUSIC.fadeIn;
-      prime();
+      prime(openingVideo, entryClip);
       stopMusic(.05);
       startMusic();
     },

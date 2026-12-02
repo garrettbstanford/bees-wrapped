@@ -56,7 +56,7 @@
 
   const videoOf = i => slides[i].querySelector('video:not(.hit-clip,[data-entry-clip])');
   const handoffVideoOf = i => frame.classList.contains('moment-handoff') && slides[i].querySelector('.moment-cut video');
-  let handoffTime = 0, handoffWait = 0;
+  let handoffTime = 0, handoffWait = 0, openingTime = 0, openingWait = 0;
   let handoffFallback = null, openingFallback = null;
   function paintHandoff(slide, progress) {
     slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, progress / .12, (1 - progress) / .24)));
@@ -81,6 +81,18 @@
   function playHandoff(video) {
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
+  function playChapterVideo(video) {
+    video.play().catch(error => {
+      if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
+      if (video.muted) useOpeningImage(video);
+      else {
+        video.muted = true;
+        video.play().catch(retry => {
+          if (retry.name !== 'AbortError' && !paused && !closed) useOpeningImage(video);
+        });
+      }
+    });
+  }
   function useOpeningImage(video) {
     if (videoOf(cur) !== video || openingFallback || !video.dataset.motionImage) return;
     const image = new Image();
@@ -98,11 +110,9 @@
     if (!s) return;
     s.querySelectorAll('img').forEach(img => img.decode && img.decode().catch(() => {}));
     s.querySelectorAll('iframe[data-src]').forEach(f => { f.src = f.dataset.src; f.removeAttribute('data-src'); });
-    const upcomingClip = s.querySelector('video[data-entry-clip]');
-    if (upcomingClip) upcomingClip.preload = 'auto';
   };
 
-  function go(i) {
+  function go(i, fromCover = false) {
     if (shared && i !== sharedIndex) return;   // a shared link shows its one slide
     if (introRunning) {
       if (awaitingScroll && i === cur + 1) finishIntro(i);
@@ -117,10 +127,11 @@
     handoffFallback = null;
     openingFallback?.image.remove();
     openingFallback = null;
+    openingTime = openingWait = 0;
     if (theme) {
       frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
       frame.classList.toggle('field-handoff', i !== cur && slides[cur].hasAttribute('data-shared-field') && slides[i].hasAttribute('data-shared-field'));
-      frame.classList.toggle('moment-handoff', !shared && !reduceMotion && i > cur && !frame.classList.contains('is-picking') &&
+      frame.classList.toggle('moment-handoff', !shared && !reduceMotion && (i > cur || fromCover) &&
         !!slides[i].querySelector('.moment-cut video'));
     }
     const hasCut = !!handoffVideoOf(i);
@@ -153,18 +164,15 @@
     sky.showing(cur === 0);
     const handoff = handoffVideoOf(cur);
     if (handoff) handoff.currentTime = 0;
-    setPaused(false);
+    setPaused(false, false);
     const v = videoOf(cur);
     // a phone that won't play it with sound still shows it, silently
     if (v) {
       v.currentTime = 0;
       v.muted = muted;
-      v.play().catch(error => {
-        if (error.name === 'AbortError' || closed || paused || cur !== i) return;
-        v.muted = true;
-        v.play().catch(retry => { if (retry.name !== 'AbortError') useOpeningImage(v); });
-      });
+      playChapterVideo(v);
     }
+    if (handoff) playHandoff(handoff);
     sound.showing(v);   // its sound comes up, and the music ducks under it
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
   }
@@ -174,7 +182,7 @@
     if (!p && a.playState === 'paused') a.play();
   });
 
-  function setPaused(p) {
+  function setPaused(p, updateMedia = true) {
     paused = p;
     frame.classList.toggle('paused', p);
     pauseBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
@@ -184,9 +192,9 @@
     sound.pause(p || isWatching());
     if (introRunning && hitPlaying) p ? clipEl.pause() : clipEl.play().catch(() => {});
     const v = videoOf(cur);
-    if (v && !openingFallback) p ? v.pause() : v.play().catch(() => {});
+    if (updateMedia && v && !openingFallback) p ? v.pause() : playChapterVideo(v);
     const handoff = handoffVideoOf(cur);
-    if (handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
+    if (updateMedia && handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
     if (p) { cancelAnimationFrame(tickRaf); tickRaf = 0; last = null; }
     else requestTick();
   }
@@ -230,9 +238,14 @@
       } else {
         handoffWait = handoff.currentTime > handoffTime ? 0 : handoffWait + dt;
         handoffTime = handoff.currentTime;
-        if (handoff.error || handoffWait > 3500) useHandoffFrames(handoff);
+        if (handoff.error || handoffWait > 6500) useHandoffFrames(handoff);
         else if (handoff.duration > 0) paintHandoff(slides[cur], handoff.ended ? 1 : Math.min(1, handoff.currentTime / handoff.duration));
       }
+    }
+    if (v?.dataset.motionImage && !openingFallback) {
+      openingWait = v.currentTime > openingTime ? 0 : openingWait + dt;
+      openingTime = v.currentTime;
+      if (v.error || openingWait > 6500) useOpeningImage(v);
     }
     if (openingFallback) {
       const { image } = openingFallback;
@@ -1191,12 +1204,12 @@
     // Straight back to the start: .snap turns the slide transition off, so the slides in between
     // don't sweep past on the way. It stays on until the next frame, which is when the finale
     // backdrop (slides.js) has gone too.
-    sound.begin(videoOf(index));   // unlock audio on the tap and honor the opening film's music cue
+    sound.begin(videoOf(index), slides[index].querySelector('.moment-cut video'));   // unlock on the tap
     frame.classList.add('snap');
     if (clipEl) frame.classList.add('intro');
     introRunning = false;
     closed = false;
-    go(index);
+    go(index, true);
     requestAnimationFrame(() => { void frame.offsetWidth; frame.classList.remove('snap'); });
     frame.classList.remove('is-picking');
     setTimeout(comb.stop, 700);

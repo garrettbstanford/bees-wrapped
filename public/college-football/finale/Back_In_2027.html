@@ -70,7 +70,9 @@
 
   .flag-layer video { opacity: 0; }
   .flag-layer.playing video { opacity: 1; }
-  .flag-layer.playing img { visibility: hidden; }
+  .flag-layer canvas { visibility: hidden; }
+  .flag-layer.frame-motion canvas { visibility: visible; }
+  .flag-layer.playing img, .flag-layer.frame-motion img { visibility: hidden; }
 
   .scanlines {
     z-index: -3;
@@ -437,6 +439,7 @@
     <div class="flag-layer" id="finale-flag" aria-hidden="true">
       <img alt="">
       <video muted loop playsinline disablepictureinpicture preload="none"></video>
+      <canvas width="384" height="264"></canvas>
     </div>
     <div class="scanlines" aria-hidden="true"></div>
     <figure class="venue">
@@ -560,57 +563,128 @@
     const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
     const storyPaused = () => document.documentElement.classList.contains('story-paused');
     const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
+    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const useAppleFlag = appleBrowser && flagVideo.canPlayType('video/mp4; codecs="hvc1"');
     const webmFlag = new URL('../art/finale-flag.webm', location.href).href;
     const appleFlag = new URL('../art/finale-flag-apple.mov', location.href).href;
     const motionImage = new URL('../art/finale-flag-motion.webp', location.href).href;
     const flagImage = flag.querySelector('img');
+    const flagFrames = flag.querySelector('canvas').getContext('2d');
     const still = embeddedFlagStill();
-    let useMotionImage = false, flagTimer = 0;
+    let flagBlocked = false, flagTimer = 0;
+    let sheets, framesFailed = false, frameRaf = 0, frameTime = 0, previousFrameTime = 0, paintedFrame = -1;
     flagVideo.muted = true;
     flagImage.src = still;
+    const flagPaused = () => motionPreference.matches || storyPaused() || document.hidden;
+
     flagVideo.addEventListener('playing', () => {
       clearTimeout(flagTimer);
-      flag.classList.toggle('playing', !useMotionImage && !motionPreference.matches);
+      if (flagPaused()) {
+        flagVideo.pause();
+        return;
+      }
+      flagBlocked = false;
+      stopFrames(true);
+      flag.classList.add('playing');
+      if (flagImage.src !== still) flagImage.src = still;
     });
     flagVideo.addEventListener('error', () => {
-      flag.classList.remove('playing');
-      if (flagVideo.src === appleFlag && !useMotionImage) {
+      if (flagVideo.src === appleFlag) {
         flagVideo.src = webmFlag;
         updateFlagMotion();
-      } else showMotionImage();
+      } else {
+        flagBlocked = true;
+        showMotionImage();
+      }
     });
 
+    function stopFrames(showStill = false) {
+      cancelAnimationFrame(frameRaf);
+      frameRaf = previousFrameTime = 0;
+      if (showStill) {
+        flag.classList.remove('frame-motion');
+        paintedFrame = -1;
+      }
+    }
+
+    function paintFrame(time) {
+      const index = Math.floor(frameTime / 62.5) % 117;
+      const sheet = sheets[Math.floor(index / 40)];
+      if (sheet.complete && sheet.naturalWidth) {
+        if (index !== paintedFrame) {
+          const slot = index % 40;
+          const {width, height} = flagFrames.canvas;
+          flagFrames.clearRect(0, 0, width, height);
+          flagFrames.drawImage(sheet, slot % 8 * width, Math.floor(slot / 8) * height,
+            width, height, 0, 0, width, height);
+          paintedFrame = index;
+          flag.classList.add('frame-motion');
+        }
+        if (previousFrameTime) frameTime += Math.min(70, time - previousFrameTime);
+      }
+      previousFrameTime = time;
+      frameRaf = requestAnimationFrame(paintFrame);
+    }
+
     function showMotionImage() {
-      if (useMotionImage) return;
-      useMotionImage = true;
-      flagVideo.removeAttribute('src');
-      flagVideo.load();
       flag.classList.remove('playing');
-      updateFlagMotion();
+      if (flagPaused()) return;
+      if (!flagFrames || framesFailed) {
+        if (flagImage.src !== motionImage) flagImage.src = motionImage;
+        return;
+      }
+      sheets ??= [1,2,3].map(sheet => {
+        const image = new Image();
+        image.addEventListener('error', () => {
+          framesFailed = true;
+          const restarting = frameRaf;
+          stopFrames(true);
+          if (restarting) showMotionImage();
+        });
+        image.src = new URL(`../art/finale-flag-frames-${sheet}.webp`, location.href).href;
+        return image;
+      });
+      if (!frameRaf) frameRaf = requestAnimationFrame(paintFrame);
     }
 
     function updateFlagMotion() {
       clearTimeout(flagTimer);
-      const paused = motionPreference.matches || storyPaused() || document.hidden;
-      if (useMotionImage || paused) {
+      if (flagPaused()) {
         flagVideo.pause();
-        if (useMotionImage || motionPreference.matches) flag.classList.remove('playing');
-        const source = useMotionImage && !paused ? motionImage : still;
-        if (flagImage.src !== source) flagImage.src = source;
+        stopFrames(motionPreference.matches);
+        if (motionPreference.matches) flag.classList.remove('playing');
+        if (flagImage.src !== still) flagImage.src = still;
+        return;
+      }
+      if (appleMobile || flagBlocked) {
+        showMotionImage();
         return;
       }
       if (!flagVideo.getAttribute('src')) flagVideo.src = useAppleFlag ? appleFlag : webmFlag;
       const source = flagVideo.src;
-      if (!flag.classList.contains('playing')) flagTimer = setTimeout(showMotionImage, 2500);
+      if (!flag.classList.contains('playing')) flagTimer = setTimeout(showMotionImage, 3200);
       flagVideo.play().catch(error => {
-        if (flagVideo.src === source && error.name !== 'AbortError') showMotionImage();
+        if (flagVideo.src !== source || error.name === 'AbortError') return;
+        if (error.name === 'NotSupportedError' && source === appleFlag) {
+          flagVideo.src = webmFlag;
+          updateFlagMotion();
+          return;
+        }
+        flagBlocked = true;
+        showMotionImage();
       });
     }
 
     motionPreference.addEventListener('change', updateFlagMotion);
     document.addEventListener('storyplayback', updateFlagMotion);
     document.addEventListener('visibilitychange', updateFlagMotion);
+    document.addEventListener('click', event => {
+      if (!appleMobile && event.isTrusted && flagBlocked && !flagVideo.error && !flagPaused()) {
+        flagBlocked = false;
+        updateFlagMotion();
+      }
+    });
     updateFlagMotion();
 
     // Particle shapes and trail rendering adapted from the Bees finale.
