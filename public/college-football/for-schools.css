@@ -1,8 +1,8 @@
 :root{font-family:Barlow,sans-serif;background:#fff;color:#242124}*{box-sizing:border-box}body{margin:0}a{color:inherit}.site-header{height:64px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #e9e5e4}.back,.site-footer a{font-size:.85rem;font-weight:700;text-decoration:none}.back:hover,.site-footer a:hover,.text-link:hover{text-decoration:underline}.header-label,.site-footer span{font-size:.68rem;letter-spacing:.12em;font-weight:800;color:#746c6c}.hero{padding:72px 24px 76px}.hero-content{max-width:660px}.eyebrow{margin:0 0 16px;color:#a12032;font-size:.7rem;font-weight:800;letter-spacing:.12em}.hero h1,h2,h3,p{margin-top:0}.hero h1{max-width:16ch;margin-bottom:20px;font-size:clamp(2.25rem,8vw,3.5rem);line-height:1.08;letter-spacing:-.025em;font-weight:800}.intro{max-width:500px;font-size:1.1rem;line-height:1.55;color:#5e5758}.primary-link{display:inline-flex;align-items:center;gap:28px;margin-top:14px;padding:14px 17px;background:#a91d30;color:white;text-decoration:none;font-size:.9rem;font-weight:700;border-radius:3px}.primary-link:hover{background:#851626}.section{padding:64px 24px;border-top:1px solid #e9e5e4}.section-heading{max-width:610px}.section h2{font-size:clamp(1.8rem,6vw,2.6rem);line-height:1.12;letter-spacing:-.02em;margin-bottom:18px}.section-heading>p:last-child,.how-copy p{font-size:1rem;line-height:1.6;color:#5e5758}.benefit-grid{display:grid;grid-template-columns:1fr;gap:0;margin-top:36px}.benefit-grid article{border-top:1px solid #e3dedd;padding:22px 0}.number{font-size:.72rem;font-weight:800;color:#a12032}.benefit-grid h3{font-size:1.15rem;margin:10px 0 7px}.benefit-grid p{color:#5e5758;line-height:1.55;margin-bottom:0}.how-copy{max-width:530px}.text-link{display:inline-block;margin-top:12px;font-weight:800;text-decoration:none;color:#a12032}.site-footer{display:flex;justify-content:space-between;gap:20px;padding:25px 24px;border-top:1px solid #e9e5e4}.site-footer a{color:#5e5758}a:focus-visible{outline:3px solid #a12032;outline-offset:4px}@media(min-width:700px){.site-header,.site-footer{padding-left:clamp(40px,8vw,112px);padding-right:clamp(40px,8vw,112px)}.hero,.section{padding-left:clamp(40px,10vw,144px);padding-right:clamp(40px,10vw,144px)}.hero{padding-top:110px;padding-bottom:110px}.section{padding-top:88px;padding-bottom:88px}.benefit-grid{grid-template-columns:repeat(2,1fr);gap:0 48px}.how{display:grid;grid-template-columns:1fr 1fr;gap:70px}}
 /* Match the recap's phone-width frame while allowing the page to scroll. */
-html{background:#000;overflow-x:clip}
+html{background:#000;overflow-x:clip;--school-page-width:min(100%,506.25px,56.25vh)}
 body{background:#000}
-.page{width:min(100%, 506.25px, 56.25vh);min-height:100vh;margin:0 auto;background:#fff;container-type:inline-size}
+.page{width:var(--school-page-width);min-height:100vh;margin:0 auto;container-type:inline-size;isolation:isolate}
 .hero,.section{padding-left:24px;padding-right:24px}
 .site-header,.site-footer{padding-left:24px;padding-right:24px}
 .hero{padding-top:72px;padding-bottom:76px}
@@ -11,11 +11,23 @@ body{background:#000}
 .section h2,.pricing-section h1{font-size:clamp(1.8rem, 6cqw, 2.35rem)}
 .benefit-grid{grid-template-columns:1fr;gap:0}
 .how{display:block}
-@media(max-width:560px){.page{width:100%}}
+@media(max-width:560px){html{--school-page-width:100%}}
 
 /* Dark presentation treatment. */
 :root{background:#000;color:#fff}
 .page{background:#000}
+.page::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  width:var(--school-page-width);
+  margin-inline:auto;
+  pointer-events:none;
+  background:linear-gradient(#0006,#0009 65%,#000c),url("/college-football/art/school-stadium-lower-bowl.webp") center bottom / cover no-repeat;
+  filter:blur(5px);
+  clip-path:inset(0);
+}
 .site-header,.section,.site-footer,.benefit-grid article{border-color:#ffffff33}
 .header-label,.site-footer span{color:#f0eded}
 .intro,.section-heading>p:last-child,.how-copy p,.benefit-grid p,.site-footer a{color:#f5f3f3}
@@ -196,7 +208,7 @@ body{overflow-x:clip}
 @keyframes phone-scroll{0%,20%{transform:translateY(0)}25%,45%{transform:translateY(-100%)}50%,70%{transform:translateY(-200%)}75%,95%{transform:translateY(-300%)}100%{transform:translateY(-300%)}}
 @media(prefers-reduced-motion:reduce){.phone-story{animation:none}}
 .phone-preview{transform:rotate(6deg)}
-.how{padding-bottom:120px}
+.how{padding-bottom:120px;background:#000}
 .timeline>li.timeline-send{position:relative;width:100%;margin:32px 0 0;padding:0;text-align:center}
 .timeline>li.timeline-send::before{display:none}
 .timeline-send>.send-bubble{position:relative;z-index:2;max-width:280px;margin:0 auto;padding:18px;border:0;border-radius:12px;background:var(--school-color)}
@@ -289,7 +301,7 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .price-details[inert]{opacity:0}
 @media(prefers-reduced-motion:reduce){.price-details{transition:none}}
 .pricing-section:has(.price-calculator){padding-bottom:max(48px,calc(50dvh - var(--pricing-question-tail,50dvh)))}
-.price-card{--price-card-padding:clamp(20px,5.5cqw,26px);--price-card-border:1px solid #ffffffa6;min-width:0;padding:var(--price-card-padding);border:var(--price-card-border);border-radius:12px}
+.price-card{--price-card-padding:clamp(20px,5.5cqw,26px);--price-card-border:1px solid #ffffff38;min-width:0;padding:var(--price-card-padding);border:var(--price-card-border);border-radius:12px}
 .pricing-section h1{margin:0 0 18px;font-weight:700;line-height:1.12;letter-spacing:-.02em}
 .pricing-link{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:1.15rem;font-weight:700;text-decoration:none}
 .pricing-link svg{width:20px;height:20px;flex:none}
@@ -407,7 +419,6 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .price-teams button,.price-contact{cursor:pointer}
 .price-teams button,.add-sport-return{padding:7px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;background:#111;border:1px solid #ffffffa6;border-radius:24px}
 .price-teams button{min-height:44px;transform-origin:center}
-.price-teams button[aria-checked="true"],.add-sport-return.is-selected{border-color:var(--school-on-dark)}
 :is(.price-teams button,.data-choice).is-morphing{visibility:hidden}
 .custom-sport .sport-name{white-space:normal;overflow-wrap:anywhere}
 .page :where(button,a[href],label:has(input:is([type="checkbox"],[type="radio"]))){touch-action:manipulation;-webkit-tap-highlight-color:transparent;transform-origin:center;transition:scale var(--press-duration,.2s) cubic-bezier(.2,.7,.2,1),opacity var(--press-duration,.2s) ease,border-color .25s ease}
@@ -443,7 +454,6 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .add-data{font-family:inherit;color:inherit;text-align:left}
 :is(.data-choice,.price-add-on) input{position:absolute;opacity:0}
 :is(.data-choice,.price-add-on):has(input:focus-visible){outline:2px solid #fff;outline-offset:2px}
-:is(.data-choice,.price-add-on):has(input:checked){border-color:var(--school-on-dark)}
 :is(.data-choice,.price-add-on) input:checked+.sport-check{background:var(--school-color);border-color:var(--school-color)}
 :is(.data-choice,.price-add-on) input:checked+.sport-check svg{opacity:1;stroke-dashoffset:0}
 .price-add-ons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -479,7 +489,6 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .recap-location-options .lucide{display:block;flex:none;width:22px;height:22px;margin:0}
 .recap-location-options .price-radio-mark{margin-top:auto}
 .recap-location-options input{bottom:12px;left:50%;translate:-50% 0}
-.recap-location-options .price-radio-option:has(input:checked){border-color:var(--school-on-dark)}
 @keyframes price-radio-pop{50%{transform:scale(.9)}}
 @media(prefers-reduced-motion:reduce){.price-radio-mark,.price-radio-mark::after,.price-radio-option input:checked+.price-radio-mark{transition:none;animation:none}}
 .price-teams button.sport-changed[aria-checked="true"] .sport-check{animation:sport-check-pop .15s ease-out}
@@ -538,6 +547,9 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .price-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-top:16px;padding:10px 14px;background:var(--school-color);border-radius:12px;text-decoration:none}
 .price-contact svg{flex:none}
 .price-includes{margin:10px 0 0;font-size:.85rem;color:#ddd;line-height:1.4}
+.price-renewal{margin-top:16px;padding-top:12px;border-top:var(--price-row-divider)}
+.price-renewal h4{margin:0;font-size:.95rem;font-weight:700}
+.price-renewal .price-includes{margin-top:5px}
 :is(.combine-slot,.data-prep-slot){margin-inline:calc(-1 * var(--price-card-padding));overflow:clip;overflow-clip-margin:5px}
 :is(.combine-slot,.data-prep-slot) .experience-slot-inner{align-items:stretch}
 .combine-option{display:flex;flex:none;align-items:center;gap:12px;margin:var(--price-card-padding) 0 0;padding:16px var(--price-card-padding) 0;border-top:var(--price-card-border);color:#eee;font-size:.95rem;cursor:pointer}
@@ -579,6 +591,63 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 
 @supports (overflow:clip){
   .client-logos,.brand-logo,.sheet-illustration,.phone-screen{overflow:clip}
+}
+
+/* White frost with a soft, single edge. */
+:is(.back,.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
+  .sport-chips :where(li:not(:last-child)),.price-teams button,.data-choice,.price-add-on,
+  .recap-location-options .price-radio-option,.experience-row,.add-sport-input,
+  .add-sport-return,.add-sport-actions .cancel-sport){
+  position:relative;
+  border-color:transparent;
+  background:#ffffff24;
+  background-clip:padding-box;
+  -webkit-backdrop-filter:blur(20px) saturate(.8);
+  backdrop-filter:blur(20px) saturate(.8);
+}
+.page .price-card{background-color:#ffffff12}
+/* The card already blurs the stadium beneath its controls. */
+.price-card :is(.data-choice,.experience-row,:where(.price-teams) button){
+  background-color:#ffffff1a;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.add-sport-dialog .add-sport-return{position:fixed}
+.research-stat{border-right-color:#ffffff38}
+
+:is(.back,.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
+  .sport-chips :where(li:not(:last-child)),.price-teams button,.data-choice,.price-add-on,
+  .recap-location-options .price-radio-option,.experience-row,.add-sport-input,
+  .add-sport-return,.add-sport-actions .cancel-sport)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  padding:1px;
+  border-radius:inherit;
+  color:transparent;
+  background:linear-gradient(currentColor,currentColor),
+    linear-gradient(#ffffff45,#ffffff25);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  pointer-events:none;
+  transition:color .22s ease;
+}
+:is(.price-teams button[aria-checked="true"],.add-sport-return.is-selected,
+  .data-choice:has(input:checked),.price-add-on:has(input:checked),
+  .recap-location-options .price-radio-option:has(input:checked))::before{
+  color:color-mix(in srgb,var(--school-on-dark) 60%,transparent);
+}
+@media(prefers-reduced-transparency:reduce){
+  :is(.back,.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
+    .sport-chips :where(li:not(:last-child)),.price-teams button,.data-choice,.price-add-on,
+    .recap-location-options .price-radio-option,.experience-row,.add-sport-input,
+    .add-sport-return,.add-sport-actions .cancel-sport){
+    background:#1b1c1f;
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
 }
 
 :is(.scroll-hint,.price-scroll-tooltip){position:fixed;z-index:9;left:50%;bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #ffffff66;border-radius:24px;background:#151515;color:#fff;font-size:.9rem;font-weight:600;opacity:0;transform:translateX(-50%);transition:opacity .35s ease;pointer-events:none}

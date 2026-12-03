@@ -76,12 +76,12 @@ function initializePricing() {
   const recipientHeaderWheel = createRecipientWheel(recipientTotalLabel);
   const recipientTooltipWheel = createRecipientWheel(recipientTooltip);
   const recipientRanges = [
-    { label: 'Under 1,000', shortLabel: '<1k', price: 0 },
-    { label: '1,000–9,999', shortLabel: '1k–10k', price: 750 },
-    { label: '10,000–24,999', shortLabel: '10k–25k', price: 1500 },
-    { label: '25,000–49,999', shortLabel: '25k–50k', price: 2500 },
-    { label: '50,000–100,000', shortLabel: '50k–100k', price: 4000 },
-    { label: 'Over 100,000', shortLabel: '>100k', price: 6000 },
+    { label: 'Under 1,000', shortLabel: '<1k', price: 0, annualRenewal: 3000 },
+    { label: '1,000–9,999', shortLabel: '1k–10k', price: 750, annualRenewal: 3000 },
+    { label: '10,000–24,999', shortLabel: '10k–25k', price: 1500, annualRenewal: 3000 },
+    { label: '25,000–49,999', shortLabel: '25k–50k', price: 2500, annualRenewal: 4500 },
+    { label: '50,000–100,000', shortLabel: '50k–100k', price: 4000, annualRenewal: 6000 },
+    { label: 'Over 100,000', shortLabel: '>100k', price: null, annualRenewal: null },
   ];
   const recipientSegmentCount = recipientRanges.length;
   recipientControl.style.setProperty('--recipient-segment-count', recipientSegmentCount);
@@ -95,6 +95,8 @@ function initializePricing() {
   let recipientDrag;
   let recipientPulse;
   const total = calculator.querySelector('#season-estimate');
+  const estimateTotalLabel = calculator.querySelector('#estimate-total-label');
+  const renewalEstimate = calculator.querySelector('#renewal-estimate');
   const breakdown = calculator.querySelector('.price-breakdown');
   const addOnEstimate = calculator.querySelector('.price-estimate-add-ons');
   const addOnBreakdown = addOnEstimate.querySelector('.price-breakdown');
@@ -320,7 +322,7 @@ function initializePricing() {
 
   function updatePriceLine(line, detail, amount) {
     line.note.textContent = detail;
-    line.value.textContent = amount ? dollars.format(amount) : 'Included';
+    line.value.textContent = amount === null ? 'Custom quote' : amount === 0 ? 'Included' : dollars.format(amount);
     line.price.classList.toggle('is-included', amount === 0);
   }
 
@@ -331,7 +333,9 @@ function initializePricing() {
       return line.row;
     });
     breakdown.replaceChildren(...rows);
-    const estimate = dollars.format(items.reduce((sum, item) => sum + item.amount, addOnTotal));
+    const requiresQuote = items.some(item => item.amount === null);
+    estimateTotalLabel.textContent = requiresQuote ? 'Year 1 subtotal before audience pricing' : 'Year 1 project total';
+    const estimate = dollars.format(items.reduce((sum, item) => sum + (item.amount ?? 0), addOnTotal));
     if (total.textContent !== estimate) total.textContent = estimate;
     return estimate;
   }
@@ -397,11 +401,14 @@ function initializePricing() {
       },
       { label: 'Data prep', detail: dataPrep.value, amount: Number(dataPrep.dataset.price) },
       { label: 'Recap setup', detail: recapLocation.labels[0].textContent.trim(), amount: Number(recapLocation.dataset.price) },
+      { label: 'Hosting & maintenance', detail: '12 months from launch within quote limits', amount: 0 },
     );
     let addOnTotal = 0;
+    let renewal = recipientRange.annualRenewal;
     for (const { input, rate, perSport, line } of addOnOptions) {
       line.row.inert = !input.checked;
       if (!input.checked) continue;
+      if (input.hasAttribute('data-renewal-quote')) renewal = null;
       const detail = perSport ? `${teams.length} ${teams.length === 1 ? 'sport' : 'sports'} × ${dollars.format(rate)}` : '';
       const amount = perSport ? rate * teams.length : rate;
       updatePriceLine(line, detail, amount);
@@ -410,6 +417,8 @@ function initializePricing() {
     }
     addOnEstimate.inert = addOnNames.length === 0;
     const price = renderProjectEstimate(items, addOnTotal);
+    const renewalPrice = renewal === null ? 'Custom quote' : `${dollars.format(renewal)} / year`;
+    if (renewalEstimate.textContent !== renewalPrice) renewalEstimate.textContent = renewalPrice;
     const experienceDetails = combine.checked
       ? 'One combined experience for all selected sports.'
       : teams.map(team => {
@@ -417,7 +426,13 @@ function initializePricing() {
         return `${team} (${count} ${count === 1 ? 'experience' : 'experiences'})`;
       }).join(', ') + '.';
     const message = [
-      `I’d like a Season Wrapped quote for ${teams.join(', ')}. The example project total was ${price}.`,
+      `I’d like a Season Wrapped quote for ${teams.join(', ')}.`,
+      recipientRange.price === null
+        ? `The subtotal before audience pricing was ${price}.`
+        : `The example project total was ${price}.`,
+      'Please specify the traffic, storage, and support limits for the included 12 months of hosting and maintenance.',
+      'Please identify any extra usage rates and third-party costs.',
+      renewal === null ? 'Please quote the optional annual renewal.' : `The optional annual renewal estimate was ${renewalPrice}.`,
       '',
       experienceDetails,
       `Estimated audience of ${recipientRange.label.toLowerCase()} people.`,
@@ -589,7 +604,7 @@ function initializePricing() {
       height: `${height}px`,
     });
     const animation = returningChip.animate([
-      { ...chipFrame(source), backgroundColor: '#000', borderColor: '#fff', paddingLeft: '14px' },
+      { ...chipFrame(source), paddingLeft: '14px' },
       chipFrame(target),
     ], { duration: addedOption ? 300 : 420, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' });
 
