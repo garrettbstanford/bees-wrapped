@@ -89,6 +89,11 @@ model replacement, and placement settings are documented in [tote/README.md](tot
 
 Production: https://bees.builtbyaether.com
 
+The Southern Utah preview has a separate deployment at https://suu.builtbyaether.com.
+Run `npm run deploy:suu` to publish the recap, athletics overview, and shared runtime
+to the `gh-pages` branch of this repository. GitHub Pages serves the site over HTTPS.
+Route 53 points the SUU subdomain to `garrettbstanford.github.io`.
+
 ```sh
 aws sso login --profile aether-prod   # when the AWS session expires
 npm run deploy
