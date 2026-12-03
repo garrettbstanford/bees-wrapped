@@ -604,7 +604,7 @@ function initializePricing() {
       height: `${height}px`,
     });
     const animation = returningChip.animate([
-      { ...chipFrame(source), backgroundColor: '#000', borderColor: '#fff', paddingLeft: '14px' },
+      { ...chipFrame(source), paddingLeft: '14px' },
       chipFrame(target),
     ], { duration: addedOption ? 300 : 420, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' });
 
