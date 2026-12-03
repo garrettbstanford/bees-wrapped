@@ -13,6 +13,12 @@ function initializePricing() {
   const moreAddOns = priceDetails.querySelector('#more-add-ons');
   let lastQuestion;
   const sportGrid = calculator.querySelector('.price-teams');
+  const sportQuestion = sportGrid.closest('fieldset');
+  const scrollTooltip = pricingSection.querySelector('.price-scroll-tooltip');
+  const scrollTooltipText = scrollTooltip.querySelector('span');
+  let tooltipQuestion;
+  let previousScrollTop = window.scrollY;
+  let touchStartY;
   const buttons = [...sportGrid.querySelectorAll('button[role="checkbox"]')];
   const sportEntry = {
     grid: sportGrid,
@@ -70,12 +76,12 @@ function initializePricing() {
   const recipientHeaderWheel = createRecipientWheel(recipientTotalLabel);
   const recipientTooltipWheel = createRecipientWheel(recipientTooltip);
   const recipientRanges = [
-    { label: 'Under 1,000', shortLabel: '<1k' },
-    { label: '1,000–9,999', shortLabel: '1k–10k' },
-    { label: '10,000–24,999', shortLabel: '10k–25k' },
-    { label: '25,000–49,999', shortLabel: '25k–50k' },
-    { label: '50,000–100,000', shortLabel: '50k–100k' },
-    { label: 'Over 100,000', shortLabel: '>100k' },
+    { label: 'Under 1,000', shortLabel: '<1k', price: 0, annualRenewal: 3000 },
+    { label: '1,000–9,999', shortLabel: '1k–10k', price: 750, annualRenewal: 3000 },
+    { label: '10,000–24,999', shortLabel: '10k–25k', price: 1500, annualRenewal: 3000 },
+    { label: '25,000–49,999', shortLabel: '25k–50k', price: 2500, annualRenewal: 4500 },
+    { label: '50,000–100,000', shortLabel: '50k–100k', price: 4000, annualRenewal: 6000 },
+    { label: 'Over 100,000', shortLabel: '>100k', price: null, annualRenewal: null },
   ];
   const recipientSegmentCount = recipientRanges.length;
   recipientControl.style.setProperty('--recipient-segment-count', recipientSegmentCount);
@@ -89,13 +95,35 @@ function initializePricing() {
   let recipientDrag;
   let recipientPulse;
   const total = calculator.querySelector('#season-estimate');
-  const basis = calculator.querySelector('#price-basis');
+  const estimateTotalLabel = calculator.querySelector('#estimate-total-label');
+  const renewalEstimate = calculator.querySelector('#renewal-estimate');
+  const breakdown = calculator.querySelector('.price-breakdown');
+  const addOnEstimate = calculator.querySelector('.price-estimate-add-ons');
+  const addOnBreakdown = addOnEstimate.querySelector('.price-breakdown');
   const contact = calculator.querySelector('.price-contact');
   const email = contact.getAttribute('href');
   const dollars = new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: 'USD', maximumFractionDigits: 0,
+    style: 'currency', currency: 'USD',
   });
-  const packagePrices = { 1: 18000, 2: 32500 };
+  const baseExperiencePrice = 18000;
+  const extraExperiencePrice = 14500;
+  const extraDataSourcePrice = 750;
+  const addOnOptions = Array.from(priceDetails.querySelectorAll('input[name="add-on"]'), input => {
+    const rate = Number(input.dataset.price);
+    const perSport = input.hasAttribute('data-per-sport');
+    const price = input.closest('.price-add-on').querySelector('.add-on-price');
+    price.textContent = `+ ${dollars.format(rate)}`;
+    if (perSport) {
+      const unit = document.createElement('small');
+      unit.textContent = 'per sport';
+      price.append(unit);
+    }
+    const line = createPriceLine(input.value);
+    line.row.classList.add('add-on-estimate-line');
+    line.row.inert = true;
+    addOnBreakdown.append(line.row);
+    return { input, rate, perSport, line };
+  });
   const combine = calculator.querySelector('#combine-sports');
   const combineSlot = combine.closest('.combine-slot');
   const list = calculator.querySelector('.experience-list');
@@ -115,15 +143,42 @@ function initializePricing() {
       .map(button => button.querySelector('.sport-name').textContent.trim());
   }
 
+  function waitingQuestion() {
+    return priceDetails.inert ? sportQuestion : lastQuestion;
+  }
+
+  function atScrollEnd() {
+    const { scrollTop, scrollHeight, clientHeight } = document.scrollingElement;
+    return scrollHeight - scrollTop - clientHeight <= 2;
+  }
+
+  function hideScrollTooltip() {
+    if (!tooltipQuestion) return;
+    tooltipQuestion = null;
+    scrollTooltip.classList.remove('is-visible');
+  }
+
+  function showScrollTooltip() {
+    if (!calculator.isConnected || dialog.open || document.documentElement.classList.contains('is-loading')) return;
+    const question = waitingQuestion();
+    if (!question || question === tooltipQuestion || !atScrollEnd()) return;
+    tooltipQuestion = question;
+    scrollTooltipText.textContent = question.dataset.scrollInstruction;
+    scrollTooltip.classList.add('is-visible');
+  }
+
   function updateScrollEnd() {
     if (!lastQuestion || !calculator.isConnected) {
       pricingSection.style.removeProperty('--pricing-question-tail');
-      return;
+    } else {
+      // Count the existing space below the question's center before adding bottom padding.
+      const question = lastQuestion.getBoundingClientRect();
+      const tail = calculator.getBoundingClientRect().bottom - question.top - question.height / 2;
+      pricingSection.style.setProperty('--pricing-question-tail', `${tail}px`);
     }
-    // Count the existing space below the question's center before adding bottom padding.
-    const question = lastQuestion.getBoundingClientRect();
-    const tail = calculator.getBoundingClientRect().bottom - question.top - question.height / 2;
-    pricingSection.style.setProperty('--pricing-question-tail', `${tail}px`);
+    if (tooltipQuestion && (tooltipQuestion !== waitingQuestion() || !atScrollEnd())) {
+      hideScrollTooltip();
+    }
   }
 
   if ('ResizeObserver' in window) {
@@ -250,6 +305,41 @@ function initializePricing() {
     return slot;
   }
 
+  function createPriceLine(label) {
+    const row = document.createElement('div');
+    row.className = 'price-line';
+    const name = document.createElement('dt');
+    const title = document.createElement('span');
+    const note = document.createElement('small');
+    title.append(label, note);
+    name.append(title);
+    const price = document.createElement('dd');
+    const value = document.createElement('span');
+    price.append(value);
+    row.append(name, price);
+    return { row, note, price, value };
+  }
+
+  function updatePriceLine(line, detail, amount) {
+    line.note.textContent = detail;
+    line.value.textContent = amount === null ? 'Custom quote' : amount === 0 ? 'Included' : dollars.format(amount);
+    line.price.classList.toggle('is-included', amount === 0);
+  }
+
+  function renderProjectEstimate(items, addOnTotal) {
+    const rows = items.map(({ label, detail, amount }) => {
+      const line = createPriceLine(label);
+      updatePriceLine(line, detail ?? '', amount);
+      return line.row;
+    });
+    breakdown.replaceChildren(...rows);
+    const requiresQuote = items.some(item => item.amount === null);
+    estimateTotalLabel.textContent = requiresQuote ? 'Year 1 subtotal before audience pricing' : 'Year 1 project total';
+    const estimate = dollars.format(items.reduce((sum, item) => sum + (item.amount ?? 0), addOnTotal));
+    if (total.textContent !== estimate) total.textContent = estimate;
+    return estimate;
+  }
+
   function updateEstimate() {
     const teams = selectedTeams();
     priceDetails.inert = teams.length === 0;
@@ -272,22 +362,9 @@ function initializePricing() {
       rollNumber(experienceTotalNumber, experienceCount, experiences, Math.sign(experiences - experienceCount));
       experienceCount = experiences;
     }
-    const price = packagePrices[experiences] ? dollars.format(packagePrices[experiences]) : null;
-    const experienceLabel = `${experiences} ${experiences === 1 ? 'experience' : 'experiences'}`;
-    const estimate = teams.length ? (price || 'Request a quote') : '—';
-    const pricingBasis = teams.length
-      ? `${experienceLabel} · ${teams.length} ${teams.length === 1 ? 'sport' : 'sports'}`
-      : 'Select a team to see your estimate.';
-    if (total.textContent !== estimate) total.textContent = estimate;
-    if (basis.textContent !== pricingBasis) basis.textContent = pricingBasis;
-    const details = combine.checked ? 'one combined experience' : teams.map(team => `${team}: ${counts.get(team) || 1}`).join(', ');
-    const inquiry = teams.length
-      ? `I’d like a Season Wrapped quote for ${teams.join(', ')}. Experiences: ${details}.${price ? ` The estimated project total was ${price}.` : ''}`
-      : 'I’d like to learn more about Season Wrapped pricing.';
     const dataSources = Array.from(dataOptions.querySelectorAll('input[name="data-source"]:checked'), input => input.value);
-    const dataPrep = dataOptions.querySelector('input[name="data-prep"]:checked')?.value;
-    const recapLocation = priceDetails.querySelector('input[name="recap-location"]:checked')?.value;
-    const addOns = Array.from(priceDetails.querySelectorAll('input[name="add-on"]:checked'), input => input.value);
+    const dataPrep = dataOptions.querySelector('input[name="data-prep"]:checked');
+    const recapLocation = recapLocationQuestion.querySelector('input:checked');
     const hasData = dataSources.length > 0;
     const hasPrep = hasData && Boolean(dataPrep);
     const hasLocation = hasPrep && Boolean(recapLocation);
@@ -301,14 +378,69 @@ function initializePricing() {
       else if (!hasLocation) lastQuestion = recapLocationQuestion;
     }
     updateScrollEnd();
+    if (!teams.length || !hasLocation) return;
+
+    const extraExperiences = experiences - 1;
+    const extraDataSources = dataSources.length - 1;
+    const recipientRange = recipientRanges[recipientCount.valueAsNumber];
+    const addOnNames = [];
+    const items = [{ label: 'First Wrapped experience', amount: baseExperiencePrice }];
+    if (extraExperiences > 0) {
+      items.push({
+        label: `Additional ${extraExperiences === 1 ? 'experience' : 'experiences'}`,
+        detail: `${extraExperiences} × ${dollars.format(extraExperiencePrice)}`,
+        amount: extraExperiences * extraExperiencePrice,
+      });
+    }
+    items.push(
+      { label: 'Audience size', detail: `${recipientRange.shortLabel} people`, amount: recipientRange.price },
+      {
+        label: 'Data sources',
+        detail: extraDataSources ? `1 included, ${extraDataSources} × ${dollars.format(extraDataSourcePrice)}` : '1 source',
+        amount: extraDataSources * extraDataSourcePrice,
+      },
+      { label: 'Data prep', detail: dataPrep.value, amount: Number(dataPrep.dataset.price) },
+      { label: 'Recap setup', detail: recapLocation.labels[0].textContent.trim(), amount: Number(recapLocation.dataset.price) },
+      { label: 'Hosting & maintenance', detail: '12 months from launch within quote limits', amount: 0 },
+    );
+    let addOnTotal = 0;
+    let renewal = recipientRange.annualRenewal;
+    for (const { input, rate, perSport, line } of addOnOptions) {
+      line.row.inert = !input.checked;
+      if (!input.checked) continue;
+      if (input.hasAttribute('data-renewal-quote')) renewal = null;
+      const detail = perSport ? `${teams.length} ${teams.length === 1 ? 'sport' : 'sports'} × ${dollars.format(rate)}` : '';
+      const amount = perSport ? rate * teams.length : rate;
+      updatePriceLine(line, detail, amount);
+      addOnNames.push(input.value);
+      addOnTotal += amount;
+    }
+    addOnEstimate.inert = addOnNames.length === 0;
+    const price = renderProjectEstimate(items, addOnTotal);
+    const renewalPrice = renewal === null ? 'Custom quote' : `${dollars.format(renewal)} / year`;
+    if (renewalEstimate.textContent !== renewalPrice) renewalEstimate.textContent = renewalPrice;
+    const experienceDetails = combine.checked
+      ? 'One combined experience for all selected sports.'
+      : teams.map(team => {
+        const count = counts.get(team) || 1;
+        return `${team} (${count} ${count === 1 ? 'experience' : 'experiences'})`;
+      }).join(', ') + '.';
     const message = [
-      inquiry,
-      `Estimated recipient range: ${recipientRanges[recipientCount.valueAsNumber].label} people.`,
-      dataSources.length ? `Data to include: ${dataSources.join(', ')}.` : '',
-      dataPrep ? `Data preparation: ${dataPrep}.` : '',
-      recapLocation ? `Where fans will open it: ${recapLocation}.` : '',
-      addOns.length ? `Add-ons: ${addOns.join(', ')}.` : '',
-    ].filter(Boolean).join(' ');
+      `I’d like a Season Wrapped quote for ${teams.join(', ')}.`,
+      recipientRange.price === null
+        ? `The subtotal before audience pricing was ${price}.`
+        : `The example project total was ${price}.`,
+      'Please specify the traffic, storage, and support limits for the included 12 months of hosting and maintenance.',
+      'Please identify any extra usage rates and third-party costs.',
+      renewal === null ? 'Please quote the optional annual renewal.' : `The optional annual renewal estimate was ${renewalPrice}.`,
+      '',
+      experienceDetails,
+      `Estimated audience of ${recipientRange.label.toLowerCase()} people.`,
+      `Please use ${dataSources.join(', ')}.`,
+      `For data prep, we selected “${dataPrep.value}.”`,
+      `For recap setup, we selected “${recapLocation.value}.”`,
+      ...(addOnNames.length ? [`Please include these add-ons — ${addOnNames.join(', ')}.`] : []),
+    ].join('\n');
     contact.href = `${email}?subject=Season%20Wrapped%20inquiry&body=${encodeURIComponent(message)}`;
   }
 
@@ -528,6 +660,7 @@ function initializePricing() {
   viewport?.addEventListener('scroll', positionSportDialog);
   window.addEventListener('resize', positionSportDialog);
   function openEntry(entry) {
+    hideScrollTooltip();
     activeEntry = entry;
     const { trigger, title, examples } = entry;
     const source = trigger.getBoundingClientRect();
@@ -651,6 +784,33 @@ function initializePricing() {
     moreAddOns.inert = !opening;
     showMoreAddOns.setAttribute('aria-expanded', String(opening));
     showMoreAddOns.querySelector('span').textContent = opening ? 'Show less' : 'Show more';
+  });
+  window.addEventListener('scroll', () => {
+    if (!calculator.isConnected) return;
+    const scrollTop = Math.max(0, window.scrollY);
+    if (!atScrollEnd()) {
+      hideScrollTooltip();
+    } else if (scrollTop > previousScrollTop) {
+      showScrollTooltip();
+    }
+    previousScrollTop = scrollTop;
+  }, { passive: true });
+  window.addEventListener('wheel', event => {
+    if (event.deltaY > 0 && !event.ctrlKey) showScrollTooltip();
+  }, { passive: true });
+  window.addEventListener('touchstart', event => {
+    touchStartY = event.touches.length === 1 ? event.touches[0].clientY : null;
+  }, { passive: true });
+  window.addEventListener('touchmove', event => {
+    if (touchStartY != null && event.touches.length === 1 && touchStartY - event.touches[0].clientY > 24) {
+      showScrollTooltip();
+    }
+  }, { passive: true });
+  window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+    const isScrollKey = ['ArrowDown', 'PageDown', 'End'].includes(event.key)
+      || (event.key === ' ' && !event.shiftKey && !event.target.closest?.('button,a[href]'));
+    if (isScrollKey) showScrollTooltip();
   });
   function followRecipientPointer(event) {
     if (recipientDrag?.pointerId !== event.pointerId) return;

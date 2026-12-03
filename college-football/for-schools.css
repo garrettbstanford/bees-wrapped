@@ -453,7 +453,8 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .price-add-on input{top:12px;right:12px;width:20px;height:20px;margin:0}
 .add-on-copy{grid-area:2/1/3/3;display:grid;min-width:0;align-content:start;gap:4px;overflow-wrap:anywhere}
 .add-on-copy small{color:#ddd;font-size:.85rem;font-weight:400;line-height:1.35}
-.add-on-price{grid-area:3/1/4/3;justify-self:center;margin-top:4px;font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.add-on-price{grid-area:3/1/4/3;display:grid;justify-self:center;margin-top:4px;text-align:center;font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.add-on-price small{color:#ddd;font-size:.75rem;font-weight:400}
 .add-ons-disclosure{display:grid}
 .show-more-add-ons{grid-row:2;justify-self:end;display:flex;align-items:center;gap:6px;min-height:44px;margin-top:8px;padding:6px 0;border:0;background:transparent;color:#fff;font:600 .9rem/1.2 Barlow,sans-serif;cursor:pointer}
 .show-more-add-ons span{min-inline-size:4.75em;text-align:left}
@@ -512,12 +513,34 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 @keyframes add-sport-backdrop-in{from{opacity:0}to{opacity:1}}
 @keyframes add-sport-backdrop-out{to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.add-sport-dialog[open] .add-sport-form label,.add-sport-dialog[open] .add-sport-actions,.add-sport-dialog::backdrop{animation:none}}
-.price-summary{display:grid;gap:5px}
-#season-estimate{font-weight:800;font-size:clamp(2.4rem,11cqw,3.35rem);line-height:1.05}
-#price-basis{font-size:.9rem;color:#ddd;line-height:1.4}
-.price-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-top:16px;padding:10px 14px;background:var(--school-color);border-radius:8px;text-decoration:none}
-.price-contact span{font-size:1.2rem}
-.price-includes{margin:6px 0 12px;font-size:.9rem;color:#ddd;line-height:1.4}
+.price-estimate-card{--price-row-divider:1px solid #ffffff33}
+.price-breakdown{display:grid;margin:0;font-size:.95rem}
+.price-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;padding:10px 0;border-bottom:var(--price-row-divider)}
+.price-line:first-child{padding-top:0}
+.price-line:last-child{border-bottom:0}
+.price-line dt{font-weight:600}
+.price-line dt small{display:block;margin-top:3px;color:#ddd;font-size:.85rem;font-weight:400;line-height:1.3}
+.price-line dt small:empty{display:none}
+.price-line dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.price-line dd.is-included{color:#ddd;font-size:.85rem;font-weight:400}
+.price-estimate-add-ons{overflow:clip}
+.price-estimate-add-ons .experience-slot-inner{align-items:stretch}
+.price-estimate-add-ons-content{flex:none;padding-top:12px;border-top:var(--price-row-divider)}
+.price-estimate-add-ons h4{margin:0 0 2px;color:var(--school-on-dark);font-size:.9rem;font-weight:700}
+.add-on-estimate-line{grid-template-rows:0fr;align-items:stretch;padding:0;border:0;opacity:0;transition:grid-template-rows .24s ease-in-out .04s,opacity .13s ease-out}
+.add-on-estimate-line:not([inert]){grid-template-rows:1fr;opacity:1;transition:grid-template-rows .26s cubic-bezier(.22,1,.36,1),opacity .19s ease-out .06s}
+.add-on-estimate-line :is(dt,dd){min-height:0;overflow:hidden}
+.add-on-estimate-line :is(dt,dd)>span{display:block;padding:7px 0}
+@media(prefers-reduced-motion:reduce){.add-on-estimate-line,.add-on-estimate-line:not([inert]){transition:none}}
+.price-summary{display:grid;gap:4px;margin:4px calc(-1 * var(--price-card-padding)) 0;padding:16px var(--price-card-padding) 0;border-top:var(--price-card-border)}
+#estimate-total-label{color:#ddd;font-size:.95rem;font-weight:600}
+#season-estimate{font-weight:800;font-size:clamp(2rem,9.5cqw,2.85rem);line-height:1.05;font-variant-numeric:tabular-nums}
+.price-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-top:16px;padding:10px 14px;background:var(--school-color);border-radius:12px;text-decoration:none}
+.price-contact svg{flex:none}
+.price-includes{margin:10px 0 0;font-size:.85rem;color:#ddd;line-height:1.4}
+.price-renewal{margin-top:16px;padding-top:12px;border-top:var(--price-row-divider)}
+.price-renewal h4{margin:0;font-size:.95rem;font-weight:700}
+.price-renewal .price-includes{margin-top:5px}
 :is(.combine-slot,.data-prep-slot){margin-inline:calc(-1 * var(--price-card-padding));overflow:clip;overflow-clip-margin:5px}
 :is(.combine-slot,.data-prep-slot) .experience-slot-inner{align-items:stretch}
 .combine-option{display:flex;flex:none;align-items:center;gap:12px;margin:var(--price-card-padding) 0 0;padding:16px var(--price-card-padding) 0;border-top:var(--price-card-border);color:#eee;font-size:.95rem;cursor:pointer}
@@ -561,11 +584,13 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
   .client-logos,.brand-logo,.sheet-illustration,.phone-screen{overflow:clip}
 }
 
-.scroll-hint{position:fixed;z-index:9;left:50%;bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #ffffff66;border-radius:24px;background:#151515;color:#fff;font-size:.9rem;font-weight:600;opacity:0;transform:translateX(-50%);transition:opacity .35s ease;pointer-events:none}
-.scroll-hint.is-visible{opacity:1}
-.scroll-hint svg{width:23px;height:23px;animation:scroll-hint-hand 1.3s ease-in-out infinite}
+:is(.scroll-hint,.price-scroll-tooltip){position:fixed;z-index:9;left:50%;bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #ffffff66;border-radius:24px;background:#151515;color:#fff;font-size:.9rem;font-weight:600;opacity:0;transform:translateX(-50%);transition:opacity .35s ease;pointer-events:none}
+:is(.scroll-hint,.price-scroll-tooltip).is-visible{opacity:1}
+:is(.scroll-hint,.price-scroll-tooltip) svg{flex:none;width:23px;height:23px;animation:scroll-hint-hand 1.3s ease-in-out infinite}
+.price-scroll-tooltip{width:max-content;max-width:min(340px,calc(100% - 48px));margin:0;line-height:1.3;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s}
+.price-scroll-tooltip.is-visible{visibility:visible;transition:opacity .35s ease}
 @keyframes scroll-hint-hand{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
-@media(prefers-reduced-motion:reduce){.scroll-hint svg{animation:none}}
+@media(prefers-reduced-motion:reduce){:is(.scroll-hint,.price-scroll-tooltip) svg{animation:none}.price-scroll-tooltip,.price-scroll-tooltip.is-visible{transition:none}}
 
 @media screen and (prefers-reduced-motion:no-preference){
   html[data-school-exit="forward"],html[data-school-enter="back"]{--school-slide-offset:-15%}
