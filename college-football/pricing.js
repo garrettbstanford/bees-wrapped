@@ -2,11 +2,14 @@ function initializePricing() {
   const calculator = document.querySelector('.price-calculator');
   if (!calculator || calculator.dataset.initialized) return;
   calculator.dataset.initialized = 'true';
+  const priceDetails = calculator.querySelector('.price-details');
   const sportGrid = calculator.querySelector('.price-teams');
   const buttons = [...sportGrid.querySelectorAll('button[role="checkbox"]')];
   const addButton = sportGrid.querySelector('.add-sport');
   const dialog = document.querySelector('.add-sport-dialog');
   const sportInput = document.querySelector('#custom-sport');
+  const viewport = window.visualViewport;
+  let dialogFullHeight;
   const example = dialog.querySelector('.sport-example');
   const examples = ['Track & Field', 'Theme Park Pass', 'Movie Theater Membership', 'Streaming Subscription'];
   let exampleTimer;
@@ -189,6 +192,7 @@ function initializePricing() {
 
   function updateEstimate() {
     const teams = selectedTeams();
+    priceDetails.inert = teams.length === 0;
     if (selectedCount !== teams.length) {
       selectionLabel.textContent = teams.length === 1 ? 'team selected' : 'teams selected';
       selection.setAttribute('aria-label', `${teams.length} ${selectionLabel.textContent}`);
@@ -268,6 +272,7 @@ function initializePricing() {
     });
   }
   for (const button of buttons) bindSportButton(button);
+  bindPressFeedback(addButton);
   for (const button of dialog.querySelectorAll('.add-sport-actions button')) bindPressFeedback(button);
 
   async function closeDialog(destination = null, previousGridHeight) {
@@ -375,13 +380,30 @@ function initializePricing() {
     finish();
     controlsExits.forEach(exit => exit.cancel());
   }
+  function positionSportDialog() {
+    if (!dialog.open || dialog.classList.contains('is-closing')) return;
+    const viewportHeight = viewport?.height ?? window.innerHeight;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    // Safari can float browser controls just above the keyboard.
+    const toolbarClearance = dialogFullHeight - viewportHeight > 100 ? 56 : 0;
+    const visibleHeight = Math.max(32, viewportHeight - toolbarClearance);
+    dialog.style.setProperty('--add-sport-visible-height', `${visibleHeight}px`);
+    const top = viewportTop + Math.max(16, (visibleHeight - dialog.offsetHeight) / 2);
+    dialog.style.setProperty('--add-sport-top', `${top}px`);
+  }
+
+  viewport?.addEventListener('resize', positionSportDialog);
+  viewport?.addEventListener('scroll', positionSportDialog);
+  window.addEventListener('resize', positionSportDialog);
   addButton.addEventListener('click', () => {
     const source = addButton.getBoundingClientRect();
+    dialogFullHeight = viewport?.height ?? window.innerHeight;
     addButton.classList.add('is-morphing');
     sportInput.value = '';
     exampleIndex = 0;
     example.replaceChildren();
     dialog.showModal();
+    positionSportDialog();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const field = dialog.querySelector('.add-sport-input');
       const target = field.getBoundingClientRect();

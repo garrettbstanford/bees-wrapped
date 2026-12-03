@@ -3,6 +3,18 @@ function createRecipientWheel(element) {
   let bounds = [];
   let frame = 0;
 
+  function digitSlot(digit) {
+    const slot = document.createElement('span');
+    slot.className = 'recipient-reel';
+    slot.textContent = digit;
+    return slot;
+  }
+
+  function renderStillDigits() {
+    element.replaceChildren(...Array.from(requested, character => /[0-9]/.test(character) ? digitSlot(character) : character));
+  }
+  renderStillDigits();
+
   function update(text, animate) {
     if (text === requested) return;
     cancelAnimationFrame(frame);
@@ -13,7 +25,7 @@ function createRecipientWheel(element) {
     requested = text;
     bounds = [];
     if (!animate) {
-      element.textContent = text;
+      renderStillDigits();
       return;
     }
 
@@ -31,10 +43,10 @@ function createRecipientWheel(element) {
         ? Number(prior.reels.map(reel => reel.shown).join(''))
         : prior?.value ?? target;
       const priorPlaces = new Map(prior?.reels.map(reel => [reel.place, reel]));
-      const width = Math.max(String(from).length, String(target).length);
+      const width = String(target).length;
       const steps = Math.min(Math.abs(target - from), 16);
       const values = Array.from({ length: steps + 1 }, (_, index) =>
-        String(steps ? Math.round(from + (target - from) * index / steps) : target).padStart(width, ' ')
+        String(steps ? Math.round(from + (target - from) * index / steps) : target).slice(-width).padStart(width, ' ')
       );
       const reels = [];
       bounds.push({ value: target, reels });
@@ -58,27 +70,26 @@ function createRecipientWheel(element) {
         strip = strip.filter((digit, cell) => !cell || digit !== strip[cell - 1]);
 
         if (index && (width - index) % 3 === 0) output.append(',');
-        const slot = document.createElement('span');
-        slot.className = 'recipient-reel';
+        const slot = digitSlot(strip.length === 1 ? strip[0] : '');
         output.append(slot);
         if (strip.length === 1) {
-          slot.textContent = strip[0];
           reels.push({ place, shown: strip[0] });
           continue;
         }
 
         const track = document.createElement('span');
         track.className = 'recipient-reel-track';
+        const duration = 230 + rollingPlaces++ * 24;
+        track.style.setProperty('--recipient-reel-time', `${duration}ms`);
         const glyphs = Array.from({ length: 3 }, () => document.createElement('span'));
         track.append(...glyphs);
         slot.append(track);
-        reels.push({ place, strip, track, glyphs, direction, start, duration: 230 + rollingPlaces++ * 24 });
+        reels.push({ place, strip, track, glyphs, direction, start, duration });
       }
     }
     element.replaceChildren(output);
     const moving = bounds.flatMap(bound => bound.reels).filter(reel => reel.track);
     if (!moving.length) {
-      element.textContent = requested;
       bounds = [];
       return;
     }
@@ -104,7 +115,7 @@ function createRecipientWheel(element) {
         if (progress < 1) complete = false;
       }
       if (complete) {
-        element.textContent = requested;
+        for (const reel of moving) reel.track.replaceWith(reel.strip.at(-1));
         bounds = [];
       } else {
         frame = requestAnimationFrame(tick);

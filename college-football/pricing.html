@@ -12,7 +12,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Season Wrapped Pricing</title>
-<link rel="icon" type="image/png" href="/college-football/art/aether/favicon.png">
+<link rel="icon" type="image/png" href="/college-football/art/suu-favicon.png">
 <link rel="preload" href="/college-football/art/Barlow-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/college-football/art/Barlow-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/college-football/art/barlow-black-italic.ttf" as="font" type="font/ttf" crossorigin>
@@ -54,55 +54,57 @@
           </div>
         </div>
       </fieldset>
-      <fieldset class="experience-options" aria-labelledby="experience-title">
-        <legend class="price-panel-legend">
-          <span class="price-panel-heading">
-            <span id="experience-title">How many Wrapped experiences?</span>
-            <output class="price-panel-count experience-total" aria-live="off" aria-label="1 total experience">
-              <span class="number-reel" aria-hidden="true">1</span>
-              <span aria-hidden="true">total</span>
-            </output>
-          </span>
-        </legend>
-        <div class="price-card">
-          <div class="experience-list"></div>
-          <label class="combine-option">
-            <input type="checkbox" id="combine-sports" role="switch">
-            <span class="combine-switch" aria-hidden="true"></span>
-            <span>One experience for all selected sports</span>
-          </label>
-        </div>
-      </fieldset>
-      <fieldset aria-labelledby="recipients-title">
-        <legend class="price-panel-legend">
-          <span class="price-panel-heading">
-            <span id="recipients-title">How many people will receive it?</span>
-            <output class="price-panel-count recipient-total" for="recipient-count" aria-live="off" aria-label="10,000–24,999 people">
-              <span class="recipient-total-label" aria-hidden="true">10,000–24,999 people</span>
-            </output>
-          </span>
-        </legend>
-        <div class="price-card">
-          <div class="recipient-rail">
-            <div class="recipient-stops" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-            <input class="recipient-slider" id="recipient-count" type="range" aria-labelledby="recipients-title" aria-valuetext="10,000–24,999 people" min="0" max="5" step="1" value="2">
-            <span class="recipient-thumb" aria-hidden="true"></span>
-            <span class="recipient-tooltip" aria-hidden="true">10,000–24,999 people</span>
+      <div class="price-details">
+        <fieldset class="experience-options" aria-labelledby="experience-title">
+          <legend class="price-panel-legend">
+            <span class="price-panel-heading">
+              <span id="experience-title">How many Wrapped experiences?</span>
+              <output class="price-panel-count experience-total" aria-live="off" aria-label="1 total experience">
+                <span class="number-reel" aria-hidden="true">1</span>
+                <span aria-hidden="true">total</span>
+              </output>
+            </span>
+          </legend>
+          <div class="price-card">
+            <div class="experience-list"></div>
+            <label class="combine-option">
+              <input type="checkbox" id="combine-sports" role="switch">
+              <span class="combine-switch" aria-hidden="true"></span>
+              <span>One experience for all selected sports</span>
+            </label>
           </div>
-          <div class="recipient-limits" aria-hidden="true"><span>Under 1,000</span><span>Over 100,000</span></div>
-        </div>
-      </fieldset>
-      <section aria-labelledby="price-total-title">
-        <h3 id="price-total-title">Estimated project total</h3>
-        <div class="price-card">
-          <div class="price-summary" aria-live="polite" aria-atomic="true">
-            <output id="season-estimate"></output>
-            <span id="price-basis"></span>
+        </fieldset>
+        <fieldset aria-labelledby="recipients-title">
+          <legend class="price-panel-legend">
+            <span class="price-panel-heading">
+              <span id="recipients-title">How many people will receive it?</span>
+              <output class="price-panel-count recipient-total" for="recipient-count" aria-live="off" aria-label="10,000–24,999 people">
+                <span class="recipient-total-label" aria-hidden="true">10,000–24,999 people</span>
+              </output>
+            </span>
+          </legend>
+          <div class="price-card">
+            <div class="recipient-rail">
+              <div class="recipient-stops" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <input class="recipient-slider" id="recipient-count" type="range" aria-labelledby="recipients-title" aria-valuetext="10,000–24,999 people" min="0" max="5" step="1" value="2">
+              <span class="recipient-thumb" aria-hidden="true"></span>
+              <span class="recipient-tooltip" aria-hidden="true">10,000–24,999 people</span>
+            </div>
+            <div class="recipient-limits" aria-hidden="true"><span>Under 1,000</span><span>Over 100,000</span></div>
           </div>
-          <p class="price-includes">Includes data prep, design, testing, and launch. Hosting and maintenance are quoted separately.</p>
-          <a class="price-contact" href="mailto:support@builtbyaether.com">Talk to our team <span aria-hidden="true">→</span></a>
-        </div>
-      </section>
+        </fieldset>
+        <section aria-labelledby="price-total-title">
+          <h3 id="price-total-title">Estimated project total</h3>
+          <div class="price-card">
+            <div class="price-summary" aria-live="polite" aria-atomic="true">
+              <output id="season-estimate"></output>
+              <span id="price-basis"></span>
+            </div>
+            <p class="price-includes">Includes data prep, design, testing, and launch. Hosting and maintenance are quoted separately.</p>
+            <a class="price-contact" href="mailto:support@builtbyaether.com">Talk to our team <span aria-hidden="true">→</span></a>
+          </div>
+        </section>
+      </div>
     </div>
   </section>
 </main>

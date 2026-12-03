@@ -71,7 +71,7 @@
       '.hero-content > h1', '.hero-content > .intro', '.hero-content > .image-placeholder',
       '.section-heading', '.benefit-grid > article',
       '.section > h2', '.research-card', '.research-context', '.timeline > li',
-      '.team-section > *', '.pricing-link', '.pricing-section > h1', '.price-calculator > *',
+      '.team-section > *', '.pricing-link', '.pricing-section > h1', '.price-calculator > fieldset', '.price-details > *',
     ].join(', '))];
 
     for (const block of blocks) {
