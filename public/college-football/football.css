@@ -53,7 +53,7 @@
   gap:2px;
   border-left:1px solid currentColor;
   padding:0 0 0 10px;
-  font:italic 900 clamp(.75rem,3.35cqw,1rem)/.87 Barlow,sans-serif;
+  font:italic 900 16px/.87 Barlow,sans-serif;
   letter-spacing:.035em;
   text-transform:uppercase;
 }
@@ -193,6 +193,24 @@
   line-height:1.35;
   text-align:left;
 }
+.decision-link {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:min(100%, 286px);
+  margin:0 0 12px;
+  padding:12px 14px;
+  border:1px solid #f8efe280;
+  border-radius:3px;
+  color:#fff;
+  background:#120b0dbb;
+  font-size:.85rem;
+  font-weight:700;
+  text-decoration:none;
+}
+.decision-link:hover {background:#ffffff20}
+.decision-link:focus-visible {outline:3px solid #fff;outline-offset:3px}
+.decision-link span {font-size:1.2em}
 @media (prefers-reduced-motion:no-preference) {
   .football.is-picking .opening-kicker {animation:opening-rise .55s .08s both}
   .football.is-picking .opening-name {animation:opening-rise .58s .16s both}
