@@ -289,7 +289,7 @@
     video.defaultMuted = true;
     video.muted = true;
     video.playsInline = true;
-    video.preload = 'auto';
+    video.preload = 'none';   // the loading script downloads the clip in the background and readies it
     video.poster = asset(clip.poster);
     video.src = asset(clip.video);
     cut.append(video);
@@ -315,8 +315,22 @@
     video.preload = 'auto';
     video.playsInline = true;
     if (season.introMotionImage) video.dataset.motionImage = asset(season.introMotionImage);
-    if (Number.isFinite(season.introMusicCue)) video.dataset.musicCue = season.introMusicCue;
-    video.src = asset(season.introVideo);
+    if (Number.isFinite(season.introMusicCue)) {
+      video.dataset.musicCue = season.introMusicCue;
+      document.body.dataset.musicAfterOpening = '';   // sound.js: fetch the music once the film is in
+    }
+    // While the loading screen is up, loading.js downloads the film once and hands this video the
+    // local copy. Giving the video the address as well would download the film a second time.
+    const filmUrl = asset(season.introVideo);
+    if (document.documentElement.classList.contains('is-loading')) {
+      video.dataset.src = filmUrl;
+      // If the story starts before that copy arrives (slow connection, failed download), stream it.
+      video.addEventListener('play', () => {
+        if (video.paused || video.getAttribute('src')) return;
+        video.src = filmUrl;
+        video.play().catch(() => {});
+      });
+    } else video.src = filmUrl;
     film.append(video);
     frame.querySelector('.kickoff').before(film);
   }
@@ -329,17 +343,28 @@
     finale.src = asset(season.finalePage);
     slide.classList.add('has-custom-finale');
     slide.replaceChildren();
+    const showing = () => slide.classList.contains('active') && !frame.classList.contains('is-picking');
     function syncPlayback() {
       const doc = finale.contentDocument;
       const root = doc?.documentElement;
       if (!root?.classList.contains('in-season-story')) return;
-      const paused = frame.classList.contains('paused');
+      // Built ahead of its slide, the page stays paused at its first frame until the slide is up.
+      const paused = frame.classList.contains('paused') || !showing();
       if (root.classList.contains('story-paused') !== paused) {
         root.classList.toggle('story-paused', paused);
         doc.dispatchEvent(new finale.contentWindow.Event('storyplayback'));
       }
+      // Setting up the fireworks sound is the heavy part, so it gets a turn of its own just after
+      // this one instead of adding to the frame the slide changes on.
+      cancelAnimationFrame(soundSync);
+      soundSync = requestAnimationFrame(() => setTimeout(syncSound));
+    }
+    let soundSync = 0;
+    function syncSound() {
+      const doc = finale.contentDocument;
+      if (!doc?.documentElement.classList.contains('in-season-story')) return;
       const sound = doc.getElementById('fireworks-sound');
-      const audible = !frame.matches('.paused,.muted,.shared') &&
+      const audible = showing() && !frame.matches('.paused,.muted,.shared') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (sound && !sound.hidden && !sound.disabled && (sound.getAttribute('aria-pressed') === 'true') !== audible) {
         sound.click();
@@ -356,6 +381,12 @@
       doc.addEventListener('finalepartnersready', syncPartnerControls);
       syncPartnerControls();
       */
+      // Restart the recap in the whole window, not inside this frame.
+      const relive = doc.getElementById('relive-season');
+      if (relive) {
+        relive.href = location.href.split('#')[0];
+        relive.target = '_top';
+      }
       const tickets = doc.getElementById('explore-tickets');
       if (tickets) {
         tickets.href = season.ticketsUrl;
@@ -382,18 +413,35 @@
       finale.inert = false;
       syncPlayback();
     });
+    // The page is built during the slide before, so the swipe into the finale has nothing to load:
+    // shortly after that slide comes up, while its opening clip covers the screen. It is taken out
+    // again on leaving the finale, so each visit starts from the top.
+    const storySlides = [...frame.querySelectorAll('.slide')];
+    const before = storySlides[storySlides.indexOf(slide) - 1];
+    let shown = false, buildTimer = 0;
+    const mount = held => {
+      if (held) finale.dataset.held = ''; else delete finale.dataset.held;   // the page reads this as it starts
+      finale.inert = true;
+      slide.append(finale);
+    };
     const syncFinale = () => {
-      if (slide.classList.contains('active') && !frame.classList.contains('is-picking')) {
-        if (!finale.isConnected) {
-          finale.inert = true;
-          slide.append(finale);
-        } else syncPlayback();
+      const open = !frame.classList.contains('is-picking');
+      const ahead = open && !!before?.classList.contains('active');
+      if (!ahead) { clearTimeout(buildTimer); buildTimer = 0; }
+      if (showing()) {
+        shown = true;
+        if (!finale.isConnected) mount(false);
+        else syncPlayback();
+      } else if (ahead) {
+        if (shown) { finale.remove(); shown = false; }
+        if (!finale.isConnected && !buildTimer) buildTimer = setTimeout(() => { buildTimer = 0; mount(true); }, 350);
       } else {
         finale.remove();
+        shown = false;
       }
     };
     const observer = new MutationObserver(syncFinale);
-    for (const el of [frame, slide]) observer.observe(el, { attributeFilter: ['class'] });
+    for (const el of [frame, slide, before]) if (el) observer.observe(el, { attributeFilter: ['class'] });
   }
 
   const schedule = frame.querySelector('.match-grid');
