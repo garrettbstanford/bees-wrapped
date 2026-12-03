@@ -1,17 +1,94 @@
 (() => {
+  const portraitPrompt = document.querySelector('.portrait-prompt');
+  const sidewaysPhone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 540px)');
+  function syncOrientation() {
+    if (sidewaysPhone.matches === portraitPrompt.open) return;
+    if (sidewaysPhone.matches) {
+      portraitPrompt.showModal();
+      screen.orientation?.lock?.('portrait').catch(() => {});
+    } else {
+      portraitPrompt.close();
+    }
+    portraitPrompt.dispatchEvent(new Event('orientationchange'));
+  }
+  portraitPrompt.addEventListener('cancel', event => event.preventDefault());
+  sidewaysPhone.addEventListener('change', syncOrientation);
+  syncOrientation();
+
+  const root = document.documentElement;
+  const schoolsPath = '/college-football/for-schools.html';
+  const pricingPath = '/college-football/pricing.html';
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
+    const destination = new URL(link.href, location.href);
+    if (destination.origin !== location.origin || destination.pathname === location.pathname) return;
+
+    const forward = location.pathname === schoolsPath && destination.pathname === pricingPath;
+    const back = location.pathname === pricingPath && destination.pathname === schoolsPath;
+    if (forward || back) {
+      if (reducedMotion.matches) return;
+      event.preventDefault();
+      if (root.dataset.schoolExit) return;
+      root.dataset.schoolExit = forward ? 'forward' : 'back';
+      setTimeout(() => { location.href = destination.href; }, 220);
+      return;
+    }
+
+    if (!['/college-football/', schoolsPath].includes(destination.pathname)) return;
+    event.preventDefault();
+    root.classList.add('page-exiting');
+    setTimeout(() => { location.href = destination.href; }, reducedMotion.matches ? 0 : 350);
+  });
+  document.addEventListener('animationend', event => {
+    if (event.animationName === 'school-page-enter' && event.target.matches('main')) delete root.dataset.schoolEnter;
+  });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    root.classList.remove('page-exiting');
+    const direction = root.dataset.schoolExit;
+    delete root.dataset.schoolExit;
+    if (direction && !reducedMotion.matches) root.dataset.schoolEnter = direction === 'forward' ? 'back' : 'forward';
+  });
+  if (!root.classList.contains('is-loading')) return;
+
   let finished = false;
+  const percent = document.querySelector('.loading-percent');
+  let percentFrame = 0;
+  const showPercent = () => {
+    const spinner = document.querySelector('.site-loading-spinner');
+    if (percent && spinner) percent.textContent = `${Math.round(parseFloat(getComputedStyle(spinner).getPropertyValue('--ring-fill')) / 3.6) || 0}%`;
+    percentFrame = requestAnimationFrame(showPercent);
+  };
+  // Start the entrance only once it can play in full: the logo is decoded, the tab is
+  // visible, and the page's own start-up work has stopped stalling frames. Otherwise the
+  // short entrance animations can finish during a stall and the content just pops in.
   const entranceReady = new Promise(resolve => {
-    let started = false;
-    const begin = () => {
-      if (started) return;
-      started = true;
-      document.documentElement.classList.add('loading-started');
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      setTimeout(() => document.documentElement.classList.add('ring-started'), reduced ? 0 : 200);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const logo = document.querySelector('.site-loading-mark img');
+    const logoReady = logo?.decode ? logo.decode().catch(() => {}) : Promise.resolve();
+    const smoothFrames = new Promise(done => {
+      let last = 0, smooth = 0;
+      const step = now => {
+        smooth = last && now - last < 50 ? smooth + 1 : 0;
+        last = now;
+        if (smooth >= 3) done(); else requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    const visible = () => new Promise(done => {
+      if (!document.hidden) return done();
+      const check = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', check); done(); } };
+      document.addEventListener('visibilitychange', check);
+    });
+    const cap = new Promise(done => setTimeout(done, 1500));
+    Promise.race([Promise.all([logoReady, smoothFrames]), cap]).then(visible).then(() => requestAnimationFrame(() => {
+      root.classList.add('loading-started');
+      showPercent();
+      setTimeout(() => root.classList.add('ring-started'), reduced ? 0 : 200);
       setTimeout(resolve, reduced ? 0 : 400);
-    };
-    requestAnimationFrame(() => requestAnimationFrame(begin));
-    setTimeout(begin, 250);
+    }));
   });
   const reveal = async () => {
     if (finished) return;
@@ -24,21 +101,61 @@
     }
     const fillTime = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 800;
     setTimeout(() => {
+      cancelAnimationFrame(percentFrame);
+      if (percent) percent.textContent = '100%';
       document.documentElement.classList.add('loading-complete');
+      if (!document.hidden && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(28);
       setTimeout(() => {
         document.documentElement.classList.remove('is-loading', 'loading-complete', 'loading-started', 'ring-started');
       }, 460);
     }, fillTime);
   };
-  const timeout = setTimeout(reveal, document.body?.dataset.loadRecap ? 60000 : 8000);
+  // The recap opens after at most 20 s even if the opening film is still downloading; it then streams.
+  const timeout = setTimeout(reveal, document.body?.dataset.loadRecap ? 20000 : 8000);
   const retainedImages = [];
-  const imageReady = src => new Promise(resolve => {
+  const imageReady = (src, decode = true) => new Promise(resolve => {
     const image = new Image();
     retainedImages.push(image);
-    image.onload = () => { if (image.decode) image.decode().catch(() => {}).finally(resolve); else resolve(); };
+    image.onload = () => { if (decode && image.decode) image.decode().catch(() => {}).finally(resolve); else resolve(); };
     image.onerror = resolve;
     image.src = src;
   });
+  // Download a clip in full and point the page's matching videos at the local copy, so phones play it
+  // without buffering. A video that has already started keeps its own stream instead of restarting.
+  const videoReady = (path, onProgress) => fetch(path).then(async response => {
+    if (!response.ok) throw new Error('Could not load video');
+    const size = Number(response.headers.get('content-length'));
+    if (!onProgress || !size || !response.body) return response.blob();
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (let part; !(part = await reader.read()).done;) {
+      chunks.push(part.value);
+      received += part.value.length;
+      onProgress(Math.min(1, received / size));
+    }
+    return new Blob(chunks, { type: response.headers.get('content-type') || '' });
+  }).then(blob => {
+    const url = URL.createObjectURL(blob);
+    document.querySelectorAll('video').forEach(video => {
+      if (video.currentTime > 0 || !video.paused) return;
+      if (new URL(video.currentSrc || video.src, location.href).pathname === path) video.src = url;
+    });
+  });
+  // Same choice as finale/Back_In_2027.html: HEVC-with-alpha on Apple browsers that play it, else WebM.
+  const appleFlag = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent) &&
+    !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1"');
+  const videoPath = video => typeof video === 'string' ? video : appleFlag ? video.apple : video.other;
+  // Once the recap is open, fetch the rest of the story one slide at a time, in story order.
+  const loadLater = async groups => {
+    for (const group of groups) {
+      await Promise.allSettled([
+        ...(group.images || []).map(src => imageReady(src, false)),
+        ...(group.videos || []).map(video => videoReady(videoPath(video))),
+        ...(group.pages || []).map(page => fetch(page).then(response => response.blob())),
+      ]);
+    }
+  };
   const start = async () => {
     const fonts = document.fonts ? Promise.allSettled([
       document.fonts.load('400 16px Barlow'),
@@ -48,45 +165,33 @@
       ...(document.body.dataset.loadingArt ? [document.fonts.load('italic 900 16px Barlow')] : [])
     ]) : Promise.resolve();
     const isRecap = document.body.dataset.loadRecap === 'true';
-    const imagePaths = isRecap ? (window.wrappedLoadingImages || []) : (document.body.dataset.loadingArt || '').split(',').filter(Boolean);
-    const videoPaths = isRecap ? ['suu-opening-film.mp4', 'pack-opening.mp4', 'suu-rivalry-handoff.mp4', 'suu-rivalry-exit.mp4', 'finale-flag.webm', 'finale-flag-apple.mov'].map(name => '/college-football/art/' + name) : [];
+    const assets = isRecap ? window.wrappedLoadingAssets : null;
+    const imagePaths = [...new Set([...(document.body.dataset.loadingArt || '').split(',').filter(Boolean), ...(assets?.start.images || [])])];
+    const videoPaths = (assets?.start.videos || []).map(videoPath);
     const spinner = document.querySelector('.site-loading-spinner');
-    const total = imagePaths.length + videoPaths.length + 1;
-    let done = 0;
-    const track = promise => Promise.resolve(promise).catch(() => {}).finally(() => {
-      done++;
-      if (isRecap && spinner && !finished) {
-        spinner.classList.add('is-drawing');
-        spinner.style.setProperty('--ring-fill', `${Math.min(350, done / total * 350)}deg`);
-      }
-    });
+    // The clips are most of the bytes, so their download progress drives most of the ring.
+    const items = imagePaths.length + 1;
+    const clipWeight = videoPaths.length ? .85 : 0;
+    const clipProgress = videoPaths.map(() => 0);
+    let itemsDone = 0, shownFill = 0;
+    const showProgress = () => {
+      if (!isRecap || !spinner || finished) return;
+      const clips = clipProgress.length ? clipProgress.reduce((sum, share) => sum + share, 0) / clipProgress.length : 0;
+      const fill = Math.min(350, (itemsDone / items * (1 - clipWeight) + clips * clipWeight) * 350);
+      if (fill - shownFill < 1 && fill < 350) return;
+      shownFill = fill;
+      spinner.classList.add('is-drawing');
+      spinner.style.setProperty('--ring-fill', `${fill}deg`);
+    };
+    const track = promise => Promise.resolve(promise).catch(() => {}).finally(() => { itemsDone++; showProgress(); });
     if (spinner) spinner.classList.add('is-progress');
-    const videos = videoPaths.map(path => track(fetch(path).then(response => {
-      if (!response.ok) throw new Error('Could not load video');
-      return response.blob();
-    }).then(blob => {
-      const url = URL.createObjectURL(blob);
-      document.querySelectorAll('video').forEach(video => {
-        if (new URL(video.currentSrc || video.src, location.href).pathname === path) video.src = url;
-      });
-    })));
+    const videos = videoPaths.map((path, i) => videoReady(path, share => { clipProgress[i] = share; showProgress(); })
+      .catch(() => {}).finally(() => { clipProgress[i] = 1; showProgress(); }));
     await Promise.all([track(fonts), ...imagePaths.map(path => track(imageReady(path))), ...videos]);
     clearTimeout(timeout);
     reveal();
+    if (assets?.later) loadLater(assets.later);
   };
-  document.addEventListener('click', event => {
-    const link = event.target.closest('a[href]');
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
-    const destination = new URL(link.href, location.href);
-    if (destination.origin !== location.origin || !['/college-football/', '/college-football/for-schools.html'].includes(destination.pathname) || destination.pathname === location.pathname) return;
-    event.preventDefault();
-    document.documentElement.classList.add('page-exiting');
-    const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350;
-    setTimeout(() => { location.href = destination.href; }, delay);
-  });
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) document.documentElement.classList.remove('page-exiting');
-  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
 })();

@@ -19,6 +19,17 @@
   const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey)
     ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
   const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
+  const portraitPrompt = document.querySelector('.portrait-prompt');
+  let resumeOnPortrait = false;
+  portraitPrompt?.addEventListener('orientationchange', () => {
+    if (portraitPrompt.open) {
+      resumeOnPortrait = !closed && !paused;
+      if (resumeOnPortrait) setPaused(true);
+    } else if (resumeOnPortrait) {
+      resumeOnPortrait = false;
+      if (!closed) setPaused(false);
+    }
+  });
   function shareUrl() {
     if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
     const key = keyOf(slides[cur]);
@@ -137,8 +148,12 @@
       if (theme) s.classList.toggle('is-exiting', s === leaving && k !== cur && s.classList.contains('active') && !frame.classList.contains('snap'));
       s.classList.remove('active');
     });
+    // Themes style the frame by which slide is up through this attribute, not :has(.slide.active):
+    // :has() on the frame makes the browser restyle every element on each slide change.
+    frame.removeAttribute('data-active-slide');
     void frame.offsetWidth;                 // restart the slide's animations
     slides[cur].classList.add('active');
+    frame.setAttribute('data-active-slide', slides[cur].className + (slides[cur].hasAttribute('data-shared-field') ? ' shared-field' : ''));
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     segs.forEach((s, k) => {
@@ -318,7 +333,7 @@
   });
 
   document.addEventListener('keydown', e => {
-    if (closed) return;
+    if (closed || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) go(cur + 1); }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) go(cur - 1); }
     if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }

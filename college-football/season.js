@@ -289,7 +289,7 @@
     video.defaultMuted = true;
     video.muted = true;
     video.playsInline = true;
-    video.preload = 'auto';
+    video.preload = 'metadata';   // the loading script downloads the clip in the background
     video.poster = asset(clip.poster);
     video.src = asset(clip.video);
     cut.append(video);
@@ -356,6 +356,12 @@
       doc.addEventListener('finalepartnersready', syncPartnerControls);
       syncPartnerControls();
       */
+      // Restart the recap in the whole window, not inside this frame.
+      const relive = doc.getElementById('relive-season');
+      if (relive) {
+        relive.href = location.href.split('#')[0];
+        relive.target = '_top';
+      }
       const tickets = doc.getElementById('explore-tickets');
       if (tickets) {
         tickets.href = season.ticketsUrl;

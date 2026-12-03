@@ -275,7 +275,7 @@
   transition:opacity .14s ease-in,transform .17s ease-in,visibility 0s .14s;
 }
 .football.snap .slide {transition:none}
-.football:has(.intro-film.active) #share {visibility:hidden}
+.football[data-active-slide~="intro-film"] #share {visibility:hidden}
 .football .slide[data-shared-field] {background:transparent;isolation:isolate}
 .shared-field {
   position:absolute;
@@ -297,20 +297,29 @@
   clip-path:polygon(0 85%,100% 71.6%,100% 73%,0 87%);
   filter:blur(.7px);
 }
-.football:has(.slide[data-shared-field].active:not(.scoreboard)):not(.is-picking) .shared-field {opacity:1}
+.football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) .shared-field {opacity:1}
 .football.field-handoff .shared-field {
   transform-origin:52% 46%;
   transition:opacity .74s ease,transform 1.10s cubic-bezier(.38,.10,.22,1),filter .8s ease;
 }
-.football.field-handoff:has(.scoreboard.active) .shared-field {transform:scale(1.24);filter:blur(6px)}
-.football:has(.scoreboard.active) {
+.football.field-handoff[data-active-slide~="scoreboard"] .shared-field {transform:scale(1.24);filter:blur(6px)}
+/* The scoreboard's backdrop is its own layer under everything. Changing the frame's own background
+   instead makes the browser restyle every element in the story (the frame is a size container). */
+.football::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  visibility:hidden;
+  pointer-events:none;
   background:
     radial-gradient(ellipse 56% 28% at 102% 19%,#6f8db857,transparent 91%),
     radial-gradient(ellipse 60% 42% at 4% 34%,color-mix(in srgb,var(--team-deep) 31%,transparent),transparent 78%),
     linear-gradient(#060910,#09101a 58%,#05070a);
 }
+.football[data-active-slide~="scoreboard"]::before {visibility:visible}
 .football.field-handoff .slide[data-shared-field] {transform:none}
-.field-handoff:has(.scoreboard.active) .s-games.is-exiting .body {
+.field-handoff[data-active-slide~="scoreboard"] .s-games.is-exiting .body {
   animation:scoreboard-checklist-out .6s ease-out both;
 }
 .kickoff-scene {
@@ -752,28 +761,7 @@
 .scoreboard.active .scoreboard-crowd-back {animation:scoreboard-cheer 2.34s .17s infinite}
 .scoreboard.active .scoreboard-crowd-front {animation:scoreboard-cheer 1.83s .49s infinite}
 .scoreboard-confetti {position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.scoreboard-confetti i {
-  --fall-delay:calc(1.16s + var(--launch-delay));
-  position:absolute;
-  top:-2cqh;
-  width:var(--confetti-size);
-  height:calc(var(--confetti-size) * .68);
-  opacity:0;
-}
-.scoreboard.active .scoreboard-confetti i {
-  animation:scoreboard-confetti-fall var(--fall-time) var(--fall-delay) linear infinite both;
-}
-.scoreboard-confetti i::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  background:linear-gradient(135deg,#fffc,var(--confetti-color) 32% 78%,#0008);
-  box-shadow:0 0 3px #0004;
-  clip-path:polygon(0 11%,95% 0,100% 95%,9% 100%);
-}
-.scoreboard.active .scoreboard-confetti i::before {
-  animation:scoreboard-confetti-tumble var(--tumble-time) var(--fall-delay) ease-in-out infinite alternate;
-}
+.scoreboard-confetti canvas {position:absolute;inset:0;width:100%;height:100%}
 @media (prefers-reduced-motion:reduce) {
   .scoreboard-confetti,.scoreboard-fireworks {display:none}
   .scoreboard.active .scoreboard-optics,
@@ -954,18 +942,6 @@
   0%,44%,73%,100% {translate:0 0;animation-timing-function:cubic-bezier(.18,.67,.42,1)}
   19% {translate:-.28cqw var(--cheer-lift);animation-timing-function:cubic-bezier(.6,.04,.85,.34)}
   56% {translate:.22cqw calc(var(--cheer-lift) * .39)}
-}
-@keyframes scoreboard-confetti-fall {
-  0% {opacity:0;transform:translate3d(0,0,0) rotate(0deg)}
-  8%,88% {opacity:1}
-  27% {transform:translate3d(calc(var(--drift) * .55),26cqh,0) rotate(calc(var(--spin) * .31))}
-  54% {transform:translate3d(calc(var(--drift) * .20),55cqh,0) rotate(calc(var(--spin) * .62))}
-  78% {transform:translate3d(calc(var(--drift) * .98),83cqh,0) rotate(calc(var(--spin) * .83))}
-  100% {opacity:0;transform:translate3d(calc(var(--drift) * .77),111cqh,0) rotate(var(--spin))}
-}
-@keyframes scoreboard-confetti-tumble {
-  from {transform:perspective(40px) rotateX(-49deg) rotateY(-38deg)}
-  to {transform:perspective(40px) rotateX(54deg) rotateY(148deg)}
 }
 @keyframes scoreboard-power {
   0%,36% {box-shadow:inset 0 0 22px #0009}
@@ -1541,8 +1517,8 @@
 .football .s-next.has-custom-finale {background:#101012}
 .has-custom-finale iframe {display:block;width:100%;height:100%;border:0}
 .has-custom-finale iframe[inert] {pointer-events:none}
-.football.hold:has(.s-next.active):not(.shared) .progress {opacity:1;visibility:visible;transition:none}
-.football:has(.has-custom-finale.active) .bottom {bottom:max(36px,env(safe-area-inset-bottom))}
+.football.hold[data-active-slide~="s-next"]:not(.shared) .progress {opacity:1;visibility:visible;transition:none}
+.football[data-active-slide~="has-custom-finale"] .bottom {bottom:max(36px,env(safe-area-inset-bottom))}
 /* .football:has(.has-finale-partners.active) .bottom {bottom:max(101px,calc(env(safe-area-inset-bottom) + 66px))} */
 .next-ticket-availability {text-align:center;color:var(--team-paper);font-size:.85rem;font-weight:700}
 

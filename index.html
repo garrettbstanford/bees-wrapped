@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>document.documentElement.classList.add("is-loading");setTimeout(()=>document.documentElement.classList.remove("is-loading", "loading-complete"),65000)</script>
+<script>document.documentElement.classList.add("is-loading");setTimeout(()=>document.documentElement.classList.remove("is-loading", "loading-complete"),25000)</script>
 <link rel="stylesheet" href="/college-football/loading.css">
 <script src="/college-football/loading-assets.js" defer></script>
+<script src="/college-football/haptics.js" defer></script>
 <script src="/college-football/loading.js" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>College Football Wrapped</title>
+<link rel="icon" type="image/png" href="/college-football/art/suu-favicon.png">
 <link rel="stylesheet" href="/college-football/fonts.css">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/slides.css">
@@ -15,7 +17,8 @@
 <link rel="stylesheet" href="/college-football/athlete-pack.css">
 </head>
 <body data-load-recap="true" data-loading-art="/college-football/art/eccles-opener.webp,/college-football/art/suu-thunderbird.png">
-<div class="site-loading" role="status" aria-live="polite"><div class="site-loading-content"><span class="site-loading-mark" aria-hidden="true"><span class="site-loading-spinner"></span><img src="/college-football/art/suu-thunderbird.png" alt=""></span><span class="loading-label" aria-label="Season Wrapped"><span class="loading-character" aria-hidden="true" style="--char-index:0">S</span><span class="loading-character" aria-hidden="true" style="--char-index:1">e</span><span class="loading-character" aria-hidden="true" style="--char-index:2">a</span><span class="loading-character" aria-hidden="true" style="--char-index:3">s</span><span class="loading-character" aria-hidden="true" style="--char-index:4">o</span><span class="loading-character" aria-hidden="true" style="--char-index:5">n</span><span class="loading-character" aria-hidden="true" style="--char-index:6">&nbsp;</span><span class="loading-character" aria-hidden="true" style="--char-index:7">W</span><span class="loading-character" aria-hidden="true" style="--char-index:8">r</span><span class="loading-character" aria-hidden="true" style="--char-index:9">a</span><span class="loading-character" aria-hidden="true" style="--char-index:10">p</span><span class="loading-character" aria-hidden="true" style="--char-index:11">p</span><span class="loading-character" aria-hidden="true" style="--char-index:12">e</span><span class="loading-character" aria-hidden="true" style="--char-index:13">d</span></span></div></div>
+<dialog class="portrait-prompt" aria-label="Turn your phone upright">Turn your phone upright to continue.</dialog>
+<div class="site-loading" role="status" aria-live="polite"><div class="site-loading-content"><span class="site-loading-mark" aria-hidden="true"><span class="site-loading-spinner"></span><img src="/college-football/art/suu-thunderbird.png" alt=""></span><span class="loading-label" aria-label="Season Wrapped"><span class="loading-character" aria-hidden="true" style="--char-index:0">S</span><span class="loading-character" aria-hidden="true" style="--char-index:1">e</span><span class="loading-character" aria-hidden="true" style="--char-index:2">a</span><span class="loading-character" aria-hidden="true" style="--char-index:3">s</span><span class="loading-character" aria-hidden="true" style="--char-index:4">o</span><span class="loading-character" aria-hidden="true" style="--char-index:5">n</span><span class="loading-character" aria-hidden="true" style="--char-index:6">&nbsp;</span><span class="loading-character" aria-hidden="true" style="--char-index:7">W</span><span class="loading-character" aria-hidden="true" style="--char-index:8">r</span><span class="loading-character" aria-hidden="true" style="--char-index:9">a</span><span class="loading-character" aria-hidden="true" style="--char-index:10">p</span><span class="loading-character" aria-hidden="true" style="--char-index:11">p</span><span class="loading-character" aria-hidden="true" style="--char-index:12">e</span><span class="loading-character" aria-hidden="true" style="--char-index:13">d</span></span><span class="loading-percent" aria-hidden="true">0%</span></div></div>
 <main class="frame football" id="frame" aria-roledescription="story">
   <div class="shared-field" aria-hidden="true"></div>
   <section class="slide story s-kickoff kickoff" data-shared-field data-duration="5300" aria-label="Kickoff">
@@ -82,7 +85,7 @@
       <h2 class="pack-heading">Open your pack</h2>
       <div class="pack-stage">
         <div class="pack-film" aria-hidden="true">
-          <video class="pack-film-video" data-entry-clip muted playsinline preload="auto" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
+          <video class="pack-film-video" data-entry-clip muted playsinline preload="metadata" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
           <div class="pack-film-plate"></div>
           <div class="pack-film-print">
             <span class="pack-logo"><span data-copy="shortTeam"></span></span>

@@ -5,7 +5,7 @@
     radial-gradient(ellipse at 88% 18%,#36527529,transparent 45%),
     linear-gradient(#080b12,#121318 61%,#0b0c0f);
 }
-.football.hold:has(.s-pack.active):not(.shared) .progress {opacity:1;visibility:visible}
+.football.hold[data-active-slide~="s-pack"]:not(.shared) .progress {opacity:1;visibility:visible}
 .pack-layout {
   --pack-top:max(60px,10cqh);
   --pack-bottom:max(56px,8.6cqh);
@@ -470,7 +470,7 @@
 .pack-links {flex-basis:100%;display:flex;justify-content:center;gap:9px}
 .pack-links button {min-height:28px;padding:4px 9px;background:none;border-color:transparent}
 .frame.shared .pack-continue {display:none}
-.frame:has(.s-pack.active) #share {visibility:hidden}
+.frame[data-active-slide~="s-pack"] #share {visibility:hidden}
 @keyframes pack-tear {
   0% {opacity:0;transform:none}
   12% {opacity:1;transform:translateY(-1%) rotate(calc(var(--tear-direction) * -7deg))}
