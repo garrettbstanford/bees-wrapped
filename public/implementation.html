@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Implementation | Bees Wrapped</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100%, 760px); margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(72px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+    a { color: #000; text-underline-offset: 3px; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+    h1 { margin: 32px 0 36px; font-size: clamp(30px, 6vw, 40px); line-height: 1.15; letter-spacing: -0.03em; }
+    details { border-top: 1px solid #000; }
+    details:last-of-type { border-bottom: 1px solid #000; }
+    summary { position: relative; padding: 22px 30px 22px 0; list-style: none; cursor: pointer; font-size: 16px; font-weight: 700; line-height: 1.5; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: ""; position: absolute; top: 28px; right: 4px; width: 8px; height: 8px; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; transform: rotate(45deg); }
+    details[open] > summary::after { top: 32px; transform: rotate(225deg); }
+    .answer { padding: 0 30px 24px 0; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+    p { margin: 0 0 16px; }
+    p:last-child { margin-bottom: 0; }
+    a:focus-visible, summary:focus-visible { outline: 2px solid #000; outline-offset: 4px; }
+    @media (max-width: 480px) { h1 { margin-top: 24px; } .answer { padding-right: 0; } }
+    @media print { .back { display: none; } details::details-content { content-visibility: visible; } }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">Back</a>
+    <h1>Implementation</h1>
+    <details>
+      <summary>What would we launch first?</summary>
+      <div class="answer">
+        <p>Start with a small season recap for 100–250 member accounts. Use five or six strong moments: their membership, games connected to their account, a few highlights from those games, a thank-you, and a next-season invitation. The first version should use information the Bees can reliably confirm.</p>
+        <p>This presentation shows the creative direction. A member-ready version would still need real data, individual access, approved content, and testing. The pilot would prove that those pieces work before expanding to the full membership.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What would it cost?</summary>
+      <div class="answer">
+        <p>A useful planning example is a $15,000 pilot: 100 hours of outside design, development, data preparation, and testing at an assumed $125 an hour, plus $2,500 for revisions and unexpected work. Those hours and rates are budgeting assumptions, not a vendor quote or an approved Bees budget.</p>
+        <p>That assumes a limited recap, usable data exports, and an existing email platform. Allow separately for internal staff time, hosting, any ticketing-provider fees, licensed media, and ongoing support. New integrations or a larger member portal would need their own scope and quote. The next step would be to have the Bees’ technical team or a vendor price this exact pilot.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How long would it take?</summary>
+      <div class="answer">
+        <p>Allow roughly six to eight weeks after a project owner, budget, and access to usable data are in place. Spend the first two weeks confirming the records and agreeing on what each number means, the next three building the personalized experience, and the remaining time checking real examples and running a small send.</p>
+        <p>This is a proposed schedule. Waiting for a provider, content approval, or missing attendance records could extend it. A short, accurate recap is a better first release than promising every feature in the demo by a fixed date.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Can we do this with information we already have?</summary>
+      <div class="answer">
+        <p>Possibly, but the first step is to check an actual export with ticketing and member services. We would need a dependable account identifier, membership details, approved contact information, and game-level records. Purchase history and entry scans answer different questions.</p>
+        <p>We have not confirmed which fields the Bees can export or how complete they are. If past-season attendance is unavailable, launch a membership-and-team-highlights recap, or start collecting the right records for the next season. Do not fill the gaps with invented personal statistics.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would every member get a different experience?</summary>
+      <div class="answer">
+        <p>Yes. One reusable design would fill in each account’s approved information, with rules that show only the slides supported by that account’s records. The team would build and check the template once, then generate the individual recaps from it.</p>
+        <p>Members could have different numbers, milestones, and highlights without someone manually designing a separate presentation for every person. Missing information would lead to a simpler slide or no slide at all.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Who would own the project?</summary>
+      <div class="answer">
+        <p>Member services would be a sensible business owner because the experience is meant to strengthen the membership relationship. Marketing would own the story, design, and email. Ticketing or the data team would confirm the records, while a developer or vendor would build and maintain the experience.</p>
+        <p>One named person should keep the schedule, gather approvals, and make the final launch decision. Each team would have a clear review step so small questions do not turn into a long chain of approvals.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How much work would this create for our staff?</summary>
+      <div class="answer">
+        <p>For planning, reserve around 20–30 combined internal hours for the pilot’s data review, content decisions, sample checks, and launch preparation, then revise that allowance after seeing the records. Messy data could take considerably longer.</p>
+        <p>The technical build would be separate from those hours. After launch, member services would need a short answer guide and someone available to resolve incorrect numbers or access problems. Track the actual time during the pilot so the full rollout has a realistic staffing budget.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Do we need a new app or a new ticketing system?</summary>
+      <div class="answer">
+        <p>No app download is needed. Members could open the recap in a browser from an email or their existing member account. The first release could use a secure, approved export rather than a live connection to ticketing.</p>
+        <p>The Bees’ provider would still need to confirm export access and permitted use. Connecting directly to a member portal or automating future updates would be a later decision, with separate time and cost.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What would count as a game attended?</summary>
+      <div class="answer">
+        <p>Use entry scans when they can reliably be connected to the right account, and agree on the counting rule before building. One account with four scanned tickets at one game should not automatically become four games attended.</p>
+        <p>An account’s tickets being used does not prove the named account holder attended personally. If the data only supports account activity, say something like “Your tickets were used at 18 games.” Reserve “You attended” for records that actually support that statement.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we handle shared, transferred, or business tickets?</summary>
+      <div class="answer">
+        <p>Treat the account as the starting point unless the records clearly identify individual attendees. Family and business accounts could receive “Your account’s season” rather than a personal attendance claim.</p>
+        <p>Ticketing would help define how transfers, resale, unused tickets, exchanges, and complimentary tickets should be handled. Once those rules are agreed on, apply them consistently to everyone and make it easy for member services to explain the result.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Can we really include soda purchases, giveaways, or club visits?</summary>
+      <div class="answer">
+        <p>Yes, with wording that matches the records. The Swig slide could use total soda sales at the games connected to the account, supplied by the concessions partner. Bobblehead nights could come from the promotional calendar. Neither requires knowing what the member personally bought or collected.</p>
+        <p>Club ticket records could identify games where the account held club seats. Claims about actual club visits, personal purchases, or items collected would need their own reliable records. Buying a ticket alone does not prove any of those things. If a partner cannot supply a dependable total, use an approved general highlight or leave that statistic out.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we choose an MVP or a favorite moment?</summary>
+      <div class="answer">
+        <p>Choose a player using a simple, explainable rule, such as a standout performer at the account’s qualifying games, and label it accordingly. A member could also choose their own favorite. Game records cannot tell us who someone personally likes most.</p>
+        <p>For a highlight, match an approved photo or clip to one of those games. The demo’s wording, “One of our favorite moments from a game you attended,” makes it the team’s selection rather than claiming to know the member’s favorite memory. Use account-level wording where individual attendance is not confirmed.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we calculate the baseball statistics?</summary>
+      <div class="answer">
+        <p>Match the account’s qualifying games to an approved source of official game results. Add the Bees’ runs, home runs, strikeouts, or wins for those games using the same rule for every account.</p>
+        <p>Describe these as what happened at those games. We would not know how long someone stayed or which innings they watched. Suspended games, doubleheaders, and rescheduled games need clear rules so the same event is not counted twice.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What about rankings, fan types, and members who came less often?</summary>
+      <div class="answer">
+        <p>Keep the tone appreciative. A member who attended three games should still receive a worthwhile thank-you, without being made to feel less valued than someone who attended thirty.</p>
+        <p>Fan types can be lighthearted labels based on a few explainable rules. A claim such as “top 5%” needs a defined comparison group and complete enough records to calculate it fairly. If we cannot support a ranking, use a personal milestone instead.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would members receive it?</summary>
+      <div class="answer">
+        <p>Send a short email through the Bees’ existing approved email process, with one clear button to open the recap. Start with staff accounts, then the pilot group, then larger batches after checking that links and numbers are correct.</p>
+        <p>The email should explain what the recap is and where to get help. If a member portal is available, adding a link there would give people another way to find it without introducing a new account to manage.</p>
+      </div>
+    </details>
+    <details>
+      <summary>When should it go out?</summary>
+      <div class="answer">
+        <p>After the relevant season records are complete and before the recap loses its connection to the season. Coordinate the send with the membership renewal calendar so the final invitation feels timely.</p>
+        <p>If the renewal window comes before all records are final, either use a clearly stated cutoff date or separate the thank-you recap from the renewal message. Do not delay a useful member communication just to include one more statistic.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we protect member information?</summary>
+      <div class="answer">
+        <p>Use individual access tied to the member account or a private link that expires, with an additional sign-in step for sensitive details. Only that member’s approved recap should be delivered to their browser.</p>
+        <p>The demo’s shared password is for this presentation; it is not the access model for real member information. The production review would cover access controls, staff permissions, safe handling of exports, and an agreed deletion schedule. Full account lists, payment details, and addresses would not belong in the recap.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could members share their recap?</summary>
+      <div class="answer">
+        <p>Yes, but sharing should be their choice. Give them a preview of a simple share card with a few celebratory numbers and the Bees branding. Leave out account numbers, contact details, exact seats, and anything else that does not need to be public.</p>
+        <p>A share link should reveal only the specific content they chose to share. It should never act as a shortcut into their private recap or member account.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would this collect new information about fans?</summary>
+      <div class="answer">
+        <p>The first version could work from existing, approved records. It does not need a survey, new tracking across other websites, or a list of personal interests.</p>
+        <p>If optional questions are added later, explain why the answers are being requested and how they will be used. Have the Bees’ privacy and communications owners review the plan, including how family accounts are handled. Sponsors would not receive individual member records as part of the concept.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would it work on older phones or for people who prefer less motion?</summary>
+      <div class="answer">
+        <p>That should be a launch requirement. Test the actual experience on common phones and browsers, with readable text, keyboard controls, screen-reader labels, a mute control, and a way to pause or skip motion.</p>
+        <p>A simple text version would give members the same key information if animation, video, or a slow connection gets in the way. The recap should still make sense with the sound off.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What if a member does not use email or a smartphone?</summary>
+      <div class="answer">
+        <p>Member services could provide a short printed recap or help the member open it through an existing service channel. The main facts should be available outside the animated experience.</p>
+        <p>Confirm a reasonable request-and-fulfillment process before launch. The member benefit is the recognition; watching an animation on a particular device should not be a condition of receiving it.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Can we use the music, player images, videos, and partner brands in the demo?</summary>
+      <div class="answer">
+        <p>The public version should use assets the Bees have approved for this use. That includes music, player photography, highlight footage, and partner names or logos. Existing access to an image or social post should not be treated as confirmation that every planned use is approved.</p>
+        <p>Build a small approved media library before launch. Where permission or availability is unclear, swap in a team-owned image or a simple graphic so a single asset does not hold up the whole project.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What would we test before sending it?</summary>
+      <div class="answer">
+        <p>Check accounts with no scans, a few games, many games, multiple seats, transfers, missing information, and unusual characters in names. Manually compare a sample of recaps with the source records.</p>
+        <p>Also test that one member cannot open another member’s private recap, that share cards contain only the intended information, and that the email links work on phones. Send to staff first, then a small member group, with a clear way to stop the wider send if something is wrong.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What happens if a number is wrong or a link fails?</summary>
+      <div class="answer">
+        <p>Give member services one contact path and a simple process to verify the issue. A data correction should update the affected recap without rebuilding the entire campaign.</p>
+        <p>If an error affects many people, pause the send, correct the underlying rule, and explain the correction plainly. Keep an approved general season recap available so members still have something useful to open while an individual issue is resolved.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Will the site handle everyone opening it at once?</summary>
+      <div class="answer">
+        <p>The production version should be built for the likely email traffic and checked before the full send. Reusable images and page files can be delivered efficiently, while each member’s private information needs its own protected handling.</p>
+        <p>Send in batches at first, watch errors and loading times, and confirm who is responsible if something fails. Hosting cost depends on the audience, media size, and access setup, so it should be included in the final technical quote.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we know whether members liked it?</summary>
+      <div class="answer">
+        <p>Measure how many people open the recap, reach the end, choose to share, and respond to a short optional feedback question. Also track loading problems, incorrect-stat reports, and time spent answering support requests.</p>
+        <p>Agree on the pilot’s success targets before sending it, using the Bees’ usual campaign results as a reference. The useful question is whether members found it personal and worth their time, not simply whether the animations attracted clicks.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would it help renewals, and how could we prove that?</summary>
+      <div class="answer">
+        <p>It may help members remember the value of their season, but that is something to test. Track renewal interest and completed renewals using the Bees’ approved reporting process.</p>
+        <p>If practical, send the recap to a randomly chosen group first and compare renewal behavior with a similar group receiving the usual communications, then send the recap to the remaining group. Allow enough time for renewals to happen. A higher renewal rate among people who chose to open the recap alone would not prove the recap caused it.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could a sponsor help pay for it?</summary>
+      <div class="answer">
+        <p>Potentially. A sponsor could support a relevant moment or the overall recap, subject to the Bees’ existing agreements and brand approval. The member’s story should remain the focus.</p>
+        <p>Price the opportunity around approved placement and aggregate reporting. Do not promise sponsor funding before an agreement is signed, and do not make access to personal member information part of the offer.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would the costs change next season?</summary>
+      <div class="answer">
+        <p>The reusable design should reduce the amount of new creative work, but each season would still need fresh records, approved media, updated rules, testing, hosting, and support.</p>
+        <p>Ask for a separate annual maintenance estimate when commissioning the first build. Keep the code, documentation, design files, and hosting access in accounts the Bees control or can take over, so the program is not dependent on one person.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could this connect to the tote and patch idea?</summary>
+      <div class="answer">
+        <p>Yes. A recap could celebrate a patch a member actually earned, or remind them where to collect it, if the pickup and eligibility records are reliable.</p>
+        <p>Keep the first launches independent so one project does not delay the other. Once both are working, use the same agreed membership and attendance rules to prevent the tote program and recap from showing conflicting milestones.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What if we need a smaller budget or a faster launch?</summary>
+      <div class="answer">
+        <p>Reduce the number of slides, use a secure one-time export, and keep only the facts the team can verify quickly. A personalized email or simple recap page can test the idea before investing in a full animated experience.</p>
+        <p>Keep individual access, accurate information, and basic accessibility in scope. Extra animation, live integrations, purchase history, and sponsor features can come later.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What would we need to approve to get started?</summary>
+      <div class="answer">
+        <p>A named owner, a pilot audience, a spending limit, the minimum data fields, and a target launch window. The first concrete task would be a sample-data review with ticketing and member services.</p>
+        <p>Use that review to produce a fixed pilot scope and an actual quote. Then agree on the content, launch checks, and success measures before authorizing the full build.</p>
+      </div>
+    </details>
+  </main>
+  <script>
+    document.querySelector('.back').addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // Use the real history entry so browser back restores the previous screen.
+      // A direct visit still has a useful return link when there is no local history.
+      if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+        event.preventDefault();
+        history.back();
+      }
+    });
+  </script>
+</body>
+</html>

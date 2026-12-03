@@ -33,6 +33,54 @@ Drop the MP4s into `.intro-media/southern-utah-2026/approved/` using the shot ID
 
 Copy the finished MP4 into `public/college-football/art/` and set `introVideo` in the season config to its relative path. **Start the Recap** plays the film and advances to **This season was HYPE!**. The same film plays for all recipients of that school and season.
 
+## BYU Athletics Wrapped (donor prototype)
+
+A second site in this repo, at https://byuathletics.builtbyaether.com, retells the Wrapped idea for people who
+support BYU Athletics. It lives in `byu/public/` and shares nothing at runtime with the Bees site (its own
+stack, `byu-wrapped`, from `infra/byu-hosting.json`). All people, gifts, quotes, metrics and projects are
+fictional sample data.
+
+```sh
+npm run dev:byu        # http://localhost:3000, serving byu/public/
+npm run dev:byu:lan    # also reachable from a phone on your Wi-Fi
+npm run deploy:byu     # publish to the byu-wrapped stack in the production account
+npm test               # includes tools/story.test.mjs, the story engine's rules
+```
+
+How it fits together (`byu/public/`):
+
+```
+index.html + picker.js/.css   the first screen: one tile per donor motivation (Mission & Success, Connection,
+                              Benefits, Influence; after Ko et al., 2014), each opening a demo donor's Wrapped
+story.html                    the player shell: the welcome, the chrome, the night-sky finale, the start screen
+story.js                      reads ?d=<donor>, builds that donor's pages into the shell before the player starts
+select.js                     picks and orders the pages (pure; tested in Node)
+sections.js                   the page templates: relevance, availability and markup for each kind of page
+data/                         mock records, kept apart from presentation: donors, archetypes, funds and
+                              partnerships, approved content, people and events
+app.js, slides.js, sound.js   the Bees player, with the share image, replay and page buttons added
+styles.css, slides.css        the frame and chrome; the pages' look and motion
+```
+
+A story is chosen like this. Each section scores itself from the donor's archetype weights (`profile` on the
+donor record) and says whether the data to fill it exists; sections under the threshold or without data are
+skipped. The best match opens the story, its companion follows (an athlete, then her era and today's; a project,
+then the coach who'll use it; partnership results, then the activations), the rest keep the usual order, and the
+closing three are always a personal thank-you, a next step if there is one, and the end page with the portal
+placeholder. A shared link (`story.html?d=<donor>&s=<page>`) rebuilds the story without the private thank-you
+and, unless the donor allows personal details, without the personal pages; the share image carries only the
+facts pages marked as shareable, never amounts.
+
+Wording rules live in the templates: a gift "supported the fund" and the fund's results are the fund's; a
+project's funding progress is reported apart from delivery; team results are the program's; a partnership is a
+paid agreement and never described as a gift. `tools/story.test.mjs` checks these, along with the four demo
+profiles opening differently.
+
+The photos behind the pages (`byu/public/img/`) come from Wikimedia Commons under free licenses; `data/media.js`
+holds each one's credit and `credits.html` lists them. They stand in for approved program and personal photos.
+
+The earlier football-fan version of the site is kept for reference in `byu/fan-prototype/` (not deployed).
+
 ## Live deployment
 
 The new 3D tote page has a separate app and deployment at `totebag.builtbyaether.com`.
@@ -52,41 +100,21 @@ Only `public/` is uploaded to S3. The development server, local certificates, an
 
 The default AWS profile is `aether-prod`; `AWS_PROFILE` can select another profile, but the deployment refuses to run against a different AWS account. AWS hosting usage is billed to the production account.
 
-### Password access
+### Access
 
-Both sites use one password screen at `https://bees.builtbyaether.com/gate.html`.
-The screen uses neutral copy and returns visitors straight to the site they opened.
-Tote requests include `?site=tote`; there is no page chooser or mention of Wrapped
-in the tote sign-in flow. Direct visits to either site accept the same session,
-so moving between the two links does not require a second password.
-
-A CloudFront viewer-request function (`infra/access.js`) checks every request before
-the cache. Only the Wrapped gate HTML, CSS, JavaScript, and wordmark are public;
-both apps and their media require authentication. The signed `__Secure-bees_suite`
-cookie lasts one day and uses `Domain=builtbyaether.com`, Secure, HttpOnly, and
-SameSite=Lax so it works on both sibling subdomains. Only the two configured site
-hosts are accepted by the functions. Passwords are sent over HTTPS in a header,
-never a URL, and checked in AWS; no password or signing key is shipped in browser JavaScript.
-
-The password digest and random signing key live in the gitignored `.deploy/access.json`.
-Both deployment commands use this same file. `tools/build-hosting.mjs` builds private
-`.deploy/hosting.json` and `.deploy/tote-hosting.json` bundles with the appropriate
-site setting. Use the deployment commands, not the unbundled infrastructure templates.
-AWS administrators can access the deployed functions and their configuration.
-
-To change the password, set `BEES_PASSWORD`, run `npm run configure:access`, then
-`npm run deploy:both`. Configuration generates a fresh signing key, so changing it
-invalidates existing sessions once both functions are deployed. Keep `.deploy/access.json`
-in a secure backup when moving to another machine, or configure a new password there.
-Run `npm test` to check access on both sites, cookie validation, and shared-link isolation.
+All three sites (Bees Wrapped, the tote, and BYU Football Wrapped) are public; there is
+no password. A CloudFront viewer-request function (`infra/access.js`) runs before the
+cache on each site. It accepts only that site's own host and GET/HEAD requests, and
+returns 404 for `implementation.html` (the staff implementation notes, which the deploy
+scripts also leave out). Old links to the retired `/gate.html` password screen go to the
+site they were for. `tools/build-hosting.mjs` builds the `.deploy/hosting.json`,
+`.deploy/tote-hosting.json` and `.deploy/byu-hosting.json` bundles with the appropriate
+site setting, so use the deployment commands, not the unbundled infrastructure templates.
+Run `npm test` to check the function on all three sites.
 
 ### Shared links
 
-The Share button shares a link to the slide being viewed. Signed-in viewers' pages ask the edge function for it (`/__share?slide=<key>`): a link of the form `/?s=<slide>.<expiry>.<signature>`, signed with the same key as sessions and valid for 30 days. Anyone who opens it, without the password, is redirected once to collect a `__Host-bees_share` cookie (Secure, HttpOnly, SameSite=Lax) and then sees only that slide, held in place, with a "Someone else's Wrapped" pill. Asking for the story without the link sends them back to it; they can't mint links; forged, edited, or expired links go to the password screen. The cookie also lets their browser load the site's styles, scripts, and media, because the slide needs them, so the page source is readable to a determined recipient. The story they're shown is locked to the one slide. Changing the password ends every shared link. Locally there's no edge function, so links are plain `/?s=<slide>`.
-
-Local development servers stay open; `/gate.html` on the Wrapped dev server previews
-the screen, but its authentication endpoints run only on CloudFront. Both production
-sites enforce the password gate. Wrapped slide-share cookies never unlock the tote.
+The Share button shares a link to the slide being viewed: `/?s=<slide>`. Opening one shows only that slide, held in place, with a "Someone else's Wrapped" pill. Links made while the site had a password (`/?s=<slide>.<expiry>.<signature>`) still open their slide. The rest of the story is public too, so a shared link only chooses what the recipient sees first.
 
 ## Layout
 

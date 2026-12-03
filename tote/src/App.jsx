@@ -1,12 +1,22 @@
-import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PatchSelector from './components/PatchSelector.jsx';
 import PanJoystick from './components/PanJoystick.jsx';
 import { toteConfig } from './config/toteConfig.js';
+import { patches } from './data/patches.js';
 
 const ToteScene = lazy(() => import('./components/ToteScene.jsx'));
 
 export default function App() {
-  const [selected, setSelected] = useState(['patch-1']);
+  const [selected, setSelected] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('bees-tote-patches'));
+      if (Array.isArray(saved)) return saved.filter(id => patches.some(patch => patch.id === id));
+    } catch { /* Storage can be unavailable in private browsers. */ }
+    return ['patch-1'];
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem('bees-tote-patches', JSON.stringify(selected)); } catch { /* Keep the preview usable without storage. */ }
+  }, [selected]);
   const [unavailable, setUnavailable] = useState([]);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState('');

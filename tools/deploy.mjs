@@ -1,4 +1,4 @@
-// Publish only public/; local certificates, source artwork and dev tooling stay local.
+// Publish only public/, minus the staff implementation notes; local certificates, source artwork and dev tooling stay local.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildHosting } from './build-hosting.mjs';
@@ -39,7 +39,7 @@ try {
 
   console.log('Uploading site files…');
   aws(['s3', 'cp', 'public/', `s3://${outputs.BucketName}/`, '--recursive',
-    '--exclude', '.*', '--exclude', '*/.*',
+    '--exclude', '.*', '--exclude', '*/.*', '--exclude', 'implementation.html',
     '--cache-control', 'public,max-age=0,s-maxage=300,must-revalidate', '--only-show-errors']);
 
   const invalidation = aws(['cloudfront', 'create-invalidation', '--distribution-id', outputs.DistributionId,

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Implementation | Bees Tote Bag</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100%, 760px); margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(72px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+    a { color: #000; text-underline-offset: 3px; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+    h1 { margin: 32px 0 36px; font-size: clamp(30px, 6vw, 40px); line-height: 1.15; letter-spacing: -0.03em; }
+    details { border-top: 1px solid #000; }
+    details:last-of-type { border-bottom: 1px solid #000; }
+    summary { position: relative; padding: 22px 30px 22px 0; list-style: none; cursor: pointer; font-size: 16px; font-weight: 700; line-height: 1.5; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: ""; position: absolute; top: 28px; right: 4px; width: 8px; height: 8px; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; transform: rotate(45deg); }
+    details[open] > summary::after { top: 32px; transform: rotate(225deg); }
+    .answer { padding: 0 30px 24px 0; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+    p { margin: 0 0 16px; }
+    p:last-child { margin-bottom: 0; }
+    a:focus-visible, summary:focus-visible { outline: 2px solid #000; outline-offset: 4px; }
+    @media (max-width: 480px) { h1 { margin-top: 24px; } .answer { padding-right: 0; } }
+    @media print { .back { display: none; } details::details-content { content-visibility: visible; } }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">Back</a>
+    <h1>Implementation</h1>
+    <details>
+      <summary>What would we launch first?</summary>
+      <div class="answer">
+        <p>Start with a limited member pilot: one well-made Bees tote, a season-member patch, and two additional patches members could collect through the pilot. A group of around 250 member accounts would make it possible to learn without ordering for the entire membership.</p>
+        <p>The ten designs in this preview show possibilities. Launching with a small set keeps ordering, storage, and explanations manageable. The goal is a useful bag that gradually tells the story of a member’s season.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What would it cost?</summary>
+      <div class="answer">
+        <p>For a 250-account pilot, an illustrative $7,500 budget could include $3,000 for bags at $12 each, $1,500 for 750 patches at $2 each, $600 for artwork and samples, $750 for packing and application, $650 for freight and tax, and a $1,000 reserve. That assumes three designs ordered in equal quantities and three patches per account over the pilot.</p>
+        <p>These are planning allowances, not quotes. They work out to $30 per account and exclude new ordering software, staff time beyond the packing and application allowance, and later patch releases. Change the quantities, finish, or number of designs and the total changes too.</p>
+        <p>For a sense of supplier pricing, <a href="https://www.4imprint.com/tag/106/tote-bags?ss=canvas">4imprint lists heavy cotton totes with full-color printing around $10–$15 at 250 units</a>, and <a href="https://allaboutpatches.com/pricing/">All About Patches lists a 2-inch fully embroidered patch at $1.81 at 100 units</a>. These public examples were checked October 7, 2026; they are not quotes for the exact bag or artwork shown here.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How long would it take?</summary>
+      <div class="answer">
+        <p>Use eight to twelve weeks as a planning window, subject to supplier confirmation. Allow the first two weeks for the member offer, artwork, and quotes; the next two for physical samples and revisions; and several more for production, delivery, inspection, and packing.</p>
+        <p>Keep time at the end to train the pickup team and solve any quality problems. Do not announce a firm pickup date until the supplier has confirmed the schedule and the team has allowed for delivery delays.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would members pay for it?</summary>
+      <div class="answer">
+        <p>The proposed starting point is to include the bag and first season patch as a membership benefit for the pilot group. That makes the value easy to understand and avoids asking members to pay extra just to take part.</p>
+        <p>Additional souvenir patches or replacement bags could be sold later, while earned patches would follow clearly published rules. The Bees would decide pricing and eligibility before launch. This page describes a proposal, not a new benefit already included in anyone’s membership.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Who would qualify, and is it one bag per person or per account?</summary>
+      <div class="answer">
+        <p>For the pilot, use one starter bag per invited member account and state that plainly before people sign up. Accounts with several seats could have an option to buy extra bags if the Bees approve it and stock allows.</p>
+        <p>Before a broader release, decide whether the benefit belongs to an account, a seat, or a named member. That single choice has a large effect on cost and inventory, so it should be settled before orders are placed.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would the patches work?</summary>
+      <div class="answer">
+        <p>Give the season patch with the starter bag. Then offer a small number of clearly explained ways to collect more, such as attending a featured game or reaching a verified attendance milestone.</p>
+        <p>Keep membership, earned, and souvenir patches distinct in the offer. A club patch could reflect an eligible membership, an attendance patch could recognize a milestone, and a theme patch could be an optional keepsake. Members should be able to understand each one in a sentence.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Do we need to offer every design in the preview?</summary>
+      <div class="answer">
+        <p>No. Pick a small launch collection after checking interest, eligibility, and artwork approval. The preview is a way to explore designs; clicking a patch here does not mean someone has earned it or placed an order.</p>
+        <p>A small collection also avoids buying minimum quantities of ten different designs before knowing what members want. Add new designs once the pilot shows which ones people collect and how much work each release creates.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Can members arrange the patches themselves?</summary>
+      <div class="answer">
+        <p>Yes, if we choose a bag and attachment method that support that. The preview shows how different combinations might look, but a physical sample would establish the actual sizes, spacing, and usable area.</p>
+        <p>For the pilot, members could choose placement at a staffed application session or take patches home with the supplier’s instructions. Do not promise unlimited patches or a perfect match to the digital layout before testing the real materials.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would the patches attach?</summary>
+      <div class="answer">
+        <p>Choose the attachment method after testing the actual bag. Sewn patches offer a permanent finish; heat-applied patches need a compatible fabric and backing; removable patches need a matching attachment area built into the bag.</p>
+        <p>The simplest pilot may be a pre-attached season patch with later patches applied at scheduled sessions. Confirm durability, appearance, application time, and care instructions with the supplier before deciding. The digital preview does not establish which method will work best.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would members need to bring their bag to every game?</summary>
+      <div class="answer">
+        <p>No. They could collect a patch separately and attach it later, or bring their bag to a scheduled application session. Carrying the bag should be optional.</p>
+        <p>That makes the program easier for members who travel light, forget their bag, or prefer to keep it at home. It also prevents patch collection from turning into a bag-check problem at every game.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would this bag be allowed inside the ballpark?</summary>
+      <div class="answer">
+        <p>The Bees’ <a href="https://www.milb.com/salt-lake/ballpark/know-before-you-go-ballpark">published bag policy</a>, checked October 7, 2026, says bags or containers must be no larger than 16 × 16 × 8 inches. The production bag should be designed within the applicable limits, and ballpark operations should approve a physical sample before ordering.</p>
+        <p>The 3D model is a concept, not a confirmed product specification. Recheck the policy for the launch season, including any material restrictions or event-specific rules. If the chosen bag cannot be approved for entry, change the design or clearly position it as an everyday bag.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Who would make the bags and patches?</summary>
+      <div class="answer">
+        <p>Start with the Bees’ existing merchandise or promotional-product partners, then compare two or three written quotes for the same specifications. Ask for the fabric weight, dimensions, handle construction, printing, patch backing, samples, quantities, delivery, and replacement terms.</p>
+        <p>An existing partner may already understand the approval process and brand standards, but the decision should still consider sample quality, total delivered cost, and reliability. The lowest unit price is not useful if the bag arrives late or does not hold up.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we make sure it feels like a worthwhile member benefit?</summary>
+      <div class="answer">
+        <p>Approve a physical sample before the full order. Load the bag with ordinary items, check the handles and seams, look at the printing, and test patches after normal use and the supplier’s recommended cleaning.</p>
+        <p>Have a few staff members and pilot members try it. If it feels flimsy or the patch detail is hard to read, spend the budget on a better bag and fewer designs. The finished item should feel useful beyond the day it is handed out.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What approvals would the artwork need?</summary>
+      <div class="answer">
+        <p>Have the Bees approve the final bag, logo use, patch artwork, and wording through their normal merchandise process. Club names, partner logos, player imagery, and themed artwork may require additional review.</p>
+        <p>A design such as the Star Wars patch is an idea shown in the preview, not a promise that it can be produced. Use an approved Bees design if a themed design cannot be cleared in time, and build approval time into the schedule.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Where and when would members pick everything up?</summary>
+      <div class="answer">
+        <p>Use a member event or a clearly marked pickup location away from the entrance line. Offer more than one pickup window and explain what members need to bring to verify their account.</p>
+        <p>Give out the starter kit in one quick handoff. Later patches could be collected at the same service point on selected dates. If shipping is offered, decide in advance who pays, confirm the address, and budget for packing and postage.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we avoid long lines?</summary>
+      <div class="answer">
+        <p>Prepare the starter kits ahead of time and keep verification simple. For later releases, separate quick patch pickup from any application station so a member collecting a patch does not wait behind someone having it attached.</p>
+        <p>Run a timed practice before the first event. If a handoff takes one minute, 60 members represent about an hour of work for one staff member even before questions and exceptions. Use the expected arrival pattern to set staffing and pickup windows.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How much work would this create for staff?</summary>
+      <div class="answer">
+        <p>Someone would need to manage the supplier, track stock, prepare kits, communicate pickup details, and handle exceptions. Member services could own the program, with merchandise managing production and operations helping with the pickup location.</p>
+        <p>Measure the work in the pilot instead of assuming it can be absorbed. For example, 250 one-minute handoffs alone take a little over four staff-hours, before packing, setup, application, or questions. Use those observations to budget each future release.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Do we need new software?</summary>
+      <div class="answer">
+        <p>A small pilot could use an approved member list and a shared record of which bag or patch each account has collected. Restrict editing to the pickup team and avoid putting the full member list on an unattended screen.</p>
+        <p>If the program grows, an existing membership or ticketing system may be able to manage redemptions more efficiently. Confirm its capabilities before buying a new tool. There is no need to build a custom app just to learn whether members like collecting patches.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Is the 3D website required to run the program?</summary>
+      <div class="answer">
+        <p>No. This site helps explain the idea and explore combinations. It does not currently verify membership, check inventory, save an order to the Bees, or take payment.</p>
+        <p>The pilot could run through an existing member communication and pickup process. If an ordering tool becomes useful later, scope the account access, eligible choices, inventory, confirmations, and support separately. Keep a simple option for members who do not want to use a 3D preview.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we verify an attendance milestone?</summary>
+      <div class="answer">
+        <p>Agree with ticketing on which records can prove it. Scanned tickets may support account-level activity, but they do not always prove that a particular person was there, especially when tickets are shared or transferred.</p>
+        <p>Define whether “25 Games” means 25 qualifying game dates for an account or verified visits by an individual. Count consistently, explain how doubleheaders and rescheduled games work, and leave room for member services to correct a missing record.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we prevent duplicate pickups without making it awkward?</summary>
+      <div class="answer">
+        <p>Verify the member account, check the redemption record, and mark the item as collected at handoff. If an authorized family member is collecting on someone else’s behalf, record that against the same account.</p>
+        <p>Use one shared process across pickup windows. Keep a way for a supervisor to review unusual cases so a simple mistake does not become an argument at the counter. The aim is to manage stock while keeping the interaction friendly.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What if someone misses a pickup or an event is canceled?</summary>
+      <div class="answer">
+        <p>Publish a reasonable collection window and provide another pickup opportunity. For a canceled or rescheduled event, explain whether the patch moves to the new date or becomes available through member services.</p>
+        <p>If attendance is the requirement, keep that rule consistent. Where someone earned the item but could not collect it, hold it according to the stated deadline or offer a shipping option. Avoid asking members to guess whether their patch is still available.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How many should we order, and what happens to leftovers?</summary>
+      <div class="answer">
+        <p>Base the first order on confirmed pilot participation and the supplier’s minimum quantity for each design. A total of 750 patches spread across ten designs is a very different order from 250 each of three designs.</p>
+        <p>Ask for quote options that include a small replacement allowance. Track the number received, collected, damaged, and remaining by design. Keep undated designs where possible; order dated season patches more cautiously so leftover stock does not become unusable.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What if a popular patch sells out?</summary>
+      <div class="answer">
+        <p>Set expectations before launch: explain which patches are guaranteed to eligible participants and which are limited optional items. Reserve enough stock for a promised earned benefit, or have a funded reorder plan.</p>
+        <p>If a delay occurs, record the member’s claim and give them an update and collection option. Do not ask them to repeatedly return to the ballpark to see whether inventory has arrived.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What happens if a bag tears or a patch comes off?</summary>
+      <div class="answer">
+        <p>Agree on a defect and replacement process with the supplier before ordering. Member services should be able to replace a faulty item within the program’s stated policy and log the issue so repeated failures are noticed.</p>
+        <p>Give members simple care instructions based on the tested materials. Lost bags, normal wear, and manufacturing defects may need different responses; make those rules clear and budget for a small supply of replacements.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could this work for families and different membership levels?</summary>
+      <div class="answer">
+        <p>Yes, with a clear base benefit and optional extras. A household with several fans may want additional bags, while a member who does not use totes might prefer to keep the patches as collectibles.</p>
+        <p>Keep the collection welcoming across membership levels. Club-specific patches can recognize an existing membership without suggesting that other members are less valued. Include some attainable experiences rather than making every milestone depend on frequent attendance or extra spending.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we make pickup accessible?</summary>
+      <div class="answer">
+        <p>Choose an accessible location and provide an alternative for someone who cannot use the main pickup line or attend the scheduled event. Allow an authorized person to collect when appropriate.</p>
+        <p>Offer plain written instructions and staff help with patch placement or application. A member should not need a smartphone, good fine-motor control, or the ability to stand in a long line to enjoy the benefit.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could a sponsor help cover the cost?</summary>
+      <div class="answer">
+        <p>A sponsor could fund the starter kit, a specific patch, or an application event if it fits the Bees’ existing partnerships. Any branding should leave the bag feeling like something the member chose to use.</p>
+        <p>Agree on the placement, quantity, contribution, and aggregate reporting before counting the money in the budget. The pilot should still have a workable version if sponsorship is not secured.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Would this replace another giveaway or membership benefit?</summary>
+      <div class="answer">
+        <p>That would be a budget decision for the Bees. One option is to test the tote in place of a similar-cost member gift; another is to run a small additional pilot before changing the wider offer.</p>
+        <p>Compare the total program cost with the benefit it would replace, including fulfillment and staff time. Avoid removing a benefit members already value until there is evidence that the tote offers enough value in return.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How would we know whether it is working?</summary>
+      <div class="answer">
+        <p>Track starter-kit pickup, later patch collection, repeat participation, total cost per participating account, and staff time per handoff. Ask members whether they use the bag, enjoy the collection, and would want it again.</p>
+        <p>Compare participation and feedback with the Bees’ existing member benefits. A patch being collected does not by itself prove it increased attendance or renewals; those outcomes need a separate comparison over time.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Could it help attendance or renewals?</summary>
+      <div class="answer">
+        <p>It could give members another reason to look forward to a game and a physical reminder of belonging. That is the idea to test, not a result to promise.</p>
+        <p>Compare the pilot group with similar members, or use a phased invitation if practical. Look at attendance and renewal behavior alongside cost and feedback, while accounting for membership type and prior activity. Set the success measures before launching.</p>
+      </div>
+    </details>
+    <details>
+      <summary>How could it grow next season?</summary>
+      <div class="answer">
+        <p>If the pilot works, keep the same bag and introduce a new season patch plus a small number of new experiences. Members could build a collection over several years without needing a replacement bag every season.</p>
+        <p>Expand one step at a time: more participants, then more designs or pickup options. Confirm supplier capacity and staff workload before promising a much larger release, and keep a dependable starter option for new members.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What are the main risks, and how would we keep them manageable?</summary>
+      <div class="answer">
+        <p>The practical risks are disappointing quality, delayed delivery, too many designs, unclear eligibility, and more pickup work than expected. Physical samples, a small collection, written rules, and a timed pickup trial address those early.</p>
+        <p>Make the full launch conditional on the pilot staying within its budget and delivering a good member experience. If the process is too complicated, simplify the collection before expanding it.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What would we need to approve to get started?</summary>
+      <div class="answer">
+        <p>A pilot owner, an invited audience, one-bag-per-account rules, a spending limit, and the initial patch collection. Then request comparable quotes and physical samples, and have operations confirm the bag and pickup plan.</p>
+        <p>Before placing the full order, approve the sample, total delivered cost, artwork, schedule, replacement terms, and success measures. That gives the Bees a small, concrete first step with a clear decision about whether to expand.</p>
+      </div>
+    </details>
+  </main>
+  <script>
+    document.querySelector('.back').addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // Use the real history entry so browser back restores the previous screen.
+      // A direct visit still has a useful return link when there is no local history.
+      if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+        event.preventDefault();
+        history.back();
+      }
+    });
+  </script>
+</body>
+</html>
+

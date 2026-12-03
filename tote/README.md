@@ -125,20 +125,16 @@ npm run deploy:tote
 `infra/tote-hosting.json` creates the separate `bees-tote` stack in Aether's production
 account (`200159632733`, `us-east-1`): a private versioned S3 origin, CloudFront, an
 automatically validated TLS certificate, and Route 53 A/AAAA records for the tote
-subdomain. A CloudFront function protects the page and every asset with the shared
-Bees password session. Unauthenticated visitors go to
-`https://bees.builtbyaether.com/gate.html?site=tote`. The neutral password screen
-returns directly to the tote without mentioning the other site. One login still
-unlocks both sites when visitors open their respective links.
-The script reads `.deploy/access.json` and builds the private `.deploy/tote-hosting.json`;
-do not deploy the unbundled template directly. After changing the password, run
-`npm run deploy:both` so both functions use the same key. The script checks the account, builds
+subdomain. The site is public. A CloudFront function accepts only the tote host and
+GET/HEAD requests, and returns 404 for `implementation.html`, which the deploy also leaves out.
+The script builds the `.deploy/tote-hosting.json` bundle from the template; do not deploy
+the unbundled template directly. The script checks the account, builds
 and uploads only `tote/dist/`, uploads HTML last, and waits for cache invalidation.
 This incurs normal AWS hosting charges. No credentials are included in the build.
 
 ## Verification
 
-`npm test` includes thirteen access checks across both sites and eight tote checks:
+`npm test` includes six access checks across both sites and eight tote checks:
 actual GLB normalization/materials, front-only decal projection for every patch,
 automatic layouts and repacking for selected entries, handle clearance, bounded panning,
 full-screen camera framing,

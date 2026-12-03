@@ -11,23 +11,14 @@
 
   // ---------- Shared links ----------
   // Every story slide has a key, its s-… class (the intro shares the season cover). A shared link is
-  // /?s=<key>.<expiry>.<signature>, signed at the edge (infra/access.js); opening one shows just that slide,
-  // marked as someone else's. Locally there's no edge, so links are plain /?s=<key>.
+  // /?s=<key>; opening one shows just that slide, marked as someone else's. Links from when the site had a
+  // password (/?s=<key>.<expiry>.<signature>) still open their slide.
   const keyOf = s => (s.className.match(/\bs-([a-z0-9-]+)/) || [, 'pregame'])[1];
   const requestedKey = (new URLSearchParams(location.search).get('s') || '').split('.')[0];
   const sharedKey = theme && requestedKey === 'pregame' ? 'games' : requestedKey;
   const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey)
     ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
   const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
-  const shareTokens = {};   // key -> signed token ('' when this server can't sign, e.g. the local dev server)
-  function mintShareLink(key) {
-    if (theme || shared || key in shareTokens) return;
-    shareTokens[key] = '';
-    fetch('/__share?slide=' + key, { credentials: 'same-origin', cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(j => { if (j && j.token) shareTokens[key] = j.token; })
-      .catch(() => { delete shareTokens[key]; });   // offline: try again next time
-  }
   function shareUrl() {
     if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
     const key = keyOf(slides[cur]);
@@ -36,7 +27,7 @@
       url.searchParams.set('s', key);
       return url.href;
     }
-    return location.origin + '/?s=' + (shareTokens[key] || key);
+    return location.origin + '/?s=' + key;
   }
 
   const segs = slides.map((slide, i) => {
@@ -159,7 +150,6 @@
     });
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
-    if (!introRunning) mintShareLink(keyOf(slides[cur]));   // a link to this slide, ready for the share button
     tip.slideChanged();
     sky.showing(cur === 0);
     const handoff = handoffVideoOf(cur);
@@ -1231,7 +1221,7 @@
     // Someone else's slide: straight to it, held there (no auto-advance, no progress bar, no start screen)
     slides[sharedIndex].setAttribute('data-hold', '');
     frame.classList.add('shared');
-    history.replaceState(null, '', shareUrl());   // tidy the address (the edge adds c=1 on the way in)
+    history.replaceState(null, '', shareUrl());   // tidy the address (older links carry c=1)
     closed = false;
     go(sharedIndex);
     setTimeout(() => shareCard.prepare(), 1500);

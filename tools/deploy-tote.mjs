@@ -1,4 +1,4 @@
-// Separate stack and build output: this never uploads or modifies Bees Wrapped.
+// Separate stack and build output: this never uploads or modifies Bees Wrapped. The implementation notes stay local.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +36,7 @@ try {
   }
   // Upload assets first, then HTML, so visitors never receive HTML pointing at absent JS.
   aws(['s3', 'cp', 'tote/dist/', `s3://${outputs.BucketName}/`, '--recursive',
-    '--exclude', 'index.html', '--exclude', '.*', '--exclude', '*/.*',
+    '--exclude', 'index.html', '--exclude', 'implementation.html', '--exclude', '.*', '--exclude', '*/.*',
     '--cache-control', 'public,max-age=0,s-maxage=300,must-revalidate', '--only-show-errors']);
   aws(['s3', 'cp', 'tote/dist/index.html', `s3://${outputs.BucketName}/index.html`,
     '--content-type', 'text/html; charset=utf-8',

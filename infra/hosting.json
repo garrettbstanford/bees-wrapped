@@ -11,8 +11,8 @@
       "Properties": {
         "Name": { "Fn::Sub": "${AWS::StackName}-access" },
         "AutoPublish": true,
-        "FunctionConfig": { "Comment": "Shared password access for Bees Wrapped and Tote", "Runtime": "cloudfront-js-2.0" },
-        "FunctionCode": "BUILD_REQUIRED: tools/build-hosting.mjs inserts infra/access.js and private access configuration"
+        "FunctionConfig": { "Comment": "Host and path rules for Bees Wrapped and Tote", "Runtime": "cloudfront-js-2.0" },
+        "FunctionCode": "BUILD_REQUIRED: tools/build-hosting.mjs inserts infra/access.js"
       }
     },
     "Certificate": {
