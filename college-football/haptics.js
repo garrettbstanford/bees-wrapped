@@ -7,23 +7,32 @@ document.addEventListener('click', event => {
   }
 }, { capture: true });
 
-function bindPressFeedback(control) {
-  let releaseTimer;
-  control.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch') return;
-    clearTimeout(releaseTimer);
+const pressFeedbackPage = document.querySelector('.page');
+if (pressFeedbackPage) {
+  const pressable = 'button, a[href], label:has(input:is([type="checkbox"], [type="radio"]))';
+  const pressedControls = new Map();
+  const releaseTimers = new WeakMap();
+
+  pressFeedbackPage.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' || event.button !== 0 || !event.isPrimary) return;
+    const control = event.target.closest(pressable);
+    const activator = control?.control ?? control;
+    if (!activator || activator.matches(':disabled, [aria-disabled="true"]')) return;
+
+    clearTimeout(releaseTimers.get(control));
+    pressedControls.set(event.pointerId, control);
     control.classList.add('is-pressed');
   });
-  control.addEventListener('pointerup', event => {
-    if (event.pointerType === 'touch') {
-      releaseTimer = setTimeout(() => control.classList.remove('is-pressed'), 100);
-    }
+
+  window.addEventListener('pointerup', event => {
+    const control = pressedControls.get(event.pointerId);
+    if (!control) return;
+    pressedControls.delete(event.pointerId);
+    releaseTimers.set(control, setTimeout(() => control.classList.remove('is-pressed'), 100));
   });
-  control.addEventListener('pointercancel', () => {
-    clearTimeout(releaseTimer);
-    control.classList.remove('is-pressed');
+
+  window.addEventListener('pointercancel', event => {
+    pressedControls.get(event.pointerId)?.classList.remove('is-pressed');
+    pressedControls.delete(event.pointerId);
   });
 }
-
-const headerBackLink = document.querySelector('.site-header .back');
-if (headerBackLink) bindPressFeedback(headerBackLink);

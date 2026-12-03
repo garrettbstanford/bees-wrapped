@@ -15,12 +15,33 @@
     let scrolled = lastScrollY > 0;
     let scrollingUp = false;
     const hint = document.querySelector('.scroll-hint');
+    const hintSection = document.querySelector('.experience-options');
+    const priceDetails = document.querySelector('.price-details');
+    let hintSectionVisible = false;
     let hintTimer;
-    const scheduleHint = () => {
-      if (hint && !scrolled) hintTimer = setTimeout(() => {
-        if (!scrolled) hint.classList.add('is-visible');
-      }, 4000);
+    const canShowHint = () => ready && !scrolled && (!hintSection || (
+      hintSectionVisible && !priceDetails.inert && revealed.has(hintSection)
+      && !revealed.has(hintSection.nextElementSibling)
+    ));
+    const updateHint = () => {
+      if (!hint) return;
+      if (!canShowHint()) {
+        clearTimeout(hintTimer);
+        hintTimer = undefined;
+        hint.classList.remove('is-visible');
+      } else if (hintTimer === undefined && !hint.classList.contains('is-visible')) {
+        hintTimer = setTimeout(() => {
+          hintTimer = undefined;
+          if (canShowHint()) hint.classList.add('is-visible');
+        }, 4000);
+      }
     };
+    const hintObserver = hintSection && new IntersectionObserver(([entry]) => {
+      hintSectionVisible = entry.intersectionRatio >= .1;
+      updateHint();
+    }, { threshold: .1 });
+    hintObserver?.observe(hintSection);
+
     const visible = new Set();
     const timeline = document.querySelector('.timeline');
     const timelineSteps = timeline ? [...timeline.children] : [];
@@ -40,7 +61,8 @@
       window.addEventListener('resize', updateTimeline, { signal: listeners.signal });
     }
     const reveal = (block, animate = !scrollingUp) => {
-      if (!scrolled && block.closest('.benefits')) return;
+      if (block.hidden || block.closest('.price-details[inert]')) return;
+      if (!scrolled && block.closest('.benefits, [data-reveal-on-scroll]')) return;
       revealed.add(block);
       if (!animate || document.documentElement.dataset.schoolEnter) {
         block.classList.remove('reveal-pending');
@@ -54,6 +76,7 @@
       }
       observer.unobserve(block);
       visible.delete(block);
+      if (hintSection && (block === hintSection || block === hintSection.nextElementSibling)) updateHint();
     };
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -76,16 +99,33 @@
 
     for (const block of blocks) {
       if (revealed.has(block)) continue;
-      if (scrolled && block.getBoundingClientRect().bottom <= 0) {
+      const isLocked = block.parentElement === priceDetails && priceDetails.inert;
+      if (!isLocked && !block.hidden && scrolled && block.getBoundingClientRect().bottom <= 0) {
         reveal(block, false);
         continue;
       }
       block.classList.add('reveal-pending');
       const siblings = [...block.parentElement.children].filter(sibling => blocks.includes(sibling));
+      const index = siblings.indexOf(block);
       const isTitle = block.matches('h1, h2, h3, .section-heading');
-      block.style.setProperty('--reveal-delay', isTitle ? '0ms' : `${140 + Math.min(siblings.indexOf(block), 3) * 80}ms`);
-      observer.observe(block);
+      const staggerIndex = block.parentElement === priceDetails ? index : Math.min(index, 3);
+      block.style.setProperty('--reveal-delay', isTitle ? '0ms' : `${140 + staggerIndex * 80}ms`);
+      if (!isLocked) observer.observe(block);
     }
+
+    const priceObserver = priceDetails && new MutationObserver(() => {
+      for (const section of priceDetails.children) {
+        if (revealed.has(section)) continue;
+        if (priceDetails.inert) {
+          observer.unobserve(section);
+          visible.delete(section);
+        } else {
+          observer.observe(section);
+        }
+      }
+      updateHint();
+    });
+    priceObserver?.observe(priceDetails, { attributes: true, attributeFilter: ['inert'] });
 
     window.addEventListener('scroll', () => {
       const scrollY = Math.max(0, window.scrollY);
@@ -93,8 +133,7 @@
       lastScrollY = scrollY;
       if (!scrolled && scrollY > 0) {
         scrolled = true;
-        clearTimeout(hintTimer);
-        hint?.classList.remove('is-visible');
+        updateHint();
         if (ready) for (const block of visible) reveal(block);
       }
     }, { passive: true, signal: listeners.signal });
@@ -106,18 +145,21 @@
         loadingTimer = setTimeout(() => {
           ready = true;
           for (const block of visible) reveal(block);
-          scheduleHint();
+          updateHint();
         }, 250);
       });
       loadingObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
-    if (ready) scheduleHint();
+    if (ready) updateHint();
     stopObserving = () => {
       observer.disconnect();
+      priceObserver?.disconnect();
+      hintObserver?.disconnect();
       timelineObserver?.disconnect();
       loadingObserver?.disconnect();
       listeners.abort();
       clearTimeout(hintTimer);
+      hint?.classList.remove('is-visible');
       clearTimeout(loadingTimer);
     };
   }

@@ -7,6 +7,11 @@
 <title>Back in 2027 | Southern Utah Football</title>
 <link rel="icon" type="image/png" href="../art/suu-favicon.png">
 <link rel="stylesheet" href="../fonts.css">
+<script>
+  // Inside the season recap this page can be built before its slide is up; it then waits, paused at
+  // its first frame, until the recap starts it.
+  try { if (frameElement && 'held' in frameElement.dataset) document.documentElement.classList.add('story-paused'); } catch {}
+</script>
 <script src="../haptics.js" defer></script>
 <style>
   :root {

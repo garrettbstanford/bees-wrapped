@@ -110,8 +110,24 @@
       }, 460);
     }, fillTime);
   };
-  // The recap opens after at most 20 s even if the opening film is still downloading; it then streams.
-  const timeout = setTimeout(reveal, document.body?.dataset.loadRecap ? 20000 : 8000);
+  // The recap opens after about 20 s even if the opening film is still downloading. A download that is
+  // nearly there gets up to 10 s more; otherwise it is dropped and the film streams with the whole
+  // connection to itself. The limit counts from when the visit began, not from when this script arrived.
+  const giveUp = new AbortController();
+  let clipShare = () => 0, extended = false;
+  const atLimit = () => {
+    const share = clipShare();
+    const left = share > 0 ? performance.now() * (1 - share) / share : Infinity;
+    if (!extended && left <= 10000) {
+      extended = true;
+      timeout = setTimeout(atLimit, left + 500);
+      return;
+    }
+    giveUp.abort();
+    dispatchEvent(new Event('wrappedopeningloaded'));
+    reveal();
+  };
+  let timeout = setTimeout(atLimit, Math.max(0, (document.body?.dataset.loadRecap ? 20000 : 8000) - performance.now()));
   const retainedImages = [];
   const imageReady = (src, decode = true) => new Promise(resolve => {
     const image = new Image();
@@ -122,7 +138,7 @@
   });
   // Download a clip in full and point the page's matching videos at the local copy, so phones play it
   // without buffering. A video that has already started keeps its own stream instead of restarting.
-  const videoReady = (path, onProgress) => fetch(path).then(async response => {
+  const videoReady = (path, onProgress, signal) => fetch(path, { signal }).then(async response => {
     if (!response.ok) throw new Error('Could not load video');
     const size = Number(response.headers.get('content-length'));
     if (!onProgress || !size || !response.body) return response.blob();
@@ -139,8 +155,21 @@
     const url = URL.createObjectURL(blob);
     document.querySelectorAll('video').forEach(video => {
       if (video.currentTime > 0 || !video.paused) return;
-      if (new URL(video.currentSrc || video.src, location.href).pathname === path) video.src = url;
+      // season.js leaves the opening film without an address (only data-src) so it isn't fetched twice.
+      if (new URL(video.currentSrc || video.src || video.dataset.src || '', location.href).pathname !== path) return;
+      video.preload = 'auto';   // the copy is local, so have its first frame ready
+      video.src = url;
     });
+  }, error => {
+    // No local copy is coming, so a video that was waiting for one streams from the site instead.
+    document.querySelectorAll('video[data-src]:not([src])').forEach(video => {
+      if (new URL(video.dataset.src, location.href).pathname === path) video.src = video.dataset.src;
+    });
+    // A clip that was left for this download (preload "none") goes back to fetching its opening itself.
+    document.querySelectorAll('video[src][preload="none"]').forEach(video => {
+      if (new URL(video.src, location.href).pathname === path) video.preload = 'metadata';
+    });
+    throw error;
   });
   // Same choice as finale/Back_In_2027.html: HEVC-with-alpha on Apple browsers that play it, else WebM.
   const appleFlag = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent) &&
@@ -174,9 +203,10 @@
     const clipWeight = videoPaths.length ? .85 : 0;
     const clipProgress = videoPaths.map(() => 0);
     let itemsDone = 0, shownFill = 0;
+    clipShare = () => clipProgress.length ? clipProgress.reduce((sum, share) => sum + share, 0) / clipProgress.length : 0;
     const showProgress = () => {
       if (!isRecap || !spinner || finished) return;
-      const clips = clipProgress.length ? clipProgress.reduce((sum, share) => sum + share, 0) / clipProgress.length : 0;
+      const clips = clipShare();
       const fill = Math.min(350, (itemsDone / items * (1 - clipWeight) + clips * clipWeight) * 350);
       if (fill - shownFill < 1 && fill < 350) return;
       shownFill = fill;
@@ -185,10 +215,11 @@
     };
     const track = promise => Promise.resolve(promise).catch(() => {}).finally(() => { itemsDone++; showProgress(); });
     if (spinner) spinner.classList.add('is-progress');
-    const videos = videoPaths.map((path, i) => videoReady(path, share => { clipProgress[i] = share; showProgress(); })
+    const videos = videoPaths.map((path, i) => videoReady(path, share => { clipProgress[i] = share; showProgress(); }, giveUp.signal)
       .catch(() => {}).finally(() => { clipProgress[i] = 1; showProgress(); }));
     await Promise.all([track(fonts), ...imagePaths.map(path => track(imageReady(path))), ...videos]);
     clearTimeout(timeout);
+    dispatchEvent(new Event('wrappedopeningloaded'));   // sound.js fetches the music from here
     reveal();
     if (assets?.later) loadLater(assets.later);
   };

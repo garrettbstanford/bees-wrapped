@@ -1219,8 +1219,17 @@
     frame.classList.remove('is-picking');
     setTimeout(comb.stop, 700);
     if (clipEl) runIntro();
-    else shareCard.prepare();
+    else {
+      // Drawing a share image stalls the page for a moment, so both are made early and apart from the
+      // tap: a little into the opening, then the fan-type one after it (not as its slide comes up).
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(async () => {
+        await shareCard.prepare();
+        if (theme?.fanShare) shareTimer = setTimeout(() => shareCard.prepare('fan'), 700);
+      }, 1200);
+    }
   }
+  let shareTimer = 0;
   frame.querySelectorAll('.choice').forEach(btn => btn.addEventListener('click', () => startStory()));
 
   document.addEventListener('touchstart', () => {}, { passive: true });

@@ -26,7 +26,12 @@ window.sound = (() => {
 
   // The music loads and decodes behind the start screen, so it can start the moment the story does.
   // Decoding needs a context, and an offline one is allowed before any tap.
-  const bytes = fetch(MUSIC.src).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+  // Where the story opens with a film and the music only comes in partway through it, the film is the
+  // more urgent download: the music waits until the loading screen (loading.js) says the film has arrived.
+  const filmFirst = 'musicAfterOpening' in document.body.dataset && document.documentElement.classList.contains('is-loading')
+    ? new Promise(resolve => { addEventListener('wrappedopeningloaded', resolve, { once: true }); setTimeout(resolve, 20000); })
+    : Promise.resolve();
+  const bytes = filmFirst.then(() => fetch(MUSIC.src)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
   const decode = c => bytes.then(b => b && new Promise((ok, fail) => c.decodeAudioData(b, ok, fail)))
     .then(buf => { track = buf; startMusic(); })
     .catch(() => {});
