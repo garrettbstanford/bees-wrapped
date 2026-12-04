@@ -1,8 +1,15 @@
 window.wrappedRecordedSounds = {
   base: new URL('sfx/', document.currentScript.src),
   musicLevel: .34,
+  openingMix: { film: .43, music: .15 },
   // Recording, gain, and optional minimum time between cues in seconds.
   effects: {
+    crowdWelcome: ['crowd-welcome', 1.70],
+    crowdBuild: ['crowd-build', 1.84],
+    crowdRoar: ['crowd-roar', 2.02],
+    stadiumHit: ['stadium-hit', 1.24],
+    stadiumBoom: ['stadium-boom', 1.40],
+    openingSnare: ['snare', 1],
     applause: ['applause', .30, 1],
     cloth: ['cloth', .30, .14],
     lights: ['switch', .32, .18],
@@ -20,6 +27,7 @@ window.wrappedRecordedSounds = {
     pop: ['card-slide', .22, .16],
   },
   animations: {
+    'numbers-break-open': ['stadiumBoom'],
     'kickoff-pass': ['cloth'],
     'attendance-check': ['attendance'],
     'scoreboard-power': ['lights'],

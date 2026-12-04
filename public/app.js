@@ -46,6 +46,9 @@
   const segs = slides.map((slide, i) => {
     const b = document.createElement('button');
     b.className = 'seg';
+    // A lead-in such as an opening film isn't a chapter. Its dot is kept, so segs still lines up with
+    // slides, but never shown.
+    b.hidden = slide.hasAttribute('data-no-seg');
     b.setAttribute('aria-label', (theme && slide.getAttribute('aria-label')) || 'Go to slide ' + (i + 1));
     b.innerHTML = '<span class="fill"></span>';
     b.addEventListener('click', e => {
@@ -62,31 +65,85 @@
   const handoffVideoOf = i => frame.classList.contains('moment-handoff') && slides[i].querySelector('.moment-cut video');
   let handoffTime = 0, handoffWait = 0, openingTime = 0, openingWait = 0;
   let handoffFallback = null, openingFallback = null;
+  let openingCutVideo = null, openingCutFrames = null;
+  let openingCards = [];
+  const openingLeadDuration = 3400;
+  const openingToolbar = frame.querySelector('.bottom');
+  let openingCardIndex = 0, openingCardRemaining = 0, openingCardDuration = 0, openingLeadRemaining = 0;
+  function showOpeningCard(video) {
+    const card = openingCards[openingCardIndex++];
+    card.classList.add('is-showing');
+    const cards = card.parentElement;
+    if (card.dataset.meterLevel) cards.dataset.meterLevel = card.dataset.meterLevel;
+    else delete cards.dataset.meterLevel;
+    openingCardDuration = card.dataset.meterLevel ? 1250 : 1850;
+    openingCutVideo = card.querySelector('video[data-entry-clip]');
+    if (openingCutVideo) {
+      // A one-second silent excerpt carries the beat into the next headline.
+      openingCardDuration = Math.min(1000, openingCutVideo.duration * 1000 || 1000);
+      openingCutVideo.currentTime = 0;
+    }
+    cards.style.setProperty('--card-duration', openingCardDuration + 'ms');
+    openingCardRemaining = openingCardDuration;
+    if (!openingFallback) video.pause();
+    if (card.dataset.sound) sound.effect(card.dataset.sound, card);
+    if (card.dataset.rollSound) sound.effect(card.dataset.rollSound, card);
+    if (openingCutVideo) playOpeningCut();
+  }
+  function stopOpeningCut() {
+    if (!openingCutVideo) return;
+    openingCutVideo.pause();
+    openingCutVideo.parentElement.classList.remove('cut-using-frames');
+    openingCutVideo = null;
+    openingCutFrames = null;
+  }
+  function useOpeningCutFrames(video) {
+    if (video !== openingCutVideo || openingCutFrames) return;
+    openingCutFrames = loadCutFrames(video);
+    if (!openingCutFrames) openingCardRemaining = 1;
+  }
+  function playOpeningCut() {
+    const video = openingCutVideo;
+    if (openingCutFrames) return;
+    video.play().catch(error => { if (error.name !== 'AbortError') useOpeningCutFrames(video); });
+  }
   function paintHandoff(slide, progress) {
     slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, progress / .12, (1 - progress) / .24)));
     slide.style.setProperty('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
     slide.style.setProperty('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
     slide.style.setProperty('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
   }
-  function useHandoffFrames(video) {
-    if (handoffVideoOf(cur) !== video || handoffFallback) return;
+  function loadCutFrames(video) {
     const canvas = video.parentElement.querySelector('canvas');
     const context = canvas?.getContext('2d');
-    if (!context) {
-      paintHandoff(slides[cur], 1);
-      return;
-    }
+    if (!context) return null;
     const image = new Image();
     image.src = canvas.dataset.source;
-    handoffFallback = { canvas, context, image, time:video.currentTime * 1000, lastFrame:-1 };
-    handoffWait = 0;
     video.pause();
+    return { canvas, context, image, time:video.currentTime * 1000, lastFrame:-1 };
+  }
+  function drawCutFrame(fallback, elapsedMs) {
+    const { canvas, context, image } = fallback;
+    if (!image.complete || !image.naturalWidth) return;
+    // The sheets use 24 fps in rows of eight. The athlete excerpts contain 31 frames.
+    const index = Math.min((fallback.frameCount ?? 31) - 1, Math.floor(elapsedMs * .024));
+    if (index === fallback.lastFrame) return;
+    context.drawImage(image, index % 8 * canvas.width, Math.floor(index / 8) * canvas.height,
+      canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    fallback.lastFrame = index;
+    canvas.parentElement.classList.add('cut-using-frames');
+  }
+  function useHandoffFrames(video) {
+    if (handoffVideoOf(cur) !== video || handoffFallback) return;
+    handoffFallback = loadCutFrames(video);
+    if (!handoffFallback) paintHandoff(slides[cur], 1);
+    handoffWait = 0;
   }
   function playHandoff(video) {
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
-    if (videoIntro > 0 || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (videoIntro > 0 || openingLeadRemaining > 0 || openingCardRemaining > 0 || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);
@@ -112,14 +169,27 @@
     playChapterVideo(video);
     sound.showing(video.hasAttribute('data-silent') ? null : video);
   }
-  function useOpeningImage(video) {
-    if (videoOf(cur) !== video || openingFallback || !video.dataset.motionImage) return;
+  function useOpeningImage(video, useSheet = true) {
+    if (videoOf(cur) !== video || openingFallback || (!video.dataset.motionImage && !video.dataset.frameSheet)) return;
     const image = new Image();
-    image.className = 'opening-motion';
+    let surface = image, frames = null;
+    if (useSheet && video.dataset.frameSheet) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 568;
+      const context = canvas.getContext('2d');
+      if (context) {
+        surface = canvas;
+        frames = { canvas, context, image, frameCount:Number(video.dataset.frameCount), lastFrame:-1 };
+      }
+    }
     image.alt = '';
-    image.src = video.dataset.motionImage;
-    openingFallback = { image, time:0, wait:0 };
-    video.after(image);
+    surface.className = 'opening-motion';
+    surface.setAttribute('aria-hidden', 'true');
+    image.src = frames ? video.dataset.frameSheet : video.dataset.motionImage;
+    openingFallback = { image, surface, frames, time:frames ? video.currentTime * 1000 : 0,
+      duration:frames ? frames.frameCount / 24 * 1000 : 4100, wait:0 };
+    video.after(surface);
     video.pause();
     sound.showing(null);
   }
@@ -147,7 +217,12 @@
     nextChapter.classList.add('is-nudging');
   }
 
+  // The viewer asked for something the story doesn't do here: a tap on a slide that waits for a swipe, a move back
+  // from the first slide (or into the opening film), a sideways swipe or scroll. The slide can point the way on.
+  const promptSlide = kind => slides[cur]?.dispatchEvent(new CustomEvent('storyprompt', { bubbles: true, detail: kind }));
   function go(i, fromCover = false) {
+    // A theme's opening film plays once, on the way in: the story doesn't travel back into it
+    if (theme && !fromCover && i < cur && slides[i]?.classList.contains('intro-film')) { promptSlide('back'); return; }
     if (!closed && !fromCover && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
       cancelable: true, detail: Math.sign(i - cur),
     }))) return;
@@ -156,18 +231,33 @@
       if (awaitingScroll && i === cur + 1) finishIntro(i);
       return;
     }
-    if (i < 0 || i >= slides.length) return;
+    if (i < 0) { promptSlide('back'); return; }
+    if (i >= slides.length) return;
     const leaving = slides[cur];
     frame.dispatchEvent(new CustomEvent('slideleave', { detail: slides[cur] }));   // slides.js notes where it got to
+    if (!fromCover && i === cur + 1 && openingCardIndex && openingCardIndex === openingCards.length && !openingCardRemaining) {
+      theme?.prepareOpeningHandoff?.(openingCards[openingCardIndex - 1], slides[i]);
+    }
     watch(null);
     const old = videoOf(cur) || handoffVideoOf(cur); if (old) old.pause();
-    leaving.classList.remove('has-video-started', 'is-call-ready');
+    // A theme's exit can keep the paused picture up while the slide travels away
+    if (theme && i !== cur) leaving.classList.toggle('was-watching', leaving.classList.contains('has-video-started'));
+    leaving.classList.remove('has-video-started', 'is-call-ready', 'cut-using-frames');
     leaving.querySelector('.cut-using-frames')?.classList.remove('cut-using-frames');
     handoffFallback = null;
-    openingFallback?.image.remove();
+    stopOpeningCut();
+    openingFallback?.surface.remove();
     openingFallback = null;
     openingTime = openingWait = 0;
+    leaving.querySelectorAll('.opening-card.is-showing').forEach(card => card.classList.remove('is-showing'));
+    leaving.querySelector('.opening-cards')?.classList.remove('is-leading');
+    if (leaving.querySelector('.opening-cards')) delete leaving.querySelector('.opening-cards').dataset.meterLevel;
+    openingCards = reduceMotion ? [] : slides[i].querySelectorAll('.opening-card');
+    openingCardIndex = 0;
+    openingCardRemaining = 0;
+    openingLeadRemaining = 0;
     if (theme) {
+      frame.classList.toggle('story-back', i < cur);   // which way the story is travelling
       frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
       frame.classList.toggle('field-handoff', i !== cur && slides[cur].hasAttribute('data-shared-field') && slides[i].hasAttribute('data-shared-field'));
       frame.classList.toggle('attendance-handoff', !reduceMotion && !fromCover &&
@@ -186,6 +276,9 @@
       s.classList.toggle('before', k < cur);
       if (theme) s.classList.toggle('is-exiting', s === leaving && k !== cur && s.classList.contains('active') && !frame.classList.contains('snap'));
       s.classList.remove('active');
+      // Only the slide that's up takes touches and focus: one still travelling away would catch the
+      // next swipe, and a field left focused in it would swallow the arrow keys
+      if (theme) s.inert = k !== cur;
     });
     // Themes style the frame by which slide is up through this attribute, not :has(.slide.active):
     // :has() on the frame makes the browser restyle every element on each slide change.
@@ -223,6 +316,15 @@
     if (v) {
       v.currentTime = 0;
       v.muted = muted;
+      if (openingCards[0]?.dataset.filmCue === '0') {
+        // Unlock audible playback on the opening tap. Pause in the same task, before a frame advances.
+        if (fromCover) v.play().catch(() => {});
+        openingLeadRemaining = openingLeadDuration;
+        openingToolbar.style.setProperty('--opening-lead-duration', openingLeadDuration + 'ms');
+        openingToolbar.style.setProperty('--opening-lead-offset', '0ms');
+        v.pause();
+        slides[cur].querySelector('.opening-cards').classList.add('is-leading');
+      }
     }
     if (handoff) playHandoff(handoff);
     startChapterVideo(v);
@@ -249,6 +351,7 @@
       videoEndElapsed = 0;
     }
     if (updateMedia && v && !openingFallback) p ? v.pause() : playChapterVideo(v);
+    if (updateMedia && openingCutVideo) p || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);
     if (updateMedia && handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
     if (p) { cancelAnimationFrame(tickRaf); tickRaf = 0; last = null; }
@@ -309,15 +412,7 @@
       if (handoffFallback) {
         const fallback = handoffFallback;
         if (fallback.image.complete && fallback.image.naturalWidth) {
-          const { canvas, context, image } = fallback;
-          // The short cuts are packed as 24 fps frames in rows of eight, with the final cell unused.
-          const frameIndex = Math.min(30, Math.floor(fallback.time * .024));
-          if (frameIndex !== fallback.lastFrame) {
-            context.drawImage(image, frameIndex % 8 * canvas.width, Math.floor(frameIndex / 8) * canvas.height,
-              canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
-            fallback.lastFrame = frameIndex;
-          }
-          canvas.parentElement.classList.add('cut-using-frames');
+          drawCutFrame(fallback, fallback.time);
           fallback.time += dt;
           paintHandoff(slides[cur], Math.min(1, fallback.time / 1300));
         } else if ((fallback.image.complete && !fallback.image.naturalWidth) || (handoffWait += dt) > 4000) {
@@ -330,7 +425,49 @@
         else if (handoff.duration > 0) paintHandoff(slides[cur], handoff.ended ? 1 : Math.min(1, handoff.currentTime / handoff.duration));
       }
     }
-    if (v?.dataset.motionImage && !openingFallback) {
+    const nextCard = openingCards[openingCardIndex];
+    const filmEnded = openingFallback ? openingFallback.time >= openingFallback.duration :
+      v?.ended || (v?.error && !v.dataset.frameSheet && !v.dataset.motionImage);
+    const filmTime = openingFallback ? openingFallback.time / 1000 : v?.currentTime;
+    if (openingLeadRemaining > 0) {
+      openingLeadRemaining = Math.max(0, openingLeadRemaining - dt);
+      // Keep the sound cue on the greeting clock, including pauses and slow frames.
+      openingToolbar.style.setProperty('--opening-lead-offset', (openingLeadRemaining - openingLeadDuration) + 'ms');
+      if (!openingLeadRemaining) {
+        showOpeningCard(v);
+        slides[cur].querySelector('.opening-cards').classList.remove('is-leading');
+      }
+    } else if (openingCardRemaining > 0) {
+      openingCardRemaining = Math.max(0, openingCardRemaining - dt);
+      if (!openingCardRemaining) {
+        stopOpeningCut();
+        const finishedCard = openingCards[openingCardIndex - 1];
+        finishedCard.classList.remove('is-showing');
+        if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && filmEnded)) showOpeningCard(v);
+        else {
+          delete slides[cur].querySelector('.opening-cards').dataset.meterLevel;
+          if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
+          if (!openingFallback && !v.ended) playChapterVideo(v);
+        }
+      }
+    } else if (nextCard && (filmEnded || ((!openingFallback || openingFallback.frames) &&
+        filmTime >= Number(nextCard.dataset.filmCue) - 1 / 24))) {
+      // Cover the last stadium frame, then cue the first player frame behind the titles.
+      const cue = Number(nextCard.dataset.filmCue);
+      if (cue > 0 && !filmEnded) {
+        if (openingFallback) openingFallback.time = cue * 1000;
+        else { v.pause(); v.currentTime = cue; }
+      }
+      showOpeningCard(v);
+    }
+    if (openingCutVideo) {
+      const elapsedMs = openingCardDuration - openingCardRemaining;
+      if (openingCutVideo.error || (elapsedMs > 250 && !openingCutVideo.currentTime)) useOpeningCutFrames(openingCutVideo);
+      if (openingCutFrames) drawCutFrame(openingCutFrames, elapsedMs);
+    } else if (openingCardRemaining && openingCards[openingCardIndex - 1].dataset.meterLevel) {
+      theme?.drawOpeningLightning?.(openingCards[openingCardIndex - 1], openingCardDuration - openingCardRemaining, openingCardDuration);
+    }
+    if ((v?.dataset.motionImage || v?.dataset.frameSheet) && !openingFallback && !openingLeadRemaining && !openingCardRemaining) {
       openingWait = v.currentTime > openingTime ? 0 : openingWait + dt;
       openingTime = v.currentTime;
       if (v.error || openingWait > 6500) useOpeningImage(v);
@@ -339,13 +476,21 @@
       prog = 0;
     } else if (openingFallback) {
       const { image } = openingFallback;
-      if (image.complete && image.naturalWidth) openingFallback.time += dt;
-      else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) openingFallback.time = 4100;
-      prog = openingFallback.time / 4100;
+      if (image.complete && image.naturalWidth) {
+        if (openingFallback.frames) drawCutFrame(openingFallback.frames, openingFallback.time);
+        if (!openingCardRemaining && !openingLeadRemaining) openingFallback.time += dt;
+      } else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) {
+        if (openingFallback.frames && v.dataset.motionImage) {
+          openingFallback.surface.remove();
+          openingFallback = null;
+          useOpeningImage(v, false);
+        } else openingFallback.time = openingFallback.duration;
+      }
+      prog = openingFallback.time / openingFallback.duration;
     } else if (v && !v.error && isFinite(v.duration) && v.duration > 0) {
       prog = v.currentTime / v.duration;
       if (v.ended) prog = 1;
-    } else if (slides[cur].hasAttribute('data-hold')) {
+    } else if (openingLeadRemaining || openingCardRemaining || slides[cur].hasAttribute('data-hold')) {
       prog = 0;                             // a held slide stays until the viewer moves on
     } else {
       if (!paused && !closed && !introRunning && !isWatching() &&
@@ -353,8 +498,15 @@
           !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open], input:focus')) elapsed += dt;
       prog = elapsed / (+slides[cur].dataset.duration || 6000);
     }
+    if (openingCards.length && openingCardIndex) {
+      const playedCards = openingCardIndex - openingCardRemaining / openingCardDuration;
+      // The stadium and player shots contribute to the roll along with the titles and athlete cuts.
+      const rollProgress = (playedCards + 2 * Math.min(1, prog)) / (openingCards.length + 2);
+      const activeCard = openingCardRemaining > 0 ? openingCards[openingCardIndex - 1] : null;
+      sound.openingDrumroll(slides[cur], rollProgress, activeCard?.dataset.rollSound, openingCardRemaining / 1000);
+    }
     if (videoProgress) videoProgress.value = Math.min(1, prog);
-    if (prog >= 1) {
+    if (prog >= 1 && !openingCardRemaining && openingCardIndex >= openingCards.length) {
       prog = 1;
       const hold = Number(v?.dataset.videoEndHold) || 0;
       videoEndElapsed += dt;
@@ -372,6 +524,7 @@
 
   // Tap to pause, swipe up/down to move between slides
   const editingInput = () => slides[cur].querySelector('input:focus') !== null;
+  const leaveField = () => slides[cur].querySelector('input:focus')?.blur();   // moving on ends the typing
   let chapterTapPending = false, chapterTapCleanup, chapterPressPointer;
   nextChapter?.addEventListener('pointerdown', event => {
     if (editingInput()) {
@@ -412,9 +565,10 @@
   frame.addEventListener('pointerdown', e => {
     startY = null;
     sweptControl = null;
-    if (closed || editingInput()) return;
+    if (closed || (editingInput() && (!theme || e.target.closest('input')))) return;
     startControl = e.target.closest('button, a, input');
-    if (startControl && !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn')) return;
+    // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
+    if (startControl && (theme ? startControl.matches('input') : !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn'))) return;
     startY = e.clientY; startX = e.clientX;
   });
   frame.addEventListener('pointercancel', () => { startY = null; });
@@ -425,10 +579,14 @@
     if (e.defaultPrevented) return;
     if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) {
       sweptControl = startControl;
+      if (theme) leaveField();
       if (!editingInput()) go(dy < 0 ? cur + 1 : cur - 1);
+    } else if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      promptSlide('side');
     } else if (!startControl && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
       if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
       else if (!frame.classList.contains('hold')) setPaused(!paused);
+      else promptSlide('tap');   // a slide that waits for a swipe doesn't pause
     }
   });
   frame.addEventListener('click', e => {
@@ -457,27 +615,40 @@
   addEventListener('focus', () => { if (watching) { watch(null); backAt = performance.now() + 600; } });
 
   // Mouse wheel / trackpad scroll
-  let wheelLock = 0, wheelRelease;
+  // In a theme's story one push moves one slide. A trackpad push is a stream of events whose deltas rise
+  // and fall with the fingers and then coast for a second or more after they lift, so the size of a
+  // delta can't tell a new push from the same one. The story moves once per stream: again only after the
+  // stream has gone quiet, or when the scroll turns round, which a coast never does. Quiet is measured
+  // between the events' own timestamps, not with a timer: a slide change can hold the page up for longer
+  // than the quiet gap, and a timer would then fire before the events queued behind it.
+  // A slide can follow a scroll itself (the football kickoff does, kickoff.js): it prevents the events it takes, and
+  // moves the story on with theme.moveOn() once they add up.
+  let wheelLock = 0, wheelRelease, wheelLast = -Infinity, wheelAt = 0;
+  if (theme) theme.moveOn = () => { if (!closed) go(cur + 1); };
   frame.addEventListener('wheel', e => {
+    if (e.defaultPrevented) return;
     e.preventDefault();
-    if (editingInput()) return;
+    if (editingInput() && !theme) return;
     const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
     const direction = Math.sign(delta);
-    if (wheelLock && direction !== wheelLock && slides[cur].classList.contains('s-jersey') &&
-        Math.abs(delta) >= 20 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
-      clearTimeout(wheelRelease);
+    if (theme) {
+      const sameStream = e.timeStamp - wheelLast < 240;
+      if (e.deltaY) wheelLast = e.timeStamp;
+      const turned = direction && direction !== wheelLock && Math.abs(delta) >= 20 &&
+        Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.timeStamp - wheelAt > 120;
+      if (wheelLock && sameStream && !turned) return;
       wheelLock = 0;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        if (!closed && Math.abs(e.deltaX) >= 20) promptSlide('side');   // one for each turn of the wheel
+        return;
+      }
     }
-    if (theme && wheelLock && e.deltaY) {
-      clearTimeout(wheelRelease);
-      wheelRelease = setTimeout(() => wheelLock = 0, 240);
-      return;
-    }
-    if (theme && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     if (closed || wheelLock || Math.abs(delta) < 20) return;
+    if (theme) leaveField();
     wheelLock = direction;
+    wheelAt = e.timeStamp;
     go(cur + direction);
-    wheelRelease = setTimeout(() => wheelLock = 0, theme ? 240 : 700);
+    if (!theme) wheelRelease = setTimeout(() => wheelLock = 0, 700);
   }, { passive: false });
   document.addEventListener('keydown', e => {
     if (closed || editingInput() || e.target.closest?.('input') || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
@@ -495,6 +666,7 @@
   pauseBtn.addEventListener('click', () => setPaused(!paused));
 
   const muteBtn = document.getElementById('mute');
+  const introSoundLabel = muteBtn.querySelector('.intro-sound-label');
   muteBtn.addEventListener('click', () => {
     muted = !muted;
     if (theme) frame.classList.toggle('muted', muted);
@@ -503,7 +675,9 @@
     muteBtn.querySelector('.off').style.display = muted ? '' : 'none';
     muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
     sound.mute(muted);
-    showToast(muted ? 'Sound off' : 'Sound on');
+    const soundStatus = muted ? 'Sound off' : 'Sound on';
+    if (introSoundLabel) introSoundLabel.textContent = soundStatus;
+    showToast(soundStatus);
   });
 
   // ---------- Share ----------
@@ -1382,6 +1556,7 @@
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('page-hidden', document.hidden);
+    if (openingCutVideo) paused || closed || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);
     if (handoff && !handoff.ended && !handoffFallback) paused || document.hidden ? handoff.pause() : playHandoff(handoff);
     last = null;

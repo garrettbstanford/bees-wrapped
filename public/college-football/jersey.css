@@ -342,16 +342,12 @@
   z-index:2;
   inset-inline:0;
   bottom:calc(var(--jersey-case-top) + var(--jersey-hint-gap));
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:.4em;
   margin:0;
+  text-align:center;
   font:800 var(--jersey-hint-size)/1.1 Barlow,sans-serif;
   text-shadow:0 2px 7px #000a;
   pointer-events:none;
 }
-.jersey-tap svg {width:1em;height:1em}
 .is-jersey-entering .jersey-tap {animation:jersey-rise .42s 1.94s both ease-out}
 .is-jersey-preview .jersey-tap {visibility:hidden}
 .jersey-actions {

@@ -59,7 +59,7 @@ window.sound = (() => {
     }
   }
 
-  function playRecording(name, context, output, time, pan = 0) {
+  function playRecording(name, context, output, time, { pan = 0, strength = 1, duration = Infinity } = {}) {
     const spec = recordings.effects[name];
     const buffer = spec && samples.get(spec[0]);
     if (!buffer) return;
@@ -67,7 +67,7 @@ window.sound = (() => {
     const gain = context.createGain();
     const position = pan && context.createStereoPanner ? context.createStereoPanner() : null;
     source.buffer = buffer;
-    gain.gain.value = spec[1];
+    gain.gain.value = spec[1] * strength;
     source.connect(gain);
     if (position) {
       position.pan.value = Math.max(-1, Math.min(1, pan));
@@ -79,6 +79,12 @@ window.sound = (() => {
       position?.disconnect();
     };
     source.start(time);
+    if (duration < buffer.duration) {
+      // Damp the drum head before the next stroke so the low hits stay distinct at speed.
+      gain.gain.setValueAtTime(spec[1] * strength, time + duration * .55);
+      gain.gain.linearRampToValueAtTime(0, time + duration);
+      source.stop(time + duration);
+    }
   }
 
   // ---------- Building blocks ----------
@@ -459,9 +465,9 @@ window.sound = (() => {
   const groups = new Map();
   function group(key) {
     let g = groups.get(key);
-    if (g) return g.in;
+    if (g) return g;
     const level = ctx.createGain();
-    g = { in: level, level };
+    g = { level };
     if (key === finaleBg) {
       g.filter = ctx.createBiquadFilter();
       g.filter.type = 'lowpass';
@@ -469,7 +475,7 @@ window.sound = (() => {
     } else level.connect(fxBus);
     groups.set(key, g);
     if (g.filter) applySoft();
-    return g.in;
+    return g;
   }
   function release(key) {
     const g = groups.get(key);
@@ -495,11 +501,11 @@ window.sound = (() => {
       if (!spec || !samples.has(spec[0]) || now - (lastSample.get(name) ?? -Infinity) < (spec[2] ?? 0)) return;
       lastSample.set(name, now);
       if (api.log) console.log('sound:', name, opts);
-      playRecording(name, ctx, group(key), now + .005, opts.pan);
+      playRecording(name, ctx, group(key).level, now + .005, opts);
       return;
     }
     if (api.log) console.log('sound:', name, opts);
-    FX[name](kit, group(key), ctx.currentTime + .005, opts);
+    FX[name](kit, group(key).level, ctx.currentTime + .005, opts);
   }
 
   // ---------- Music ----------
@@ -708,9 +714,11 @@ window.sound = (() => {
         startMusic();
       }
       const t = ctx.currentTime, on = v && videos.has(v) && !v.error;
-      for (const [el, g] of videos) g.gain.setTargetAtTime(el === v ? 1 : 0, t, .05);
+      const openingMix = !reduceMotion && frame.matches('[data-active-slide~="intro-film"]') ? recordings?.openingMix : null;
+      for (const [el, g] of videos) g.gain.setTargetAtTime(el === v ? (openingMix?.film ?? 1) : 0, t, .05);
       const duck = v?.hasAttribute('data-music-cue') ? .25 : LEVEL.duck;
-      musicBus.gain.setTargetAtTime(musicLevel * (on ? duck : musicScale), t, on ? .25 : .5);
+      const musicGain = musicLevel * (openingMix?.music ?? (on ? duck : musicScale));
+      musicBus.gain.setTargetAtTime(musicGain, t, on ? .25 : .5);
     },
     mute(m) {
       muted = m;
@@ -725,6 +733,27 @@ window.sound = (() => {
     land(el, value) { if (live()) cue('land', el, { value }); },
     effect: cue,
     stopEffects: release,
+    openingDrumroll(slide, progress, bassSound, cardSecondsLeft) {
+      if (!live() || !recordings || progress >= 1) return;
+      const g = group(slide), now = ctx.currentTime;
+      const interval = .50 * .12 ** progress;  // half a second between taps down to 60 ms
+      // Give the full boom on the title entrance a beat of its own.
+      const bassAfter = (lastSample.get(bassSound) ?? -Infinity) + Math.max(.12, interval * .8);
+      let next = Math.max(g.nextStroke ?? 0, now + .005);
+      // Schedule on the audio clock so the rapid strokes stay even between animation frames.
+      while (next < now + .08) {
+        const beat = (g.strokeIndex ?? 0) % 4;
+        const accent = [1, .75, .88, .78][beat];
+        playRecording('openingSnare', ctx, g.level, next, { pan: beat % 2 ? .12 : -.12, strength: accent * (.74 + .26 * progress) });
+        const duration = Math.min(interval * .90, cardSecondsLeft - (next - now));
+        if (bassSound && next >= bassAfter && duration > .035) {
+          playRecording(bassSound, ctx, g.level, next, { strength: .74 * accent, duration });
+        }
+        g.strokeIndex = beat + 1;
+        next += interval;
+      }
+      g.nextStroke = next;
+    },
     fanDrum(el) { if (live()) cue('fanDrum', el); },
     firework(kind, x, style) { if (isOn(finaleBg)) play(kind, finaleBg, { pan: (x * 2 - 1) * .8, style }); },
     soften(p) { soft = p; if (ctx) applySoft(); },
@@ -735,7 +764,7 @@ window.sound = (() => {
       await ctx.resume();
       if (recordings) {
         await sampleLoads.get(recordings.effects[name]?.[0]);
-        playRecording(name, ctx, fxBus, ctx.currentTime + .05, opts.pan);
+        playRecording(name, ctx, fxBus, ctx.currentTime + .05, opts);
       } else FX[name](kit, fxBus, ctx.currentTime + .05, opts);
     },
     // Render one effect offline (for checking levels): resolves to an AudioBuffer
@@ -746,7 +775,7 @@ window.sound = (() => {
       if (recordings) {
         loadSamples(c);
         await sampleLoads.get(recordings.effects[name]?.[0]);
-        playRecording(name, c, out, 0, opts.pan);
+        playRecording(name, c, out, 0, opts);
       } else FX[name](makeKit(c, out), out, 0, opts);
       return c.startRendering();
     },

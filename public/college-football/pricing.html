@@ -8,6 +8,7 @@
 <script src="/college-football/pricing.js" defer></script>
 <script src="/college-football/school-navigation.js" defer></script>
 <script src="/college-football/scroll-reveal.js" defer></script>
+<script src="/college-football/hero-phones.js" defer></script>
 <script src="/college-football/loading.js" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +30,7 @@
 </header>
 <main>
   <section class="section pricing-section" aria-labelledby="pricing-title" id="pricing">
-    <h1 id="pricing-title">Estimate your price.</h1>
+    <h1 id="pricing-title">Get a quote</h1>
     <div class="price-calculator">
       <fieldset aria-labelledby="sports-title" data-scroll-instruction="Select at least one team to continue.">
         <legend class="price-panel-legend">
@@ -68,6 +69,10 @@
           </legend>
           <div class="price-card">
             <div class="experience-list"></div>
+            <label class="price-scope" id="experience-design-option" hidden>
+              <span>Additional experiences need a different design or data setup</span>
+              <input type="checkbox" name="distinct-experiences">
+            </label>
             <div class="experience-slot combine-slot" inert>
               <div class="experience-slot-inner">
                 <label class="combine-option">
@@ -101,6 +106,7 @@
         </fieldset>
         <fieldset class="data-options" data-reveal-on-scroll data-scroll-instruction="Select at least one data source to continue.">
           <legend>What data should we use?</legend>
+          <p class="price-scope-help">Choose the kinds of fan data to include. These may come from the same source.</p>
           <div class="price-card">
             <!-- Data choice icons from Lucide (ISC). -->
             <div class="data-choices">
@@ -165,21 +171,37 @@
               <div class="experience-slot-inner">
                 <div class="data-preparation" data-scroll-instruction="Choose how much data prep you’ll need.">
                   <fieldset>
+                    <legend>How many data sources?</legend>
+                    <p class="price-scope-help">A source is a separate system or export format. </p>
+                    <label class="source-count">Sources <input type="number" name="source-count" min="1" max="99" value="1" inputmode="numeric"></label>
+                  </fieldset>
+                  <fieldset class="data-prep-choices">
+                    <legend>How will data be provided?</legend>
+                    <label class="price-radio-option"><input type="radio" name="data-connection" value="Flat files" checked><span class="price-radio-mark" aria-hidden="true"></span><span>Flat files</span></label>
+                    <label class="price-radio-option"><input type="radio" name="data-connection" value="Standard API or SFTP"><span class="price-radio-mark" aria-hidden="true"></span><span>Standard API or SFTP</span></label>
+                    <label class="price-radio-option"><input type="radio" name="data-connection" value="Complex CRM or ticketing integration"><span class="price-radio-mark" aria-hidden="true"></span><span>Complex CRM or ticketing integration, custom quote</span></label>
+                  </fieldset>
+                  <fieldset class="data-prep-choices">
                     <legend>How much prep will it need?</legend>
                     <label class="price-radio-option">
-                      <input type="radio" name="data-prep" value="Ready in one file" data-price="0">
+                      <input type="radio" name="data-prep" value="Ready in one file">
                       <span class="price-radio-mark" aria-hidden="true"></span>
                       <span>Ready in one file</span>
                     </label>
                     <label class="price-radio-option">
-                      <input type="radio" name="data-prep" value="Combine several files" data-price="1500">
+                      <input type="radio" name="data-prep" value="Combine several files">
                       <span class="price-radio-mark" aria-hidden="true"></span>
                       <span>Combine several files</span>
                     </label>
                     <label class="price-radio-option">
-                      <input type="radio" name="data-prep" value="Clean up or match records" data-price="3000">
+                      <input type="radio" name="data-prep" value="Clean up or match records">
                       <span class="price-radio-mark" aria-hidden="true"></span>
                       <span>Clean up or match records</span>
+                    </label>
+                    <label class="price-radio-option">
+                      <input type="radio" name="data-prep" value="Complex matching or missing data">
+                      <span class="price-radio-mark" aria-hidden="true"></span>
+                      <span>Complex matching or missing data, custom quote</span>
                     </label>
                   </fieldset>
                 </div>
@@ -194,19 +216,19 @@
             <label class="price-radio-option">
               <svg class="lucide lucide-app-window" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4m-4-4v4M2 8h20"/></svg>
               <span>A standalone recap site</span>
-              <input type="radio" name="recap-location" value="A standalone recap site" data-price="0">
+              <input type="radio" name="recap-location" value="A standalone recap site">
               <span class="price-radio-mark" aria-hidden="true"></span>
             </label>
             <label class="price-radio-option">
               <svg class="lucide lucide-globe" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
               <span>On your own domain</span>
-              <input type="radio" name="recap-location" value="On our own domain" data-price="1000">
+              <input type="radio" name="recap-location" value="On our own domain">
               <span class="price-radio-mark" aria-hidden="true"></span>
             </label>
             <label class="price-radio-option">
               <svg class="lucide lucide-smartphone" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
               <span>In your app</span>
-              <input type="radio" name="recap-location" value="In our app" data-price="4000">
+              <input type="radio" name="recap-location" value="In our app">
               <span class="price-radio-mark" aria-hidden="true"></span>
             </label>
           </div>
@@ -219,21 +241,21 @@
               <svg class="lucide lucide-ticket" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2m0 4v2m0 4v2"/></svg>
               <span class="add-on-copy">
                 <span id="ticket-buttons-name">Ticket buttons</span>
-                <small id="ticket-buttons-description">Link to tickets, season passes, or renewals.</small>
+                <small id="ticket-buttons-description">Add up to three tracked ticket, pass, or renewal links. One standard link is included.</small>
               </span>
-              <input type="checkbox" name="add-on" value="Ticket buttons" aria-labelledby="ticket-buttons-name" aria-describedby="ticket-buttons-description ticket-buttons-price" data-price="750">
+              <input type="checkbox" name="add-on" value="Ticket buttons" aria-labelledby="ticket-buttons-name" aria-describedby="ticket-buttons-description">
               <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-              <span class="add-on-price" id="ticket-buttons-price"></span>
+
             </label>
             <label class="price-add-on">
               <svg class="lucide lucide-share" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13m4-9-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg>
               <span class="add-on-copy">
                 <span id="social-sharing-name">Social sharing</span>
-                <small id="social-sharing-description">Let fans share their recap on social media.</small>
+                <small id="social-sharing-description">Custom sharing, previews, tracking, and platform testing. Basic sharing is included.</small>
               </span>
-              <input type="checkbox" name="add-on" value="Social sharing" aria-labelledby="social-sharing-name" aria-describedby="social-sharing-description social-sharing-price" data-price="1250">
+              <input type="checkbox" name="add-on" value="Social sharing" aria-labelledby="social-sharing-name" aria-describedby="social-sharing-description">
               <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-              <span class="add-on-price" id="social-sharing-price"></span>
+
             </label>
             <label class="price-add-on">
               <svg class="lucide lucide-gallery-vertical-end" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10M5 6h14"/><rect width="18" height="12" x="3" y="10" rx="2"/></svg>
@@ -241,9 +263,9 @@
                 <span id="trading-cards-name">Personalized trading cards</span>
                 <small id="trading-cards-description">Give fans a personalized card to save and share.</small>
               </span>
-              <input type="checkbox" name="add-on" value="Personalized trading cards" aria-labelledby="trading-cards-name" aria-describedby="trading-cards-description trading-cards-price" data-price="2500">
+              <input type="checkbox" name="add-on" value="Personalized trading cards" aria-labelledby="trading-cards-name" aria-describedby="trading-cards-description">
               <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-              <span class="add-on-price" id="trading-cards-price"></span>
+
             </label>
             <label class="price-add-on">
               <svg class="lucide lucide-send" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="m22 2-11 11"/></svg>
@@ -251,9 +273,9 @@
                 <span id="delivery-support-name">Delivery support</span>
                 <small id="delivery-support-description">Get help sending private recap links. Email and text fees are billed at cost.</small>
               </span>
-              <input type="checkbox" name="add-on" value="Delivery support" aria-labelledby="delivery-support-name" aria-describedby="delivery-support-description delivery-support-price" data-price="2000">
+              <input type="checkbox" name="add-on" value="Delivery support" aria-labelledby="delivery-support-name" aria-describedby="delivery-support-description">
               <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-              <span class="add-on-price" id="delivery-support-price"></span>
+
             </label>
           </div>
           <div class="add-ons-disclosure">
@@ -270,9 +292,9 @@
                       <span id="custom-designs-name">Custom designs by sport</span>
                       <small id="custom-designs-description">Give each sport its own layout and graphics.</small>
                     </span>
-                    <input type="checkbox" name="add-on" value="Custom designs by sport" aria-labelledby="custom-designs-name" aria-describedby="custom-designs-description custom-designs-price" data-price="2500" data-per-sport>
+                    <input type="checkbox" name="add-on" value="Custom designs by sport" aria-labelledby="custom-designs-name" aria-describedby="custom-designs-description">
                     <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-                    <span class="add-on-price" id="custom-designs-price"></span>
+
                   </label>
                   <label class="price-add-on">
                     <svg class="lucide lucide-tag" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8 8a2 2 0 0 0 2.828 0l7.172-7.172a2 2 0 0 0 0-2.828Z"/><circle cx="7.5" cy="7.5" r=".5"/></svg>
@@ -280,39 +302,39 @@
                       <span id="aether-branding-name">Remove Aether branding</span>
                       <small id="aether-branding-description">Use your branding alone throughout the recap.</small>
                     </span>
-                    <input type="checkbox" name="add-on" value="Remove Aether branding" aria-labelledby="aether-branding-name" aria-describedby="aether-branding-description aether-branding-price" data-price="1000">
+                    <input type="checkbox" name="add-on" value="Remove Aether branding" aria-labelledby="aether-branding-name" aria-describedby="aether-branding-description">
                     <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-                    <span class="add-on-price" id="aether-branding-price"></span>
+
                   </label>
                   <label class="price-add-on">
                     <svg class="lucide lucide-smartphone" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
                     <span class="add-on-copy">
                       <span id="app-integration-name">App integration</span>
-                      <small id="app-integration-description">Let fans find their recap in your app.</small>
+                      <small id="app-integration-description">Connect the recap to fan accounts. Final pricing depends on the integration.</small>
                     </span>
-                    <input type="checkbox" name="add-on" value="App integration" aria-labelledby="app-integration-name" aria-describedby="app-integration-description app-integration-price" data-price="5000">
+                    <input type="checkbox" name="add-on" value="App integration" aria-labelledby="app-integration-name" aria-describedby="app-integration-description">
                     <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-                    <span class="add-on-price" id="app-integration-price"></span>
+
                   </label>
                   <label class="price-add-on">
                     <svg class="lucide lucide-music" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                     <span class="add-on-copy">
                       <span id="music-integration-name">Music integration</span>
-                      <small id="music-integration-description">Add a soundtrack using music you've cleared.</small>
+                      <small id="music-integration-description">Add a cleared soundtrack. Music licenses are billed separately.</small>
                     </span>
-                    <input type="checkbox" name="add-on" value="Music integration" aria-labelledby="music-integration-name" aria-describedby="music-integration-description music-integration-price" data-price="1500">
+                    <input type="checkbox" name="add-on" value="Music integration" aria-labelledby="music-integration-name" aria-describedby="music-integration-description">
                     <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-                    <span class="add-on-price" id="music-integration-price"></span>
+
                   </label>
                   <label class="price-add-on">
                     <svg class="lucide lucide-git-branch" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12m12-6a9 9 0 0 1-9 9"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>
                     <span class="add-on-copy">
                       <span id="custom-paths-name">Custom recap paths</span>
-                      <small id="custom-paths-description">Use fan data to show or skip screens, like a thank-you for donors.</small>
+                      <small id="custom-paths-description">Show or skip screens using up to three fan-data rules.</small>
                     </span>
-                    <input type="checkbox" name="add-on" value="Custom recap paths" aria-labelledby="custom-paths-name" aria-describedby="custom-paths-description custom-paths-price" data-price="4000">
+                    <input type="checkbox" name="add-on" value="Custom recap paths" aria-labelledby="custom-paths-name" aria-describedby="custom-paths-description">
                     <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-                    <span class="add-on-price" id="custom-paths-price"></span>
+
                   </label>
                   <label class="price-add-on">
                     <svg class="lucide lucide-chart-column" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 16v-3m5 3V8m5 8V5"/></svg>
@@ -320,9 +342,9 @@
                       <span id="donor-dashboard-name">Donor dashboard</span>
                       <small id="donor-dashboard-description">Track how donors engage with their recaps, including views and link clicks.</small>
                     </span>
-                    <input type="checkbox" name="add-on" value="Donor dashboard" aria-labelledby="donor-dashboard-name" aria-describedby="donor-dashboard-description donor-dashboard-price" data-price="6500" data-renewal-quote>
+                    <input type="checkbox" name="add-on" value="Donor dashboard" aria-labelledby="donor-dashboard-name" aria-describedby="donor-dashboard-description">
                     <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-                    <span class="add-on-price" id="donor-dashboard-price"></span>
+
                   </label>
                 </div>
               </div>
@@ -330,9 +352,9 @@
           </div>
         </fieldset>
         <section aria-labelledby="price-total-title" data-reveal-on-scroll data-requires-location hidden>
-          <h3 id="price-total-title">Estimated project total</h3>
+          <h3 id="price-total-title">Your project</h3>
           <div class="price-card price-estimate-card">
-            <dl class="price-breakdown" aria-label="Estimate breakdown"></dl>
+            <dl class="price-breakdown" aria-label="Project details"></dl>
             <div class="experience-slot price-estimate-add-ons" inert>
               <div class="experience-slot-inner">
                 <div class="price-estimate-add-ons-content">
@@ -341,27 +363,16 @@
                 </div>
               </div>
             </div>
-            <div class="price-summary">
-              <span id="estimate-total-label">Year 1 project total</span>
-              <output id="season-estimate" aria-labelledby="estimate-total-label"></output>
-            </div>
-            <p class="price-includes">First-year maintenance covers monitoring, security updates, and bug fixes. Your quote sets the traffic, storage, and support limits.</p>
-            <p class="price-includes">Extra usage and third-party fees are billed at cost. Additional support is quoted separately.</p>
-            <div class="price-renewal">
-              <div class="price-panel-heading">
-                <h4 id="renewal-title">Year 2 renewal</h4>
-                <output id="renewal-estimate" class="price-panel-count" aria-labelledby="renewal-title"></output>
-              </div>
-              <p class="price-includes">An optional annual renewal keeps published recaps live with hosting and maintenance after the included first year.</p>
-            </div>
-            <div class="price-renewal">
-              <h4>Run it again next season</h4>
-              <p class="price-includes">Reuse your branding, layouts, and data setup. We refresh the same project with the new season’s stats, photos, and links. Each season’s refresh is quoted separately.</p>
-            </div>
-            <a class="price-contact" href="mailto:support@builtbyaether.com">
-              <span>Talk to our team</span>
-              <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
-            </a>
+            <p class="price-includes">We’ll review your selections and prepare a quote for your project, including hosting and maintenance.</p>
+            <form class="quote-form">
+              <label for="quote-email">Where should we send your quote?</label>
+              <input id="quote-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+              <button class="price-contact" type="submit">
+                <span>Request your quote</span>
+                <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+              </button>
+              <p class="quote-form-note" role="status" aria-live="polite">We’ll use your email to send your quote.</p>
+            </form>
           </div>
         </section>
       </div>

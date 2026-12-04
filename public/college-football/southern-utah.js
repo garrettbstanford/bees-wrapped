@@ -10,6 +10,8 @@ window.footballSeason = {
   ticketsUrl: 'https://tbirdtickets.com/',
   introVideo: 'art/suu-opening-film.mp4',
   introMotionImage: 'art/suu-opening-film-motion.webp',
+  introFrames: { image: 'art/suu-opening-film-frames.webp', count: 98 },
+  introTitleCue: 55 / 24, // first frame of the player close-up
   introMusicCue: 3.15,
   highlightTransition: {
     video: 'art/suu-rivalry-handoff.mp4',
@@ -55,6 +57,17 @@ window.footballSeason = {
     football: '',
     wordmark: '',
     emblem: '',
+    // Where the stands meet the sky in openingStadium, at the photo's horizontal center: `at` percent of the
+    // way down the photo, rising `tilt` degrees to the right. The opening's lit sky takes over above that line.
+    // Here it sits just above the obelisk tips (the roofs are at about 49%).
+    openingSkyline: { at: 45, tilt: 0 },
+    // openingStadium is "Eccles Coliseum at night" (2009), cropped to its center and color-graded.
+    openingStadiumCredit: {
+      author: 'Jekyllman',
+      source: 'https://commons.wikimedia.org/wiki/File:Ecclescoliseumatnight.jpg',
+      license: 'CC BY-SA 3.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    },
   },
   // Athlete identities and totals verified against the official SUU roster and cumulative stats.
   athletes: [
@@ -111,14 +124,15 @@ window.footballSeason = {
   ],
   homeGames: [
     { date: '2026-09-05', opponent: 'Weber State', points: 47, allowed: 42, rivalry: true,
+      opponentLogo: 'art/weber-state-wildcat.webp',
       opponentHelmet: { color: '#4e2874', logo: 'art/weber-state-wildcat.webp' },
       highlightsUrl: 'https://www.youtube.com/watch?v=23Ghpkk-M-s',
       highlightsPoster: 'art/beehive-bowl-highlights.webp' },
-    { date: '2026-09-26', opponent: 'Idaho State', points: 24, allowed: 28 },
-    { date: '2026-10-17', opponent: 'UC Davis', points: 38, allowed: 17 },
-    { date: '2026-10-31', opponent: 'Northern Arizona', points: 27, allowed: 34 },
-    { date: '2026-11-07', opponent: 'Northern Colorado', points: 31, allowed: 24 },
-    { date: '2026-11-21', opponent: 'Chicago State', points: 65, allowed: 3 },
+    { date: '2026-09-26', opponent: 'Idaho State', opponentLogo: 'art/idaho-state-logo.png', points: 24, allowed: 28 },
+    { date: '2026-10-17', opponent: 'UC Davis', opponentLogo: 'art/uc-davis-logo.png', points: 38, allowed: 17 },
+    { date: '2026-10-31', opponent: 'Northern Arizona', opponentLogo: 'art/northern-arizona-logo.png', points: 27, allowed: 34 },
+    { date: '2026-11-07', opponent: 'Northern Colorado', opponentLogo: 'art/northern-colorado-logo.png', points: 31, allowed: 24 },
+    { date: '2026-11-21', opponent: 'Chicago State', opponentLogo: 'art/chicago-state-logo.png', points: 65, allowed: 3 },
   ],
   highlight: { date: '2026-09-05', title: 'The Beehive Bowl', detail: 'The T-Birds opened their home season with a rivalry win.' },
 };

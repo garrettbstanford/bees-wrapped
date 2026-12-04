@@ -614,6 +614,10 @@
     resetDeckMotion();
     finish(false);
   });
+  // Coming back to cards already pulled deals them in again (transitions.css)
+  frame.addEventListener('slideenter', event => {
+    if (event.detail === slide) slide.classList.toggle('is-returning', phase === 'revealed');
+  });
 
   function downloadCard(cardFile = deck[activeCard].file) {
     if (!cardFile) return;

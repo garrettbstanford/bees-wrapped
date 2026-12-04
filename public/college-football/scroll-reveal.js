@@ -41,6 +41,30 @@
 
     const listeners = new AbortController();
     observeTimelineBackground(listeners.signal);
+    const dividerSections = [...document.querySelectorAll('.hero ~ .section')];
+    const visibleDividers = new Set();
+    const updateDividers = () => {
+      for (const section of dividerSections) {
+        section.classList.toggle('divider-visible', ready && scrolled && visibleDividers.has(section));
+      }
+    };
+    const dividerObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const section = entry.target.parentElement;
+        if (entry.isIntersecting) visibleDividers.add(section);
+        else visibleDividers.delete(section);
+      }
+      updateDividers();
+    }, { rootMargin: '0px 0px -7% 0px' });
+    const dividerMarkers = dividerSections.map(section => {
+      const marker = document.createElement('span');
+      marker.className = 'divider-marker';
+      marker.setAttribute('aria-hidden', 'true');
+      section.append(marker);
+      section.classList.add('divider-observed');
+      dividerObserver.observe(marker);
+      return marker;
+    });
     let loadingObserver;
     let loadingTimer;
     let timelineObserver;
@@ -129,7 +153,7 @@
       '.section-heading', '.benefit-grid > article',
       '.section > h2', '.research-card', '.research-context', '.timeline > li',
       '.team-section > *', '.pricing-link', '.pricing-section > h1', '.price-calculator > fieldset', '.price-details > *',
-    ].join(', '))];
+    ].join(', '))].filter(block => !block.classList.contains('divider-marker'));
 
     for (const block of blocks) {
       if (revealed.has(block)) continue;
@@ -167,6 +191,7 @@
       lastScrollY = scrollY;
       if (!scrolled && scrollY > 0) {
         scrolled = true;
+        updateDividers();
         updateHint();
         if (ready) for (const block of visible) reveal(block);
       }
@@ -178,6 +203,7 @@
         loadingObserver.disconnect();
         loadingTimer = setTimeout(() => {
           ready = true;
+          updateDividers();
           for (const block of visible) reveal(block);
           updateHint();
         }, 250);
@@ -190,6 +216,9 @@
       priceObserver?.disconnect();
       hintObserver?.disconnect();
       timelineObserver?.disconnect();
+      dividerObserver.disconnect();
+      dividerMarkers.forEach(marker => marker.remove());
+      dividerSections.forEach(section => section.classList.remove('divider-observed', 'divider-visible'));
       loadingObserver?.disconnect();
       listeners.abort();
       clearTimeout(hintTimer);

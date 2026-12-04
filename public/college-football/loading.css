@@ -9,7 +9,7 @@ html.is-loading .site-loading{position:fixed;inset:0;z-index:99999;display:grid;
 .site-loading-spinner{width:30px;height:30px;border:2px solid #ffffff35;border-top-color:#e04757;border-radius:50%;animation:site-loading-spin .8s linear infinite}
 @keyframes site-loading-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.site-loading-spinner{animation:none;border-color:#e04757}}
-html.is-loading .football .picker *{animation-play-state:paused!important}
+html.is-loading .football :is(.picker,.top) *{animation-play-state:paused!important}
 .site-loading-content{gap:24px;font-size:16px}
 .loading-label{font-size:clamp(19px,5vw,22px)}
 .site-loading-mark{position:relative;display:grid;place-items:center;width:104px;height:104px}

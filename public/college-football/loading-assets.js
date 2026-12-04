@@ -8,14 +8,19 @@
 // - art nothing shows (unused fan illustrations, sponsor logos while the finale's sponsor footer is off).
 (() => {
   const art = name => `/college-football/art/${name}`;
+  const openingImages = ['eccles-opener.webp', 'suu-thunderbird.png', 'kickoff-night-stadium.webp'];
+  const athleteCuts = [...document.querySelectorAll('.opening-athlete-cut video, .moment-cut video')];
   window.wrappedLoadingAssets = {
     start: {
-      images: ['eccles-opener.webp', 'suu-thunderbird.png', 'kickoff-night-stadium.webp'].map(art),
+      images: openingImages.map(art),
       videos: [art('suu-opening-film.mp4')],
     },
     later: [
+      { // Shared athlete clips first appear between the opening titles.
+        videos: [...new Set(athleteCuts.map(video => video.src))],
+      },
       { // Scoreboard
-        images: ['scoreboard-night.webp', 'scoreboard-crowd-back.webp', 'scoreboard-crowd-front.webp'].map(art),
+        images: ['scoreboard-night.webp'].map(art),
       },
       { // Athlete card pack
         images: ['athlete-pack.webp', 'pack-opening-poster.webp', 'athlete-card-back.webp'].map(art),
@@ -27,11 +32,9 @@
       { // A game you attended
         images: ['suu-rivalry-handoff.webp', 'rivalry-field-helmets.webp', 'rivalry-shell-left.webp',
           'rivalry-shell-right.webp', 'beehive-bowl-highlights.webp', 'weber-state-wildcat.webp'].map(art),
-        videos: [art('suu-rivalry-handoff.mp4')],
       },
       { // Fan type
         images: ['suu-rivalry-exit.webp', 'fan-medallion.webp', 'fan-tailgate.webp', 'fan-wheel-pointer.webp'].map(art),
-        videos: [art('suu-rivalry-exit.mp4')],
       },
       { // Coach message
         images: ['suu-coach-fitzgerald.webp', 'suu-coach-preview.webp'].map(art),

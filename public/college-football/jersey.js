@@ -411,12 +411,13 @@
     if (event.detail === slide || event.detail === slide.previousElementSibling) loadArtwork();
     if (event.detail !== slide) return;
     if (artwork && !saved) slide.classList.add('is-jersey-entering');
+    slide.classList.toggle('is-jersey-returning', Boolean(saved));   // a jersey already made arrives whole
     syncHeartFlurries();
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
       stopHeartFlurries();
-      slide.classList.remove('is-jersey-entering', 'has-committed-edit');
+      slide.classList.remove('is-jersey-entering', 'is-jersey-returning', 'has-committed-edit');
       shine.classList.remove('is-edit-shining');
     }
   });
