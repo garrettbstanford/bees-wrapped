@@ -68,22 +68,31 @@
   let openingCutVideo = null, openingCutFrames = null;
   let openingCards = [];
   const openingLeadDuration = 3400;
-  const openingToolbar = frame.querySelector('.bottom');
+  const bottomToolbar = frame.querySelector('.bottom');
   let openingCardIndex = 0, openingCardRemaining = 0, openingCardDuration = 0, openingLeadRemaining = 0;
+  let openingCardOverlap = 0;
+  function openingHoldsFilm() {
+    return openingLeadRemaining > 0 || openingCardRemaining > openingCardOverlap;
+  }
   function showOpeningCard(video) {
     const card = openingCards[openingCardIndex++];
     card.classList.add('is-showing');
     const cards = card.parentElement;
     if (card.dataset.meterLevel) cards.dataset.meterLevel = card.dataset.meterLevel;
     else delete cards.dataset.meterLevel;
-    openingCardDuration = card.dataset.meterLevel ? 1250 : 1850;
+    openingCardDuration = Number(card.dataset.duration) || (card.dataset.meterLevel ? 1250 : 1850);
     openingCutVideo = card.querySelector('video[data-entry-clip]');
     if (openingCutVideo) {
-      // A one-second silent excerpt carries the beat into the next headline.
-      openingCardDuration = Math.min(1000, openingCutVideo.duration * 1000 || 1000);
+      // Fifteen frames at 24 fps carry the beat into the next headline.
+      const excerptMs = 625;
+      openingCardDuration = Math.min(excerptMs, openingCutVideo.duration * 1000 || excerptMs);
       openingCutVideo.currentTime = 0;
     }
     cards.style.setProperty('--card-duration', openingCardDuration + 'ms');
+    // The film starts under the greeting once its words have landed (about 0.9s into its 3.2s), and the black behind
+    // them fades to show it (greeting-reveal-film, football.css), so the words stay up over its first two seconds.
+    openingCardOverlap = card.classList.contains('opening-card-greeting') ? Math.min(2000, openingCardDuration - 1200) : 0;
+    if (openingCardOverlap) cards.style.setProperty('--greeting-overlap', openingCardOverlap + 'ms');
     openingCardRemaining = openingCardDuration;
     if (!openingFallback) video.pause();
     if (card.dataset.sound) sound.effect(card.dataset.sound, card);
@@ -143,7 +152,7 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
-    if (videoIntro > 0 || openingLeadRemaining > 0 || openingCardRemaining > 0 || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);
@@ -188,7 +197,7 @@
     surface.setAttribute('aria-hidden', 'true');
     image.src = frames ? video.dataset.frameSheet : video.dataset.motionImage;
     openingFallback = { image, surface, frames, time:frames ? video.currentTime * 1000 : 0,
-      duration:frames ? frames.frameCount / 24 * 1000 : 4100, wait:0 };
+      duration:(Number(video.dataset.frameCount) / 24 || 4.1) * 1000, wait:0 };
     video.after(surface);
     video.pause();
     sound.showing(null);
@@ -220,10 +229,10 @@
   // The viewer asked for something the story doesn't do here: a tap on a slide that waits for a swipe, a move back
   // from the first slide (or into the opening film), a sideways swipe or scroll. The slide can point the way on.
   const promptSlide = kind => slides[cur]?.dispatchEvent(new CustomEvent('storyprompt', { bubbles: true, detail: kind }));
-  function go(i, fromCover = false) {
+  function go(i, fromCover = false, chapterGesture = false) {
     // A theme's opening film plays once, on the way in: the story doesn't travel back into it
     if (theme && !fromCover && i < cur && slides[i]?.classList.contains('intro-film')) { promptSlide('back'); return; }
-    if (!closed && !fromCover && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
+    if (!closed && !fromCover && (!chapterGesture || shared) && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
       cancelable: true, detail: Math.sign(i - cur),
     }))) return;
     if (shared && i !== sharedIndex) return;   // a shared link shows its one slide
@@ -286,6 +295,7 @@
     void frame.offsetWidth;                 // restart the slide's animations
     slides[cur].classList.add('active');
     frame.setAttribute('data-active-slide', slides[cur].className + (slides[cur].hasAttribute('data-shared-field') ? ' shared-field' : ''));
+    if (theme) bottomToolbar.inert = slides[cur].classList.contains('s-pack');
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     segs.forEach((s, k) => {
@@ -320,8 +330,8 @@
         // Unlock audible playback on the opening tap. Pause in the same task, before a frame advances.
         if (fromCover) v.play().catch(() => {});
         openingLeadRemaining = openingLeadDuration;
-        openingToolbar.style.setProperty('--opening-lead-duration', openingLeadDuration + 'ms');
-        openingToolbar.style.setProperty('--opening-lead-offset', '0ms');
+        bottomToolbar.style.setProperty('--opening-lead-duration', openingLeadDuration + 'ms');
+        bottomToolbar.style.setProperty('--opening-lead-offset', '0ms');
         v.pause();
         slides[cur].querySelector('.opening-cards').classList.add('is-leading');
       }
@@ -432,13 +442,15 @@
     if (openingLeadRemaining > 0) {
       openingLeadRemaining = Math.max(0, openingLeadRemaining - dt);
       // Keep the sound cue on the greeting clock, including pauses and slow frames.
-      openingToolbar.style.setProperty('--opening-lead-offset', (openingLeadRemaining - openingLeadDuration) + 'ms');
+      bottomToolbar.style.setProperty('--opening-lead-offset', (openingLeadRemaining - openingLeadDuration) + 'ms');
       if (!openingLeadRemaining) {
         showOpeningCard(v);
         slides[cur].querySelector('.opening-cards').classList.remove('is-leading');
       }
     } else if (openingCardRemaining > 0) {
+      const heldFilm = openingHoldsFilm();
       openingCardRemaining = Math.max(0, openingCardRemaining - dt);
+      if (openingCardRemaining && heldFilm && !openingHoldsFilm() && !openingFallback) playChapterVideo(v);
       if (!openingCardRemaining) {
         stopOpeningCut();
         const finishedCard = openingCards[openingCardIndex - 1];
@@ -467,7 +479,7 @@
     } else if (openingCardRemaining && openingCards[openingCardIndex - 1].dataset.meterLevel) {
       theme?.drawOpeningLightning?.(openingCards[openingCardIndex - 1], openingCardDuration - openingCardRemaining, openingCardDuration);
     }
-    if ((v?.dataset.motionImage || v?.dataset.frameSheet) && !openingFallback && !openingLeadRemaining && !openingCardRemaining) {
+    if ((v?.dataset.motionImage || v?.dataset.frameSheet) && !openingFallback && !openingHoldsFilm()) {
       openingWait = v.currentTime > openingTime ? 0 : openingWait + dt;
       openingTime = v.currentTime;
       if (v.error || openingWait > 6500) useOpeningImage(v);
@@ -478,7 +490,7 @@
       const { image } = openingFallback;
       if (image.complete && image.naturalWidth) {
         if (openingFallback.frames) drawCutFrame(openingFallback.frames, openingFallback.time);
-        if (!openingCardRemaining && !openingLeadRemaining) openingFallback.time += dt;
+        if (!openingHoldsFilm()) openingFallback.time += dt;
       } else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) {
         if (openingFallback.frames && v.dataset.motionImage) {
           openingFallback.surface.remove();
@@ -565,10 +577,10 @@
   frame.addEventListener('pointerdown', e => {
     startY = null;
     sweptControl = null;
-    if (closed || (editingInput() && (!theme || e.target.closest('input')))) return;
+    if (closed || (editingInput() && !theme)) return;
     startControl = e.target.closest('button, a, input');
     // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
-    if (startControl && (theme ? startControl.matches('input') : !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn'))) return;
+    if (!theme && startControl && !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn')) return;
     startY = e.clientY; startX = e.clientX;
   });
   frame.addEventListener('pointercancel', () => { startY = null; });
@@ -580,7 +592,7 @@
     if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) {
       sweptControl = startControl;
       if (theme) leaveField();
-      if (!editingInput()) go(dy < 0 ? cur + 1 : cur - 1);
+      if (!editingInput()) go(dy < 0 ? cur + 1 : cur - 1, false, true);
     } else if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
       promptSlide('side');
     } else if (!startControl && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
@@ -615,40 +627,47 @@
   addEventListener('focus', () => { if (watching) { watch(null); backAt = performance.now() + 600; } });
 
   // Mouse wheel / trackpad scroll
-  // In a theme's story one push moves one slide. A trackpad push is a stream of events whose deltas rise
-  // and fall with the fingers and then coast for a second or more after they lift, so the size of a
-  // delta can't tell a new push from the same one. The story moves once per stream: again only after the
-  // stream has gone quiet, or when the scroll turns round, which a coast never does. Quiet is measured
-  // between the events' own timestamps, not with a timer: a slide change can hold the page up for longer
-  // than the quiet gap, and a timer would then fire before the events queued behind it.
-  // A slide can follow a scroll itself (the football kickoff does, kickoff.js): it prevents the events it takes, and
-  // moves the story on with theme.moveOn() once they add up.
-  let wheelLock = 0, wheelRelease, wheelLast = -Infinity, wheelAt = 0;
-  if (theme) theme.moveOn = () => { if (!closed) go(cur + 1); };
+  // A chapter change consumes the gesture, including uneven trackpad momentum.
+  // Measure quiet between input timestamps so a busy animation frame cannot rearm it.
+  const wheelQuietMs = 200;
+  let wheelLock = 0, wheelLast = -Infinity, wheelSum = 0;
   frame.addEventListener('wheel', e => {
     if (e.defaultPrevented) return;
     e.preventDefault();
-    if (editingInput() && !theme) return;
-    const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
-    const direction = Math.sign(delta);
-    if (theme) {
-      const sameStream = e.timeStamp - wheelLast < 240;
-      if (e.deltaY) wheelLast = e.timeStamp;
-      const turned = direction && direction !== wheelLock && Math.abs(delta) >= 20 &&
-        Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.timeStamp - wheelAt > 120;
-      if (wheelLock && sameStream && !turned) return;
-      wheelLock = 0;
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        if (!closed && Math.abs(e.deltaX) >= 20) promptSlide('side');   // one for each turn of the wheel
-        return;
-      }
+    if (closed || (editingInput() && !theme)) return;
+    if (!theme) {
+      if (wheelLock || Math.abs(e.deltaY) < 20) return;
+      wheelLock = Math.sign(e.deltaY);
+      go(cur + wheelLock);
+      setTimeout(() => wheelLock = 0, 700);
+      return;
     }
-    if (closed || wheelLock || Math.abs(delta) < 20) return;
-    if (theme) leaveField();
+    const fresh = e.timeStamp - wheelLast >= wheelQuietMs;
+    wheelLast = e.timeStamp;
+    if (fresh) {
+      wheelLock = 0;
+      wheelSum = 0;
+    }
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      if (!wheelLock && Math.abs(e.deltaX) >= 20) promptSlide('side');
+      return;
+    }
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? frame.clientHeight : 1);
+    if (!delta) return;
+    const direction = Math.sign(delta);
+    if (wheelLock === direction) {
+      wheelSum = 0;
+      return;
+    }
+    // A deliberate reversal can go back immediately. Tiny direction jitters must
+    // accumulate the same travel as a fresh gesture before they can turn a page.
+    if (Math.sign(wheelSum) !== direction) wheelSum = 0;
+    wheelSum += delta;
+    theme.followKickoffScroll?.(wheelSum);
+    if (Math.abs(wheelSum) < 20) return;
     wheelLock = direction;
-    wheelAt = e.timeStamp;
-    go(cur + direction);
-    if (!theme) wheelRelease = setTimeout(() => wheelLock = 0, 700);
+    leaveField();
+    go(cur + direction, false, true);
   }, { passive: false });
   document.addEventListener('keydown', e => {
     if (closed || editingInput() || e.target.closest?.('input') || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
@@ -666,7 +685,20 @@
   pauseBtn.addEventListener('click', () => setPaused(!paused));
 
   const muteBtn = document.getElementById('mute');
+  // The opening's "Sound on" label scrawls in and out a letter at a time, so each letter is its own span.
   const introSoundLabel = muteBtn.querySelector('.intro-sound-label');
+  const setSoundLabel = text => {
+    let index = 0;
+    introSoundLabel?.replaceChildren(...Array.from(text, character => {
+      if (character === ' ') return ' ';
+      const letter = document.createElement('span');
+      letter.className = 'sound-char';
+      letter.style.setProperty('--char-index', index++);
+      letter.textContent = character;
+      return letter;
+    }));
+  };
+  if (introSoundLabel) setSoundLabel(introSoundLabel.textContent);
   muteBtn.addEventListener('click', () => {
     muted = !muted;
     if (theme) frame.classList.toggle('muted', muted);
@@ -676,7 +708,7 @@
     muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
     sound.mute(muted);
     const soundStatus = muted ? 'Sound off' : 'Sound on';
-    if (introSoundLabel) introSoundLabel.textContent = soundStatus;
+    setSoundLabel(soundStatus);
     showToast(soundStatus);
   });
 
@@ -1516,16 +1548,44 @@
     };
   })();
 
-  function openPicker() {
+  function stopStory() {
     closed = true; setPaused(true);
     sound.end();
     tip.reset();
+  }
+  function showPicker() {
     frame.classList.add('is-picking');
     if (theme) segs[cur].removeAttribute('aria-current');
     comb.start();
-    frame.querySelector('.choice').focus({ preventScroll: true });
   }
-  document.getElementById('close').addEventListener('click', openPicker);
+  const focusPicker = () => frame.querySelector('.choice').focus({ preventScroll: true });
+  const curtain = frame.querySelector('.recap-curtain');
+  document.getElementById('close').addEventListener('click', async () => {
+    if (closed) return;
+    stopStory();
+    if (!curtain || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      showPicker();
+      focusPicker();
+      return;
+    }
+    frame.inert = true;
+    curtain.hidden = false;
+    try {
+      // Keep the recap behind the curtain until the fade and the beat of black have both finished.
+      await curtain.animate([{ opacity:0 }, { opacity:1 }], {
+        duration:400, endDelay:450, easing:'ease-in-out', fill:'backwards',
+      }).finished;
+      showPicker();
+      await curtain.animate([{ opacity:1 }, { opacity:0 }], {
+        duration:550, easing:'ease-in-out', fill:'forwards',
+      }).finished;
+    } finally {
+      curtain.hidden = true;
+      curtain.getAnimations().forEach(animation => animation.cancel());
+      frame.inert = false;
+      focusPicker();
+    }
+  });
   function startStory(index = 0) {
     // Straight back to the start: .snap turns the slide transition off, so the slides in between
     // don't sweep past on the way. It stays on until the next frame, which is when the finale
@@ -1556,6 +1616,10 @@
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('page-hidden', document.hidden);
+    if (openingCardRemaining && !openingHoldsFilm() && !openingFallback) {
+      const film = videoOf(cur);
+      if (document.hidden || paused || closed) film.pause(); else playChapterVideo(film);
+    }
     if (openingCutVideo) paused || closed || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);
     if (handoff && !handoff.ended && !handoffFallback) paused || document.hidden ? handoff.pause() : playHandoff(handoff);
@@ -1573,7 +1637,9 @@
     setTimeout(() => shareCard.prepare(), 1500);
   } else {
     go(0);
-    openPicker();
+    stopStory();
+    showPicker();
+    focusPicker();
   }
   requestTick();
 })();

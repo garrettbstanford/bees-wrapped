@@ -9,6 +9,7 @@
   const homeGames = [...season.homeGames].sort((a, b) => a.date.localeCompare(b.date));
   const attendedGame = game => attended.has(String(game.id ?? game.date));
   const fanName = fan.name?.trim();
+  const firstName = fan.recipientType === 'company' ? '' : (fan.firstName?.trim() || fanName?.split(/\s+/)[0]);
   const games = homeGames.filter(attendedGame);
   const wins = games.filter(game => game.points > game.allowed).length;
   const points = games.reduce((sum, game) => sum + game.points, 0);
@@ -93,6 +94,20 @@
   document.title = `${season.team} Football Wrapped`;
   frame.setAttribute('aria-label', document.title);
   frame.querySelectorAll('[data-copy]').forEach(el => { el.textContent = values[el.dataset.copy] ?? ''; });
+  // Fit the wider headline line to the space inside the kickoff's horizontal gutters.
+  const kickoffHit = frame.querySelector('.kickoff-title-hit');
+  const kickoffBody = kickoffHit?.closest('.body');
+  if (kickoffBody) {
+    const fitKickoff = () => {
+      const style = getComputedStyle(kickoffBody);
+      const room = (kickoffBody.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * .96;   // the italic lean
+      const fit = Number(kickoffHit.style.getPropertyValue('--kickoff-fit')) || 1;
+      const widest = Math.max(...Array.from(kickoffHit.querySelectorAll('.kickoff-line'), line => line.offsetWidth)) / fit;
+      if (room > 0 && widest > 0) kickoffHit.style.setProperty('--kickoff-fit', Math.min(1, room / widest).toFixed(3));
+    };
+    new ResizeObserver(fitKickoff).observe(kickoffBody);
+    document.fonts?.load('italic 900 16px Barlow').then(fitKickoff, fitKickoff);
+  }
   frame.querySelectorAll('[data-led]').forEach(line => {
     const text = line.textContent.trim();
     const readable = document.createElement('span');
@@ -354,19 +369,27 @@
     cards.setAttribute('role', 'img');
     const titleCue = Number.isFinite(season.introTitleCue) && season.introTitleCue > 0 ? season.introTitleCue : 'end';
     const messages = [
-      { name: 'greeting', cue: 0, sound: 'crowdWelcome', lines: [{ word: 'Hey' }, { word: season.mascot }, { word: 'fan!' }] },
-      { name: 'games', cue: titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games.', meter: true }] },
-      { name: 'moments', cue: 'next', cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments.', meter: true }] },
-      { name: 'story', cue: 'next', sound: 'crowdRoar', resumeSound: 'stadiumBoom', lines: [{ lead: 'Your', word: 'story.', meter: true }] },
-      { name: 'numbers', cue: titleCue === 'end' ? 'next' : 'end', lines: [{ lead: 'The', word: 'numbers' }, { word: 'behind' }, { word: 'it all.' }] },
+      { name: 'greeting', cue: 0, duration:3200, sound: 'crowdWelcome', lines: firstName
+        ? [{ word: 'Hey' }, { word: `${firstName},` }]
+        : [{ word: 'Hey' }, { word: season.mascot }, { word: 'fan!' }] },
+      { name: 'games', cue: titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
+      { name: 'moments', cue: 'next', cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments', meter: true }] },
+      { name: 'story', cue: 'next', sound: 'crowdRoar', resumeSound: 'stadiumBoom', lines: [{ lead: 'The', word: 'memories', meter: true }] },
+      { name: 'this', cue: titleCue === 'end' ? 'next' : 'end', duration:560, lines: [{ word: 'This' }] },
+      { name: 'is', cue: 'next', duration:500, lines: [{ word: 'is' }] },
+      { name: 'your', cue: 'next', duration:480, lines: [{ word: 'your' }] },
+      // The pass begins as the last of 13 letters finishes its bounce (12 × 30 ms + 260 ms).
+      { name: 'numbers', cue: 'next', duration:620, lines: [{ word: 'season' }, { word: 'wrapped' }] },
     ];
     const phrases = messages.flatMap(({ lines }) => lines);
     cards.setAttribute('aria-label', phrases.map(({ lead, word }) => lead ? `${lead} ${word}` : word).join(' '));
     const openingWords = [];
-    messages.forEach(({ name, cue, sound, resumeSound, lines, cutAfter }) => {
+    messages.forEach(({ name, cue, duration, sound, resumeSound, lines, cutAfter }) => {
       const card = document.createElement('div');
       card.className = `opening-card opening-card-${name}`;
+      if (name === 'greeting' && firstName) card.classList.add('opening-card-personal');
       card.dataset.filmCue = cue;
+      if (duration) card.dataset.duration = duration;
       if (sound) card.dataset.sound = sound;
       if (name !== 'greeting') card.dataset.rollSound = 'stadiumHit';
       if (resumeSound) card.dataset.resumeSound = resumeSound;
@@ -400,11 +423,13 @@
       card.append(text);
       if (name === 'numbers') {
         // Keep the fitted words intact as layout boxes so the same letters can fly separately at kickoff.
+        let letterIndex = 0;
         for (const word of text.querySelectorAll('.opening-word,.opening-line-lead')) {
           word.replaceChildren(...Array.from(word.textContent, character => {
             if (character === ' ') return character;
             const letter = document.createElement('span');
             letter.className = 'opening-letter';
+            letter.style.setProperty('--i', letterIndex++);
             letter.textContent = character;
             return letter;
           }));
@@ -425,7 +450,13 @@
     for (const side of ['left', 'right']) {
       const bars = document.createElement('div');
       bars.className = `opening-meter opening-meter-${side}`;
-      for (let channel = 0; channel < 2; channel++) bars.append(document.createElement('i'));
+      for (let channel = 0; channel < 2; channel++) {
+        const rail = document.createElement('i');
+        const peak = document.createElement('span');
+        peak.className = 'opening-meter-overload';
+        rail.append(peak);
+        bars.append(rail);
+      }
       meters.append(bars);
     }
     cards.append(meters);
@@ -463,8 +494,20 @@
         }
         // The bundled Barlow capitals are .70 em tall. Limit compression on long mascots.
         const size = Math.min(height / .70, width / (widthPerEm * .70));
-        return { ink, size, stretch: Math.min(1.20, width / (size * widthPerEm)), shift };
+        return { ink, size, stretch: Math.min(1.20, width / (size * widthPerEm)), shift, widthPerEm };
       });
+      // Give the two personal greeting lines the same visual width, halfway between
+      // their independently fitted widths. Keep the stretch limit and row height.
+      const greeting = fits.filter(fit => fit?.ink.closest('.opening-card-personal'));
+      if (greeting.length === 2) {
+        const midpoint = (greeting[0].size * greeting[0].widthPerEm * greeting[0].stretch
+          + greeting[1].size * greeting[1].widthPerEm * greeting[1].stretch) / 2;
+        const target = Math.min(midpoint, ...greeting.map(fit => fit.size * fit.widthPerEm * 1.20));
+        for (const fit of greeting) {
+          fit.size = Math.min(fit.size, target / fit.widthPerEm);
+          fit.stretch = Math.min(1.20, target / (fit.size * fit.widthPerEm));
+        }
+      }
       for (let i = 0; i < fits.length - 1; i++) {
         if (!fits[i] || !fits[i + 1] || !fits[i].ink.classList.contains('opening-line-lead')) continue;
         fits[i].stretch = Math.min(1.20, fits[i].stretch * fits[i].size / fits[i + 1].size);
@@ -560,6 +603,9 @@
       }
       const tickets = doc.getElementById('explore-tickets');
       if (tickets) {
+        for (const color of ['red', 'accent', 'paper']) {
+          tickets.style.setProperty('--team-' + color, season.colors[color]);
+        }
         tickets.href = season.ticketsUrl;
         tickets.target = '_blank';
         tickets.rel = 'noopener';
@@ -653,7 +699,7 @@
     const opponent = document.createElement('strong');
     const status = document.createElement('span');
     tile.className = 'match-row fx';
-    const entrance = 1.28 + Math.min(i, 15) * .12;
+    const entrance = 1.60 + Math.min(i, 15) * .12;   // once the intro has settled (football.css)
     tile.style.setProperty('--d', `${entrance.toFixed(2)}s`);
     tile.style.setProperty('--o', `${(.05 + Math.min(i, 11) * .026).toFixed(3)}s`);   // leaving: top row first
     const wasThere = attendedGame(game);
@@ -689,28 +735,85 @@
     schedule.append(tile);
   });
 
-  const introParts = [...gamesSlide.querySelectorAll('.attendance-intro-part')];
-  function positionAttendanceIntro() {
-    const slide = gamesSlide.getBoundingClientRect();
-    introParts.forEach((part, index) => {
-      const slot = part.getBoundingClientRect();
-      if (!slot.width) return;
-      const word = part.firstElementChild;
-      const scale = Math.min(slide.width * (index ? .82 : .87) / slot.width, slide.height * .17 / slot.height);
-      word.style.setProperty('--intro-scale', scale);
-      word.style.setProperty('--intro-x', `${slide.left + slide.width/2 - slot.left - slot.width/2}px`);
-      word.style.setProperty('--intro-y', `${slide.top + slide.height*(index ? .54 : .412) - slot.top - slot.height/2}px`);
-    });
+  // Measure the unanimated heading slots. Their children build at the center and settle into them.
+  const introSegmenter = window.Intl?.Segmenter ? new Intl.Segmenter() : null;
+  function prepareTitleIntro(slide, slots, centerRows) {
+    let count = 0;
+    for (const slot of slots) {
+      const line = slot.firstElementChild;
+      const words = line.textContent.trim().split(/\s+/).filter(Boolean);
+      line.replaceChildren(...words.flatMap((word, n) => {
+        const characters = introSegmenter ? Array.from(introSegmenter.segment(word), part => part.segment) : word;
+        const letters = Array.from(characters, character => {
+          const letter = document.createElement('span');
+          letter.className = 'attendance-intro-letter';
+          letter.textContent = character;
+          letter.dataset.letter = character;   // its accent tint (football.css)
+          letter.style.setProperty('--i', count++);
+          return letter;
+        });
+        return n ? [' ', ...letters] : letters;
+      }));
+    }
+    slide.style.setProperty('--intro-letters', count);
+    slide.style.setProperty('--intro-step', `${Math.min(30, 200 / Math.max(1, count - 1)).toFixed(1)}ms`);
+    function position() {
+      const bounds = slide.getBoundingClientRect();
+      slots.forEach((slot, index) => {
+        const box = slot.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        const word = slot.firstElementChild;
+        if (!word) return;
+        const scale = Math.min(bounds.width * (index ? .82 : .87) / box.width, bounds.height * .17 / box.height);
+        word.style.setProperty('--intro-scale', scale);
+        word.style.setProperty('--intro-x', `${bounds.left + bounds.width/2 - box.left - box.width/2}px`);
+        word.style.setProperty('--intro-y', `${bounds.top + bounds.height*centerRows[index] - box.top - box.height/2}px`);
+      });
+    }
+    const resize = new ResizeObserver(position);
+    resize.observe(slide);
+    slots.forEach(slot => resize.observe(slot));
+    position();
+    return resize;
   }
-  const attendanceResize = new ResizeObserver(positionAttendanceIntro);
-  attendanceResize.observe(gamesSlide);
-  for (const part of introParts) attendanceResize.observe(part);
-  positionAttendanceIntro();
+  prepareTitleIntro(gamesSlide, [...gamesSlide.querySelectorAll('.attendance-intro-part')], [.412, .54]);
+
+  // Animate on first visit; keep the same letter boxes for the settled title and subsequent swipes.
+  const seenTitles = new WeakSet();
+  frame.addEventListener('slideenter', ({ detail: slide }) => {
+    const heading = slide.querySelector('.chapter-intro-heading');
+    if (!heading || seenTitles.has(heading) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    seenTitles.add(heading);
+    const label = heading.textContent;
+    const line = document.createElement('span');
+    line.className = 'chapter-intro-word is-building-title';
+    line.textContent = label;
+    line.setAttribute('aria-hidden', 'true');
+    heading.setAttribute('aria-label', label);
+    heading.replaceChildren(line);
+    const resize = prepareTitleIntro(slide, [heading], [.5]);
+    function finishBuild() {
+      resize.disconnect();
+      heading.removeEventListener('animationend', settled);
+      frame.removeEventListener('slideenter', returned);
+      line.classList.remove('is-building-title');
+    }
+    function settled(event) {
+      if (event.target === line && event.animationName === 'attendance-intro-settle') finishBuild();
+    }
+    function returned(event) {
+      if (event.detail === slide) finishBuild();
+    }
+    heading.addEventListener('animationend', settled);
+    frame.addEventListener('slideenter', returned);
+  });
 
   const { accent, red, deep, background, paper, fireworks } = season.colors;
   for (const [name, color] of Object.entries({ accent, red, deep, background, paper })) {
     frame.style.setProperty(`--team-${name}`, color);
   }
+  // Optional: without it, football.css lifts the red itself
+  if (season.colors.redOnDark) frame.style.setProperty('--team-red-on-dark', season.colors.redOnDark);
   for (const [name, path] of Object.entries(season.artwork)) {
     if (path && typeof path === 'string') frame.style.setProperty(`--art-${name}`, `url("${asset(path)}")`);
   }

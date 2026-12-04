@@ -86,13 +86,43 @@
       if (document.activeElement === document.body) choices.querySelector('.choice')?.focus({ preventScroll: true });
     };
     choices?.addEventListener('animationend', settled);
-    // Leaving for the story ends it for good: back at the opening, the plain entrance plays.
+    // Leaving for the story ends it for good, once the opening has faded out (.opening-leaving, below): back at the
+    // opening, the plain entrance plays.
     const leave = new MutationObserver(() => {
-      if (frame.classList.contains('is-picking')) return;
+      if (frame.matches('.is-picking, .opening-leaving')) return;
       leave.disconnect();
       resize.disconnect();
       frame.classList.remove('title-intro');
     });
     leave.observe(frame, { attributes: true, attributeFilter: ['class'] });
   });
+})();
+
+// Leaving. Start fades the opening out (styles.css .picker, longer under the film's first title, football.css), and
+// whatever was moving on it carries on as it fades, rather than stopping short: .opening-leaving keeps the opening's
+// animations in football.css on from the moment the frame stops picking until the fade has finished. Its observer is
+// set up here, ahead of the scripts after this one, so the class is on before anything they do can restyle the page.
+// The exception is the team tag's swap of its words for the football (football.css, --strike): one already under way
+// plays out, but one that hasn't begun doesn't start on the way out. Its parts are held on their clock instead,
+// which between swaps shows the tag at rest, as it was.
+(() => {
+  const frame = document.getElementById('frame');
+  const picker = frame?.querySelector('.picker');
+  if (!picker) return;
+  const tag = picker.querySelector('.opening-team');
+  const SWAP = /^opening-team-(label|strike|ball|fill)$/, SWAP_ENDS = .14;   // the swap's keyframes are done by 14%
+  let picking = frame.classList.contains('is-picking'), leaving = 0;
+  new MutationObserver(() => {
+    if (frame.classList.contains('is-picking') === picking) return;
+    picking = !picking;
+    const run = ++leaving;
+    if (picking) return frame.classList.remove('opening-leaving');
+    frame.classList.add('opening-leaving');
+    // The picker's own transitions; reading them brings the styles up to date, with the class already on
+    const fades = picker.getAnimations().filter(fade => 'transitionProperty' in fade).map(fade => fade.finished.catch(() => {}));
+    const swap = tag ? tag.getAnimations({ subtree: true }).filter(part => SWAP.test(part.animationName)) : [];
+    const into = swap[0]?.effect.getComputedTiming().progress;   // null before the first
+    if (!(into > 0 && into < SWAP_ENDS)) swap.forEach(part => part.pause());
+    Promise.all(fades).then(() => { if (run === leaving) frame.classList.remove('opening-leaving'); });
+  }).observe(frame, { attributes: true, attributeFilter: ['class'] });
 })();

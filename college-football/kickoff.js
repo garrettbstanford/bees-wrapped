@@ -15,10 +15,14 @@
     uniform vec2 size;
     uniform float time;
     uniform float drawBall;
+    uniform vec2 bankPower; // left and right floodlights, on the same clock as the pass
     uniform float breakPass;
     uniform float motion;
     uniform float away;   // 0 in play, 1 out of frame: see LEAVE below
+    uniform float portrait;   // 1: a close-up of the landed ball, for the opening's team tag (paintStrip, below)
+    uniform float roll;   // turns the ball further about its long axis, in radians: the close-up's spiral
     uniform sampler2D emblem;
+    uniform sampler2D hideGrain;
     const float PI = 3.14159265;
     const vec3 CAMERA = vec3(0.0, .31, 0.0);
 
@@ -41,6 +45,40 @@
       return vec4(rgb,alpha);
     }
 
+    const vec3 WARM_BANK = vec3(1.0,.89,.78);
+    const vec3 COOL_BANK = vec3(.78,.89,1.0);
+    const vec3 LEFT_LIGHT = vec3(-.82,.42,.39);
+    const vec3 RIGHT_LIGHT = vec3(.81,.46,.36);
+
+    // Broad, side-lit haze at the upper touchlines. Keep the glow behind the ball.
+    float bankBloom(vec2 uv, vec2 center) {
+      vec2 d = uv - center;
+      d.x *= size.x/size.y;
+      float r2 = dot(d,d);
+      float halo = 1.0/(1.0 + 420.0*r2);
+      return .58*halo*halo + .34*exp(-3200.0*r2);
+    }
+
+    vec3 bankReflection(vec3 normal, vec3 ray) {
+      vec2 diffuse = max(vec2(dot(normal,LEFT_LIGHT),dot(normal,RIGHT_LIGHT)),0.0);
+      vec2 gloss = max(vec2(dot(normal,normalize(LEFT_LIGHT-ray)),
+                            dot(normal,normalize(RIGHT_LIGHT-ray))),0.0);
+      vec2 light = bankPower*(.34*diffuse + .58*pow(gloss,vec2(8.0)));
+      return light.x*WARM_BANK + light.y*COOL_BANK;
+    }
+
+    // A second, smaller row of lamps on each side of the far stand.
+    // The individual bulbs merge into a soft strip at this distance.
+    float standLamps(vec2 uv, vec2 center) {
+      vec2 d = uv - center;
+      d.x *= size.x/size.y;
+      float led = clamp(floor(d.x/.006 + .5),-2.0,2.0);
+      vec2 bulb = vec2(d.x-led*.006,d.y);
+      float core = exp(-dot(bulb,bulb)*160000.0);
+      float glow = 1.0/(1.0 + dot(d,d)*3100.0);
+      return .69*core + .35*glow*glow;
+    }
+
     vec4 ballShadow(vec3 ray, vec3 ball) {
       if (ray.y >= -.0001) return vec4(0.0);
       vec3 floorPoint = CAMERA - ray*(CAMERA.y/ray.y);
@@ -61,14 +99,13 @@
     }
 
     // The ball is convex, so Newton steps taken from outside walk onto its surface without overshooting.
-    // side is 1 walking in from the near side, -1 walking back from the far side.
-    float surface(vec3 origin, vec3 ray, float t, float side) {
+    float surface(vec3 origin, vec3 ray, float t) {
       for (int i = 0; i < 8; i++) {
         vec3 p = origin + t*ray;
         float waist = sqrt(p.x*p.x + WAIST);
         float girth = waist + SHOULDER;
         float slope = dot(p.yz,ray.yz) + girth*p.x/waist*ray.x;
-        if (slope*side >= 0.0) return side*1e4;
+        if (slope >= 0.0) return 1e4;
         t -= .5*(dot(p.yz,p.yz) + girth*girth - REACH) / slope;
       }
       return t;
@@ -77,72 +114,122 @@
     vec3 leather(vec3 hit, vec3 normal, vec3 axis, vec3 ray, float spin) {
       float angle = mod(atan(hit.y, hit.z) - spin + PI, 2.0*PI) - PI;
       float around = abs(angle);
-      vec2 grain = vec2(hit.x * 94.0, angle * 37.0);
-      grain.x += .5 * mod(floor(grain.y), 2.0);
-      vec2 patch = floor(grain);
-      float seed = hash(patch);
-      vec2 offset = vec2(seed, hash(patch + 17.1)) - .5;
-      vec2 cell = fract(grain) - .5 - .48*offset;
-      float cellRadius = length(cell);
-      float pebble = 1.0 - smoothstep(.075, .46, cellRadius);
-      float wear = .66*noise(vec2(hit.x*9.0,angle*6.1)) + .34*noise(grain*.41);
-      float hide = .18 + .27*pebble + .17*seed + .38*wear;
-      vec3 albedo = mix(vec3(.13,.049,.034), vec3(.47,.233,.155), hide);
+      // The tile stores the close-up's leather relief (RG slopes, B height), with the
+      // original lighting removed so the stadium lights can travel over it as it turns.
+      vec3 grain = texture2D(hideGrain, vec2(hit.x*2.25,angle*(8.0/(2.0*PI)))).rgb;
+      float wear = noise(vec2(hit.x*5.0, sin(angle)*3.0 + cos(angle)*1.7));
+      float hide = .48 + .18*(wear-.5) + .34*(grain.b-.5);
+      vec3 albedo = mix(vec3(.125,.047,.042),vec3(.39,.195,.169),hide);
+      // Warm painted end bands follow the hide, including its grain and panel seams.
       float x = abs(hit.x);
-      float paintEdge = x + .004*(wear-.5) + .003*(seed-.5);
-      float stripe = smoothstep(.55,.567,paintEdge) * (1.0 - smoothstep(.696,.708,paintEdge));
-      albedo = mix(albedo, vec3(.74,.69,.60) * (.82 + .10*seed + .08*pebble), stripe);
+      float paintEdge = x + .003*(wear-.5) + .002*(grain.b-.5);
+      float band = smoothstep(.55,.567,paintEdge)*(1.0-smoothstep(.696,.708,paintEdge));
+      albedo = mix(albedo,vec3(.74,.69,.60)*(.90+.10*grain.b),band);
       float seam = abs(sin(2.0*angle));
       albedo *= 1.0 - .56 * (1.0 - smoothstep(.004,.028,seam));
       albedo += vec3(.040,.021,.012) * exp(-abs(seam-.039)*85.0);
 
       // The emblem is printed twice, half a turn apart about the long axis. The ball only rolls about that
       // axis, so the second print is the first turned with it, and each reads upright as it rolls into view.
-      float print = mod(angle - .64 + .5*PI, PI) - .5*PI;
-      vec2 ink = vec2(.5 + hit.x/.69, .5 + print/.66);
+      float print = mod(angle - .79 + .5*PI, PI) - .5*PI;
+      vec2 ink = vec2(.5 + hit.x/1.04, .5 + print/.96);
+      float inkCoverage = 0.0;
       if (all(greaterThan(ink, vec2(0.0))) && all(lessThan(ink, vec2(1.0)))) {
         vec4 mark = texture2D(emblem, ink);
-        albedo = mix(albedo, mark.rgb * (.65 + .14*pebble + .13*wear), mark.a);
+        inkCoverage = mark.a;
+        albedo = mix(albedo, mark.rgb * (.97 + .035*(grain.b-.5)), mark.a);
       }
 
       // The lace panel is recessed at its seam; each cord bows over the ridge and vanishes into an eyelet.
-      float panel = length(vec2(pow(x/.371,3.0), pow(around/.29,2.0)));
+      float panel = length(vec2(pow(x/.47,4.0), pow(around/.30,3.0)));
       albedo *= 1.0 - .45*exp(-abs(panel-1.0)*39.0);
       albedo += vec3(.037,.023,.013)*exp(-abs(panel-.943)*43.0);
 
-      float laceX = (fract((hit.x + .016 + .028*angle + .41*angle*angle)*13.0) - .5) / 13.0;
-      float laceLength = 1.0 - smoothstep(.248,.28,x);
-      vec2 eye = vec2(laceX/.019, (around-.184)/.042);
+      float laceX = (fract((hit.x + .016 + .028*angle + .41*angle*angle)*9.6) - .5) / 9.6;
+      float laceLength = 1.0 - smoothstep(.38,.421,x);
+      vec2 eye = vec2(laceX/.033, (around-.17)/.044);
       float eyelet = (1.0 - smoothstep(.47,1.16,length(eye))) * laceLength;
-      float laceEdge = length(vec2(laceX/.012, pow(around/.19, 3.0)));
-      float stitch = (1.0 - smoothstep(.80,1.08,laceEdge)) * laceLength;
-      float spine = (1.0 - smoothstep(.023,.053,around)) * (1.0 - smoothstep(.277,.317,x));
-      float contact = (1.0 - smoothstep(.44,1.50,length(vec2((laceX-.008)/.016,(angle+.028)/.22)))) * laceLength;
+      // Eyelets and the narrow contact shadows sit in the hide underneath the raised cords.
+      float contact = (1.0 - smoothstep(.44,1.50,length(vec2((laceX-.012)/.031,(angle+.028)/.22)))) * laceLength;
       albedo *= 1.0 - max(eyelet*.79,contact*.50);
-      float weave = .5 + .5*sin(hit.x*510.0 + abs(fract(angle*32.0)-.5)*5.8);
-      float fibres = .81 + .10*noise(vec2(hit.x*320.0,angle*130.0)) + .09*weave;
-      float laceLight = .56 + .44 * (1.0 - smoothstep(.07,1.0,length(vec2((laceX+.004)/.016, pow(around/.215,3.0)))));
-      vec3 cotton = vec3(.94,.88,.77) * fibres;
-      albedo = mix(albedo, cotton * (.84 + .12*sin(angle*59.0)), spine);
-      albedo = mix(albedo, cotton * laceLight, stitch);
 
       vec3 across = normalize(cross(normal,axis));
       vec3 along = cross(across,normal);
-      float slope = smoothstep(.09,.23,cellRadius) * (1.0 - smoothstep(.24,.51,cellRadius));
-      normal = normalize(normal + (cell.x*along + cell.y*across) * slope*.83);
-      normal = normalize(normal + along*clamp(laceX/.014,-1.0,1.0)*stitch*.72);
-      vec3 key = normalize(vec3(-.69,.63,-.27));
-      vec3 fill = normalize(vec3(.72,.57,-.18));
+      // Ink fills the deepest pores and catches a smoother highlight than the bare panels.
+      float relief = mix(.59,.12,inkCoverage);
+      normal = normalize(normal - relief*((grain.r-.5)*along + (grain.g-.5)*across));
+      vec3 key = normalize(vec3(-.38,.78,-.60));
+      vec3 fill = normalize(vec3(.72,.36,-.51));
       float lit = max(dot(normal,key),0.0);
-      float view = max(dot(normal,-ray),0.0);
       float fillLight = max(dot(normal,fill),0.0);
-      float edge = (lit+fillLight) * pow(1.0 - view, 2.6);
       float gloss = max(dot(normal,normalize(key-ray)),0.0);
       float glossFill = max(dot(normal,normalize(fill-ray)),0.0);
-      float reflection = .16*pow(gloss,15.0) + .10*pow(gloss,64.0) + .12*pow(glossFill,32.0);
-      float bounce = max(dot(normal,normalize(vec3(.3,-.5,-.7))),0.0);
-      return albedo * (vec3(.15) + bounce*vec3(.07,.14,.064) + 1.17*lit + .36*fillLight)
-           + vec3(.79,.87,1.0) * (.19*edge + reflection*(.27+.73*pebble)) * (1.0 - .76*max(stitch,spine));
+      // Broad overhead reflections show the roundness; the creases stay matte.
+      float sheen = (.19*pow(gloss,9.0) + .13*pow(gloss,38.0) + .12*pow(glossFill,11.0))*(.72+.56*grain.b);
+      return albedo*(.24 + .10*inkCoverage + 1.12*lit + .36*fillLight) + vec3(.97,.90,.94)*sheen
+           + bankReflection(normal,ray)*(.14 + .24*albedo);
+    }
+
+    // In lace space all three axes have the same physical scale. The eight cross stitches
+    // arch over the long center cord, then turn down through the eyelets on either side.
+    const float AXIAL = .385/.178;
+    float crown(float x, float y) {
+      float girth = sqrt(x*x/(AXIAL*AXIAL) + WAIST) + SHOULDER;
+      return sqrt(max(.01, REACH - girth*girth - y*y));
+    }
+    float cordDistance(vec3 p) {
+      float y = clamp(p.y,-.225,.225);
+      float bend = .046*y + .59*y*y;
+      float spacing = AXIAL/9.6;
+      float row = clamp(floor((p.x + bend)/spacing + .154),-4.0,3.0);
+      float x = (row + .5)*spacing - .016*AXIAL - bend;
+      float arch = 1.0 - smoothstep(.045,.225,abs(y));
+      vec3 crossCord = vec3(x,y,crown(x,y) + mix(-.031,.041,arch));
+      float endX = clamp(p.x,-.433*AXIAL,.433*AXIAL);
+      vec3 spine = vec3(endX,0.0,crown(endX,0.0) + .006);
+      // Flat-faced leather lacing with rounded shoulders, pressed into the panel at the ends.
+      vec3 strap = abs(p-crossCord) - vec3(.021,0.0,.004);
+      vec3 rail = abs(p-spine) - vec3(0.0,.024,.004);
+      return min(length(max(strap,0.0))-.022, length(max(rail,0.0))-.025);
+    }
+
+    vec4 laces(vec3 origin, vec3 dir, float skin, float pixel, mat3 toWorld) {
+      // Only trace the small box above the lace panel, and stop at the leather on the far side.
+      vec3 inv = (2.0*step(vec3(0.0),dir)-1.0) / max(abs(dir),vec3(.00001));
+      vec3 a = (vec3(-1.0,-.28,.93)-origin)*inv;
+      vec3 b = (vec3(1.0,.28,1.32)-origin)*inv;
+      vec3 entry = min(a,b), exitAt = max(a,b);
+      float t = max(0.0,max(entry.x,max(entry.y,entry.z)));
+      float end = min(skin,min(exitAt.x,min(exitAt.y,exitAt.z)));
+      if (t >= end) return vec4(0.0);
+      float closest = 1e4;
+      vec3 hit = vec3(0.0);
+      for (int i = 0; i < 32; i++) {
+        vec3 p = origin + t*dir;
+        float d = cordDistance(p);
+        if (d < closest) { closest = d; hit = p; }
+        if (d < .0008) break;
+        t += max(d*.78,pixel*.18);
+        if (t > end) break;
+      }
+      float coverage = 1.0 - smoothstep(.0008,.001 + pixel*.65,closest);
+      if (coverage <= 0.0) return vec4(0.0);
+      // Integrate the cord normal over a pixel. A single point on a narrow bevel used
+      // to alternate between full white and shadow as the stitch crossed a pixel.
+      vec2 e = vec2(clamp(pixel*.55,.0015,.012),0.0);
+      vec3 gradient = vec3(cordDistance(hit+e.xyy)-cordDistance(hit-e.xyy),
+                           cordDistance(hit+e.yxy)-cordDistance(hit-e.yxy),
+                           cordDistance(hit+e.yyx)-cordDistance(hit-e.yyx));
+      vec3 n = toWorld * normalize(gradient + vec3(0.0,0.0,.15*e.x));
+      vec3 ray = toWorld*dir;
+      float braid = sin(hit.y*225.0 + hit.x*155.0 + hit.z*82.0);
+      float thread = 1.0 + .03*braid*(1.0-smoothstep(.004,.014,pixel));
+      float overhead = smoothstep(-.38,1.0,dot(n,normalize(vec3(-.38,.78,-.60))));
+      float bounce = smoothstep(-.38,1.0,dot(n,normalize(vec3(.72,.36,-.51))));
+      float height = hit.z - crown(hit.x,hit.y);
+      float contact = mix(.70,1.0,smoothstep(-.006,.036,height));
+      vec3 cord = vec3(.98,.95,.92)*thread*(.43 + .36*overhead + .14*bounce);
+      return vec4(contact*(cord + .16*bankReflection(n,ray)),coverage);
     }
 
     vec4 passBall(vec3 ray, vec3 ball, float p) {
@@ -157,22 +244,50 @@
       vec3 relative = CAMERA - ball;
       vec3 origin = vec3(dot(relative,axis), dot(relative,up), dot(relative,side)) / stretch;
       vec3 direction = vec3(dot(ray,axis), dot(ray,up), dot(ray,side)) / stretch;
-      vec2 bounds = sphere(origin, direction, 1.24);
+      // The shader draws into a full-screen quad, so rasterizer MSAA cannot smooth the ball.
+      // Measure coverage across one projected pixel on either side of the actual silhouette.
+      float pixel = max(.001,ball.z) * mix(1.10,.62,portrait) / size.y;
+      vec2 bounds = sphere(origin, direction, 1.32 + pixel/.178);
       if (bounds.y <= 0.0) return vec4(0.0);
-      float distance = surface(origin, direction, max(bounds.x, 0.0), 1.0);
-      float thickness = surface(origin, direction, bounds.y, -1.0) - distance;
-      if (distance <= 0.0 || thickness <= 0.0) return vec4(0.0);
-      vec3 hit = origin + distance * direction;
-      vec3 n = vec3(hit.x*(1.0 + SHOULDER/sqrt(hit.x*hit.x + WAIST)), hit.y, hit.z) / stretch;
-      vec3 normal = normalize(n.x*axis + n.y*up + n.z*side);
+      float tangent = .5*(bounds.x + bounds.y);
+      for (int i = 0; i < 3; i++) {
+        vec3 q = origin + tangent*direction;
+        float waist = sqrt(q.x*q.x + WAIST);
+        float slope = dot(q,direction) + SHOULDER*q.x*direction.x/waist;
+        tangent -= slope/(dot(direction,direction) + SHOULDER*WAIST*direction.x*direction.x/(waist*waist*waist));
+      }
+      vec3 q = origin + tangent*direction;
+      float waist = sqrt(q.x*q.x + WAIST);
+      float profile = dot(q.yz,q.yz) + (waist+SHOULDER)*(waist+SHOULDER) - REACH;
+      vec3 grad = vec3(q.x*(1.0+SHOULDER/waist),q.yz)/stretch;
+      float edgeDistance = .5*profile/max(length(grad),.001);
+      float alpha = 1.0-smoothstep(-.6*pixel,.6*pixel,edgeDistance);
+      float distance = tangent;
+      vec4 hide = vec4(0.0);
       float idle = max(time-1.35,0.0);
-      float spin = 2.76 - settle * 4.0 * PI - .27*motion*(idle - .24*(1.0-exp(-idle/.24))) - 2.4*away;
-      float alpha = smoothstep(0.0,.048,thickness) * (1.0 - .65*smoothstep(2.2,6.0,distance));
-      return vec4(leather(hit,normal,axis,ray,spin),alpha);
+      float spin = 2.76 - settle * 4.0 * PI - .27*motion*(idle - .24*(1.0-exp(-idle/.24))) - 2.4*away - roll;
+      if (alpha > 0.0) {
+        if (profile < 0.0) distance = min(tangent,surface(origin,direction,max(bounds.x,0.0)));
+        vec3 hit = origin + distance*direction;
+        vec3 n = vec3(hit.x*(1.0+SHOULDER/sqrt(hit.x*hit.x+WAIST)),hit.yz)/stretch;
+        hide = vec4(leather(hit,normalize(n.x*axis+n.y*up+n.z*side),axis,ray,spin),alpha);
+      }
+      vec3 laceUp = cos(spin)*up - sin(spin)*side;
+      vec3 laceOut = sin(spin)*up + cos(spin)*side;
+      mat3 toWorld = mat3(axis,laceUp,laceOut);
+      vec4 cord = laces(relative*toWorld/.178,ray*toWorld,profile < 0.0 ? distance/.178 : 1e4,
+                        pixel/.178,toWorld);
+      vec4 color = over(cord,hide);
+      color.a *= 1.0-.65*smoothstep(2.2,6.0,distance);
+      return color;
     }
 
     void main() {
       vec2 uv = gl_FragCoord.xy / size * 2.0 - 1.0;
+      if (portrait > .5) {   // the landed ball, straight ahead and filling the frame, on its own
+        gl_FragColor = passBall(normalize(vec3(uv.x * size.x/size.y * .31, uv.y*.31, 1.0)), CAMERA + vec3(0.0,0.0,1.0), 1.0);
+        return;
+      }
       vec3 ray = normalize(vec3(uv.x * size.x/size.y * .55, uv.y*.55 + .047, 1.0));
       // The pass is thrown at 0.05s and lands at 1.35s: keep the title cues in index.html and .pigskin's --sd in step.
       float p = clamp((time - .05) / 1.3, 0.0, 1.0);
@@ -190,7 +305,14 @@
         ball.xy = CAMERA.xy + vec2((2.0*screen.x-1.0)*size.x/size.y*.55, (.5-screen.y)*1.1+.047)*ball.z;
       }
       ball += away * .6 * (center - thrown);
-      vec4 color = ballShadow(ray, ball);
+      vec2 screen = uv*.5 + .5;
+      vec2 bloom = bankPower*vec2(bankBloom(screen,vec2(.055,.777)),bankBloom(screen,vec2(.948,.793)));
+      bloom += bankPower*vec2(standLamps(screen,vec2(.245,.613)),standLamps(screen,vec2(.762,.617)));
+      vec3 haze = (WARM_BANK*bloom.x + COOL_BANK*bloom.y)/max(.0001,bloom.x+bloom.y);
+      // The pass crosses the black title first. Bring up the fixtures only as the field
+      // comes through the wipe (the lens flare uses the same interval in transitions.css).
+      float fieldLight = breakPass > .5 ? smoothstep(.75,1.15,time) : 1.0;
+      vec4 color = over(ballShadow(ray,ball),vec4(haze,min(1.0,bloom.x+bloom.y)*.54*(1.0-away)*fieldLight));
       if (drawBall > 0.0) color = over(passBall(ray, ball, p), color);
       gl_FragColor = color;
     }
@@ -217,9 +339,12 @@
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
   const size = gl.getUniformLocation(program, 'size');
   const clock = gl.getUniformLocation(program, 'time');
+  const bankPower = gl.getUniformLocation(program, 'bankPower');
   const motion = gl.getUniformLocation(program, 'motion');
   const away = gl.getUniformLocation(program, 'away');
   const breakPass = gl.getUniformLocation(program, 'breakPass');
+  const portrait = gl.getUniformLocation(program, 'portrait');
+  const roll = gl.getUniformLocation(program, 'roll');
   gl.uniform1f(gl.getUniformLocation(program, 'drawBall'), window.footballSeason.artwork.football ? 0 : 1);
 
   const emblem = gl.createTexture();
@@ -229,6 +354,14 @@
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.uniform1i(gl.getUniformLocation(program, 'emblem'), 0);
+
+  const grainTexture = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, grainTexture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,128,255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.uniform1i(gl.getUniformLocation(program, 'hideGrain'), 1);
+  gl.activeTexture(gl.TEXTURE0);
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   // As the story moves on, the pass carries on out of frame, and coming back to the kickoff it comes back the
@@ -255,7 +388,10 @@
       elapsed = impactClock.currentTime;
       if (elapsed >= LANDED) impactClock = null;
     }
-    gl.uniform1f(clock, reduce.matches ? 3.1 : elapsed / 1000);
+    const seconds = elapsed / 1000;
+    gl.uniform1f(clock, reduce.matches ? 3.1 : seconds);
+    const pulse = reduce.matches ? 0 : .34;
+    gl.uniform2f(bankPower, .64 + pulse*Math.sin(seconds*1.32), .60 + pulse*Math.sin(seconds*1.08 + 2.1));
     gl.uniform1f(away, out * out);   // gathering speed on the way out, settling on the way back
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -312,14 +448,57 @@
 
   const artwork = window.footballSeason.artwork;
   const markPath = artwork.openingEmblem || artwork.emblem;
-  if (markPath && !artwork.football) {
-    const mark = new Image();
-    mark.addEventListener('load', () => {
+
+  // The opening's team tag throws this same ball (football.css, the tag's swap): a strip of close-ups of it landed,
+  // turned a twelfth of the way round its long axis each, which opening-lightning.js plays as a spiral. Drawn once,
+  // with the emblem on, in a corner of this canvas while nothing else is using it, and copied out before the frame
+  // is shown. Not for a team's own football artwork, which the tag shows instead.
+  const STILL = { frames:12, width:192, height:120 };
+  function paintStrip() {
+    if (artwork.football || gl.isContextLost() || !window.storyTheme) return;
+    const strip = document.createElement('canvas');
+    strip.width = STILL.width * STILL.frames;
+    strip.height = STILL.height;
+    const copy = strip.getContext('2d');
+    if (!copy) return;
+    if (canvas.width < STILL.width || canvas.height < STILL.height) {
+      canvas.width = Math.max(canvas.width, STILL.width);
+      canvas.height = Math.max(canvas.height, STILL.height);
+    }
+    gl.viewport(0, 0, STILL.width, STILL.height);
+    gl.uniform2f(size, STILL.width, STILL.height);
+    gl.uniform1f(portrait, 1);
+    gl.uniform2f(bankPower, .64, .60);
+    gl.uniform1f(motion, 0);
+    gl.uniform1f(away, 0);
+    for (let turn = 0; turn < STILL.frames; turn++) {
+      gl.uniform1f(roll, turn / STILL.frames * 2 * Math.PI);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      copy.drawImage(canvas, 0, canvas.height - STILL.height, STILL.width, STILL.height, turn * STILL.width, 0, STILL.width, STILL.height);
+    }
+    gl.uniform1f(portrait, 0);
+    gl.uniform1f(roll, 0);
+    window.storyTheme.ballStrip = { image:strip, ...STILL };
+    if (slide.classList.contains('active')) draw();
+  }
+
+  if (!artwork.football) {
+    const base = document.currentScript.src;
+    async function loadSurface(path, unit) {
+      const image = new Image();
+      image.src = new URL(path, base).href;
+      await image.decode();
       if (gl.isContextLost()) return;
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mark);
-      if (slide.classList.contains('active')) draw();
-    }, { once: true });
-    mark.src = new URL(markPath, document.currentScript.src).href;
+      gl.activeTexture(unit);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      if (unit === gl.TEXTURE1) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      }
+    }
+    const surfaces = [loadSurface('art/football-leather.webp', gl.TEXTURE1)];
+    if (markPath) surfaces.push(loadSurface(markPath, gl.TEXTURE0));
+    Promise.allSettled(surfaces).then(paintStrip);
   }
 
   // A move on that is being followed (the sweep, below) places the ball on its way out: off as soon as the move starts,
@@ -358,30 +537,35 @@
   update();
 })();
 
-// Carry the fitted title into the stadium, behind the same ball that lands on the kickoff page.
+// Carry the fitted title into the stadium and throw its letters out along the pass.
 (() => {
   const frame = document.querySelector('.football');
   const kickoff = frame.querySelector('.kickoff');
   window.storyTheme.prepareOpeningHandoff = (card, next) => {
     if (next !== kickoff || !card.matches('.opening-card-numbers')) return;
+    kickoff.querySelector('.numbers-break')?.remove();
     const field = frame.getBoundingClientRect();
     const text = card.querySelector('.opening-card-text');
     const copy = text.cloneNode(true);
     const pieces = copy.querySelectorAll('.opening-letter');
     text.querySelectorAll('.opening-letter').forEach((letter, i) => {
       const box = letter.getBoundingClientRect();
-      // The tip reaches the BEHIND line first. Measure in frame coordinates to keep the wave on the pass.
+      // Measure from the contact point in frame coordinates so the nearest letters lift first.
       const x = (box.left + box.width / 2 - field.left) / field.width - .23;
       const y = (box.top + box.height / 2 - field.top) / field.height - .56;
       const distance = Math.hypot(x * field.width / field.height, y);
       const angle = Math.atan2(y * field.height, x * field.width) + .24 * Math.sin(i * 3.7);
       const tumble = Math.sin(i * 2.4 + .6);
-      const style = pieces[i].style;
+      const piece = pieces[i];
+      const style = piece.style;
+      piece.dataset.glyph = letter.textContent;
       style.setProperty('--hit-at', (.24 + distance * .50 + Math.max(x, 0) * .12) + 's');
-      style.setProperty('--throw-x', (Math.cos(angle) * 78 + 10) + 'cqw');
-      style.setProperty('--throw-y', (Math.sin(angle) * 58 + tumble * 8) + 'cqh');
-      style.setProperty('--twist', (tumble * 115) + 'deg');
-      style.setProperty('--turn', (Math.cos(i * 2.1) * 135) + 'deg');
+      style.setProperty('--throw-x', (Math.cos(angle) * 41 + 6) + 'cqw');
+      style.setProperty('--throw-y', (Math.sin(angle) * 33 + tumble * 6) + 'cqh');
+      style.setProperty('--throw-z', (480 - Math.min(distance, .8) * 130 + 22 * tumble) + 'px');
+      style.setProperty('--twist', (tumble * 94) + 'deg');
+      style.setProperty('--pitch', (-Math.sin(angle) * 140 + tumble * 42) + 'deg');
+      style.setProperty('--turn', (Math.cos(angle) * 160) + 'deg');
     });
     const layer = document.createElement('div');
     layer.className = 'numbers-break opening-card-numbers';
@@ -392,8 +576,22 @@
   };
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== kickoff) return;
-    kickoff.classList.remove('breaking-numbers');
+    const layer = kickoff.querySelector('.numbers-break');
+    if (!layer) return;
+    // On an early swipe the letters and stadium mask are still moving. Let their clock
+    // finish under the kickoff fade. A return visit can start a new pass in the meantime.
+    const clock = layer.getAnimations().find(a => a.animationName === 'numbers-pass-clock');
+    const cleanup = () => {
+      if (!layer.isConnected || kickoff.classList.contains('active')) return;
+      layer.remove();
+      kickoff.classList.remove('breaking-numbers');
+    };
+    (clock?.finished || Promise.resolve()).then(cleanup, cleanup);
+  });
+  frame.addEventListener('slideenter', ({ detail }) => {
+    if (detail !== kickoff || frame.classList.contains('film-handoff')) return;
     kickoff.querySelector('.numbers-break')?.remove();
+    kickoff.classList.remove('breaking-numbers');
   });
 })();
 
@@ -451,18 +649,23 @@
   // first (counted once the opening film has handed over, and not while paused or at the opening screen), the
   // screen dims and a hand shows the swipe (.is-hinting). The hand stays until the viewer moves on, and after that
   // it never comes again. Leaving the kickoff for anything but the opening film is moving on.
-  const HINT_AFTER = 5500;
+  const HINT_AFTER = 7000;
   let movedOn = false, hinted = false, hintTimer = 0, ready = false, wasActive = false;
   const update = () => {
     const active = slide.classList.contains('active');
     if (wasActive && !active && !/\bintro-film\b/.test(frame.dataset.activeSlide || '')) movedOn = true;
     wasActive = active;
+    if (active && movedOn && slide.classList.contains('is-hinting')) slide.classList.remove('is-hinting');
     frame.classList.toggle('awaiting-swipe', !movedOn && active && !frame.classList.contains('shared'));
     const nowReady = !movedOn && active && !['intro', 'is-picking', 'paused'].some(name => frame.classList.contains(name));
     if (nowReady === ready) return;
     ready = nowReady;
     clearTimeout(hintTimer);
-    if (!ready) slide.classList.remove('is-hinting');
+    if (!ready) {
+      // On exit the hand keeps its current pose and motion as its overlay fades.
+      if (active) slide.classList.remove('is-hinting');
+      else if (slide.classList.contains('is-hinting')) hintTimer = setTimeout(() => slide.classList.remove('is-hinting'), 320);
+    }
     else if (hinted) slide.classList.add('is-hinting');   // it came before: back as it was
     else hintTimer = setTimeout(function show() {
       if (document.hidden) hintTimer = setTimeout(show, 1000);   // for when someone can see it
@@ -478,8 +681,7 @@
 // runs down it, the kickoff's pieces take their exits at the move's pace and the ball goes with them (the scene above,
 // "kickoffsweep"): each exit is added over its piece and held, and the move sets how far along it is (.is-sweeping,
 // transitions.css). Let go far enough and the story moves on, every exit carrying on from where the move had it;
-// short of that, it all settles back. A swipe goes when app.js takes it (more than 40px); a scroll, which this
-// takes from app.js, goes once it has run 40px and stopped, or as soon as it has run all the way. Not for reduced
+// short of that, it all settles back. The player owns the navigation threshold for both gestures. Not for reduced
 // motion, a shared link, before the kickoff has played in, or once the viewer has moved on from it (.awaiting-swipe,
 // above): coming back to the kickoff, it leaves as every page does. A key or the next-chapter button never sweeps.
 (() => {
@@ -487,14 +689,13 @@
   const slide = frame?.querySelector('.kickoff');
   if (!slide) return;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const ENOUGH = 40;            // px of scroll that moves on
   const SETTLE = 70;            // ms: how quickly a scroll is caught up with, and a move let go settles back
   const distance = () => frame.clientHeight * .42;   // a move this long takes everything all the way out
   const entering = () => [...slide.querySelectorAll('.fx')].some(piece => piece.getAnimations().some(a => a.playState === 'running'));
   const canSweep = () => frame.classList.contains('awaiting-swipe') && !reduce.matches &&
     !frame.matches('.paused,.intro,.is-picking') && !entering();
 
-  let sweeping = false, exits = [], span = 0, shown = 0, target = 0, raf = 0, last = null;
+  let quiet = 0, sweeping = false, exits = [], span = 0, shown = 0, target = 0, raf = 0, last = null;
   function begin() {
     sweeping = true;
     slide.classList.add('is-sweeping', 'is-swept');
@@ -588,35 +789,12 @@
     if (sweeping && slide.classList.contains('active')) settle(0);
   });
 
-  // A scroll down, taken from app.js. All of that scroll stays taken, its coast included, the rest of it spent once
-  // the story has moved on: app.js moves one slide a scroll. Its gaps are measured between the events, as app.js does.
-  const pixels = event => event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.clientHeight : 1);
-  let scrolling = false, scrollLast = -Infinity, scrolled = 0, quiet = 0;
-  const moveOn = () => {
+  // Follow the same wheel gesture the player uses to advance every chapter.
+  window.storyTheme.followKickoffScroll = pixels => {
+    if (pixels <= 0 || pointer !== null || !(sweeping || canSweep())) return;
+    if (!sweeping) begin();
+    settle(Math.min(pixels / distance(), 1));
     clearTimeout(quiet);
-    hold();
-    window.storyTheme.moveOn?.();
-    if (slide.classList.contains('active')) settle(0);   // the story didn't move
+    quiet = setTimeout(() => settle(0), 90);
   };
-  frame.addEventListener('wheel', event => {
-    const delta = pixels(event);
-    if (!scrolling || event.timeStamp - scrollLast >= 240) {
-      scrolling = false;
-      if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || delta <= 0 || pointer !== null || !(sweeping || canSweep())) return;
-      scrolling = true;
-      scrolled = shown * distance();   // a move settling back is caught where it is
-    }
-    event.preventDefault();
-    scrollLast = event.timeStamp;
-    if (!sweeping) {
-      if (delta <= 0 || !canSweep()) return;
-      begin();
-      scrolled = 0;
-    }
-    clearTimeout(quiet);
-    scrolled = Math.max(scrolled + delta, 0);
-    if (scrolled >= distance()) return moveOn();
-    settle(scrolled / distance());
-    quiet = setTimeout(() => scrolled >= ENOUGH ? moveOn() : settle(0), 160);
-  }, { capture: true, passive: false });
 })();

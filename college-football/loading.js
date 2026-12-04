@@ -55,11 +55,27 @@
 
   let finished = false;
   const percent = document.querySelector('.loading-percent');
-  let percentFrame = 0;
+  const percentWheel = percent && createRecipientWheel(percent);
+  const spinner = document.querySelector('.site-loading-spinner');
+  const percentPauseMs = 500;
+  let shownPercent;
+  let shownSince;
+  let percentTimer = 0;
+  function updatePercent(value) {
+    if (!percentWheel || value === shownPercent) return false;
+    const now = performance.now();
+    const roll = shownPercent !== undefined && now - shownSince >= percentPauseMs && !reducedMotion.matches;
+    percentWheel.update(`${value}%`, roll);
+    shownPercent = value;
+    shownSince = now;
+    return roll;
+  }
   const showPercent = () => {
-    const spinner = document.querySelector('.site-loading-spinner');
-    if (percent && spinner) percent.textContent = `${Math.round(parseFloat(getComputedStyle(spinner).getPropertyValue('--ring-fill')) / 3.6) || 0}%`;
-    percentFrame = requestAnimationFrame(showPercent);
+    if (!percentWheel || !spinner) return;
+    const degrees = parseFloat(getComputedStyle(spinner).getPropertyValue('--ring-fill'));
+    const rolling = updatePercent(Math.round(degrees / 3.6) || 0);
+    // Give a roll time to land before sampling the ring again.
+    percentTimer = setTimeout(showPercent, rolling ? 300 : 100);
   };
   // Start the entrance only once it can play in full: the logo is decoded, the tab is
   // visible, and the page's own start-up work has stopped stalling frames. Otherwise the
@@ -94,15 +110,14 @@
     if (finished) return;
     finished = true;
     await entranceReady;
-    const spinner = document.querySelector('.site-loading-spinner');
     if (spinner) {
       spinner.classList.add('is-progress', 'is-drawing');
       spinner.style.setProperty('--ring-fill', '360deg');
     }
     const fillTime = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 800;
     setTimeout(() => {
-      cancelAnimationFrame(percentFrame);
-      if (percent) percent.textContent = '100%';
+      clearTimeout(percentTimer);
+      updatePercent(100);
       document.documentElement.classList.add('loading-complete');
       if (!document.hidden && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(28);
       setTimeout(() => {
@@ -197,7 +212,6 @@
     const assets = isRecap ? window.wrappedLoadingAssets : null;
     const imagePaths = [...new Set([...(document.body.dataset.loadingArt || '').split(',').filter(Boolean), ...(assets?.start.images || [])])];
     const videoPaths = (assets?.start.videos || []).map(videoPath);
-    const spinner = document.querySelector('.site-loading-spinner');
     // The clips are most of the bytes, so their download progress drives most of the ring.
     const items = imagePaths.length + 1;
     const clipWeight = videoPaths.length ? .85 : 0;

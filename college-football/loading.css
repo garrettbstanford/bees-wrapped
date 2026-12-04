@@ -9,7 +9,7 @@ html.is-loading .site-loading{position:fixed;inset:0;z-index:99999;display:grid;
 .site-loading-spinner{width:30px;height:30px;border:2px solid #ffffff35;border-top-color:#e04757;border-radius:50%;animation:site-loading-spin .8s linear infinite}
 @keyframes site-loading-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.site-loading-spinner{animation:none;border-color:#e04757}}
-html.is-loading .football :is(.picker,.top) *{animation-play-state:paused!important}
+html.is-loading .football :is(.picker,.top) *,html.is-loading .football :is(.picker,.top) *::before,html.is-loading .football :is(.picker,.top) *::after{animation-play-state:paused!important}
 .site-loading-content{gap:24px;font-size:16px}
 .loading-label{font-size:clamp(19px,5vw,22px)}
 .site-loading-mark{position:relative;display:grid;place-items:center;width:104px;height:104px}
@@ -144,7 +144,7 @@ html.ring-started .site-loading-mark .site-loading-spinner.is-drawing{--ring-wid
 .site-loading-mark .site-loading-spinner.is-progress{transition:--ring-fill .8s cubic-bezier(.22,1,.36,1),--ring-width .8s cubic-bezier(.22,1,.36,1)}
 @media(prefers-reduced-motion:reduce){.site-loading-mark .site-loading-spinner{--ring-width:7px}.site-loading-mark .site-loading-spinner.is-progress{transition:none}}
 /* Loading percentage under the label, mirroring the ring; it enters and exits with the label characters. */
-.loading-percent{margin-top:-14px;min-width:4ch;color:#ffffff8c;font-size:13px;font-variant-numeric:tabular-nums;text-align:center;animation:loading-character-in 130ms 150ms ease-out both}
+.loading-percent{--price-number-highlight:#ffe1e8;--price-number-glow:#ff819f;display:inline-flex;align-items:center;justify-content:center;margin-top:-14px;min-width:4ch;color:#fff;font-size:13px;font-variant-numeric:tabular-nums;text-align:center;animation:loading-character-in 130ms 150ms ease-out both}
 html.loading-complete .loading-percent{animation:loading-character-out 120ms 140ms ease-in both}
 html.is-loading:not(.loading-started) .loading-percent{animation-play-state:paused;opacity:0}
 @media(prefers-reduced-motion:reduce){.loading-percent,html.loading-complete .loading-percent{animation:none}html.is-loading:not(.loading-started) .loading-percent{opacity:1}html.loading-complete .loading-percent{opacity:0}}

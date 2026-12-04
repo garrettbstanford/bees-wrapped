@@ -7,11 +7,13 @@
 <title>Back in 2027 | Southern Utah Football</title>
 <link rel="icon" type="image/png" href="../art/suu-favicon.png">
 <link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../recap-action.css">
 <script>
   // Inside the season recap this page can be built before its slide is up; it then waits, paused at
   // its first frame, until the recap starts it.
   try { if (frameElement && 'held' in frameElement.dataset) document.documentElement.classList.add('story-paused'); } catch {}
 </script>
+<script src="../firework-air.js"></script>
 <script src="../haptics.js" defer></script>
 <style>
   :root {
@@ -28,9 +30,8 @@
     --team-accent: #ff3748;
     --team-primary: #c1192b;
     --stadium-position: 53% 79%;
-    --ticket-edge: color-mix(in srgb, var(--team-accent) 31%, #fff2dc);
-    --ticket-fill: color-mix(in srgb, var(--team-primary) 89%, #fff);
-    --ticket-depth: color-mix(in srgb, var(--team-primary) 55%, #000);
+    --team-red: var(--team-primary);
+    --team-paper: #fff6e7;
     position: relative;
     isolation: isolate;
     display: grid;
@@ -205,26 +206,13 @@
   }
 
   .tickets {
-    position: relative;
-    isolation: isolate;
+    --action-size: clamp(20px, 6.7cqw, 28px);
     display: grid;
     place-items: center;
-    width: min(calc(100% - 10px), 348px);
-    min-height: 64px;
-    padding: 11px 42px 11px 16px;
-    color: #fff6e7;
-    font: italic 900 clamp(20px, 7.45cqw, 31px)/1 Barlow, sans-serif;
-    letter-spacing: .025em;
-    text-align: center;
-    text-transform: uppercase;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
-  .ticket-action .tickets {
     width: min(100%, 286px);
     min-height: 53px;
-    font-size: clamp(20px, 6.7cqw, 28px);
+    padding: 11px 42px 11px 16px;
+    white-space: nowrap;
   }
 
   .finale-control {
@@ -322,31 +310,6 @@
     #fireworks-sound { display: none; }
   }
 
-  .tickets-face {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    overflow: hidden;
-    border: 2px solid var(--ticket-edge);
-    border-radius: 3px;
-    transform: skewX(-9deg);
-    background:
-      repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 4px),
-      linear-gradient(165deg, var(--ticket-fill), var(--ticket-depth) 82%);
-    box-shadow:
-      inset 0 0 12px color-mix(in srgb, var(--team-accent) 43%, transparent),
-      0 0 8px color-mix(in srgb, var(--team-accent) 40%, transparent),
-      0 9px 22px #000a;
-  }
-
-  .ticket-action .tickets-face {
-    box-shadow:
-      inset 0 0 12px color-mix(in srgb, var(--team-accent) 52%, transparent),
-      0 0 6px color-mix(in srgb, var(--ticket-edge) 68%, transparent),
-      0 0 22px color-mix(in srgb, var(--team-accent) 68%, transparent),
-      0 9px 22px #000a;
-  }
-
   .ticket-action .tickets::after {
     content: "";
     position: absolute;
@@ -359,24 +322,12 @@
     pointer-events: none;
   }
 
-  .tickets-face::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(108deg, transparent 35%, #fff5 49%, transparent 62%);
-    transform: translateX(-110%);
-  }
-
-  .tickets:hover .tickets-face { filter: brightness(1.18); }
-  .tickets:active .tickets-face { filter: brightness(.86); }
-  .tickets:focus-visible { outline: 3px solid #fff2dc; outline-offset: 7px; }
   .tickets svg { position: absolute; right: 16px; width: 20px; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .tickets-face, .tickets svg { transition: filter .18s, translate .18s; }
+    .tickets svg { transition: filter .18s, translate .18s; }
     .tickets:hover svg { translate: 4px 0; }
-    .tickets:hover .tickets-face::after { animation: ticket-sweep .8s ease-out both; }
-    @keyframes ticket-sweep { to { transform: translateX(110%); } }
+    .tickets:active svg { translate: 6px 0; }
 
     .ticket-action .tickets::after { animation: ticket-pulse 2.8s 2.55s ease-in-out infinite; }
     .ticket-action .tickets:is(:hover, :focus-visible, :active)::after { animation-play-state: paused; }
@@ -475,8 +426,8 @@
       </h1>
       <div class="title-rule" aria-hidden="true"></div>
       <div class="action ticket-action">
-        <a class="tickets" id="explore-tickets" href="https://www.tbirdtickets.com/">
-          <span class="tickets-face" aria-hidden="true"></span>
+        <a class="tickets recap-action" id="explore-tickets" href="https://www.tbirdtickets.com/">
+          <span class="recap-action-face" aria-hidden="true"></span>
           Explore Tickets
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/>
@@ -699,6 +650,7 @@
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const COLORS = ['255,214,120', '255,244,218', '233,185,73', '226,72,52', '255,250,244', '255,170,84'];
+      const drawAir = window.createFireworkAir(.36);
       const STYLES = ['peony', 'peony', 'twotone', 'ring', 'willow', 'crackle'];
       const rand = (a, b) => a + Math.random() * (b - a);
       const pick = values => values[Math.floor(Math.random() * values.length)];
@@ -715,6 +667,7 @@
             if (p.px != null) { p.px *= sx; p.py *= sy; }
             if (p.vx != null) { p.vx *= sx; p.vy *= sy; }
             if (p.g != null) p.g *= sy;
+            if (p.radius != null) p.radius *= sy;
           }
         }
         W = nextWidth;
@@ -723,7 +676,12 @@
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        paintSky();
       }
+      function paintSky() {
+        if (!preference.matches && W && H) drawAir(ctx, clock, W, H, H * .64, lights);
+      }
+      drawAir.ready.then(paintSky);
       new ResizeObserver(resize).observe(canvas);
       resize();
 
@@ -755,7 +713,7 @@
           sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx, vy, life: 1, span: willow ? rand(2.25, 2.85) : rand(1.85, 2.3),
                         drag: willow ? 2.3 : 1.5, c: i % 2 ? c2 : c1, thin: willow, crackle: r.style === 'crackle' });
         }
-        lights.push({ x: r.x, y: r.y, rgb: COLORS[c1], t: 0 });
+        lights.push({ x: r.x, y: r.y, rgb: COLORS[c1], t: 0, radius: speed, life: willow ? 2.6 : 1.7, gone: 4.2 });
         playBurst(r.x / W, r.style);
       }
       function step(dt) {
@@ -786,7 +744,7 @@
         }
         sparks = sparks.filter(s => s.life > 0);
         for (const l of lights) l.t += dt;
-        lights = lights.filter(l => l.t < 2.5);
+        lights = lights.filter(l => l.t < l.gone);
       }
 
       const batches = new Map();
@@ -797,6 +755,7 @@
         ctx.fillStyle = `rgba(0,0,0,${fade})`;
         ctx.fillRect(0, 0, W, H);
         ctx.globalCompositeOperation = 'lighter';
+        drawAir(ctx, clock, W, H, H * .64, lights, fade);
         // each burst lights the sky around it, with a flash the instant it goes off. These are redrawn
         // every frame into the fading canvas, so each draw adds `fade` of the brightness it should
         // settle at; that keeps them equally bright on 60 Hz and 120 Hz screens.

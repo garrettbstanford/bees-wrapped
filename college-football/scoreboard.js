@@ -16,7 +16,12 @@
   if (output && ink && mask) {
     screen.className = 'scoreboard-screen';
     screen.setAttribute('aria-hidden','true');
-    face.after(screen);
+    const reflections = document.createElement('canvas');
+    reflections.className = 'scoreboard-reflections';
+    reflections.setAttribute('aria-hidden','true');
+    const trim = document.createElement('canvas');
+    const material = trim.getContext('2d'), light = reflections.getContext('2d');
+    face.after(screen, reflections);
     face.classList.add('is-projected');
 
     const art = window.footballSeason.artwork;
@@ -27,6 +32,11 @@
     // After the lighting: the finished board as projected, and the layer the sweep is drawn on
     let still = null, glare = null, glaring = false;
     let raf = 0, clock = 0, previous = 0, active = false, end = 0;
+    // Going on, the board powers down (leaving): offClock counts from the moment it's left. It's drawn from two
+    // finished projections, so a frame costs a few image copies and the screen's travel stays smooth: the board
+    // with every bulb off (dark, made in setup) and the board as it was left (from). Each word's lit bulbs are
+    // laid over the dark board through its outline on the screen (regions), as brightly as they still burn.
+    let leaving = false, offClock = 0, offEnd = 0, dark = null, from = null, regions = [];
 
     // A glyph lights in a flicker, in milliseconds from its start: on and hot, a dip, then on for good
     // while the flash settles. Once the board is lit, a brighter sweep crosses it every few seconds,
@@ -35,6 +45,10 @@
     const shine = age => age <= 0 ? 0 : age < 60 || age >= LIT ? 1 : .4;
     const flash = age => age <= 0 ? 0 : age < 60 ? 1 : age < LIT ? .25 : .85*Math.max(0,1-(age-LIT)/(FLASH-LIT))**2;
     const SWEEP = { wait:300, every:2600, across:1100, rise:80, fall:420, peak:.55 };
+    // Powering down, a word at a time in reading order, OFF.every ms apart: each word's bulbs dip, catch, and die
+    // away. The board itself stays as it is and leaves with the screen.
+    const OFF = { every:26, last:150 };
+    const dying = age => age <= 0 ? 1 : age < 35 ? .3 : age < 70 ? .9 : Math.max(0,.9*(1-(age-70)/(OFF.last-70)));
     function sweep(t, glyph) {
       if (t < SWEEP.wait) return 0;
       const since = (t-SWEEP.wait)%SWEEP.every - glyph.order*SWEEP.across;
@@ -114,6 +128,70 @@
       return cells;
     }
 
+    // Cache how much light the glass and metal catch, using the same projected corners as the LEDs.
+    let lastLightFrame = -1;
+    function buildReflectors(project, rw, rh, fv, fh) {
+      if (!material || !light) return;
+      const ratio = Math.min(1, 480/rw, 900/rh);
+      reflections.width = trim.width = Math.round(rw*ratio);
+      reflections.height = trim.height = Math.round(rh*ratio);
+      material.setTransform(trim.width/rw, 0, 0, trim.height/rh, 0, 0);
+      material.lineJoin = 'round';
+      const rail = (x, y, w, h, chassis) => {
+        const path = new Path2D();
+        const [tl,tr,br,bl] = [[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([u,v])=>project(u/fv,v/fh));
+        path.moveTo(...tl); path.lineTo(...tr); path.lineTo(...br); path.lineTo(...bl); path.closePath();
+        material.fillStyle = chassis ? '#ffffff04' : '#ffffff1b';
+        material.fill(path);
+        material.strokeStyle = chassis ? '#ffffffc8' : '#ffffff82';
+        material.lineWidth = chassis ? 2.6 : 1.3;
+        material.shadowColor = 'white';
+        material.shadowBlur = chassis ? 5 : 3;
+        material.stroke(path);
+        material.shadowBlur = 0;
+        // The sky-facing lip takes the sharpest highlight; the lower rail stays softer.
+        material.beginPath();
+        material.moveTo(...tl); material.lineTo(...tr);
+        material.strokeStyle = 'white';
+        material.lineWidth = chassis ? 2.2 : 1.5;
+        material.stroke();
+      };
+      rail(0,0,fv,fh,true);
+      for (const {xy:[x,y],w,h} of panels) rail(x,y,w,h,false);
+      lastLightFrame = -1;
+    }
+
+    // The sky supplies its own shell sprites and clock. Blend overlapping bursts before
+    // applying the cached material, so independently colored reflections can coexist.
+    window.storyTheme.drawScoreboardReflections = (clock, bursts, whiteGlow) => {
+      const frame = Math.floor(clock*30);
+      if (!light || !material || frame === lastLightFrame) return;
+      lastLightFrame = frame;
+      const w = reflections.width, h = reflections.height;
+      light.clearRect(0,0,w,h);
+      light.globalCompositeOperation = 'lighter';
+      let lit = false;
+      for (const burst of bursts) {
+        const age = clock - burst.time;
+        if (age < 0 || age >= burst.kind.life) continue;
+        const reach = burst.size*Math.min(w,h*.6);
+        const radius = h*.52 + reach*(1.4 + .45*(1-Math.exp(-3*age)));
+        // A narrow specular footprint follows the shell across the glass; its spill reaches the rails below.
+        const spread = .54*w + .42*reach;
+        const x = w*burst.x-spread, y = h*burst.y-radius;
+        light.globalAlpha = .95*(1-age/burst.kind.life)**2;
+        light.drawImage(burst.light,x,y,2*spread,2*radius);
+        light.globalAlpha = .9*Math.exp(-age*9);
+        light.drawImage(whiteGlow,x,y,2*spread,2*radius);
+        lit = true;
+      }
+      light.globalAlpha = 1;
+      if (lit) {
+        light.globalCompositeOperation = 'destination-in';
+        light.drawImage(trim,0,0);
+      }
+    };
+
     function setup() {
       const fv = face.clientWidth, fh = face.clientHeight;
       const rw = rig.clientWidth, rh = rig.clientHeight;
@@ -132,12 +210,15 @@
       const [logoX,logoY] = position(mark);
       const logo = { x:logoX, y:logoY, w:mark.offsetWidth, h:mark.offsetHeight };
       const brand = [...face.querySelectorAll('.scoreboard-team strong,.scoreboard-team span')].map(el=>word(el,el.textContent.trim().toUpperCase()));
+      const words = [...face.querySelectorAll('.scoreboard-word')];
+      offEnd = Math.max(0,words.length-1)*OFF.every+OFF.last;
       lines = [...face.querySelectorAll('.scoreboard-led')].map((line,index)=>{
         const style = getComputedStyle(line);
         const delay = parseFloat(style.getPropertyValue('--line-start'))*1000;
         const step = parseFloat(style.getPropertyValue('--glyph-step'))*1000;
         return [...line.querySelectorAll('.scoreboard-glyph')].map((el,i)=>{
           const glyph = word(el,el.textContent,delay+i*step);
+          glyph.off = Math.max(0,words.indexOf(el.closest('.scoreboard-word')))*OFF.every;   // when its word goes out
           glyph.box = measure(glyph);
           glyph.order = (glyph.box[0]+glyph.box[2])/2/fv;   // where the sweep finds it, 0 to 1
           if (index===0) glyph.bulbs = bulbs(glyph,largeDots.pitch);
@@ -155,6 +236,8 @@
         const w = 1+px*x+py*y;
         return [(x0+(x1-x0+px*x1)*x+(x3-x0+py*x3)*y)/w,(y0+(y1-y0+px*y1)*x+(y3-y0+py*y3)*y)/w];
       }
+      buildReflectors(project,rw,rh,fv,fh);
+      regions = outline(project,fv,fh);
       const cols = 5, rows = 7;
       mesh = [];
       for(let row=0;row<rows;row++) for(let col=0;col<cols;col++) {
@@ -166,27 +249,69 @@
       litLines = [];
       still = null;
       glare = layer();
+      dark = projected(unlit());
       draw();
     }
 
-    // One half of a mesh tile: the plate (or another plate-sized layer) mapped onto the board's quad.
-    // Each half is drawn a little oversize, so neighbours overlap and no antialias seam shows between
-    // them; an added layer is drawn true to size instead, so the overlaps don't add up twice.
-    function triangle(tile, origin, horizontal, vertical, reverse, source = plate, grow = 1.018) {
+    // Each word's outline on the screen, as a path through its corners (the projection keeps lines straight). Its
+    // glyphs' ink, with room for their glow, out to halfway to the next word along the line and to the next line
+    // over or under it, so that no two outlines overlap and every lit bulb lies in one.
+    function outline(project,fv,fh) {
+      const span = boxes => boxes.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
+      const rows = lines.map(glyphs=>span(glyphs.map(glyph=>glyph.box)));
+      return lines.flatMap((glyphs,index)=>{
+        const glow = index===0?12:6, row = rows[index];
+        let above = row[1]-glow, below = row[3]+glow;
+        rows.forEach((other,i)=>{
+          if (i===index || other[2]<=row[0] || other[0]>=row[2]) return;
+          if (other[3]<=row[1]) above = Math.max(above,(other[3]+row[1])/2);
+          else if (other[1]>=row[3]) below = Math.min(below,(row[3]+other[1])/2);
+        });
+        const words = [...new Set(glyphs.map(glyph=>glyph.off))].map(off=>({ off, box:span(glyphs.filter(glyph=>glyph.off===off).map(glyph=>glyph.box)) }));
+        words.sort((a,b)=>a.box[0]-b.box[0]);
+        return words.map(({off,box},i)=>{
+          const left = i ? (words[i-1].box[2]+box[0])/2 : box[0]-glow;
+          const right = i<words.length-1 ? (box[2]+words[i+1].box[0])/2 : box[2]+glow;
+          const path = new Path2D();
+          [[left,above],[right,above],[right,below],[left,below]].forEach(([x,y])=>path.lineTo(...project(x/fv,y/fh)));
+          path.closePath();
+          return { off, path };
+        });
+      });
+    }
+
+    // One half of a mesh tile: the plate (or another plate-sized layer) mapped onto the board's quad, on the screen
+    // or another screen-sized canvas. Each half is drawn a little oversize, so neighbours overlap and no antialias
+    // seam shows between them; an added layer is drawn true to size instead, so the overlaps don't add up twice.
+    function triangle(tile, origin, horizontal, vertical, reverse, source = plate, grow = 1.018, to = output) {
       const {x,y,w,h} = tile;
       const sign = reverse?-1:1;
       const a=(horizontal[0]-origin[0])/w*sign, b=(horizontal[1]-origin[1])/w*sign;
       const c=(vertical[0]-origin[0])/h*sign, d=(vertical[1]-origin[1])/h*sign;
       const sourceX=x+(reverse?w:0), sourceY=y+(reverse?h:0);
       const mx=(origin[0]+horizontal[0]+vertical[0])/3, my=(origin[1]+horizontal[1]+vertical[1])/3;
-      output.save();
-      output.beginPath();
-      for(const [u,v] of [origin,horizontal,vertical]) output.lineTo(mx+(u-mx)*grow,my+(v-my)*grow);
-      output.closePath();
-      output.clip();
-      output.transform(a,b,c,d,origin[0]-a*sourceX-c*sourceY,origin[1]-b*sourceX-d*sourceY);
-      output.drawImage(source,0,0,plate.width/scale,plate.height/scale);
-      output.restore();
+      to.save();
+      to.beginPath();
+      for(const [u,v] of [origin,horizontal,vertical]) to.lineTo(mx+(u-mx)*grow,my+(v-my)*grow);
+      to.closePath();
+      to.clip();
+      to.transform(a,b,c,d,origin[0]-a*sourceX-c*sourceY,origin[1]-b*sourceX-d*sourceY);
+      to.drawImage(source,0,0,plate.width/scale,plate.height/scale);
+      to.restore();
+    }
+
+    // A plate-sized layer projected whole onto a screen-sized canvas of its own
+    function projected(source) {
+      const canvas = document.createElement('canvas');
+      canvas.width = screen.width;
+      canvas.height = screen.height;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(scale,0,0,scale,0,0);
+      for(const tile of mesh) {
+        triangle(tile,tile.tl,tile.tr,tile.bl,false,source,undefined,ctx);
+        triangle(tile,tile.br,tile.bl,tile.tr,true,source,undefined,ctx);
+      }
+      return canvas;
     }
 
     function layer() {
@@ -205,6 +330,16 @@
         mask.font=glyph.font;
         mask.fillText(glyph.text,glyph.x,glyph.y);
       }
+    }
+
+    // The unlit board, painted once
+    function unlit() {
+      if (!base) {
+        const [canvas,ctx] = layer();
+        paintBase(ctx);
+        base = canvas;
+      }
+      return base;
     }
 
     // The unlit board: panels, emblem and team name.
@@ -329,18 +464,30 @@
       output.globalCompositeOperation='source-over';
     }
 
+    // Going out: the dark board, and over it each word's bulbs from the board as it was left, while they burn
+    function powerDown() {
+      const w=screen.width/scale, h=screen.height/scale;
+      output.clearRect(0,0,w,h);
+      output.drawImage(dark,0,0,w,h);
+      for(const {off,path} of regions) {
+        const lit=dying(offClock-off);
+        if (!lit) continue;
+        output.save();
+        output.clip(path);
+        output.globalAlpha=lit;
+        output.drawImage(from,0,0,w,h);
+        output.restore();
+      }
+    }
+
     function draw() {
       if (!mesh) return;
+      if (leaving) { powerDown(); return; }
       if (clock>=end && still) { idle(); return; }
       const pw=plate.width/scale, ph=plate.height/scale;
       ink.clearRect(0,0,pw,ph);
       output.clearRect(0,0,screen.width/scale,screen.height/scale);
-      if (!base) {
-        const [canvas,ctx] = layer();
-        paintBase(ctx);
-        base = canvas;
-      }
-      ink.drawImage(base,0,0,pw,ph);
+      ink.drawImage(unlit(),0,0,pw,ph);
 
       for(const [index,glyphs] of lines.entries()) {
         if (glyphs.every(glyph=>clock<=glyph.start)) continue;           // nothing lit yet
@@ -378,15 +525,43 @@
       if(clock<end || !reduced.matches) raf=requestAnimationFrame(tick);
     }
 
+    // The power-down plays out whatever the story's pause, while the screen travels away
+    function fade(time) {
+      raf=0;
+      offClock+=previous?Math.min(100,time-previous):0;
+      previous=time;
+      draw();
+      if(offClock<offEnd) raf=requestAnimationFrame(fade);
+    }
+
     function sync() {
       if(!slide.classList.contains('active')) {
+        if(active && !frame.classList.contains('story-back') && !reduced.matches) {   // going on: power down
+          leaving=true;
+          offClock=0;
+          previous=0;
+          from=still;   // as it was left: lit and settled, or else as last drawn
+          if (!from) {
+            from=document.createElement('canvas');
+            from.width=screen.width;
+            from.height=screen.height;
+            from.getContext('2d').drawImage(screen,0,0);
+          }
+          cancelAnimationFrame(raf);
+          raf=requestAnimationFrame(fade);
+        } else if(!leaving) {   // going back, the board stays lit as the camera pulls away
+          cancelAnimationFrame(raf);
+          raf=0;
+        }
         active=false;
-        cancelAnimationFrame(raf);
-        raf=0;
         return;
       }
       if(!active) {
         active=true;
+        leaving=false;
+        from=null;
+        cancelAnimationFrame(raf);   // a power-down cut short by coming straight back
+        raf=0;
         clock=reduced.matches?end:0;
         previous=0;
         still=null;
@@ -403,7 +578,7 @@
     for(const element of [slide,frame]) updates.observe(element,{attributeFilter:['class']});
     document.addEventListener('visibilitychange',sync);
     document.fonts.ready.then(setup);
-    emblem.addEventListener('load',()=>{ base=null; still=null; draw(); });
+    emblem.addEventListener('load',()=>{ base=null; still=null; if (mesh) dark=projected(unlit()); draw(); });
     if(art.openingEmblem||art.emblem) emblem.src=new URL(art.openingEmblem||art.emblem,document.currentScript.src).href;
     setup();
     sync();
@@ -532,7 +707,7 @@
         left: +random(0, 100).toFixed(1) / 100,
         color: palette[i % palette.length],
         size: +random(4, 9).toFixed(1),
-        delay: 1.16 + +(i * .064 + random(0, .17)).toFixed(2),
+        delay: .42 + +(i * .064 + random(0, .17)).toFixed(2),   // falling as the board arrives
         fall: +random(4.4, 6.4).toFixed(2),
         tumble: +random(.63, 1.57).toFixed(2),
         drift: +(side * random(9, 26)).toFixed(1),
