@@ -38,6 +38,52 @@
   gap:11px;
   color:var(--white);
 }
+.football .chapter-next {
+  --chapter-bounce-time:1.12s;
+  margin-inline-end:auto;
+  border-radius:8px;
+}
+.football .chapter-next[hidden] {display:none}
+.football .chapter-next svg {
+  filter:drop-shadow(0 2px 4px #0009);
+  transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
+}
+.football .chapter-next.is-pressed svg {scale:.8;transition-duration:.055s}
+.chapter-next :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
+.chapter-next.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
+.chapter-next.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
+.football .chapter-next.is-tapping svg {filter:drop-shadow(0 0 6px var(--team-accent))}
+.chapter-next:is(.is-nudging,.is-tapping) svg {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
+.chapter-next:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
+.chapter-next:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
+.football.paused .chapter-next.is-nudging:not(.is-tapping) :is(svg,path) {animation-play-state:paused}
+@keyframes chapter-arrow-bounce {
+  0%,100% {transform:none;animation-timing-function:cubic-bezier(.3,.04,.5,1)}
+  22% {transform:translateY(-7px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:translateY(10px);animation-timing-function:cubic-bezier(.19,.68,.42,1)}
+  67% {transform:translateY(-4px);animation-timing-function:cubic-bezier(.33,0,.48,1)}
+  82% {transform:translateY(2.5px);animation-timing-function:ease-out}
+  93% {transform:translateY(-.65px);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-stem {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:scaleY(.56);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:scaleY(1.23);animation-timing-function:ease-out}
+  67% {transform:scaleY(.85);animation-timing-function:ease-out}
+  82% {transform:scaleY(1.06);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-head {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:scale(1.16,1.34);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:scale(.91,.71);animation-timing-function:ease-out}
+  67% {transform:scale(1.07,1.14);animation-timing-function:ease-out}
+  82% {transform:scale(.98,.94);animation-timing-function:ease-out}
+}
+@media (prefers-reduced-motion:reduce) {
+  .football .chapter-next svg {transition:none}
+  .football .chapter-next.is-pressed svg {scale:none}
+  .chapter-next:is(.is-nudging,.is-tapping) :is(svg,path) {animation:none}
+}
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
   display:grid;
@@ -58,36 +104,133 @@
   text-transform:uppercase;
 }
 .story-wrapped-mark strong {font:inherit;font-size:1.18em}
-.football.is-picking .top,.football.is-picking .progress {z-index:9}
+.football.is-picking .top {z-index:9}
 .football.is-picking #close,.football.is-picking .bottom {visibility:hidden}
 .football.is-picking .story-lockup {color:var(--white)}
 
+/* Opening screen: the title up top, and the start button centered at the foot above the fine print, as on the
+   Bees opening. The link for athletics departments sits in the header, across from the lockup. */
 .football .picker {
   display:grid;
-  grid-template-rows:1fr auto;
+  grid-template-rows:1fr auto auto;
   justify-content:stretch;
-  padding:clamp(76px,14.5cqh,136px) max(var(--opening-gutter),28px) clamp(13px,3cqh,27px) var(--opening-gutter);
+  padding:clamp(76px,14.5cqh,136px) var(--opening-gutter) clamp(13px,3cqh,27px);
   text-align:left;
   background:var(--team-background);
 }
 .football:not(.is-picking) .picker {pointer-events:none}
+/* The opening's night sky: the school's colors as stadium light caught in the haze. A crimson bloom sits on the
+   stands' roofline (about 48% down on any phone, since the photo covers by height), wine and coral glows drift
+   above it, and two light shafts sweep up from behind the stands. The photo goes over all of that, and a wine
+   haze rolls across the field in front of it. Film grain over everything keeps the gradients from reading flat.
+   The layers move only by transform and opacity, and only while the opening is showing. */
 .football .picker .picker-art {
   position:absolute;
   inset:0;
   z-index:0;
   overflow:hidden;
-  background:radial-gradient(ellipse at 54% 31%,var(--team-deep),var(--team-background) 70%);
+  background:linear-gradient(color-mix(in srgb,var(--team-background) 55%,black),var(--team-background) 48%);
 }
+.picker-art>i {position:absolute;pointer-events:none}
+.picker-art>:is(.sky-bloom,.sky-wine,.sky-flare,.sky-beam) {z-index:-1}   /* behind the photo */
 .picker-art::before,.picker-art::after {content:"";position:absolute;inset:0;pointer-events:none}
 .picker-art::before {
   inset:20% 0 0;
   background:var(--art-openingStadium,var(--art-stadium,none)) center 70%/cover no-repeat;
-  mask-image:linear-gradient(transparent,#000 36%,#000 89%,transparent);
+  mask-image:linear-gradient(transparent,#000 36%,#000 89%,transparent);   /* a soft fade, with no skyline set */
+}
+/* With the team's skyline set (artwork.openingSkyline, applied by season.js), the photo's own sky gives way to the
+   opening's right at the stands. The photo covers this 100cqw x 80cqh layer by height, so a point `at` of the way
+   down the photo sits `at` of 80cqh down the layer. Along a gradient tilted to the skyline, its center is then
+   half the width times sin(tilt) plus that height times cos(tilt) from the start. */
+@supports (width:calc(1px * sin(1deg))) {
+  .has-opening-skyline .picker-art::before {
+    --skyline:calc(50cqw * sin(var(--opening-skyline-tilt)) + var(--opening-skyline) * 80cqh * cos(var(--opening-skyline-tilt)));
+    mask-image:linear-gradient(calc(180deg - var(--opening-skyline-tilt)),
+      transparent calc(var(--skyline) - 3cqh),#000 var(--skyline),#000 89%,transparent);
+  }
 }
 .picker-art::after {
   background:
-    linear-gradient(180deg,#08060956,transparent 30% 82%,#080609de),
-    radial-gradient(ellipse at 50% 66%,transparent 35%,#080609b5 100%);
+    var(--grain),
+    linear-gradient(#080609a0,transparent 24%),                                     /* the header */
+    radial-gradient(140% 22% at 50% 100%,#080609b8,#0806095c 55%,transparent),     /* the fine print */
+    radial-gradient(ellipse at 50% 56%,transparent 48%,#080609a6);
+  background-size:160px,auto,auto,auto;
+}
+.sky-bloom {
+  inset:24% -30% auto;
+  height:44%;
+  background:radial-gradient(closest-side,
+    color-mix(in srgb,var(--team-red) 74%,transparent),
+    color-mix(in srgb,var(--team-deep) 46%,transparent) 56%,
+    transparent);
+}
+.sky-wine {
+  top:-14%;
+  left:-38%;
+  width:104%;
+  height:54%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--team-deep) 86%,transparent),transparent);
+}
+.sky-flare {
+  top:15%;
+  right:-34%;
+  width:84%;
+  height:34%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--team-accent) 34%,transparent),transparent);
+}
+/* A soft wedge of light pointing up from the bottom of its box, which turns about that point */
+.sky-beam {
+  --beam-x:29%;
+  --beam-from:-30deg;
+  --beam-to:5deg;
+  bottom:47%;   /* behind the roof */
+  left:calc(var(--beam-x) - 30%);
+  width:60%;
+  height:72%;
+  background:conic-gradient(from -9deg at 50% 100%,
+    transparent,color-mix(in srgb,var(--team-paper) 17%,transparent) 8deg,transparent 16deg 360deg);
+  mask-image:linear-gradient(to top,#000 12%,transparent 88%);
+  transform-origin:50% 100%;
+  rotate:var(--beam-from);
+}
+.sky-beam+.sky-beam {--beam-x:73%;--beam-from:27deg;--beam-to:-9deg}
+.field-haze {
+  inset:auto -40% 0;
+  height:42%;
+  background:
+    radial-gradient(30% 22% at 32% 82%,color-mix(in srgb,var(--team-deep) 88%,transparent),transparent),
+    radial-gradient(24% 17% at 70% 88%,color-mix(in srgb,var(--team-red) 52%,transparent),transparent);
+}
+.field-haze+.field-haze {
+  background:
+    radial-gradient(28% 20% at 56% 78%,color-mix(in srgb,var(--team-deep) 74%,transparent),transparent),
+    radial-gradient(20% 15% at 16% 92%,color-mix(in srgb,var(--team-accent) 30%,transparent),transparent);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sky-bloom {animation:sky-bloom 13s ease-in-out infinite alternate}
+  .sky-wine {animation:sky-wine 23s ease-in-out infinite alternate}
+  .sky-flare {animation:sky-flare 17s ease-in-out -6s infinite alternate}
+  .sky-beam {animation:sky-sweep 12s ease-in-out infinite alternate}
+  .sky-beam+.sky-beam {animation-duration:15s;animation-delay:-7s}
+  .field-haze {animation:haze-roll 26s ease-in-out infinite alternate}
+  .field-haze+.field-haze {animation-duration:19s;animation-delay:-9s;animation-direction:alternate-reverse}
+  .football:not(.is-picking) .picker-art>i {animation-play-state:paused}
+}
+@keyframes sky-bloom {
+  from {opacity:.72;transform:scale(.94,.88)}
+  to {opacity:1;transform:translateX(6%) scale(1.06,1.1)}
+}
+@keyframes sky-wine {to {transform:translate(22%,9%) scale(1.12)}}
+@keyframes sky-flare {
+  from {opacity:.55}
+  to {opacity:1;transform:translate(-34%,16%) scale(1.15,.9)}
+}
+@keyframes sky-sweep {to {rotate:var(--beam-to)}}
+@keyframes haze-roll {
+  from {transform:translateX(-9%)}
+  to {transform:translateX(9%) scaleY(1.12)}
 }
 .opening-hero {
   align-self:start;
@@ -129,21 +272,23 @@
   color:var(--white);
 }
 .football .choices {
-  width:min(calc(100% - 10px),286px);
+  justify-self:center;
+  width:min(calc(100% - 10px),340px);   /* the slanted face reaches past the box on each side */
   max-width:none;
-  margin:clamp(16px,3.1cqh,27px) 0 0 5px;
+  margin:0 0 clamp(16px,3.3cqh,28px);
 }
 .football .choice {
   --ticket-edge:color-mix(in srgb,var(--gold) 31%,var(--white));
-  min-height:53px;
-  padding:11px 42px 11px 16px;
+  min-height:64px;
+  padding:12px 50px 12px 22px;
   border:0;
   border-radius:3px;
   color:var(--white);
   background:transparent;
-  font:italic 900 clamp(20px,6.7cqw,28px)/1 Barlow,sans-serif;
-  letter-spacing:.025em;
+  font:italic 900 clamp(22px,7.7cqw,32px)/1 Barlow,sans-serif;
+  letter-spacing:.04em;
   text-transform:uppercase;
+  text-shadow:0 2px 5px #0009;
   white-space:nowrap;
 }
 .football .choice::before {content:none}
@@ -154,15 +299,14 @@
   transform:skewX(-9deg);
   pointer-events:none;
 }
+/* A plain deep red behind the lettering (no stripes or inner glow crossing it), lit by a thin top edge. */
 .opening-button-face {
   z-index:-1;
   overflow:hidden;
   border:2px solid var(--ticket-edge);
-  background:
-    repeating-linear-gradient(0deg,#0002 0 1px,transparent 1px 4px),
-    linear-gradient(165deg,color-mix(in srgb,var(--team-red) 89%,white),color-mix(in srgb,var(--team-red) 55%,black) 82%);
+  background:linear-gradient(170deg,var(--team-red),color-mix(in srgb,var(--team-red) 58%,black) 88%);
   box-shadow:
-    inset 0 0 12px color-mix(in srgb,var(--gold) 52%,transparent),
+    inset 0 1px 0 #fff4,
     0 0 6px color-mix(in srgb,var(--ticket-edge) 68%,transparent),
     0 0 22px color-mix(in srgb,var(--gold) 68%,transparent),
     0 9px 22px #000a;
@@ -180,50 +324,65 @@
   box-shadow:0 0 9px var(--ticket-edge),0 0 25px var(--gold);
   animation:none;
 }
-.football .choice svg {position:absolute;right:16px;width:20px;height:20px}
+.football .choice svg {position:absolute;right:20px;width:24px;height:24px}
 .football .choice:hover .opening-button-face {filter:brightness(1.18)}
 .football .choice:active .opening-button-face {filter:brightness(.86)}
-.football .choice:active {transform:none;opacity:1}
 .football .choice:focus-visible {outline:3px solid var(--white);outline-offset:7px}
 .football .legal {
+  justify-self:center;
   max-width:43ch;
   padding:0;
   color:#f8efe2ca;
   font-size:clamp(.65rem,2.6cqw,.74rem);
   line-height:1.35;
-  text-align:left;
+  text-align:center;
 }
-.decision-link {
+/* Two short lines, like the Season / Wrapped lockup it faces, so it fits beside the lockup on the narrowest
+   phones. Its box spans the header row: the .top padding above, and that row's height (the team mark, or the
+   36px close button the row keeps room for, whichever is taller). */
+.football .picker .decision-link {
+  position:absolute;
+  top:clamp(12px,3.4cqw,20px);
+  right:var(--opening-gutter);
+  z-index:1;
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  width:min(100%, 286px);
-  margin:0 0 12px;
-  padding:12px 14px;
-  border:1px solid #f8efe280;
+  gap:9px;
+  height:max(36px,clamp(32px,8.7cqw,45px));
+  padding:0 10px 0 11px;
+  border:1px solid #f8efe266;
   border-radius:3px;
-  color:#fff;
-  background:#120b0dbb;
-  font-size:.85rem;
-  font-weight:700;
+  color:var(--white);
+  background:#120b0d99;
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+  font:800 clamp(10px,2.9cqw,11.5px)/1.08 Barlow,sans-serif;
+  letter-spacing:.075em;
+  text-align:right;
   text-decoration:none;
+  text-transform:uppercase;
 }
+.decision-link-label span {display:block}
+.decision-link svg {flex:none;width:15px;height:15px}
 .decision-link:hover {background:#ffffff20}
 .decision-link:focus-visible {outline:3px solid #fff;outline-offset:3px}
-.decision-link span {font-size:1.2em}
 @media (prefers-reduced-motion:no-preference) {
   .football.is-picking .opening-kicker {animation:opening-rise .55s .08s both}
   .football.is-picking .opening-name {animation:opening-rise .58s .16s both}
   .football.is-picking .opening-title-lead {animation:opening-rise .62s .24s both}
   .football.is-picking .opening-title strong {animation:opening-rise .68s .33s both}
   .football.is-picking .choices {animation:opening-rise .58s .4s both}
+  .football.is-picking .decision-link {animation:opening-fade .6s .5s both}
   .football.is-picking .choice::after {animation:opening-button-pulse 2.8s 2.55s infinite ease-in-out}
   .football .choice:is(:hover,:focus-visible,:active)::after {animation-play-state:paused}
   .opening-button-face,.football .choice svg {transition:filter .18s,translate .18s}
   .football .choice:hover svg {translate:4px 0}
+  /* A press squeezes and dims the button (the shared .choice:active in styles.css) and pushes the arrow on */
+  .football .choice:active svg {translate:6px 0}
   .football .choice:hover .opening-button-face::after {animation:opening-button-sweep .8s ease-out both}
 }
 @keyframes opening-rise {from {opacity:0;transform:translateY(12px)}}
+@keyframes opening-fade {from {opacity:0}}
 @keyframes opening-button-sweep {to {transform:translateX(110%)}}
 @keyframes opening-button-pulse {
   0%,100% {opacity:0;scale:1}
@@ -235,19 +394,165 @@
 .football .seg::before {inset:-5px -10px}
 .football .seg.current {height:35px}
 .football .seg .fill {border-radius:inherit}
-.football.is-picking .progress {visibility:visible;opacity:1;transition:none}
-.football.is-picking .progress::before {
-  content:"";
-  width:5px;
-  height:25px;
-  border-radius:6px;
-  background:var(--white);
-  box-shadow:0 0 9px var(--team-red);
+/* The chapter dots stay off the opening screen and the opening film, and fade in as the film gives way to
+   the kickoff (or as the story starts, for a season without a film). On every later slide `animation`
+   keeps the same value, so moving through the story doesn't replay it. */
+.football:is(.is-picking,[data-active-slide~="intro-film"]) .progress {visibility:hidden;opacity:0;transition:none}
+@media (prefers-reduced-motion:no-preference) {
+  .football:not(.is-picking,[data-active-slide~="intro-film"]) .progress {
+    animation:progress-in .6s .45s cubic-bezier(.2,.8,.2,1) backwards;
+  }
 }
-.football.is-picking .progress .seg {height:6px;background:#f8efe27d;transition:none}
-.football.is-picking .seg .fill {visibility:hidden}
+@keyframes progress-in {from {opacity:0;transform:translateX(10px)}}
 
 .football .intro-film {background:#000}
+/* Intercut title cards: the film clock holds while each graphic takes over. */
+.opening-cards {position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.opening-card {
+  --card-duration:1.85s;
+  --upper-arc-y:28%;
+  --lower-arc-y:71%;
+  --strike-direction:1;
+  position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;visibility:hidden;background:#050304;color:#fff;
+}
+.opening-card.is-showing {visibility:visible;animation:opening-card-shake var(--card-duration) both}
+.opening-card::before,.opening-card::after {content:"";position:absolute;inset:0;pointer-events:none}
+.opening-card::before {
+  background:radial-gradient(ellipse at center,var(--team-deep),transparent 64%),
+    repeating-linear-gradient(0deg,transparent 0 5px,#ffffff36 6px,transparent 7px);
+  opacity:.1;
+}
+.opening-card::after {
+  background:
+    radial-gradient(ellipse 74% 13% at 10% var(--upper-arc-y),var(--team-red),transparent),
+    radial-gradient(ellipse 65% 10% at 92% var(--lower-arc-y),var(--team-red),transparent);
+  transform:scaleX(var(--strike-direction));
+  opacity:0;
+}
+.opening-card.is-showing::after {animation:opening-light-spill var(--card-duration) ease-out both}
+.opening-card-text {position:relative;z-index:2;width:100%;padding:0 3%;text-align:center;text-transform:uppercase;font:italic 900 min(19cqw,12cqh)/.84 Barlow,sans-serif;letter-spacing:-.045em;text-shadow:.025em .035em 0 #a31128,0 0 .2em #e32237}
+.opening-card-text span {display:block;white-space:nowrap}
+.opening-card-text span:nth-child(2) {color:#ff4756;font-size:1.1em}
+.opening-card-1 .opening-card-text span:nth-child(2) {font-size:.68em;letter-spacing:-.035em;margin:.12em 0}
+.opening-card-3 .opening-card-text {font-size:min(13.4cqw,8.5cqh);line-height:1.05}
+.opening-card-4 .opening-card-text span:first-child {font-size:.66em;letter-spacing:0;margin-bottom:.18em}
+/* Each line enters and leaves separately, with a different direction for each card. */
+.opening-card.is-showing .opening-card-text span {animation:opening-line-flight var(--card-duration) cubic-bezier(.16,.8,.22,1) both}
+.opening-card-text span:nth-child(1) {--from-x:-110%;--from-y:-20%;--from-rotate:-8deg;--out-x:110%;--out-y:-25%;--out-rotate:7deg}
+.opening-card-text span:nth-child(2) {--from-x:110%;--from-y:5%;--from-rotate:6deg;--out-x:-120%;--out-y:0%;--out-rotate:-6deg}
+.opening-card-text span:nth-child(3) {--from-x:-55%;--from-y:110%;--from-rotate:-5deg;--out-x:30%;--out-y:120%;--out-rotate:5deg}
+.opening-card-2 .opening-card-text span:nth-child(1),.opening-card-4 .opening-card-text span:nth-child(3) {--from-x:0%;--from-y:-180%;--out-x:-130%;--out-y:0%}
+.opening-card-2 .opening-card-text span:nth-child(3),.opening-card-4 .opening-card-text span:nth-child(1) {--from-x:100%;--from-y:30%;--out-x:0%;--out-y:160%}
+.opening-card-3 .opening-card-text span:nth-child(2) {--from-x:0%;--from-y:0%;--from-scale:2.3;--out-x:110%;--out-y:-30%}
+.opening-card.is-showing .opening-card-text span:nth-child(2) {animation-name:opening-line-flight-middle}
+.opening-card.is-showing .opening-card-text span:nth-child(3) {animation-name:opening-line-flight-last}
+/* The two exposures occupy the upper and lower halves of one monochrome plate. A stepped
+   leader reveals a channel, then a hotter return stroke travels back along its exact forks. */
+.opening-card-2,.opening-card-4 {--strike-direction:-1;--upper-arc-y:30%;--lower-arc-y:73%}
+.opening-card-3,.opening-card-4 {--upper-exposure:100%;--lower-exposure:0%;--flip-arc:-1}
+.opening-arc {
+  --arc-delay:0s;
+  --exposure:var(--upper-exposure,0%);
+  display:none;
+  position:absolute;
+  inset-inline:-6%;
+  top:var(--upper-arc-y);
+  height:min(39cqw,23cqh);
+  transform:translateY(-50%) scale(var(--strike-direction),var(--flip-arc,1));
+  mix-blend-mode:screen;
+}
+.opening-arc-lower {
+  --arc-delay:.34s;
+  --exposure:var(--lower-exposure,100%);
+  top:var(--lower-arc-y);
+  transform:translateY(-50%) scale(calc(-1 * var(--strike-direction)),var(--flip-arc,1));
+}
+.opening-card.is-showing .opening-arc {display:block}
+.opening-arc::before,.opening-arc::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  /* Overlay tints the midtones, leaving the black air and white-hot channel intact. */
+  background-color:#000;
+  background-image:linear-gradient(var(--arc-tint),var(--arc-tint)),url("art/opening-electricity.webp");
+  background-size:100% 100%,100% 200%;
+  background-position:center,center var(--exposure);
+  background-blend-mode:overlay,normal;
+  background-repeat:no-repeat;
+  mask-repeat:no-repeat;
+  opacity:0;
+  animation-duration:calc(var(--card-duration) - var(--arc-delay));
+  animation-delay:var(--arc-delay);
+  animation-timing-function:linear;
+  animation-fill-mode:both;
+}
+.opening-arc::before {
+  --arc-tint:color-mix(in srgb,var(--team-red) 65%,var(--team-accent));
+  filter:brightness(1.55);
+  mask-image:linear-gradient(90deg,#000 42%,#000c 48%,transparent 56%);
+  mask-size:260% 100%;
+  animation-name:opening-leader;
+}
+.opening-arc::after {
+  --arc-tint:var(--team-accent);
+  filter:brightness(1.85);
+  mix-blend-mode:screen;
+  mask-image:linear-gradient(90deg,transparent 29%,#0005 38%,#000 47% 53%,#0009 60%,transparent 72%);
+  mask-size:320% 100%;
+  animation-name:opening-return-stroke;
+}
+@keyframes opening-leader {
+  0% {mask-position:100% center;opacity:0}
+  6% {mask-position:77% center;opacity:.82}
+  9% {mask-position:68% center;opacity:.68}
+  19% {mask-position:23% center;opacity:.94}
+  24% {mask-position:0% center;opacity:1}
+  38% {opacity:.91}
+  54% {opacity:.62}
+  72% {opacity:.90}
+  88% {opacity:.48}
+  100% {mask-position:0% center;opacity:0}
+}
+@keyframes opening-return-stroke {
+  0%,21% {mask-position:0% center;opacity:0}
+  24% {mask-position:18% center;opacity:1}
+  34% {mask-position:92% center;opacity:1}
+  40%,57% {mask-position:100% center;opacity:0}
+  62% {mask-position:84% center;opacity:.85}
+  76% {mask-position:9% center;opacity:.85}
+  82%,100% {mask-position:0% center;opacity:0}
+}
+.opening-equalizer {position:absolute;bottom:7%;left:5%;right:5%;height:11%;display:flex;align-items:end;justify-content:center;gap:1.2%;opacity:.8}
+.opening-equalizer i {flex:1;height:70%;background:linear-gradient(#fff,#ff5264 22%,#a90e2b);transform-origin:bottom;box-shadow:0 0 1cqw #fd1b39}
+.opening-card.is-showing .opening-equalizer i {animation:opening-bars .36s calc(var(--bar) * -47ms) ease-in-out infinite alternate}
+@keyframes opening-line-flight {
+  0% {opacity:0;transform:translate(var(--from-x),var(--from-y)) rotate(var(--from-rotate)) scale(var(--from-scale,1.35))}
+  14% {opacity:1;transform:translate(0,0) rotate(1deg) scale(.96)}
+  23%,74% {opacity:1;transform:translate(0,0) rotate(0) scale(1)}
+  100% {opacity:0;transform:translate(var(--out-x),var(--out-y)) rotate(var(--out-rotate)) scale(1.12)}
+}
+@keyframes opening-line-flight-middle {
+  0%,6% {opacity:0;transform:translate(var(--from-x),var(--from-y)) rotate(var(--from-rotate)) scale(var(--from-scale,1.35))}
+  20% {opacity:1;transform:translate(0,0) rotate(-1deg) scale(.95)}
+  27%,78% {opacity:1;transform:translate(0,0) rotate(0) scale(1)}
+  100% {opacity:0;transform:translate(var(--out-x),var(--out-y)) rotate(var(--out-rotate)) scale(1.12)}
+}
+@keyframes opening-line-flight-last {
+  0%,12% {opacity:0;transform:translate(var(--from-x),var(--from-y)) rotate(var(--from-rotate)) scale(var(--from-scale,1.35))}
+  25% {opacity:1;transform:translate(0,0) rotate(1deg) scale(.96)}
+  32%,82% {opacity:1;transform:translate(0,0) rotate(0) scale(1)}
+  100% {opacity:0;transform:translate(var(--out-x),var(--out-y)) rotate(var(--out-rotate)) scale(1.12)}
+}
+@keyframes opening-card-shake {0%,12%,18%,24%,100%{transform:translate(0)} 13%,20%{transform:translate(-1.2%,.5%)} 16%,22%{transform:translate(1%,-.4%)}}
+@keyframes opening-light-spill {
+  0%,16%,100% {opacity:0}
+  26% {opacity:.22}
+  42% {opacity:.07}
+  51% {opacity:.16}
+  78% {opacity:.06}
+}
+@keyframes opening-bars {from{transform:scaleY(.16)} to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce) {.opening-cards {display:none}}
 .intro-film .opening-motion,.moment-cut canvas {
   position:absolute;
   inset:0;
@@ -258,23 +563,8 @@
 .moment-cut canvas {visibility:hidden}
 .cut-using-frames video {visibility:hidden}
 .cut-using-frames canvas {visibility:visible}
-.football .slide {
-  opacity:0;
-  transform:translateY(2.6cqh);
-  transition:none;
-}
-.football .slide.before {transform:translateY(-2.6cqh)}
-.football .slide.active {
-  opacity:1;
-  transform:none;
-  transition:opacity .23s .15s ease-out,transform .32s ease-out;
-}
-.football .slide.is-exiting {
-  visibility:hidden;
-  pointer-events:none;
-  transition:opacity .14s ease-in,transform .17s ease-in,visibility 0s .14s;
-}
-.football.snap .slide {transition:none}
+/* How one screen gives way to the next (the travel, the handoffs and every screen's exit) is in
+   transitions.css. */
 .football[data-active-slide~="intro-film"] #share {visibility:hidden}
 .football .slide[data-shared-field] {background:transparent;isolation:isolate}
 .shared-field {
@@ -318,29 +608,16 @@
     linear-gradient(#060910,#09101a 58%,#05070a);
 }
 .football[data-active-slide~="scoreboard"]::before {visibility:visible}
-.football.field-handoff .slide[data-shared-field] {transform:none}
-.field-handoff[data-active-slide~="scoreboard"] .s-games.is-exiting .body {
-  animation:scoreboard-checklist-out .6s ease-out both;
-}
 .kickoff-scene {
   display:block;
   width:100%;
   height:100%;
   visibility:hidden;
   opacity:0;
+  transform-origin:50% 30%;   /* the ball, which the exit throws past the camera */
 }
-.has-kickoff-scene.active .kickoff-scene,.field-handoff .has-kickoff-scene.is-exiting .kickoff-scene {visibility:visible}
-.has-kickoff-scene.active .kickoff-scene {opacity:1}
-.field-handoff .has-kickoff-scene.is-exiting .kickoff-scene {transition:opacity .14s ease}
-.football.film-handoff .intro-film.is-exiting {
-  transform:none;
-}
-.football.film-handoff .kickoff.active {
-  transform:none;
-  transition:none;
-  animation:kickoff-handoff .32s .14s ease both;
-}
-@keyframes kickoff-handoff {from {opacity:0}}
+.has-kickoff-scene.active .kickoff-scene {visibility:visible;opacity:1}
+.football.attendance-handoff:not(.is-picking) .shared-field {opacity:1;transition:none}
 .field-lines::before {
   content:"";
   position:absolute;
@@ -388,10 +665,14 @@
   letter-spacing:-.022em;
   text-shadow:0 .035em 0 var(--team-deep),0 0 .36em color-mix(in srgb,var(--team-red) 76%,transparent),0 .12em .25em #000;
 }
-.kickoff-cue {
+.kickoff .kickoff-cue {
   --idle:none;
   margin:clamp(3px,1.25cqh,12px) 0 0;
   color:var(--white);
+  font-size:clamp(.95rem,4.5cqw,1.38rem);
+  font-weight:800;
+  letter-spacing:.11em;
+  line-height:1.12;
   text-shadow:0 2px 8px #000;
 }
 .pigskin {
@@ -445,9 +726,6 @@
   to {transform:translateY(0) scale(1)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .football.film-handoff .kickoff.active {animation:none}
-  .football .slide.active,.football .slide.is-exiting,
-  .field-handoff .has-kickoff-scene.is-exiting .kickoff-scene,
   .football .shared-field {transition:none}
   .kickoff .pigskin {animation-name:none!important}
 }
@@ -460,6 +738,7 @@
   align-items:stretch;
   gap:clamp(13px,3cqh,28px);
   padding: max(55px,10cqh) var(--opening-gutter) max(52px,9cqh);
+  translate:0 calc(-1 * clamp(9px,2.2cqh,20px));
 }
 .attendance-heading {
   margin:0;
@@ -492,7 +771,7 @@
   flex-direction:column;
   align-items:center;
   gap:.11em;
-  margin-bottom:clamp(5px,1.15cqh,11px);
+  margin-bottom:clamp(1px,.42cqh,4px);
   white-space:nowrap;
   font:italic 900 min(6.4cqw,4.1cqh)/.94 Barlow,sans-serif;
   letter-spacing:.065em;
@@ -522,7 +801,7 @@
   gap:.10em;
   white-space:nowrap;
   font:italic 900 min(44cqw,21cqh)/.89 Barlow,sans-serif;
-  text-shadow:.026em .037em var(--team-deep),.045em .065em #000a,0 .07em .27em #0009;
+  text-shadow:none;
 }
 .double-digit-schedule .attendance-total {font-size:min(32cqw,18cqh)}
 .attendance-total .wheel-digit {padding-inline:.045em}
@@ -687,9 +966,6 @@
 }
 .scoreboard.active .scoreboard-rig {
   animation:scoreboard-cross-zoom 1.12s cubic-bezier(.38,.10,.22,1) both;
-}
-.football.field-handoff .scoreboard.is-exiting .scoreboard-rig {
-  animation:scoreboard-pull-away .76s ease-in-out both;
 }
 .scoreboard-optics {
   position:absolute;
@@ -918,13 +1194,6 @@
   64% {opacity:1;filter:blur(1px)}
   to {transform:none;opacity:1;filter:blur(0)}
 }
-@keyframes scoreboard-pull-away {
-  from {transform:none;filter:blur(0)}
-  to {transform:scale(.86);filter:blur(5px)}
-}
-@keyframes scoreboard-checklist-out {
-  to {transform:scale(1.12);filter:blur(3px)}
-}
 @keyframes scoreboard-flare-settle {
   from {transform:scale(1.10) translate(-1.8%,1.4%);opacity:.30}
   69% {opacity:1}
@@ -960,7 +1229,6 @@
 .fan-card .moment-content {background:#0c0b14}
 .football .slide.has-current-cut {background:#080b11}
 .football .s-moment.has-current-cut {--moment-lead:1s}
-.football .slide.active.has-current-cut {transition:none}
 .has-current-cut .moment-content {
   opacity:var(--cut-content-opacity,0);
   visibility:var(--cut-content-visibility,hidden);
@@ -1517,7 +1785,7 @@
 .football .s-next.has-custom-finale {background:#101012}
 .has-custom-finale iframe {display:block;width:100%;height:100%;border:0}
 .has-custom-finale iframe[inert] {pointer-events:none}
-.football.hold[data-active-slide~="s-next"]:not(.shared) .progress {opacity:1;visibility:visible;transition:none}
+.football.hold:is([data-active-slide~="s-next"],[data-active-slide~="kickoff"]):not(.shared) .progress {opacity:1;visibility:visible;transition:none}
 .football[data-active-slide~="has-custom-finale"] .bottom {bottom:max(36px,env(safe-area-inset-bottom))}
 /* .football:has(.has-finale-partners.active) .bottom {bottom:max(101px,calc(env(safe-area-inset-bottom) + 66px))} */
 .next-ticket-availability {text-align:center;color:var(--team-paper);font-size:.85rem;font-weight:700}
@@ -1530,4 +1798,224 @@
   .fan-result h2 {font-size:min(15.2cqw,9cqh)}
   .fan-medallion {width:min(40cqw,21cqh)}
   .fan-result .fan-copy {font-size:clamp(.84rem,3.8cqw,1rem)}
+}
+.football .s-coach {
+  isolation:isolate;
+  background:#13151c;
+  color:#fffaf4;
+}
+.s-coach::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-5px;
+  background:var(--art-openingStadium,var(--art-stadium,none)) center/cover no-repeat;
+  filter:blur(3px) brightness(.42) saturate(.72);
+  pointer-events:none;
+}
+.coach-portrait {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:min(44cqw,30cqh,202px);
+  aspect-ratio:1;
+  translate:-50% -50%;
+  overflow:hidden;
+  border:1px solid #ffffff24;
+  border-radius:50%;
+  box-shadow:0 10px 36px #08060c73;
+  pointer-events:none;
+}
+.coach-portrait img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:50% 0%;
+  scale:1.44;
+  transform-origin:61% 0;
+}
+.s-coach.active .coach-portrait {animation:coach-photo-in .72s .5s both ease-out}
+.s-coach.has-video-started .coach-portrait {visibility:hidden;transition:visibility 0s .42s}
+@keyframes coach-photo-in {from {opacity:0}}
+.s-coach .coach-video {
+  opacity:0;
+  transition:opacity .42s ease;
+  object-position:50% 50%;
+}
+.s-coach::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(180deg,#09090de8,transparent 27%,transparent 69%,#09090de8);
+  opacity:0;
+  transition:opacity .42s ease;
+}
+.s-coach h2 {
+  position:absolute;
+  z-index:1;
+  top:24%;
+  left:50%;
+  margin:0;
+  width:max-content;
+  translate:-50% -50%;
+  font:italic 900 clamp(1.28rem,6.55cqw,2.1rem)/.95 Barlow,sans-serif;
+  text-transform:uppercase;
+  text-shadow:0 3px 20px #000b;
+  opacity:0;
+}
+.s-coach.active h2 {animation:coach-title-in 2.4s both cubic-bezier(.21,.73,.23,1)}
+@keyframes coach-title-in {
+  0% {opacity:0;scale:1.35}
+  16%,77% {opacity:1;scale:1.64}
+  100% {opacity:0;scale:1.64}
+}
+.coach-call {
+  position:absolute;
+  z-index:2;
+  inset:clamp(105px,calc(22cqh - 20px),168px) 0 clamp(83px,11.7cqh,111px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  text-align:center;
+  opacity:0;
+  visibility:hidden;
+  translate:0 8px;
+  transition:opacity .26s ease,translate .32s cubic-bezier(.2,.72,.27,1);
+  pointer-events:none;
+}
+.s-coach.is-call-ready .coach-call {opacity:1;visibility:visible;translate:none}
+.s-coach.is-call-ready :is(.coach-caller,.coach-portrait img) {
+  animation:coach-ring 3.8s .24s 3 linear;
+}
+@keyframes coach-ring {
+  0%,12%,16%,28%,100% {transform:none}
+  2%,6%,10%,18%,22%,26% {transform:translateX(-1.5px) rotate(-.35deg)}
+  4%,8%,20%,24% {transform:translateX(1.5px) rotate(.35deg)}
+}
+.paused .s-coach :is(h2,.coach-portrait,.coach-portrait img,.coach-caller) {animation-play-state:paused}
+.coach-role {
+  display:block;
+  margin-bottom:.53em;
+  color:#ffebe4;
+  font:560 clamp(.92rem,4.3cqw,1.14rem)/1.05 system-ui,sans-serif;
+  letter-spacing:-.02em;
+}
+.coach-caller p {
+  margin:.58em 0 0;
+  color:#fffdf0c9;
+  font:500 clamp(.73rem,3.6cqw,.95rem)/1.1 system-ui,sans-serif;
+}
+.coach-name {
+  display:block;
+  max-width:88cqw;
+  font:560 clamp(1.6rem,8.7cqw,2.85rem)/1.04 system-ui,sans-serif;
+  letter-spacing:-.045em;
+  text-shadow:0 3px 22px #000;
+}
+.coach-accept {
+  --coach-thumb-size:clamp(52px,16.4cqw,70px);
+  --coach-track-inset:7px;
+  position:relative;
+  width:min(89%,376px);
+  min-height:calc(var(--coach-thumb-size) + var(--coach-track-inset) * 2 + 2px);
+  display:grid;
+  align-items:center;
+  border:1px solid #e7f3ff5c;
+  border-radius:999px;
+  padding:0 calc(var(--coach-thumb-size) + 11px);
+  background:linear-gradient(165deg,#d7e6f340,#7885981c 35%,#18213351 72%,#b9d0e02c),#151a2599;
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
+  backdrop-filter:blur(18px) saturate(1.35);
+  color:#fffaf4;
+  font:550 clamp(.94rem,4.6cqw,1.17rem)/1 system-ui,sans-serif;
+  box-shadow:0 8px 28px #07060b7d,inset 0 1px 2px #fff9,inset 0 -2px 5px #cbeaff3d;
+  cursor:grab;
+  touch-action:none;
+  pointer-events:auto;
+}
+.coach-accept:focus-visible {outline:2px solid #fffaf4;outline-offset:5px}
+.coach-accept.is-dragging {
+  cursor:grabbing;
+  border-color:#edfbff8c;
+  box-shadow:0 10px 30px #07060b8f,inset 0 1px 3px #fffc,inset 0 -2px 8px #cbeaff68;
+}
+.coach-accept-thumb {
+  position:absolute;
+  top:50%;
+  left:var(--coach-track-inset);
+  width:var(--coach-thumb-size);
+  aspect-ratio:1;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  z-index:1;
+  border:1px solid #fff;
+  background:radial-gradient(ellipse at 32% 16%,#fff 4%,#ffffff80 42%,transparent 67%),
+             linear-gradient(155deg,#fff7,#afcde060 62%,#fff9),#f1f6f7d4;
+  color:#23834a;
+  box-shadow:0 3px 12px #0006,inset 0 1px 1px #fff,inset 0 -2px 5px #a4c3d16b;
+  translate:var(--coach-thumb-x,0px) -50%;
+  transition:translate .25s cubic-bezier(.2,.78,.25,1.18),scale .21s cubic-bezier(.2,.78,.25,1.18),
+             box-shadow .2s ease;
+}
+.coach-accept.is-dragging .coach-accept-thumb {
+  --coach-stretch:sin(calc(var(--coach-slide-progress,0) * 180deg));
+  scale:calc(1.15 + .17 * var(--coach-stretch)) calc(1.15 - .10 * var(--coach-stretch));
+  box-shadow:0 5px 16px #0008,0 0 12px #e5f6ff3d,inset 0 1px 2px #fff,inset 0 -3px 8px #a4c3d1a6;
+  transition:scale .17s cubic-bezier(.2,.78,.25,1.18),box-shadow .2s ease;
+}
+.coach-accept-thumb svg {width:26px;height:26px}
+.coach-accept-copy,.coach-accept-arrow {opacity:calc(1 - var(--coach-slide-progress,0))}
+.coach-accept-arrow {
+  position:absolute;
+  right:15px;
+  width:19px;
+  height:19px;
+  color:#ffdde4;
+}
+.is-call-ready .coach-accept:not(.is-dragging) .coach-accept-arrow {animation:coach-slide-cue 2s .6s ease-in-out infinite}
+@keyframes coach-slide-cue {0%,45%,100% {translate:none} 22% {translate:4px}}
+.coach-playback {
+  position:absolute;
+  z-index:1;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px));
+  left:50%;
+  translate:-50% 0;
+  width:min(76%,420px);
+  display:grid;
+  gap:8px;
+  opacity:0;
+  visibility:hidden;
+  transition:opacity .3s ease;
+}
+.coach-preview {
+  justify-self:center;
+  font:700 .72rem/1 Barlow,sans-serif;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+  color:#fffdf0dc;
+  text-shadow:0 1px 8px #000;
+}
+.coach-progress {
+  appearance:none;
+  width:100%;
+  height:4px;
+  border:0;
+  border-radius:5px;
+  overflow:hidden;
+  color:#fffaf4;
+  background:#fff6;
+  box-shadow:0 1px 6px #0009;
+}
+.coach-progress::-webkit-progress-bar {background:#fff6}
+.coach-progress::-webkit-progress-value {background:#fffaf4;border-radius:5px}
+.coach-progress::-moz-progress-bar {background:#fffaf4;border-radius:5px}
+.s-coach.has-video-started :is(.coach-video,.coach-playback),.s-coach.has-video-started::after {opacity:1;visibility:visible}
+.football[data-active-slide~="s-coach"] .progress {visibility:hidden}
+@media (prefers-reduced-motion:reduce) {
+  .s-coach.active :is(h2,.coach-portrait,.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}
+  .s-coach :is(.coach-video,.coach-playback,.coach-portrait,.coach-call,.coach-accept-thumb),.s-coach::after {transition:none}
 }

@@ -76,12 +76,12 @@ function initializePricing() {
   const recipientHeaderWheel = createRecipientWheel(recipientTotalLabel);
   const recipientTooltipWheel = createRecipientWheel(recipientTooltip);
   const recipientRanges = [
-    { label: 'Under 1,000', shortLabel: '<1k', price: 0, annualRenewal: 3000 },
-    { label: '1,000–9,999', shortLabel: '1k–10k', price: 750, annualRenewal: 3000 },
-    { label: '10,000–24,999', shortLabel: '10k–25k', price: 1500, annualRenewal: 3000 },
-    { label: '25,000–49,999', shortLabel: '25k–50k', price: 2500, annualRenewal: 4500 },
-    { label: '50,000–100,000', shortLabel: '50k–100k', price: 4000, annualRenewal: 6000 },
-    { label: 'Over 100,000', shortLabel: '>100k', price: null, annualRenewal: null },
+    { label: 'Under 1,000', shortLabel: '<1k' },
+    { label: '1,000–9,999', shortLabel: '1k–10k' },
+    { label: '10,000–24,999', shortLabel: '10k–25k' },
+    { label: '25,000–49,999', shortLabel: '25k–50k' },
+    { label: '50,000–100,000', shortLabel: '50k–100k' },
+    { label: 'Over 100,000', shortLabel: '>100k' },
   ];
   const recipientSegmentCount = recipientRanges.length;
   recipientControl.style.setProperty('--recipient-segment-count', recipientSegmentCount);
@@ -94,35 +94,26 @@ function initializePricing() {
   let displayedRecipientIndex = Number(recipientCount.defaultValue);
   let recipientDrag;
   let recipientPulse;
-  const total = calculator.querySelector('#season-estimate');
-  const estimateTotalLabel = calculator.querySelector('#estimate-total-label');
-  const renewalEstimate = calculator.querySelector('#renewal-estimate');
   const breakdown = calculator.querySelector('.price-breakdown');
   const addOnEstimate = calculator.querySelector('.price-estimate-add-ons');
   const addOnBreakdown = addOnEstimate.querySelector('.price-breakdown');
-  const contact = calculator.querySelector('.price-contact');
-  const email = contact.getAttribute('href');
-  const dollars = new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: 'USD',
-  });
-  const baseExperiencePrice = 18000;
-  const extraExperiencePrice = 14500;
-  const extraDataSourcePrice = 750;
+  const quoteForm = calculator.querySelector('.quote-form');
+  const quoteEmail = quoteForm.querySelector('#quote-email');
+  // Set by the deployment script after the private quote API is provisioned.
+  const quoteEndpoint = 'https://8914pcaju3.execute-api.us-east-2.amazonaws.com/live/quotes';
+  const quoteStatus = quoteForm.querySelector('.quote-form-note');
+  const quoteSubmit = quoteForm.querySelector('button[type="submit"]');
+  let quoteAnswers = null;
+  let lastSubmission = null;
+  const distinctExperiences = calculator.querySelector('input[name="distinct-experiences"]');
+  const experienceDesignOption = calculator.querySelector('#experience-design-option');
+  const sourceCount = calculator.querySelector('input[name="source-count"]');
   const addOnOptions = Array.from(priceDetails.querySelectorAll('input[name="add-on"]'), input => {
-    const rate = Number(input.dataset.price);
-    const perSport = input.hasAttribute('data-per-sport');
-    const price = input.closest('.price-add-on').querySelector('.add-on-price');
-    price.textContent = `+ ${dollars.format(rate)}`;
-    if (perSport) {
-      const unit = document.createElement('small');
-      unit.textContent = 'per sport';
-      price.append(unit);
-    }
-    const line = createPriceLine(input.value);
-    line.row.classList.add('add-on-estimate-line');
-    line.row.inert = true;
-    addOnBreakdown.append(line.row);
-    return { input, rate, perSport, line };
+    const line = createPriceLine(input.value, '');
+    line.classList.add('add-on-estimate-line');
+    line.inert = true;
+    addOnBreakdown.append(line);
+    return { input, line };
   });
   const combine = calculator.querySelector('#combine-sports');
   const combineSlot = combine.closest('.combine-slot');
@@ -238,10 +229,17 @@ function initializePricing() {
       const highlight = 'var(--price-number-highlight, var(--school-on-dark))';
       const glow = '0 0 9px var(--price-number-glow, var(--school-on-dark))';
       oldNumber.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-direction * 100}%)` }], options);
+      // The movement is its own animation, so the browser can run it off the main thread: with the
+      // colour and glow in the same one it can't, and a phone in Low Power Mode then draws it at half the frame rate.
       const animation = newNumber.animate([
-        { transform: `translateY(${direction * 100}%)`, color: highlight, textShadow: glow },
-        { transform: `translateY(${-direction * 7}%)`, color: highlight, textShadow: glow, offset: .6 },
-        { transform: 'translateY(0)', color: '#fff', textShadow: 'none' },
+        { transform: `translateY(${direction * 100}%)` },
+        { transform: `translateY(${-direction * 7}%)`, offset: .6 },
+        { transform: 'translateY(0)' },
+      ], options);
+      newNumber.animate([
+        { color: highlight, textShadow: glow },
+        { color: highlight, textShadow: glow, offset: .6 },
+        { color: '#fff', textShadow: 'none' },
       ], options);
       if (index === length - 1) animation.onfinish = () => {
         if (count.contains(newNumber)) count.textContent = next;
@@ -305,42 +303,23 @@ function initializePricing() {
     return slot;
   }
 
-  function createPriceLine(label) {
+  function createPriceLine(label, detail) {
     const row = document.createElement('div');
     row.className = 'price-line';
     const name = document.createElement('dt');
+    const value = document.createElement('dd');
     const title = document.createElement('span');
-    const note = document.createElement('small');
-    title.append(label, note);
+    const text = document.createElement('span');
+    title.textContent = label;
+    text.textContent = detail;
     name.append(title);
-    const price = document.createElement('dd');
-    const value = document.createElement('span');
-    price.append(value);
-    row.append(name, price);
-    return { row, note, price, value };
-  }
-
-  function updatePriceLine(line, detail, amount) {
-    line.note.textContent = detail;
-    line.value.textContent = amount === null ? 'Custom quote' : amount === 0 ? 'Included' : dollars.format(amount);
-    line.price.classList.toggle('is-included', amount === 0);
-  }
-
-  function renderProjectEstimate(items, addOnTotal) {
-    const rows = items.map(({ label, detail, amount }) => {
-      const line = createPriceLine(label);
-      updatePriceLine(line, detail ?? '', amount);
-      return line.row;
-    });
-    breakdown.replaceChildren(...rows);
-    const requiresQuote = items.some(item => item.amount === null);
-    estimateTotalLabel.textContent = requiresQuote ? 'Year 1 subtotal before audience pricing' : 'Year 1 project total';
-    const estimate = dollars.format(items.reduce((sum, item) => sum + (item.amount ?? 0), addOnTotal));
-    if (total.textContent !== estimate) total.textContent = estimate;
-    return estimate;
+    value.append(text);
+    row.append(name, value);
+    return row;
   }
 
   function updateEstimate() {
+    quoteAnswers = null;
     const teams = selectedTeams();
     priceDetails.inert = teams.length === 0;
     const canCombine = teams.length >= 2;
@@ -357,6 +336,7 @@ function initializePricing() {
       selectedCount = teams.length;
     }
     const experiences = teams.length ? (combine.checked ? 1 : teams.reduce((sum, team) => sum + (counts.get(team) || 1), 0)) : 0;
+    experienceDesignOption.hidden = combine.checked || experiences <= 1;
     if (experienceCount !== experiences) {
       experienceTotal.setAttribute('aria-label', `${experiences} total ${experiences === 1 ? 'experience' : 'experiences'}`);
       rollNumber(experienceTotalNumber, experienceCount, experiences, Math.sign(experiences - experienceCount));
@@ -364,6 +344,7 @@ function initializePricing() {
     }
     const dataSources = Array.from(dataOptions.querySelectorAll('input[name="data-source"]:checked'), input => input.value);
     const dataPrep = dataOptions.querySelector('input[name="data-prep"]:checked');
+    const dataConnection = dataOptions.querySelector('input[name="data-connection"]:checked');
     const recapLocation = recapLocationQuestion.querySelector('input:checked');
     const hasData = dataSources.length > 0;
     const hasPrep = hasData && Boolean(dataPrep);
@@ -380,69 +361,80 @@ function initializePricing() {
     updateScrollEnd();
     if (!teams.length || !hasLocation) return;
 
-    const extraExperiences = experiences - 1;
-    const extraDataSources = dataSources.length - 1;
+    const sourceTotal = Math.max(1, Math.min(99, Math.trunc(Number(sourceCount.value) || 1)));
     const recipientRange = recipientRanges[recipientCount.valueAsNumber];
     const addOnNames = [];
-    const items = [{ label: 'First Wrapped experience', amount: baseExperiencePrice }];
-    if (extraExperiences > 0) {
-      items.push({
-        label: `Additional ${extraExperiences === 1 ? 'experience' : 'experiences'}`,
-        detail: `${extraExperiences} × ${dollars.format(extraExperiencePrice)}`,
-        amount: extraExperiences * extraExperiencePrice,
-      });
-    }
-    items.push(
-      { label: 'Audience size', detail: `${recipientRange.shortLabel} people`, amount: recipientRange.price },
-      {
-        label: 'Data sources',
-        detail: extraDataSources ? `1 included, ${extraDataSources} × ${dollars.format(extraDataSourcePrice)}` : '1 source',
-        amount: extraDataSources * extraDataSourcePrice,
-      },
-      { label: 'Data prep', detail: dataPrep.value, amount: Number(dataPrep.dataset.price) },
-      { label: 'Recap setup', detail: recapLocation.labels[0].textContent.trim(), amount: Number(recapLocation.dataset.price) },
-      { label: 'Hosting & maintenance', detail: '12 months from launch within quote limits', amount: 0 },
-    );
-    let addOnTotal = 0;
-    let renewal = recipientRange.annualRenewal;
-    for (const { input, rate, perSport, line } of addOnOptions) {
-      line.row.inert = !input.checked;
-      if (!input.checked) continue;
-      if (input.hasAttribute('data-renewal-quote')) renewal = null;
-      const detail = perSport ? `${teams.length} ${teams.length === 1 ? 'sport' : 'sports'} × ${dollars.format(rate)}` : '';
-      const amount = perSport ? rate * teams.length : rate;
-      updatePriceLine(line, detail, amount);
-      addOnNames.push(input.value);
-      addOnTotal += amount;
+    for (const { input, line } of addOnOptions) {
+      line.inert = !input.checked;
+      if (input.checked) addOnNames.push(input.value);
     }
     addOnEstimate.inert = addOnNames.length === 0;
-    const price = renderProjectEstimate(items, addOnTotal);
-    const renewalPrice = renewal === null ? 'Custom quote' : `${dollars.format(renewal)} / year`;
-    if (renewalEstimate.textContent !== renewalPrice) renewalEstimate.textContent = renewalPrice;
     const experienceDetails = combine.checked
-      ? 'One combined experience for all selected sports.'
+      ? 'One combined experience for all selected sports'
       : teams.map(team => {
         const count = counts.get(team) || 1;
         return `${team} (${count} ${count === 1 ? 'experience' : 'experiences'})`;
-      }).join(', ') + '.';
-    const message = [
-      `I’d like a Season Wrapped quote for ${teams.join(', ')}.`,
-      recipientRange.price === null
-        ? `The subtotal before audience pricing was ${price}.`
-        : `The example project total was ${price}.`,
-      'Please specify the traffic, storage, and support limits for the included 12 months of hosting and maintenance.',
-      'Please identify any extra usage rates and third-party costs.',
-      renewal === null ? 'Please quote the optional annual renewal.' : `The optional annual renewal estimate was ${renewalPrice}.`,
-      '',
-      experienceDetails,
-      `Estimated audience of ${recipientRange.label.toLowerCase()} people.`,
-      `Please use ${dataSources.join(', ')}.`,
-      `For data prep, we selected “${dataPrep.value}.”`,
-      `For recap setup, we selected “${recapLocation.value}.”`,
-      ...(addOnNames.length ? [`Please include these add-ons — ${addOnNames.join(', ')}.`] : []),
-    ].join('\n');
-    contact.href = `${email}?subject=Season%20Wrapped%20inquiry&body=${encodeURIComponent(message)}`;
+      }).join(', ');
+    const items = [
+      ['Teams', teams.join(', ')],
+      ['Experiences', experienceDetails],
+      ['Audience', `${recipientRange.shortLabel} people`],
+      ['Fan data', dataSources.join(', ')],
+      ['Data sources', `${sourceTotal}`],
+      ['Data connection', dataConnection.value],
+      ['Data prep', dataPrep.value],
+      ['Where fans open it', recapLocation.labels[0].textContent.trim()],
+    ];
+    if (!combine.checked && experiences > 1) {
+      items.splice(2, 0, ['Additional experience design', distinctExperiences.checked ? 'Distinct setup' : 'Shared setup']);
+    }
+    breakdown.replaceChildren(...items.map(([label, detail]) => createPriceLine(label, detail)));
+    quoteAnswers = {
+      teams,
+      experienceCounts: Object.fromEntries(teams.map(team => [team, counts.get(team) || 1])),
+      combinedExperience: combine.checked,
+      totalExperiences: experiences,
+      distinctExperienceDesign: !combine.checked && experiences > 1 ? distinctExperiences.checked : null,
+      audienceRange: recipientRange.label,
+      dataSources,
+      numberOfDataSources: sourceTotal,
+      dataConnection: dataConnection.value,
+      dataPrep: dataPrep.value,
+      openingMethod: recapLocation.labels[0].textContent.trim(),
+      addOns: addOnNames,
+    };
   }
+
+  quoteForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    updateEstimate();
+    if (!quoteAnswers || !quoteForm.reportValidity()) return;
+    const data = { email: quoteEmail.value.trim(), answers: quoteAnswers };
+    const fingerprint = JSON.stringify(data);
+    if (!lastSubmission || lastSubmission.fingerprint !== fingerprint) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+      lastSubmission = { fingerprint, id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` };
+    }
+    quoteSubmit.disabled = true;
+    quoteStatus.textContent = 'Sending your request…';
+    try {
+      if (!quoteEndpoint) throw new Error('Quote service is not configured');
+      const response = await fetch(quoteEndpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, id: lastSubmission.id }),
+      });
+      if (!response.ok) throw new Error('Quote request failed');
+      quoteStatus.textContent = 'Thanks! Your request has been received. We’ll email your quote.';
+      quoteSubmit.querySelector('span').textContent = 'Request received';
+    } catch (error) {
+      quoteStatus.textContent = 'We couldn’t send your request. Please try again or email support@builtbyaether.com.';
+    } finally {
+      quoteSubmit.disabled = false;
+    }
+  });
 
   function renderRecipientCount() {
     const index = recipientCount.valueAsNumber;
@@ -776,6 +768,7 @@ function initializePricing() {
     renderRecipientCount();
     updateEstimate();
   });
+  sourceCount.addEventListener('input', updateEstimate);
   priceDetails.addEventListener('change', event => {
     if (event.target.matches('input[name]')) updateEstimate();
   });

@@ -102,8 +102,12 @@
     function tick(now) {
       raf = 0;
       if (!playing()) return;
+      const before = clock;
       if (previous !== null) clock += (now - previous) / 1000;
       previous = now;
+      for (const { time, x } of bursts) {
+        if (before < time && time <= clock) window.sound?.effect('burst', canvas, { pan:(x * 2 - 1) * .55 });
+      }
       paint();
       raf = requestAnimationFrame(tick);
     }

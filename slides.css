@@ -7,6 +7,8 @@
      despawn  out (default)                                            or set --despawn
    --d delays the spawn; the idle starts when the spawn ends. Numbers are .wheel reels (slides.js). */
 
+/* Film grain over flat fills. On the frame, so the start screen can use it as well as the story. */
+.frame{--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.1'/%3E%3C/svg%3E");}
 .story,.finale-bg{
   --cream:#F4EAD5; --paper:#F8F0DF; --ink:#17130E;
   --red:#D23A2C; --red-deep:#A42219;
@@ -16,7 +18,6 @@
   --spring:cubic-bezier(.3,1.5,.55,1);
   --exit:cubic-bezier(.35,0,.7,.4);
   --flash:var(--gold-hi);
-  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.1'/%3E%3C/svg%3E");
   place-items:stretch;color:var(--cream);font-weight:500;
 }
 .story .body{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;

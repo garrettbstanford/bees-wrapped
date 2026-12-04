@@ -8,30 +8,49 @@
   const seed = `${season.slug}|${season.season}|${fan.id ?? fan.name ?? 'guest'}`;
   let hash = 2166136261;
   for (const character of seed) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  const athlete = pool.find(player => player.id === fan.cardId) ?? pool[(hash >>> 0) % pool.length];
+  const cards = [];
+  const assigned = pool.findIndex(player => player.id === fan.cardId);
+  while (cards.length < 3 && pool.length) {
+    const index = !cards.length && assigned >= 0 ? assigned : (hash >>> 0) % pool.length;
+    cards.push(pool.splice(index, 1)[0]);
+    hash = Math.imul(hash ^ cards.length, 16777619);
+  }
   const frame = slide.closest('.frame');
   const wrapper = slide.querySelector('.pack-wrapper');
   const stage = slide.querySelector('.pack-stage');
   const flight = slide.querySelector('.pack-card-flight');
-  const canvas = slide.querySelector('.pack-card-front');
-  const back = slide.querySelector('.pack-card-back');
+  const firstMount = flight.querySelector('.pack-card-mount');
   const turn = slide.querySelector('.pack-card-turn');
   const heading = slide.querySelector('.pack-heading');
   const instruction = slide.querySelector('.pack-instruction');
   const actions = slide.querySelector('.pack-actions');
   const save = slide.querySelector('.pack-save');
   const share = slide.querySelector('.pack-share');
+  const pagination = slide.querySelector('.pack-pagination');
+  const previous = pagination.querySelector('.pack-prev');
+  const next = pagination.querySelector('.pack-next');
   const announcement = slide.querySelector('.pack-announcement');
   const film = slide.querySelector('.pack-film-video');
   const filmPrint = slide.querySelector('.pack-film-print');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const ctx = canvas.getContext('2d');
   const scriptUrl = document.currentScript.src;
-  const { red, deep, paper } = season.colors;
-  const stats = athlete.stats.slice(0, 3);
-  const summary = `${athlete.name}, number ${athlete.number}, ${athlete.position}. ${stats.map(([value, label]) => `${value} ${label}`).join(', ')}.`;
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', summary);
+  const { red, paper } = season.colors;
+  const deck = cards.map((athlete, index) => {
+    const mount = index ? firstMount.cloneNode(true) : firstMount;
+    const canvas = mount.querySelector('.pack-card-front');
+    const back = mount.querySelector('.pack-card-back');
+    const stats = athlete.stats.slice(0, 3);
+    const summary = `${athlete.name}, number ${athlete.number}, ${athlete.position}. ${stats.map(([value, label]) => `${value} ${label}`).join(', ')}.`;
+    mount.style.setProperty('--fan-direction', index === 1 ? -1 : 1);
+    mount.setAttribute('aria-hidden', 'true');
+    back.setAttribute('aria-hidden', 'true');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', summary);
+    if (index) flight.insertBefore(mount, turn);
+    return { athlete, mount, canvas, back, stats, summary, file:null, angle:180, spread:1 };
+  });
+  slide.classList.toggle('has-card-deck', deck.length > 1);
+  let activeCard = 0;
 
   function loadImage(source) {
     if (!source) return Promise.resolve(null);
@@ -45,7 +64,8 @@
     });
   }
 
-  function renderCard(action, portrait, logo) {
+  function renderCard({ athlete, canvas, stats }, action, portrait, logo) {
+    const ctx = canvas.getContext('2d');
     const width = canvas.width, height = canvas.height;
     function rounded(x, y, w, h, radius) {
       ctx.beginPath();
@@ -68,18 +88,10 @@
     ctx.save();
     rounded(0, 0, width, height, 31);
     ctx.clip();
-    const metal = ctx.createLinearGradient(0, 0, width, height);
-    for (const [offset, stop] of [[0,'#fcf1d6'], [.17,'#787789'], [.34,'#e8d8de'], [.54,red], [.71,'#3e3247'], [.88,'#d9dbe3'],[1,'#fcebd4']]) {
-      metal.addColorStop(offset, stop);
-    }
-    ctx.fillStyle = metal;
+    ctx.fillStyle = '#20191d';
     ctx.fillRect(0, 0, width, height);
-    const base = ctx.createLinearGradient(0, 60, 810, 1130);
-    base.addColorStop(0, '#101521');
-    base.addColorStop(.57, deep);
-    base.addColorStop(1, '#100b16');
     rounded(19, 19, width-38, height-38, 18);
-    ctx.fillStyle = base;
+    ctx.fillStyle = '#29151d';
     ctx.fill();
     ctx.save();
     rounded(36, 112, 792, 708, 10);
@@ -163,46 +175,76 @@
     ctx.restore();
   }
 
-  let cardFile = null;
-  Promise.all([
-    loadImage(athlete.action),
-    loadImage(athlete.portrait),
+  const cardArtwork = Promise.all([
     loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
     document.fonts.load('italic 900 90px Barlow').catch(() => []),
     document.fonts.load('800 30px Barlow').catch(() => []),
-  ]).then(([action, portrait, logo]) => {
-    renderCard(action, portrait, logo);
-    canvas.toBlob(blob => {
-      if (!blob) { announcement.textContent = 'The card image is unavailable.'; return; }
-      cardFile = new File([blob], `${season.slug}-${athlete.id}-${season.season}.png`, { type:'image/png' });
-      save.disabled = share.disabled = false;
-    }, 'image/png');
-  });
+  ]);
+  for (const card of deck) {
+    const { athlete, canvas } = card;
+    Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
+      .then(([action, portrait, [logo]]) => {
+        renderCard(card, action, portrait, logo);
+        canvas.toBlob(blob => {
+          if (!blob) return;
+          card.file = new File([blob], `${season.slug}-${athlete.id}-${season.season}.png`, { type:'image/png' });
+          syncCardActions();
+        }, 'image/png');
+      });
+  }
 
-  let phase = 'sealed', focusReveal = false, filmRaf = 0, filmGuard = 0;
+  let phase = 'sealed', focusReveal = false, filmCallback = 0, filmGuard = 0;
+  const hasVideoFrameCallback = typeof film.requestVideoFrameCallback === 'function';
+  const foilTearFrame = 6; // The foil first splits here, 250 ms into the 24 fps clip.
+  const lastTrackedFrame = 45;
   let lastFilmFrame = -1;
 
-  // Reference coordinates use a 140 × 210 proxy of the edited 24 fps clip.
-  // Each row tracks the card bounds and the foil edge from right to left.
+  // One row per exposed frame (8–45), measured in the film’s 420 × 630 coordinate space.
+  // Each row starts with the full card bounds, followed by the visible edge behind the foil.
+  const firstTrackedFrame = 8;
   const cardTrack = [
-    [9, 27, 37, 119, 190, 54, 96, 78, 64, 115, 49, 145, 38, 136, 38, 56],
-    [12, 26, 37, 116, 189, 49, 106, 66, 72, 116, 45, 144, 41, 145, 41, 56],
-    [19, 26, 35, 115, 188, 46, 111, 55, 75, 111, 45, 140, 41, 141, 40, 55],
-    [23, 22, 31, 115, 184, 45, 112, 57, 73, 111, 45, 141, 39, 139, 39, 53],
-    [28, 22, 28, 115, 183, 57, 110, 63, 78, 106, 45, 145, 38, 139, 33, 85],
-    [30, 21, 29, 116, 185, 71, 112, 81, 78, 112, 45, 156, 37, 159, 23, 127],
-    [33, 20, 29, 117, 184, 123, 114, 118, 79, 141, 46, 163, 35, 165, 22, 149],
-    [35, 20, 29, 117, 184, 126, 115, 117, 80, 141, 46, 166, 35, 167, 22, 150],
-    [36, 20, 37, 118, 193, 161, 115, 150, 81, 169, 49, 187, 34, 192, 22, 185],
-    [37, 20, 35, 118, 191, 176, 115, 170, 96, 181, 69, 193, 43, 194, 21, 193],
-    [39, 20, 26, 118, 183, 185, 118, 185, 96, 185, 69, 185, 43, 185, 19, 185],
-    [45, 20, 25, 118, 181, 183, 118, 183, 96, 183, 69, 183, 43, 183, 19, 183],
+    [76, 111, 338, 570, 227, 108, 196, 158, 179, 202, 140, 369, 140, 194, 136, 151, 125, 130, 102, 111],
+    [76, 114, 338, 573, 312, 110, 278, 109, 272, 115, 257, 116, 254, 119, 210, 115, 142, 115, 127, 117, 122, 126, 99, 126, 101, 130, 114, 136, 115, 140, 134, 156, 141, 171, 141, 238, 145, 277, 143, 350, 147, 356, 157, 356, 185, 328, 186, 319, 199, 306, 199, 300, 217, 282, 246, 282, 268, 263, 279, 248, 279, 211, 299, 191, 300, 177, 322, 151, 322, 138, 327, 132, 324, 129, 324, 122],
+    [76, 118, 338, 576, 314, 128, 248, 127, 247, 118, 208, 113, 129, 116, 135, 121, 200, 118, 217, 121, 217, 127, 99, 126, 101, 130, 114, 136, 115, 140, 134, 157, 140, 170, 140, 230, 145, 277, 141, 356, 144, 365, 143, 392, 146, 399, 143, 410, 139, 413, 144, 414, 144, 426, 154, 413, 175, 395, 168, 387, 168, 380, 182, 360, 186, 345, 208, 311, 215, 292, 250, 239, 262, 212, 319, 145, 308, 144],
+    [76, 121, 338, 580, 328, 128, 278, 127, 277, 123, 247, 116, 215, 113, 151, 114, 151, 119, 202, 117, 223, 121, 223, 127, 98, 126, 99, 129, 113, 135, 114, 140, 133, 156, 140, 174, 139, 229, 144, 276, 141, 356, 145, 428, 157, 415, 195, 346],
+    [76, 124, 338, 583, 325, 127, 98, 126, 112, 135, 114, 140, 133, 156, 140, 174, 143, 326, 146, 327, 140, 354, 143, 364, 142, 392, 145, 393, 143, 424, 155, 409, 233, 270],
+    [76, 124, 338, 583, 323, 128, 98, 126, 99, 130, 112, 136, 113, 141, 133, 156, 140, 170, 140, 238, 144, 277, 141, 357, 145, 394, 142, 428, 174, 397, 167, 390, 167, 383, 191, 338, 254, 231],
+    [76, 124, 338, 584, 323, 128, 95, 126, 97, 131, 113, 136, 114, 140, 133, 156, 140, 171, 140, 238, 144, 277, 141, 356, 145, 394, 140, 428, 172, 398, 165, 391, 166, 382, 247, 242],
+    [76, 125, 338, 584, 321, 127, 99, 126, 100, 130, 113, 136, 114, 140, 133, 156, 141, 175, 140, 238, 144, 277, 141, 356, 142, 393, 145, 394, 142, 406, 143, 419, 139, 427, 170, 399, 164, 393, 166, 379, 235, 259],
+    [76, 125, 338, 584, 321, 128, 98, 127, 112, 136, 113, 141, 133, 156, 141, 175, 140, 238, 144, 277, 141, 356, 142, 393, 145, 394, 143, 419, 138, 427, 170, 399, 164, 393, 168, 375, 235, 258],
+    [76, 114, 338, 573, 326, 122, 323, 127, 262, 127, 262, 121, 277, 117, 230, 114, 230, 126, 98, 125, 98, 132, 104, 131, 114, 136, 115, 141, 134, 157, 141, 175, 141, 260, 145, 277, 143, 326, 146, 328, 142, 337, 143, 392, 147, 396, 154, 396, 160, 389, 236, 258],
+    [76, 117, 341, 577, 333, 117, 330, 120, 85, 119, 95, 119, 96, 133, 102, 132, 112, 137, 113, 142, 134, 161, 138, 171, 144, 328, 140, 357, 142, 393, 146, 396, 192, 343, 189, 336, 208, 304],
+    [68, 109, 343, 570, 342, 117, 331, 112, 79, 109, 72, 115, 70, 134, 67, 135, 93, 143, 101, 141, 111, 148, 110, 153, 118, 156, 131, 168, 137, 181, 139, 271, 142, 287, 141, 402, 148, 403, 192, 352, 189, 344, 236, 269],
+    [69, 85, 347, 547, 315, 85, 205, 85, 161, 95, 87, 94, 73, 110, 71, 142, 68, 143, 105, 151, 112, 161, 134, 178, 139, 189, 140, 279, 143, 295, 141, 317, 142, 343, 145, 345, 141, 354, 142, 409, 145, 411, 183, 368, 184, 359, 251, 254, 328, 149, 335, 131, 347, 120, 337, 106],
+    [70, 88, 348, 549, 335, 88, 205, 88, 174, 96, 82, 96, 72, 106, 71, 146, 68, 147, 102, 153, 111, 164, 132, 179, 139, 193, 142, 347, 145, 348, 140, 363, 143, 404, 153, 404, 175, 377, 198, 355, 192, 353, 193, 347, 259, 242, 326, 153, 333, 133, 349, 121, 346, 99],
+    [72, 90, 350, 551, 340, 95, 81, 92, 73, 97, 73, 159, 92, 166, 100, 164, 108, 171, 107, 177, 112, 176, 130, 191, 135, 200, 138, 293, 142, 309, 139, 330, 141, 358, 144, 359, 144, 363, 141, 364, 139, 385, 141, 423, 144, 426, 171, 384, 197, 356, 198, 347, 233, 291, 301, 190, 317, 170, 322, 170, 324, 152, 329, 143, 342, 131, 349, 130, 347, 102],
+    [71, 90, 350, 551, 338, 93, 82, 90, 73, 101, 73, 160, 82, 170, 101, 173, 106, 183, 111, 183, 129, 199, 134, 209, 135, 268, 138, 296, 141, 297, 138, 332, 142, 365, 139, 374, 140, 429, 143, 432, 173, 389, 199, 361, 197, 354, 313, 181, 328, 170, 330, 154, 344, 140, 349, 139, 349, 106],
+    [71, 90, 350, 551, 338, 93, 84, 90, 77, 92, 73, 102, 73, 179, 89, 187, 96, 184, 105, 190, 106, 194, 129, 212, 133, 222, 139, 343, 137, 349, 140, 363, 137, 402, 139, 445, 165, 408, 195, 377, 194, 369, 273, 252, 329, 180, 332, 180, 333, 173, 342, 159, 351, 154, 347, 153, 347, 104],
+    [70, 90, 350, 551, 340, 95, 327, 91, 152, 93, 151, 90, 85, 90, 75, 94, 73, 181, 70, 182, 86, 186, 96, 185, 105, 190, 106, 196, 114, 199, 129, 213, 134, 227, 134, 281, 140, 328, 139, 377, 142, 378, 138, 387, 139, 445, 163, 412, 193, 380, 192, 374, 274, 254, 319, 194, 334, 181, 337, 170, 347, 156, 350, 156, 347, 154, 347, 126, 354, 125, 348, 124, 347, 105],
+    [70, 91, 351, 552, 341, 96, 285, 94, 284, 91, 216, 91, 215, 94, 209, 94, 208, 91, 192, 91, 191, 94, 144, 93, 143, 90, 86, 90, 76, 94, 73, 182, 87, 186, 87, 191, 82, 196, 91, 185, 106, 190, 106, 196, 114, 199, 130, 214, 135, 228, 135, 282, 140, 329, 139, 378, 142, 379, 138, 388, 137, 404, 140, 414, 139, 446, 165, 411, 193, 383, 193, 375, 251, 287, 317, 195, 334, 180, 338, 168, 349, 157, 347, 105],
+    [69, 91, 351, 553, 341, 96, 332, 95, 331, 92, 304, 92, 303, 95, 247, 94, 246, 91, 168, 91, 167, 94, 87, 90, 75, 95, 69, 102, 75, 102, 74, 183, 68, 185, 81, 185, 89, 189, 90, 186, 95, 186, 104, 191, 106, 196, 127, 214, 132, 224, 133, 283, 139, 329, 138, 378, 141, 379, 136, 405, 139, 415, 138, 444, 142, 444, 165, 412, 199, 378, 196, 376, 197, 370, 252, 287, 306, 212, 335, 180, 343, 162, 350, 158, 347, 155, 348, 110],
+    [69, 92, 352, 554, 340, 97, 80, 94, 75, 106, 72, 203, 75, 207, 83, 204, 97, 212, 108, 223, 112, 235, 121, 320, 127, 337, 128, 411, 132, 418, 133, 451, 143, 449, 178, 400, 207, 369, 206, 364, 306, 221, 335, 188, 341, 189, 341, 179, 352, 167, 347, 165, 350, 138, 348, 111],
+    [68, 93, 352, 555, 339, 98, 78, 96, 74, 107, 73, 267, 70, 268, 79, 307, 90, 322, 89, 337, 97, 355, 97, 367, 101, 371, 108, 399, 108, 411, 110, 415, 115, 416, 113, 423, 118, 447, 125, 452, 122, 458, 125, 463, 123, 472, 128, 471, 130, 475, 143, 460, 151, 458, 147, 458, 146, 453, 189, 396, 216, 370, 216, 363, 289, 267, 335, 213, 351, 212, 352, 200, 346, 198, 347, 109],
+    [67, 94, 353, 556, 340, 98, 86, 95, 75, 102, 71, 313, 68, 322, 75, 336, 76, 351, 87, 367, 87, 376, 95, 386, 100, 399, 105, 400, 109, 418, 107, 425, 114, 437, 114, 451, 119, 450, 122, 454, 122, 459, 119, 460, 121, 472, 126, 473, 127, 480, 145, 459, 155, 457, 151, 457, 150, 452, 169, 425, 191, 399, 216, 376, 216, 371, 250, 334, 301, 270, 340, 228, 348, 227, 352, 216, 351, 199, 347, 197, 347, 109],
+    [65, 91, 351, 553, 339, 94, 331, 95, 330, 91, 224, 91, 223, 95, 74, 93, 70, 379, 64, 382, 95, 417, 104, 442, 103, 449, 110, 464, 113, 464, 117, 471, 117, 478, 111, 478, 117, 484, 119, 493, 107, 505, 152, 457, 160, 456, 156, 455, 156, 451, 207, 400, 235, 381, 235, 374, 351, 257, 348, 253, 348, 106],
+    [63, 92, 350, 554, 341, 94, 328, 93, 327, 90, 231, 90, 230, 94, 186, 94, 185, 90, 71, 93, 74, 94, 71, 103, 70, 419, 79, 417, 96, 437, 96, 448, 101, 452, 105, 466, 116, 477, 118, 495, 154, 457, 181, 453, 174, 453, 173, 448, 196, 421, 232, 397, 234, 390, 252, 372, 279, 351, 333, 297, 347, 288, 350, 282, 349, 106],
+    [61, 93, 350, 555, 340, 95, 79, 93, 72, 99, 70, 501, 66, 503, 70, 504, 89, 526, 94, 526, 145, 471, 161, 461, 195, 456, 195, 453, 218, 434, 215, 432, 216, 427, 348, 343, 348, 104],
+    [62, 93, 350, 556, 340, 95, 79, 93, 71, 100, 69, 499, 66, 505, 92, 527, 101, 523, 103, 517, 123, 495, 149, 472, 165, 464, 194, 460, 206, 446, 206, 441, 213, 438, 224, 426, 310, 374, 348, 357, 348, 104],
+    [63, 93, 349, 556, 339, 95, 79, 93, 71, 100, 68, 495, 78, 505, 87, 507, 98, 519, 103, 519, 142, 477, 162, 463, 247, 461, 195, 461, 194, 455, 198, 445, 229, 420, 238, 418, 237, 413, 279, 383, 347, 343, 348, 107],
+    [61, 111, 354, 575, 342, 113, 103, 111, 102, 114, 77, 114, 69, 124, 69, 566, 75, 573, 126, 573, 158, 545, 249, 544, 250, 533, 264, 519, 264, 492, 271, 488, 259, 488, 256, 481, 267, 471, 312, 449, 333, 433, 348, 431, 349, 124, 353, 123, 347, 121],
+    [61, 106, 354, 572, 78, 106, 69, 116, 69, 557, 73, 567, 144, 567, 145, 574, 148, 566, 252, 565, 266, 551, 277, 547, 290, 537, 304, 534, 332, 514, 346, 513, 349, 118, 342, 108, 336, 106],
+    [61, 92, 355, 558, 76, 92, 69, 105, 69, 545, 73, 556, 182, 558, 339, 554, 349, 547, 346, 546, 349, 209, 354, 208, 354, 155, 349, 154, 349, 106, 353, 105, 351, 101, 346, 102, 345, 95, 335, 92],
+    [60, 83, 355, 548, 70, 85, 60, 99, 61, 531, 64, 540, 72, 547, 336, 547, 343, 544, 352, 530, 354, 99, 351, 92, 345, 86, 336, 83],
+    [60, 79, 355, 544, 69, 81, 60, 94, 61, 526, 65, 537, 72, 543, 337, 542, 344, 539, 352, 525, 352, 89, 338, 79],
+    [60, 77, 355, 542, 70, 79, 60, 93, 61, 525, 64, 534, 72, 541, 342, 539, 352, 523, 354, 93, 351, 86, 337, 77],
+    [60, 77, 355, 542, 70, 79, 60, 93, 61, 526, 64, 534, 72, 541, 342, 539, 352, 524, 354, 94, 351, 86, 345, 80, 336, 77],
+    [60, 77, 355, 543, 70, 79, 60, 92, 61, 526, 64, 534, 73, 542, 342, 539, 350, 530, 352, 523, 354, 94, 351, 86, 345, 80, 334, 77],
+    [60, 77, 355, 544, 70, 79, 60, 93, 61, 526, 64, 534, 73, 541, 108, 542, 337, 541, 344, 538, 352, 523, 354, 93, 351, 86, 337, 77],
+    [60, 77, 355, 544, 70, 79, 60, 93, 61, 525, 64, 533, 76, 541, 332, 543, 343, 540, 352, 526, 352, 87, 346, 80, 338, 77],
   ];
   const percent = (value, length) => `${value / length * 100}%`;
   function paintFilm(index) {
     if (index === lastFilmFrame) return;
-    if (lastFilmFrame < 6 && index >= 6) window.sound?.packFoil(wrapper, false);
-    if (lastFilmFrame < 36 && index >= 36) window.sound?.packFoil(wrapper, true);
     lastFilmFrame = index;
     // The upper print leaves with the first flap. The lower print rides the
     // front panel until it folds under and passes behind the card.
@@ -210,42 +252,50 @@
     const buckle = limit((index - 25) / 11, 1);
     filmPrint.style.setProperty('--print-peel', Math.max(0, peel));
     filmPrint.style.setProperty('--print-bend', Math.max(0, buckle));
-    if (index < cardTrack[0][0]) return;
-    const head = cardTrack.findIndex(row => row[0] >= index);
-    const next = cardTrack[head < 0 ? cardTrack.length - 1 : head];
-    const prev = cardTrack[Math.max(0, (head < 0 ? cardTrack.length : head) - 1)];
-    const fraction = next === prev ? 0 : Math.min(1, (index - prev[0]) / (next[0] - prev[0]));
-    const [, l, t, r, b, edge, ...points] = next.map((value, k) => prev[k] + (value - prev[k]) * fraction);
-    const width = r - l, height = b - t;
-    const path = [[l, t], [r, t], [r, edge]];
-    for (let i = 0; i < points.length; i += 2) path.push([points[i], points[i + 1]]);
-    stage.style.setProperty('--film-card-x', (l + r) / 280 - .5);
-    stage.style.setProperty('--film-card-y', (t + b) / 420 - .5);
-    stage.style.setProperty('--film-card-w', width / 140);
-    stage.style.setProperty('--film-card-h', height / 210);
-    flight.style.clipPath = `polygon(${path.map(([x, y]) => `${percent(x - l, width)} ${percent(y - t, height)}`).join(',')})`;
-    slide.classList.add('has-film-card');
+    const track = cardTrack[index - firstTrackedFrame];
+    slide.classList.toggle('has-film-card', Boolean(track));
+    if (!track) return;
+    const [left, top, right, bottom, ...points] = track;
+    const width = right - left, height = bottom - top;
+    const path = [];
+    for (let i = 0; i < points.length; i += 2) {
+      path.push(`${percent(points[i] - left, width)} ${percent(points[i + 1] - top, height)}`);
+    }
+    stage.style.setProperty('--film-card-x', (left + right) / 840 - .5);
+    stage.style.setProperty('--film-card-y', (top + bottom) / 1260 - .5);
+    stage.style.setProperty('--film-card-w', width / 420);
+    stage.style.setProperty('--film-card-h', height / 630);
+    flight.style.clipPath = `polygon(${path.join(',')})`;
   }
 
-  function tickFilm() {
-    paintFilm(Math.min(45, Math.floor(film.currentTime * 24 + .08)));
-    filmRaf = requestAnimationFrame(tickFilm);
+  function scheduleFilmFrame() {
+    filmCallback = hasVideoFrameCallback
+      ? film.requestVideoFrameCallback(tickFilm)
+      : requestAnimationFrame(tickFilm);
+  }
+
+  function tickFilm(_now, metadata) {
+    const index = metadata ? Math.round(metadata.mediaTime * 24) : Math.floor(film.currentTime * 24 + .08);
+    if (lastFilmFrame < foilTearFrame && index >= foilTearFrame) window.sound?.effect('foilRip', wrapper);
+    paintFilm(Math.min(lastTrackedFrame, index));
+    scheduleFilmFrame();
   }
 
   function stopFilm() {
-    cancelAnimationFrame(filmRaf);
+    if (hasVideoFrameCallback) film.cancelVideoFrameCallback(filmCallback);
+    else cancelAnimationFrame(filmCallback);
     film.pause();
     clearTimeout(filmGuard);
   }
 
-  function startFilmFlip() {
+  function revealFilmDeck() {
     if (!slide.classList.contains('is-filming')) return;
     stopFilm();
-    paintFilm(45);
+    paintFilm(lastTrackedFrame);
     flight.style.clipPath = '';
-    slide.classList.add('has-film-plate');
+    slide.classList.add('has-finished-pack-film');
     void flight.offsetWidth;
-    slide.classList.replace('is-filming', 'is-film-flipping');
+    slide.classList.replace('is-filming', deck.length > 1 ? 'is-film-fanning' : 'is-film-flipping');
   }
 
   function filmFailed() {
@@ -255,7 +305,7 @@
   }
 
   film.addEventListener('error', filmFailed);
-  film.addEventListener('ended', startFilmFlip);
+  film.addEventListener('ended', revealFilmDeck);
   film.addEventListener('playing', () => clearTimeout(filmGuard));
   const syncFilmPlayback = () => {
     if (!slide.classList.contains('is-filming')) return;
@@ -266,32 +316,151 @@
   document.addEventListener('visibilitychange', syncFilmPlayback);
   if (!film.error) slide.classList.add('has-pack-film');
 
-  let cardDrag = null, skipTurnClick = false, turnAngle = 180;
+  let cardDrag = null, skipTurnClick = false;
+  let deckMotion = null, motionFrame = 0, peekFrame = 0;
 
   const limit = (amount, maximum) => Math.max(-maximum, Math.min(maximum, amount));
-  function tiltCard(x, y) {
-    const tiltX = limit(x, 23), tiltY = limit(y, 27);
-    flight.style.setProperty('--card-tilt-x', `${tiltX}deg`);
-    flight.style.setProperty('--card-tilt-y', `${tiltY}deg`);
-    flight.style.setProperty('--card-glint-x', `${50 + tiltY * 1.55}%`);
-    flight.style.setProperty('--card-glint-y', `${40 - tiltX * 1.38}%`);
-    flight.style.setProperty('--card-glint', `${.22 + Math.min(.35,(Math.abs(tiltX)+Math.abs(tiltY)) * .013)}`);
+  const clamp = value => Math.max(0, Math.min(1, value));
+  const mix = (from, to, progress) => from + (to - from) * progress;
+  const easeOut = progress => 1 - (1 - progress) ** 3;
+  const smooth = progress => progress * progress * (3 - 2 * progress);
+
+  function syncCardActions() {
+    save.disabled = share.disabled = !deck[activeCard].file;
   }
 
-  function flipCard(direction) {
-    flight.classList.add('is-card-turning');
-    clearTimeout(glowTimer);
-    glowTimer = setTimeout(() => {
-      glowTimer = 0;
-      if (!cardDrag) flight.classList.remove('is-card-turning');
-    }, reduce.matches ? 0 : 640);
-    turnAngle += direction * 180;
-    flight.style.setProperty('--card-turn', `${turnAngle}deg`);
-    const front = Math.abs(turnAngle / 180) % 2 === 1;
+  function describeCard() {
+    const { angle, back, canvas } = deck[activeCard];
+    const front = Math.abs(angle / 180) % 2 === 1;
     turn.setAttribute('aria-label', front ? 'Turn card to the back' : 'Turn card to the front');
     canvas.setAttribute('aria-hidden', String(!front));
     back.setAttribute('aria-hidden', String(front));
-    tiltCard(0,0);
+  }
+
+  function showCard(index) {
+    if (index < 0 || index >= deck.length) return;
+    const changed = activeCard !== index;
+    activeCard = index;
+    deck.forEach(({ mount }, position) => {
+      const offset = position - index;
+      const distance = Math.abs(offset);
+      mount.style.setProperty('--card-offset', offset);
+      mount.style.setProperty('--card-distance', distance);
+      mount.setAttribute('aria-hidden', String(distance !== 0));
+    });
+    previous.setAttribute('aria-disabled', String(index === 0));
+    next.setAttribute('aria-disabled', String(index === deck.length - 1));
+    describeCard();
+    syncCardActions();
+    if (changed) window.sound?.effect('card', turn);
+    if (phase === 'revealed') announcement.textContent = `Card ${index + 1} of ${deck.length}. ${deck[index].summary}`;
+  }
+  showCard(0);
+
+  function setSpread(card, spread) {
+    card.spread = spread;
+    card.mount.style.setProperty('--card-spread', spread);
+  }
+
+  function peekDeck(delay) {
+    cancelAnimationFrame(peekFrame);
+    const cardsBehind = deck.filter(card => card.spread < 1);
+    if (!cardsBehind.length) return;
+    const start = performance.now();
+    const initial = cardsBehind.map(card => card.spread);
+    function step(now) {
+      cardsBehind.forEach((card, index) => {
+        const progress = easeOut(clamp((now - start - delay - index * 165) / 490));
+        setSpread(card, mix(initial[index], 1, progress));
+      });
+      if (cardsBehind.at(-1).spread < 1) peekFrame = requestAnimationFrame(step);
+    }
+    peekFrame = requestAnimationFrame(step);
+  }
+
+  function stackPose(position, selected, width, spread = 1) {
+    const offset = position - selected;
+    const distance = Math.abs(offset) * spread;
+    return [offset * width * .0575 * spread, distance * 5, 1 - distance * .035, offset * 1.5 * spread];
+  }
+
+  function paintSwipe(progress) {
+    const { target, direction, span, width } = deckMotion;
+    deckMotion.progress = progress;
+    const halfway = progress >= .5;
+    const segment = halfway ? (progress - .5) * 2 : progress * 2;
+    const eased = smooth(segment);
+    deck.forEach(({ mount, spread }, position) => {
+      const from = stackPose(position, activeCard, width, spread);
+      const to = stackPose(position, target, width);
+      const outgoing = position === activeCard;
+      const incoming = position === target;
+      const across = outgoing ? direction : -direction;
+      // Move the pair apart before exchanging their depth so the overlapping faces never pop.
+      const middle = outgoing || incoming
+        ? [across * span / 2, outgoing ? -10 : -3, .91, across * 4]
+        : from.map((value, i) => mix(value, to[i], .5));
+      const pose = halfway
+        ? middle.map((value, i) => mix(value, to[i], eased))
+        : from.map((value, i) => mix(value, middle[i], outgoing && i === 0 ? segment : eased));
+      const [x, y, scale, angle] = pose;
+      mount.style.translate = `${x}px ${y}px`;
+      mount.style.rotate = `${angle}deg`;
+      mount.style.scale = scale;
+      mount.style.zIndex = (halfway ? incoming : outgoing) ? 3 : outgoing || incoming ? 2 : 1;
+    });
+  }
+
+  function clearSwipe() {
+    cancelAnimationFrame(motionFrame);
+    deckMotion = null;
+    for (const { mount } of deck) {
+      mount.style.removeProperty('translate');
+      mount.style.removeProperty('rotate');
+      mount.style.removeProperty('scale');
+      mount.style.removeProperty('z-index');
+    }
+  }
+
+  function startSwipe(target) {
+    cancelAnimationFrame(peekFrame);
+    flight.classList.remove('is-deck-rebounding');
+    flight.style.removeProperty('--deck-edge');
+    const width = flight.clientWidth;
+    deckMotion = { target, direction:Math.sign(activeCard - target), width, span:width * 1.06, progress:0, destination:0 };
+  }
+
+  function settleSwipe(destination) {
+    if (!deckMotion) { peekDeck(0); return; }
+    cancelAnimationFrame(motionFrame);
+    const { target, progress } = deckMotion;
+    deckMotion.destination = destination;
+    const start = performance.now();
+    const duration = destination ? mix(300, 510, 1 - progress) : mix(180, 380, progress);
+    function step(now) {
+      const time = clamp((now - start) / duration);
+      paintSwipe(mix(progress, destination, easeOut(time)));
+      if (time < 1) {
+        motionFrame = requestAnimationFrame(step);
+        return;
+      }
+      clearSwipe();
+      if (destination) {
+        deck.forEach(card => setSpread(card, 1));
+        showCard(target);
+      } else {
+        peekDeck(0);
+      }
+    }
+    motionFrame = requestAnimationFrame(step);
+  }
+
+  function browseCard(index) {
+    if (index < 0 || index >= deck.length || index === activeCard || cardDrag) return;
+    if (reduce.matches) { showCard(index); return; }
+    if (deckMotion && deckMotion.target !== index) return;
+    if (!deckMotion) startSwipe(index);
+    settleSwipe(1);
   }
 
   function finish(focus = focusReveal) {
@@ -299,17 +468,22 @@
     phase = 'revealed';
     stopFilm();
     flight.style.clipPath = '';
-    slide.classList.remove('is-filming', 'is-film-flipping');
-    if (slide.classList.contains('has-pack-film')) slide.classList.add('has-film-plate');
+    slide.classList.remove('is-filming', 'is-film-fanning', 'is-film-flipping');
+    if (slide.classList.contains('has-pack-film')) slide.classList.add('has-finished-pack-film');
     slide.classList.replace('is-opening', 'is-revealed');
     wrapper.hidden = true;
     instruction.hidden = true;
     actions.hidden = false;
+    pagination.hidden = deck.length < 2;
     turn.hidden = false;
     flight.removeAttribute('aria-hidden');
     heading.textContent = 'Legendary Pull!';
+    if (!reduce.matches && slide.classList.contains('active')) {
+      deck.slice(1).forEach(card => setSpread(card, 0));
+      peekDeck(335);
+    }
     frame.dispatchEvent(new CustomEvent('packrevealed', { detail:slide }));
-    announcement.textContent = `You pulled ${summary}`;
+    showCard(activeCard);
     if (focus && slide.classList.contains('active')) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll:true });
@@ -335,50 +509,117 @@
       filmGuard = setTimeout(() => {
         if (slide.classList.contains('is-filming')) filmFailed();
       }, 4500);
-      tickFilm();
+      scheduleFilmFrame();
     }
   }
 
   wrapper.addEventListener('click', event => open(event.detail === 0));
-  flight.addEventListener('animationend', event => { if (event.animationName === 'pack-card-flip') finish(); });
-  let glowTimer = 0;
+  flight.addEventListener('animationend', event => {
+    if (event.animationName === 'pack-card-fan') slide.classList.replace('is-film-fanning', 'is-film-flipping');
+    if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) finish();
+  });
+  previous.addEventListener('click', () => browseCard(activeCard - 1));
+  next.addEventListener('click', () => browseCard(activeCard + 1));
+  slide.addEventListener('keydown', event => {
+    if (phase !== 'revealed' || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    if (!event.repeat) browseCard(activeCard + (event.key === 'ArrowRight' ? 1 : -1));
+  });
   turn.addEventListener('pointerdown', event => {
     if (phase !== 'revealed' || event.button !== 0 || !event.isPrimary) return;
-    skipTurnClick = false;
-    cardDrag = { id:event.pointerId, x:event.clientX, y:event.clientY, dx:0 };
+    cancelAnimationFrame(motionFrame);
+    flight.classList.remove('is-deck-rebounding');
+    skipTurnClick = Boolean(deckMotion);
+    const offset = deckMotion ? deckMotion.progress * deckMotion.span * deckMotion.direction : 0;
+    cardDrag = {
+      id:event.pointerId, x:event.clientX, y:event.clientY, offset, axis:null,
+      maxProgress:(deckMotion?.progress ?? 0) > .5 ? 1 : .5, destination:deckMotion?.destination ?? 0,
+    };
     turn.setPointerCapture(event.pointerId);
   });
-  turn.addEventListener('pointermove', event => {
+  function trackDrag(event) {
     if (cardDrag?.id !== event.pointerId) return;
-    cardDrag.dx = event.clientX - cardDrag.x;
+    const dx = event.clientX - cardDrag.x;
     const dy = event.clientY - cardDrag.y;
-    if (Math.hypot(cardDrag.dx, dy) > 8) {
+    if (!cardDrag.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) {
+      cardDrag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       skipTurnClick = true;
-      flight.classList.add('is-card-turning');
     }
-    if (!reduce.matches) tiltCard(-dy*.25,cardDrag.dx*.35);
-  });
+    if (cardDrag.axis !== 'x' || reduce.matches || deck.length < 2) return;
+    const offset = cardDrag.offset + dx;
+    const target = activeCard - Math.sign(offset);
+    if (deckMotion && target !== deckMotion.target) clearSwipe();
+    if (target < 0 || target >= deck.length) {
+      flight.style.setProperty('--deck-edge', `${limit(offset * .18, 25)}px`);
+      return;
+    }
+    if (target === activeCard) return;
+    if (!deckMotion) startSwipe(target);
+    paintSwipe(Math.min(cardDrag.maxProgress, Math.abs(offset) / deckMotion.span));
+  }
+  turn.addEventListener('pointermove', trackDrag);
   turn.addEventListener('pointerup', event => {
     if (cardDrag?.id !== event.pointerId) return;
-    if (Math.abs(cardDrag.dx) > flight.clientWidth*.19) flipCard(cardDrag.dx > 0 ? 1 : -1);
-  });
-  turn.addEventListener('lostpointercapture', () => {
+    trackDrag(event);
+    const dx = event.clientX - cardDrag.x;
+    const { axis, destination } = cardDrag;
     cardDrag = null;
-    if (!glowTimer) flight.classList.remove('is-card-turning');
-    tiltCard(0,0);
+    if (axis === 'x' && deck.length > 1) {
+      event.preventDefault();
+      if (reduce.matches && Math.abs(dx) >= Math.max(28, flight.clientWidth * .15)) {
+        showCard(activeCard - Math.sign(dx));
+      }
+      settleSwipe(Number((deckMotion?.progress ?? 0) >= .155));
+    } else if (deckMotion) {
+      settleSwipe(destination);
+    }
+    releaseEdge();
   });
-  turn.addEventListener('click', event => { if (!skipTurnClick || event.detail === 0) flipCard(1); });
+  function releaseEdge() {
+    if (!flight.style.getPropertyValue('--deck-edge')) return;
+    flight.classList.add('is-deck-rebounding');
+    flight.style.removeProperty('--deck-edge');
+  }
+  turn.addEventListener('lostpointercapture', () => {
+    if (!cardDrag) return;
+    const { destination } = cardDrag;
+    cardDrag = null;
+    settleSwipe(destination);
+    releaseEdge();
+  });
+  turn.addEventListener('click', event => {
+    if (deckMotion || (skipTurnClick && event.detail !== 0)) return;
+    const card = deck[activeCard];
+    card.angle += 180;
+    card.mount.style.setProperty('--card-turn', `${card.angle}deg`);
+    describeCard();
+  });
 
+  function resetDeckMotion() {
+    const destination = deckMotion?.destination ? deckMotion.target : activeCard;
+    cardDrag = null;
+    clearSwipe();
+    cancelAnimationFrame(peekFrame);
+    deck.forEach(card => setSpread(card, 1));
+    flight.classList.remove('is-deck-rebounding');
+    flight.style.removeProperty('--deck-edge');
+    if (destination !== activeCard) showCard(destination);
+  }
   reduce.addEventListener('change', () => {
-    if (reduce.matches) { tiltCard(0,0); finish(); }
+    if (reduce.matches) { resetDeckMotion(); finish(); }
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
-    tiltCard(0,0);
+    resetDeckMotion();
     finish(false);
   });
+  // Coming back to cards already pulled deals them in again (transitions.css)
+  frame.addEventListener('slideenter', event => {
+    if (event.detail === slide) slide.classList.toggle('is-returning', phase === 'revealed');
+  });
 
-  function downloadCard() {
+  function downloadCard(cardFile = deck[activeCard].file) {
     if (!cardFile) return;
     const url = URL.createObjectURL(cardFile);
     const link = document.createElement('a');
@@ -388,12 +629,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     announcement.textContent = 'Card download started.';
   }
-  save.addEventListener('click', downloadCard);
+  save.addEventListener('click', () => downloadCard());
   share.addEventListener('click', async () => {
+    const { athlete, file:cardFile } = deck[activeCard];
     if (!cardFile) return;
     const payload = { title:`${athlete.name} · ${season.team} Wrapped`, files:[cardFile] };
-    if (!navigator.canShare?.(payload)) { downloadCard(); return; }
+    if (!navigator.canShare?.(payload)) { downloadCard(cardFile); return; }
     try { await navigator.share(payload); }
-    catch (error) { if (error.name !== 'AbortError') downloadCard(); }
+    catch (error) { if (error.name !== 'AbortError') downloadCard(cardFile); }
   });
 })();

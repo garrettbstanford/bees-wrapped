@@ -2,11 +2,69 @@
   const revealed = new WeakSet();
   let stopObserving = () => {};
 
+  function observeTimelineBackground(signal) {
+    const section = document.querySelector('.page .how');
+    if (!section) return;
+    const page = section.closest('.page');
+    let frame = 0;
+
+    function update() {
+      frame = 0;
+      const { top, bottom } = section.getBoundingClientRect();
+      const focusLine = window.innerHeight * .55;
+      const fadeDistance = Math.min(window.innerHeight * .32, 260);
+      const distance = Math.min(focusLine - top, bottom - focusLine);
+      const progress = Math.max(0, Math.min(1, 1 + distance / fadeDistance));
+      const fade = progress * progress * (3 - 2 * progress);
+      page.style.setProperty('--stadium-opacity', (1 - fade).toFixed(3));
+    }
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedule) : null;
+    resizeObserver?.observe(section.parentElement);
+    window.addEventListener('scroll', schedule, { passive: true, signal });
+    window.addEventListener('resize', schedule, { signal });
+    window.addEventListener('pageshow', schedule, { signal });
+    signal.addEventListener('abort', () => {
+      cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      page.style.removeProperty('--stadium-opacity');
+    }, { once: true });
+    update();
+  }
+
   function observePage() {
     stopObserving();
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const listeners = new AbortController();
+    observeTimelineBackground(listeners.signal);
+    const dividerSections = [...document.querySelectorAll('.hero ~ .section')];
+    const visibleDividers = new Set();
+    const updateDividers = () => {
+      for (const section of dividerSections) {
+        section.classList.toggle('divider-visible', ready && scrolled && visibleDividers.has(section));
+      }
+    };
+    const dividerObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const section = entry.target.parentElement;
+        if (entry.isIntersecting) visibleDividers.add(section);
+        else visibleDividers.delete(section);
+      }
+      updateDividers();
+    }, { rootMargin: '0px 0px -7% 0px' });
+    const dividerMarkers = dividerSections.map(section => {
+      const marker = document.createElement('span');
+      marker.className = 'divider-marker';
+      marker.setAttribute('aria-hidden', 'true');
+      section.append(marker);
+      section.classList.add('divider-observed');
+      dividerObserver.observe(marker);
+      return marker;
+    });
     let loadingObserver;
     let loadingTimer;
     let timelineObserver;
@@ -91,11 +149,11 @@
 
     const blocks = [...document.querySelectorAll([
       ...(location.hash || document.documentElement.dataset.schoolEnter ? [] : ['.page:has(.hero) > .site-header']),
-      '.hero-content > h1', '.hero-content > .intro', '.hero-content > .image-placeholder',
+      '.hero-content > h1', '.hero-content > .intro', '.hero-content > .hero-photo',
       '.section-heading', '.benefit-grid > article',
       '.section > h2', '.research-card', '.research-context', '.timeline > li',
       '.team-section > *', '.pricing-link', '.pricing-section > h1', '.price-calculator > fieldset', '.price-details > *',
-    ].join(', '))];
+    ].join(', '))].filter(block => !block.classList.contains('divider-marker'));
 
     for (const block of blocks) {
       if (revealed.has(block)) continue;
@@ -133,6 +191,7 @@
       lastScrollY = scrollY;
       if (!scrolled && scrollY > 0) {
         scrolled = true;
+        updateDividers();
         updateHint();
         if (ready) for (const block of visible) reveal(block);
       }
@@ -144,6 +203,7 @@
         loadingObserver.disconnect();
         loadingTimer = setTimeout(() => {
           ready = true;
+          updateDividers();
           for (const block of visible) reveal(block);
           updateHint();
         }, 250);
@@ -156,6 +216,9 @@
       priceObserver?.disconnect();
       hintObserver?.disconnect();
       timelineObserver?.disconnect();
+      dividerObserver.disconnect();
+      dividerMarkers.forEach(marker => marker.remove());
+      dividerSections.forEach(section => section.classList.remove('divider-observed', 'divider-visible'));
       loadingObserver?.disconnect();
       listeners.abort();
       clearTimeout(hintTimer);

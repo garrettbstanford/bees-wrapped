@@ -22,7 +22,22 @@ window.footballSeason = {
     frames: 'art/suu-rivalry-exit-frames.webp',
   },
   finalePage: 'finale/Back_In_2027.html',
+  coachMessage: {
+    name: 'DeLane Fitzgerald',
+    headshot: 'art/suu-coach-fitzgerald.webp',
+    video: 'art/suu-coach-preview.mp4',
+    poster: 'art/suu-coach-preview.webp',
+    preview: true,
+  },
   helmet: { color: '#a91f32' },
+  jersey: {
+    color: '#b3172e',
+    lettering: '#f5f1ed',
+    outline: '#221a1d',
+    sleeveStripes: ['#221a1d', '#f5f1ed', '#221a1d'],
+    backNeckMark: true,
+    defaultNumber: '26',
+  },
   colors: {
     accent: '#ff5e63',
     red: '#b3172e',
@@ -40,6 +55,9 @@ window.footballSeason = {
     football: '',
     wordmark: '',
     emblem: '',
+    // Where the stands meet the sky in openingStadium, at the photo's horizontal center: `at` percent of the
+    // way down the photo, rising `tilt` degrees to the right. The opening's lit sky takes over above that line.
+    openingSkyline: { at: 40.1, tilt: 4.9 },
   },
   // Athlete identities and totals verified against the official SUU roster and cumulative stats.
   athletes: [

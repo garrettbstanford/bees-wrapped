@@ -46,14 +46,30 @@
       return vec4(.012,.023,.011,.48*drawBall*exp(-dot(under,under)));
     }
 
-    // Two intersecting spheres make the pointed profile. Stretch their lens along the lace axis.
-    vec2 sphere(vec3 origin, vec3 ray, float center) {
-      vec3 offset = origin - vec3(center,0.0,0.0);
-      float a = dot(ray, ray), b = dot(offset, ray);
-      float disc = b*b - a*(dot(offset,offset) - 1.31*1.31);
+    // The profile follows the lens of two intersecting spheres, but sqrt(x² + WAIST) stands in for |x|
+    // so the waist rounds over instead of creasing where the spheres would meet. Stretched along the lace axis.
+    const float WAIST = .0676, SHOULDER = .34, REACH = 1.8858;
+
+    vec2 sphere(vec3 origin, vec3 ray, float radius) {
+      float a = dot(ray, ray), b = dot(origin, ray);
+      float disc = b*b - a*(dot(origin,origin) - radius*radius);
       if (disc < 0.0) return vec2(1.0,-1.0);
       float root = sqrt(disc);
       return (-b + vec2(-root,root)) / a;
+    }
+
+    // The ball is convex, so Newton steps taken from outside walk onto its surface without overshooting.
+    // side is 1 walking in from the near side, -1 walking back from the far side.
+    float surface(vec3 origin, vec3 ray, float t, float side) {
+      for (int i = 0; i < 8; i++) {
+        vec3 p = origin + t*ray;
+        float waist = sqrt(p.x*p.x + WAIST);
+        float girth = waist + SHOULDER;
+        float slope = dot(p.yz,ray.yz) + girth*p.x/waist*ray.x;
+        if (slope*side >= 0.0) return side*1e4;
+        t -= .5*(dot(p.yz,p.yz) + girth*girth - REACH) / slope;
+      }
+      return t;
     }
 
     vec3 leather(vec3 hit, vec3 normal, vec3 axis, vec3 ray, float spin) {
@@ -136,12 +152,13 @@
       vec3 relative = CAMERA - ball;
       vec3 origin = vec3(dot(relative,axis), dot(relative,up), dot(relative,side)) / stretch;
       vec3 direction = vec3(dot(ray,axis), dot(ray,up), dot(ray,side)) / stretch;
-      vec2 a = sphere(origin, direction, -.31), b = sphere(origin, direction, .31);
-      float distance = max(a.x, b.x);
-      float thickness = min(a.y,b.y) - distance;
+      vec2 bounds = sphere(origin, direction, 1.24);
+      if (bounds.y <= 0.0) return vec4(0.0);
+      float distance = surface(origin, direction, bounds.x, 1.0);
+      float thickness = surface(origin, direction, bounds.y, -1.0) - distance;
       if (distance <= 0.0 || thickness <= 0.0) return vec4(0.0);
       vec3 hit = origin + distance * direction;
-      vec3 n = (hit + vec3(.31*(2.0*smoothstep(-.10,.10,hit.x)-1.0),0.0,0.0)) / stretch;
+      vec3 n = vec3(hit.x*(1.0 + SHOULDER/sqrt(hit.x*hit.x + WAIST)), hit.y, hit.z) / stretch;
       vec3 normal = normalize(n.x*axis + n.y*up + n.z*side);
       float idle = max(time-2.27,0.0);
       float spin = 2.76 - settle * 4.0 * PI - .27*motion*(idle - .24*(1.0-exp(-idle/.24)));

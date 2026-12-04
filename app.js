@@ -4,8 +4,10 @@
   const slides = [...frame.querySelectorAll('.slide')];
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
+  const nextChapter = frame.querySelector('.chapter-next');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
   let tickRaf = 0;
+  let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,6 +46,9 @@
   const segs = slides.map((slide, i) => {
     const b = document.createElement('button');
     b.className = 'seg';
+    // A lead-in such as an opening film isn't a chapter. Its dot is kept, so segs still lines up with
+    // slides, but never shown.
+    b.hidden = slide.hasAttribute('data-no-seg');
     b.setAttribute('aria-label', (theme && slide.getAttribute('aria-label')) || 'Go to slide ' + (i + 1));
     b.innerHTML = '<span class="fill"></span>';
     b.addEventListener('click', e => {
@@ -60,6 +65,8 @@
   const handoffVideoOf = i => frame.classList.contains('moment-handoff') && slides[i].querySelector('.moment-cut video');
   let handoffTime = 0, handoffWait = 0, openingTime = 0, openingWait = 0;
   let handoffFallback = null, openingFallback = null;
+  const openingCardCues = [.4, 1.3, 2.25, 3.2];
+  let openingCardIndex = 0, openingCardRemaining = 0;
   function paintHandoff(slide, progress) {
     slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, progress / .12, (1 - progress) / .24)));
     slide.style.setProperty('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
@@ -84,6 +91,7 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
+    if (videoIntro > 0 || openingCardRemaining > 0 || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);
@@ -94,6 +102,20 @@
         });
       }
     });
+  }
+  function waitingForVideoAccept() {
+    return videoAccept && !slides[cur].classList.contains('has-video-started');
+  }
+  function startChapterVideo(video) {
+    if (!video || videoIntro > 0) { sound.showing(null); return; }
+    if (waitingForVideoAccept()) {
+      slides[cur].classList.add('is-call-ready');
+      sound.showing(null, .65);
+      return;
+    }
+    if (video.dataset.videoIntro) slides[cur].classList.add('has-video-started');
+    playChapterVideo(video);
+    sound.showing(video.hasAttribute('data-silent') ? null : video);
   }
   function useOpeningImage(video) {
     if (videoOf(cur) !== video || openingFallback || !video.dataset.motionImage) return;
@@ -114,7 +136,28 @@
     s.querySelectorAll('iframe[data-src]').forEach(f => { f.src = f.dataset.src; f.removeAttribute('data-src'); });
   };
 
+  function updateNextChapter() {
+    if (!nextChapter) return;
+    const jerseyEditor = slides[cur].matches('.s-jersey:not([data-hold])');
+    nextChapter.hidden = cur === slides.length - 1 || (shared && !jerseyEditor);
+    nextChapter.setAttribute('aria-label', jerseyEditor ? 'Preview jersey story' : 'Next chapter');
+  }
+
+  function cueNextChapter(delay) {
+    if (!nextChapter) return;
+    nextChapter.classList.remove('is-nudging');
+    if (nextChapter.hidden || delay == null) return;
+    nextChapter.style.setProperty('--chapter-cue-delay', `${delay}s`);
+    void nextChapter.offsetWidth;
+    nextChapter.classList.add('is-nudging');
+  }
+
   function go(i, fromCover = false) {
+    // A theme's opening film plays once, on the way in: the story doesn't travel back into it
+    if (theme && !fromCover && i < cur && slides[i]?.classList.contains('intro-film')) return;
+    if (!closed && !fromCover && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
+      cancelable: true, detail: Math.sign(i - cur),
+    }))) return;
     if (shared && i !== sharedIndex) return;   // a shared link shows its one slide
     if (introRunning) {
       if (awaitingScroll && i === cur + 1) finishIntro(i);
@@ -125,14 +168,23 @@
     frame.dispatchEvent(new CustomEvent('slideleave', { detail: slides[cur] }));   // slides.js notes where it got to
     watch(null);
     const old = videoOf(cur) || handoffVideoOf(cur); if (old) old.pause();
+    // A theme's exit can keep the paused picture up while the slide travels away
+    if (theme && i !== cur) leaving.classList.toggle('was-watching', leaving.classList.contains('has-video-started'));
+    leaving.classList.remove('has-video-started', 'is-call-ready');
     leaving.querySelector('.cut-using-frames')?.classList.remove('cut-using-frames');
     handoffFallback = null;
     openingFallback?.image.remove();
     openingFallback = null;
     openingTime = openingWait = 0;
+    leaving.querySelectorAll('.opening-card.is-showing').forEach(card => card.classList.remove('is-showing'));
+    openingCardIndex = 0;
+    openingCardRemaining = 0;
     if (theme) {
+      frame.classList.toggle('story-back', i < cur);   // which way the story is travelling
       frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
       frame.classList.toggle('field-handoff', i !== cur && slides[cur].hasAttribute('data-shared-field') && slides[i].hasAttribute('data-shared-field'));
+      frame.classList.toggle('attendance-handoff', !reduceMotion && !fromCover &&
+        leaving.classList.contains('kickoff') && slides[i].classList.contains('s-games'));
       frame.classList.toggle('moment-handoff', !shared && !reduceMotion && (i > cur || fromCover) &&
         !!slides[i].querySelector('.moment-cut video'));
     }
@@ -147,6 +199,9 @@
       s.classList.toggle('before', k < cur);
       if (theme) s.classList.toggle('is-exiting', s === leaving && k !== cur && s.classList.contains('active') && !frame.classList.contains('snap'));
       s.classList.remove('active');
+      // Only the slide that's up takes touches and focus: one still travelling away would catch the
+      // next swipe, and a field left focused in it would swallow the arrow keys
+      if (theme) s.inert = k !== cur;
     });
     // Themes style the frame by which slide is up through this attribute, not :has(.slide.active):
     // :has() on the frame makes the browser restyle every element on each slide change.
@@ -165,20 +220,28 @@
     });
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
+    updateNextChapter();
+    const cue = slides[cur].dataset.nextCue;
+    cueNextChapter(cue ? Number(cue) + (hasCut ? 1.1 : 0) :
+      slides[cur].matches('.s-pack.is-revealed, .is-jersey-preview') ? .5 : null);
     tip.slideChanged();
     sky.showing(cur === 0);
     const handoff = handoffVideoOf(cur);
     if (handoff) handoff.currentTime = 0;
     setPaused(false, false);
     const v = videoOf(cur);
+    videoIntro = reduceMotion ? 0 : Number(v?.dataset.videoIntro) || 0;
+    videoEndElapsed = 0;
+    videoProgress = slides[cur].querySelector('[data-video-progress]');
+    videoAccept = slides[cur].querySelector('[data-video-accept]');
+    if (videoProgress) videoProgress.value = 0;
     // a phone that won't play it with sound still shows it, silently
     if (v) {
       v.currentTime = 0;
       v.muted = muted;
-      playChapterVideo(v);
     }
     if (handoff) playHandoff(handoff);
-    sound.showing(v);   // its sound comes up, and the music ducks under it
+    startChapterVideo(v);
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
   }
 
@@ -197,6 +260,10 @@
     sound.pause(p || isWatching());
     if (introRunning && hitPlaying) p ? clipEl.pause() : clipEl.play().catch(() => {});
     const v = videoOf(cur);
+    if (!p && updateMedia && shared && v?.ended && v.dataset.videoEndHold) {
+      v.currentTime = 0;
+      videoEndElapsed = 0;
+    }
     if (updateMedia && v && !openingFallback) p ? v.pause() : playChapterVideo(v);
     const handoff = handoffVideoOf(cur);
     if (updateMedia && handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
@@ -207,11 +274,38 @@
   function requestTick() {
     if (!tickRaf && !paused && !closed && !document.hidden) tickRaf = requestAnimationFrame(tick);
   }
+  frame.addEventListener('slideholdchange', event => {
+    if (event.target !== slides[cur]) return;
+    frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));
+    elapsed = 0;
+    last = null;
+    fills[cur].style.transform = 'scaleY(0)';
+    updateNextChapter();
+    cueNextChapter(slides[cur].hasAttribute('data-hold') ? 1.3 : .45);
+    requestTick();
+  });
   frame.addEventListener('packrevealed', event => {
     if (event.detail !== slides[cur]) return;
     elapsed = 0;
     last = null;
     fills[cur].style.transform = 'scaleY(0)';
+    cueNextChapter(.28);
+    requestTick();
+  });
+  frame.addEventListener('chapterreveal', event => {
+    if (event.target === slides[cur]) cueNextChapter(event.detail ?? 0);
+  });
+  frame.addEventListener('click', event => {
+    if (!videoAccept || event.detail !== 0 || !videoAccept.contains(event.target) || !waitingForVideoAccept()) return;
+    const slide = slides[cur];
+    if (closed || !slide.classList.contains('is-call-ready')) return;
+    const video = videoOf(cur);
+    slide.classList.remove('is-call-ready');
+    slide.classList.add('has-video-started');
+    sound.stopEffects(slide);
+    if (document.activeElement === videoAccept) video?.focus({ preventScroll:true });
+    if (paused) setPaused(false, false);
+    startChapterVideo(video);
     requestTick();
   });
 
@@ -221,6 +315,11 @@
     const dt = last == null ? 0 : Math.min(t - last, 100); last = t;   // capped: a frame after the page was hidden counts as one frame
     let prog = 0;
     const v = videoOf(cur);
+    const introducingVideo = videoIntro > 0;
+    if (introducingVideo) {
+      videoIntro = Math.max(0, videoIntro - dt);
+      if (!videoIntro) startChapterVideo(v);
+    }
     const handoff = handoffVideoOf(cur);
     if (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden') {
       if (handoffFallback) {
@@ -247,51 +346,130 @@
         else if (handoff.duration > 0) paintHandoff(slides[cur], handoff.ended ? 1 : Math.min(1, handoff.currentTime / handoff.duration));
       }
     }
-    if (v?.dataset.motionImage && !openingFallback) {
+    const cards = slides[cur].querySelectorAll('.opening-card');
+    if (cards.length && !reduceMotion) {
+      if (openingCardRemaining > 0) {
+        openingCardRemaining = Math.max(0, openingCardRemaining - dt);
+        if (!openingCardRemaining) {
+          cards[openingCardIndex - 1].classList.remove('is-showing');
+          if (!openingFallback) playChapterVideo(v);
+        }
+      } else if (openingCardIndex < cards.length &&
+          (openingFallback ? openingFallback.time / 1000 : v.currentTime) >= openingCardCues[openingCardIndex]) {
+        openingCardRemaining = 1850;
+        cards[openingCardIndex++].classList.add('is-showing');
+        if (!openingFallback) v.pause();
+      }
+    }
+    if (v?.dataset.motionImage && !openingFallback && !openingCardRemaining) {
       openingWait = v.currentTime > openingTime ? 0 : openingWait + dt;
       openingTime = v.currentTime;
       if (v.error || openingWait > 6500) useOpeningImage(v);
     }
-    if (openingFallback) {
+    if (introducingVideo || waitingForVideoAccept()) {
+      prog = 0;
+    } else if (openingFallback) {
       const { image } = openingFallback;
-      if (image.complete && image.naturalWidth) openingFallback.time += dt;
+      if (image.complete && image.naturalWidth) { if (!openingCardRemaining) openingFallback.time += dt; }
       else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) openingFallback.time = 4100;
       prog = openingFallback.time / 4100;
-    } else if (v && isFinite(v.duration) && v.duration > 0) {
+    } else if (v && !v.error && isFinite(v.duration) && v.duration > 0) {
       prog = v.currentTime / v.duration;
       if (v.ended) prog = 1;
     } else if (slides[cur].hasAttribute('data-hold')) {
       prog = 0;                             // a held slide stays until the viewer moves on
     } else {
       if (!paused && !closed && !introRunning && !isWatching() &&
-          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open]')) elapsed += dt;
+          !document.documentElement.classList.contains('is-loading') &&
+          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open], input:focus')) elapsed += dt;
       prog = elapsed / (+slides[cur].dataset.duration || 6000);
     }
+    if (videoProgress) videoProgress.value = Math.min(1, prog);
     if (prog >= 1) {
       prog = 1;
-      if (cur < slides.length - 1) go(cur + 1);
-      else if (!paused) setPaused(true);
+      const hold = Number(v?.dataset.videoEndHold) || 0;
+      videoEndElapsed += dt;
+      if (videoEndElapsed >= hold) {
+        if (cur < slides.length - 1 && (!shared || !hold)) go(cur + 1);
+        else if (!paused) setPaused(true);
+      }
+    } else {
+      videoEndElapsed = 0;
     }
+    if (slides[cur].hasAttribute('data-hold')) prog = 0;
     fills[cur].style.transform = `scaleY(${prog})`;
-    if (!slides[cur].hasAttribute('data-hold') || v) requestTick();
+    if ((!slides[cur].hasAttribute('data-hold') || v) && (videoIntro > 0 || !waitingForVideoAccept())) requestTick();
   }
 
   // Tap to pause, swipe up/down to move between slides
-  let startY = null, startX = null;
+  const editingInput = () => slides[cur].querySelector('input:focus') !== null;
+  const leaveField = () => slides[cur].querySelector('input:focus')?.blur();   // moving on ends the typing
+  let chapterTapPending = false, chapterTapCleanup, chapterPressPointer;
+  nextChapter?.addEventListener('pointerdown', event => {
+    if (editingInput()) {
+      event.preventDefault();
+      return;
+    }
+    if (!event.isPrimary || event.button !== 0) return;
+    chapterPressPointer = event.pointerId;
+    nextChapter.classList.add('is-pressed');
+  });
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) {
+    nextChapter?.addEventListener(name, event => {
+      if (event.pointerId !== chapterPressPointer) return;
+      chapterPressPointer = undefined;
+      nextChapter.classList.remove('is-pressed');
+    });
+  }
+  nextChapter?.addEventListener('click', () => {
+    if (closed || nextChapter.hidden || editingInput() || chapterTapPending) return;
+    if (reduceMotion) {
+      go(cur + 1);
+      return;
+    }
+    const slide = slides[cur];
+    const held = slide.hasAttribute('data-hold');
+    chapterTapPending = true;
+    clearTimeout(chapterTapCleanup);
+    nextChapter.classList.remove('is-nudging', 'is-tapping');
+    void nextChapter.offsetWidth;
+    nextChapter.classList.add('is-tapping');
+    chapterTapCleanup = setTimeout(() => nextChapter.classList.remove('is-tapping'), 420);
+    setTimeout(() => {
+      chapterTapPending = false;
+      if (!closed && slides[cur] === slide && slide.hasAttribute('data-hold') === held && !editingInput()) go(cur + 1);
+    }, 140);
+  });
+  let startY = null, startX = null, startControl = null, sweptControl = null;
   frame.addEventListener('pointerdown', e => {
-    if (closed || e.target.closest('button, a')) return;
+    startY = null;
+    sweptControl = null;
+    if (closed || (editingInput() && (!theme || e.target.closest('input')))) return;
+    startControl = e.target.closest('button, a, input');
+    // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
+    if (startControl && (theme ? startControl.matches('input') : !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn'))) return;
     startY = e.clientY; startX = e.clientX;
   });
+  frame.addEventListener('pointercancel', () => { startY = null; });
   frame.addEventListener('pointerup', e => {
     if (startY == null) return;
     const dy = e.clientY - startY, dx = e.clientX - startX;
     startY = null;
-    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) go(dy < 0 ? cur + 1 : cur - 1);
-    else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+    if (e.defaultPrevented) return;
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) {
+      sweptControl = startControl;
+      if (theme) leaveField();
+      if (!editingInput()) go(dy < 0 ? cur + 1 : cur - 1);
+    } else if (!startControl && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
       if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
       else if (!frame.classList.contains('hold')) setPaused(!paused);
     }
   });
+  frame.addEventListener('click', e => {
+    if (!e.detail || !sweptControl?.contains(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 
   // ---------- Watching an embed ----------
   // The favorite-moment slide embeds an Instagram reel, which is Instagram's own page in a frame: this page
@@ -313,27 +491,39 @@
   addEventListener('focus', () => { if (watching) { watch(null); backAt = performance.now() + 600; } });
 
   // Mouse wheel / trackpad scroll
-  let wheelLock = false, wheelRelease;
+  let wheelLock = 0, wheelRelease, wheelPeak = 0, wheelLow = 0, wheelAt = 0;
   frame.addEventListener('wheel', e => {
     e.preventDefault();
+    if (editingInput() && !theme) return;
+    const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
+    const direction = Math.sign(delta);
     if (theme && wheelLock && e.deltaY) {
+      // One push moves one slide, and a trackpad goes on coasting for a second or more after it. The
+      // coast only ever shrinks, so a delta that climbs back up, or turns round, is the viewer pushing
+      // again: that moves the story straight away instead of waiting for the coast to die out.
+      const size = Math.abs(delta);
+      const coasting = wheelLow < wheelPeak * .5;   // wheelLow: the smallest delta since the push peaked
+      const again = size >= 20 && Math.abs(e.deltaY) >= Math.abs(e.deltaX) && performance.now() - wheelAt > 120 &&
+        (direction !== wheelLock || (coasting && size > wheelLow * 2 + 10));
+      if (size > wheelPeak) wheelPeak = wheelLow = size;
+      else wheelLow = Math.min(wheelLow, size);
       clearTimeout(wheelRelease);
-      wheelRelease = setTimeout(() => wheelLock = false, 240);
-      return;
+      if (again) wheelLock = 0;
+      else {
+        wheelRelease = setTimeout(() => wheelLock = 0, 240);
+        return;
+      }
     }
     if (theme && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
     if (closed || wheelLock || Math.abs(delta) < 20) return;
-    wheelLock = true;
-    go(delta > 0 ? cur + 1 : cur - 1);
-    wheelRelease = setTimeout(() => wheelLock = false, theme ? 240 : 700);
+    if (theme) leaveField();
+    wheelLock = direction;
+    wheelPeak = wheelLow = Math.abs(delta); wheelAt = performance.now();
+    go(cur + direction);
+    wheelRelease = setTimeout(() => wheelLock = 0, theme ? 240 : 700);
   }, { passive: false });
-  frame.addEventListener('click', e => {
-    if (!closed && slides[cur].contains(e.target) && e.target.closest('[data-next-slide]')) go(cur + 1);
-  });
-
   document.addEventListener('keydown', e => {
-    if (closed || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
+    if (closed || editingInput() || e.target.closest?.('input') || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) go(cur + 1); }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) go(cur - 1); }
     if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
@@ -1242,8 +1432,8 @@
     else requestTick();
   });
   if (shared) {
-    // Someone else's slide: straight to it, held there (no auto-advance, no progress bar, no start screen)
-    slides[sharedIndex].setAttribute('data-hold', '');
+    // Shared links stay on one slide. Some slides can still advance their own content.
+    if (!slides[sharedIndex].hasAttribute('data-shared-auto')) slides[sharedIndex].setAttribute('data-hold', '');
     frame.classList.add('shared');
     history.replaceState(null, '', shareUrl());   // tidy the address (older links carry c=1)
     closed = false;
