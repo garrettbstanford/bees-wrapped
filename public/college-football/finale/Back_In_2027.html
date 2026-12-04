@@ -931,7 +931,7 @@
         const playing = audible();
         const now = context.currentTime;
         gain.gain.cancelScheduledValues(now);
-        gain.gain.setTargetAtTime(playing ? .52 : 0, now, playing ? .05 : .008);
+        gain.gain.setTargetAtTime(playing ? .34 : 0, now, playing ? .05 : .008);
         if (playing) context.resume().catch(() => {});
         else audioTimer = setTimeout(() => (disposeAudio ? context.close() : context.suspend()).catch(() => {}), 55);
       }

@@ -1,20 +1,23 @@
 // Sound: the background music and every sound effect, through one Web Audio graph. Nothing plays on the
 // start screen; the music starts on the tap that starts the story (browsers only let audio start from a
 // tap), and the mute button stays up through the intro. app.js runs it: begin(), pause(), mute() and end().
-// The effects are synthesized here, so there are no sound files to load. Most are cued by the slides'
-// own CSS animations (animationstart), which keeps them in step with the motion and paused with it;
-// slides.js cues the number reels and the fireworks. Each effect is panned to where its element sits.
+// The football recap uses its own recorded effects. The baseball recap uses the sound kit below.
+// CSS animations, number reels and fireworks cue their effects through the same mixer.
 //
 // The music is music.mp3, cut from "background music.mp3" by tools/build-music.js: it starts at the
 // section break about halfway through the song (95.75s), fades in, and then loops a 24-bar stretch of it
 // (117.03s to 157.88s, 141 BPM) whose two ends match. The seam is crossfaded in the file, so the loop
 // points below land on identical audio and the jump can't click.
 //
-// To hear one effect on its own, run sound.preview('card') in the console (names are in FX below), and
+// To hear one effect on its own, run sound.preview('card') in the console (see sound.names), and
 // set sound.log = true to see each effect named as it plays.
 window.sound = (() => {
   const MUSIC = { src: new URL('music.mp3', document.currentScript.src), start: .2, loopStart: 21.478186, loopEnd: 62.329252, fadeIn: 3.5 };
   const LEVEL = { music: .5, fx: .55, duck: .12 };   // duck: the music's share while a video plays
+  const recordings = document.currentScript.hasAttribute('data-recorded-effects')
+    ? window.wrappedRecordedSounds ?? { effects:{}, animations:{} }
+    : null;
+  const sampleLoads = new Map(), samples = new Map(), lastSample = new Map();
   const frame = document.getElementById('frame');
   const finaleBg = frame.querySelector('.finale-bg');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;   // no effects: everything spawns at once
@@ -36,7 +39,46 @@ window.sound = (() => {
     .then(buf => { track = buf; startMusic(); })
     .catch(() => {});
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (Offline) decode(new Offline(2, 1, RATE));
+  if (Offline) {
+    const decoder = new Offline(2, 1, RATE);
+    decode(decoder);
+    loadSamples(decoder);
+  }
+
+  function loadSamples(decoder) {
+    if (!recordings || sampleLoads.size) return;
+    const files = new Set(Object.values(recordings.effects).map(([file]) => file));
+    for (const file of files) {
+      sampleLoads.set(file, filmFirst
+        .then(() => fetch(new URL(`${file}.mp3`, recordings.base)))
+        .then(response => response.ok ? response.arrayBuffer() : null)
+        .then(bytes => bytes && new Promise((resolve, reject) => decoder.decodeAudioData(bytes, resolve, reject)))
+        .then(buffer => { if (buffer) samples.set(file, buffer); })
+        .catch(() => {}));
+    }
+  }
+
+  function playRecording(name, context, output, time, pan = 0) {
+    const spec = recordings.effects[name];
+    const buffer = spec && samples.get(spec[0]);
+    if (!buffer) return;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const position = pan && context.createStereoPanner ? context.createStereoPanner() : null;
+    source.buffer = buffer;
+    gain.gain.value = spec[1];
+    source.connect(gain);
+    if (position) {
+      position.pan.value = Math.max(-1, Math.min(1, pan));
+      gain.connect(position).connect(output);
+    } else gain.connect(output);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      position?.disconnect();
+    };
+    source.start(time);
+  }
 
   // ---------- Building blocks ----------
   // A kit is what the effects draw on: a context, a loop of white noise and a small room to play in
@@ -408,7 +450,7 @@ window.sound = (() => {
     fxBus = ctx.createGain();
     fxBus.gain.value = LEVEL.fx;
     fxBus.connect(bus);
-    kit = makeKit(ctx, fxBus);
+    if (!recordings) kit = makeKit(ctx, fxBus);
   }
 
   // Effects play through a group per slide, so leaving a slide cuts off whatever it still had coming
@@ -446,6 +488,15 @@ window.sound = (() => {
   const live = () => ctx && begun && !muted && !paused && !pageAway && !document.hidden && !reduceMotion && ctx.state === 'running';
   function play(name, key, opts = {}) {
     if (!live()) return;
+    if (recordings) {
+      const spec = recordings.effects[name];
+      const now = ctx.currentTime;
+      if (!spec || !samples.has(spec[0]) || now - (lastSample.get(name) ?? -Infinity) < (spec[2] ?? 0)) return;
+      lastSample.set(name, now);
+      if (api.log) console.log('sound:', name, opts);
+      playRecording(name, ctx, group(key), now + .005, opts.pan);
+      return;
+    }
     if (api.log) console.log('sound:', name, opts);
     FX[name](kit, group(key), ctx.currentTime + .005, opts);
   }
@@ -528,7 +579,6 @@ window.sound = (() => {
   // and so do the despawns and the slide changes.
   const CUES = {
     'scoreboard-power': el => cue('lights', el),
-    'pack-tear': el => cue('unfurl', el),
     'pack-card-flip': el => cue('shing', el),
     'fx-flicker': (el, e) => !e.pseudoElement && cue('lights', el),
     'fx-deal': el => el.matches('.pass') ? cue('pass', el, { n: nth(el) }) : cue('deal', el),
@@ -549,6 +599,11 @@ window.sound = (() => {
     'fx-reveal': el => cue('night', el),
   };
   frame.addEventListener('animationstart', e => {
+    if (recordings) {
+      const spec = recordings.animations[e.animationName];
+      if (spec && (!spec[1] || e.target.matches(spec[1]))) cue(spec[0], e.target);
+      return;
+    }
     const c = live() && CUES[e.animationName];
     if (c) c(e.target, e);
   });
@@ -596,6 +651,7 @@ window.sound = (() => {
       try { ctx = new AC({ sampleRate: RATE }); } catch (_) { ctx = new AC(); }
       build();
       if (!Offline) decode(ctx);
+      loadSamples(ctx);
     }
     const blip = ctx.createBufferSource();   // a silent sample, which is what unlocks audio on iOS
     blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
@@ -658,25 +714,33 @@ window.sound = (() => {
       cue('tick', el);
     },
     land(el, value) { if (live()) cue('land', el, { value }); },
-    packFoil(el, drop) { if (live()) cue(drop ? 'drop' : 'unfurl', el); },
+    effect: cue,
     fanDrum(el) { if (live()) cue('fanDrum', el); },
     firework(kind, x, style) { if (isOn(finaleBg)) play(kind, finaleBg, { pan: (x * 2 - 1) * .8, style }); },
     soften(p) { soft = p; if (ctx) applySoft(); },
     // Hear one effect now, from the console
-    preview(name, opts = {}) {
+    async preview(name, opts = {}) {
       unlock();
-      ctx.resume();
-      FX[name](kit, fxBus, ctx.currentTime + .05, opts);
+      if (!ctx) return;
+      await ctx.resume();
+      if (recordings) {
+        await sampleLoads.get(recordings.effects[name]?.[0]);
+        playRecording(name, ctx, fxBus, ctx.currentTime + .05, opts.pan);
+      } else FX[name](kit, fxBus, ctx.currentTime + .05, opts);
     },
     // Render one effect offline (for checking levels): resolves to an AudioBuffer
-    render(name, opts = {}, seconds = 3, rate = 48000) {
+    async render(name, opts = {}, seconds = 3, rate = 48000) {
       const c = new OfflineAudioContext(2, Math.round(seconds * rate), rate), out = c.createGain();
       out.gain.value = LEVEL.fx;
       out.connect(c.destination);
-      FX[name](makeKit(c, out), out, 0, opts);
+      if (recordings) {
+        loadSamples(c);
+        await sampleLoads.get(recordings.effects[name]?.[0]);
+        playRecording(name, c, out, 0, opts.pan);
+      } else FX[name](makeKit(c, out), out, 0, opts);
       return c.startRendering();
     },
-    names: Object.keys(FX),
+    names: Object.keys(recordings?.effects ?? FX),
   };
   return api;
 })();

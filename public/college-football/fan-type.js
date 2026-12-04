@@ -137,6 +137,7 @@
       ], { duration: 580, easing: 'cubic-bezier(.22,.7,.22,1)' });
     }
     announcement.textContent = `Your fan type is ${name}`;
+    slide.dispatchEvent(new CustomEvent('chapterreveal', { bubbles:true, detail:.65 }));
   }
 
   const visible = () => slide.classList.contains('active') && !frame.matches('.is-picking,.paused') && !document.hidden;

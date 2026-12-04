@@ -4,6 +4,7 @@
   const slides = [...frame.querySelectorAll('.slide')];
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
+  const nextChapter = frame.querySelector('.chapter-next');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
   let tickRaf = 0;
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
@@ -114,7 +115,26 @@
     s.querySelectorAll('iframe[data-src]').forEach(f => { f.src = f.dataset.src; f.removeAttribute('data-src'); });
   };
 
+  function updateNextChapter() {
+    if (!nextChapter) return;
+    const jerseyEditor = slides[cur].matches('.s-jersey:not([data-hold])');
+    nextChapter.hidden = cur === slides.length - 1 || (shared && !jerseyEditor);
+    nextChapter.setAttribute('aria-label', jerseyEditor ? 'Preview jersey story' : 'Next chapter');
+  }
+
+  function cueNextChapter(delay) {
+    if (!nextChapter) return;
+    nextChapter.classList.remove('is-nudging');
+    if (nextChapter.hidden || delay == null) return;
+    nextChapter.style.setProperty('--chapter-cue-delay', `${delay}s`);
+    void nextChapter.offsetWidth;
+    nextChapter.classList.add('is-nudging');
+  }
+
   function go(i, fromCover = false) {
+    if (!closed && !fromCover && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
+      cancelable: true, detail: Math.sign(i - cur),
+    }))) return;
     if (shared && i !== sharedIndex) return;   // a shared link shows its one slide
     if (introRunning) {
       if (awaitingScroll && i === cur + 1) finishIntro(i);
@@ -133,6 +153,8 @@
     if (theme) {
       frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
       frame.classList.toggle('field-handoff', i !== cur && slides[cur].hasAttribute('data-shared-field') && slides[i].hasAttribute('data-shared-field'));
+      frame.classList.toggle('attendance-handoff', !reduceMotion && !fromCover &&
+        leaving.classList.contains('kickoff') && slides[i].classList.contains('s-games'));
       frame.classList.toggle('moment-handoff', !shared && !reduceMotion && (i > cur || fromCover) &&
         !!slides[i].querySelector('.moment-cut video'));
     }
@@ -165,6 +187,10 @@
     });
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
+    updateNextChapter();
+    const cue = slides[cur].dataset.nextCue;
+    cueNextChapter(cue ? Number(cue) + (hasCut ? 1.1 : 0) :
+      slides[cur].matches('.s-pack.is-revealed, .is-jersey-preview') ? .5 : null);
     tip.slideChanged();
     sky.showing(cur === 0);
     const handoff = handoffVideoOf(cur);
@@ -207,12 +233,26 @@
   function requestTick() {
     if (!tickRaf && !paused && !closed && !document.hidden) tickRaf = requestAnimationFrame(tick);
   }
+  frame.addEventListener('slideholdchange', event => {
+    if (event.target !== slides[cur]) return;
+    frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));
+    elapsed = 0;
+    last = null;
+    fills[cur].style.transform = 'scaleY(0)';
+    updateNextChapter();
+    cueNextChapter(slides[cur].hasAttribute('data-hold') ? 1.3 : .45);
+    requestTick();
+  });
   frame.addEventListener('packrevealed', event => {
     if (event.detail !== slides[cur]) return;
     elapsed = 0;
     last = null;
     fills[cur].style.transform = 'scaleY(0)';
+    cueNextChapter(.28);
     requestTick();
+  });
+  frame.addEventListener('chapterreveal', event => {
+    if (event.target === slides[cur]) cueNextChapter(event.detail ?? 0);
   });
 
   function tick(t) {
@@ -264,7 +304,8 @@
       prog = 0;                             // a held slide stays until the viewer moves on
     } else {
       if (!paused && !closed && !introRunning && !isWatching() &&
-          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open]')) elapsed += dt;
+          !document.documentElement.classList.contains('is-loading') &&
+          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open], input:focus')) elapsed += dt;
       prog = elapsed / (+slides[cur].dataset.duration || 6000);
     }
     if (prog >= 1) {
@@ -272,26 +313,77 @@
       if (cur < slides.length - 1) go(cur + 1);
       else if (!paused) setPaused(true);
     }
+    if (slides[cur].hasAttribute('data-hold')) prog = 0;
     fills[cur].style.transform = `scaleY(${prog})`;
     if (!slides[cur].hasAttribute('data-hold') || v) requestTick();
   }
 
   // Tap to pause, swipe up/down to move between slides
-  let startY = null, startX = null;
+  const editingInput = () => slides[cur].querySelector('input:focus') !== null;
+  let chapterTapPending = false, chapterTapCleanup, chapterPressPointer;
+  nextChapter?.addEventListener('pointerdown', event => {
+    if (editingInput()) {
+      event.preventDefault();
+      return;
+    }
+    if (!event.isPrimary || event.button !== 0) return;
+    chapterPressPointer = event.pointerId;
+    nextChapter.classList.add('is-pressed');
+  });
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) {
+    nextChapter?.addEventListener(name, event => {
+      if (event.pointerId !== chapterPressPointer) return;
+      chapterPressPointer = undefined;
+      nextChapter.classList.remove('is-pressed');
+    });
+  }
+  nextChapter?.addEventListener('click', () => {
+    if (closed || nextChapter.hidden || editingInput() || chapterTapPending) return;
+    if (reduceMotion) {
+      go(cur + 1);
+      return;
+    }
+    const slide = slides[cur];
+    const held = slide.hasAttribute('data-hold');
+    chapterTapPending = true;
+    clearTimeout(chapterTapCleanup);
+    nextChapter.classList.remove('is-nudging', 'is-tapping');
+    void nextChapter.offsetWidth;
+    nextChapter.classList.add('is-tapping');
+    chapterTapCleanup = setTimeout(() => nextChapter.classList.remove('is-tapping'), 420);
+    setTimeout(() => {
+      chapterTapPending = false;
+      if (!closed && slides[cur] === slide && slide.hasAttribute('data-hold') === held && !editingInput()) go(cur + 1);
+    }, 140);
+  });
+  let startY = null, startX = null, startControl = null, sweptControl = null;
   frame.addEventListener('pointerdown', e => {
-    if (closed || e.target.closest('button, a')) return;
+    startY = null;
+    sweptControl = null;
+    if (closed || editingInput()) return;
+    startControl = e.target.closest('button, a, input');
+    if (startControl && !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn')) return;
     startY = e.clientY; startX = e.clientX;
   });
+  frame.addEventListener('pointercancel', () => { startY = null; });
   frame.addEventListener('pointerup', e => {
     if (startY == null) return;
     const dy = e.clientY - startY, dx = e.clientX - startX;
     startY = null;
-    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) go(dy < 0 ? cur + 1 : cur - 1);
-    else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+    if (e.defaultPrevented) return;
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) {
+      sweptControl = startControl;
+      if (!editingInput()) go(dy < 0 ? cur + 1 : cur - 1);
+    } else if (!startControl && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
       if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
       else if (!frame.classList.contains('hold')) setPaused(!paused);
     }
   });
+  frame.addEventListener('click', e => {
+    if (!e.detail || !sweptControl?.contains(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 
   // ---------- Watching an embed ----------
   // The favorite-moment slide embeds an Instagram reel, which is Instagram's own page in a frame: this page
@@ -313,27 +405,30 @@
   addEventListener('focus', () => { if (watching) { watch(null); backAt = performance.now() + 600; } });
 
   // Mouse wheel / trackpad scroll
-  let wheelLock = false, wheelRelease;
+  let wheelLock = 0, wheelRelease;
   frame.addEventListener('wheel', e => {
     e.preventDefault();
+    if (editingInput()) return;
+    const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
+    const direction = Math.sign(delta);
+    if (wheelLock && direction !== wheelLock && slides[cur].classList.contains('s-jersey') &&
+        Math.abs(delta) >= 20 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+      clearTimeout(wheelRelease);
+      wheelLock = 0;
+    }
     if (theme && wheelLock && e.deltaY) {
       clearTimeout(wheelRelease);
-      wheelRelease = setTimeout(() => wheelLock = false, 240);
+      wheelRelease = setTimeout(() => wheelLock = 0, 240);
       return;
     }
     if (theme && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    const delta = theme && e.deltaMode ? e.deltaY * (e.deltaMode === 1 ? 16 : frame.clientHeight) : e.deltaY;
     if (closed || wheelLock || Math.abs(delta) < 20) return;
-    wheelLock = true;
-    go(delta > 0 ? cur + 1 : cur - 1);
-    wheelRelease = setTimeout(() => wheelLock = false, theme ? 240 : 700);
+    wheelLock = direction;
+    go(cur + direction);
+    wheelRelease = setTimeout(() => wheelLock = 0, theme ? 240 : 700);
   }, { passive: false });
-  frame.addEventListener('click', e => {
-    if (!closed && slides[cur].contains(e.target) && e.target.closest('[data-next-slide]')) go(cur + 1);
-  });
-
   document.addEventListener('keydown', e => {
-    if (closed || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
+    if (closed || editingInput() || e.target.closest?.('input') || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) go(cur + 1); }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) go(cur - 1); }
     if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
@@ -1242,8 +1337,8 @@
     else requestTick();
   });
   if (shared) {
-    // Someone else's slide: straight to it, held there (no auto-advance, no progress bar, no start screen)
-    slides[sharedIndex].setAttribute('data-hold', '');
+    // Shared links stay on one slide. Some slides can still advance their own content.
+    if (!slides[sharedIndex].hasAttribute('data-shared-auto')) slides[sharedIndex].setAttribute('data-hold', '');
     frame.classList.add('shared');
     history.replaceState(null, '', shareUrl());   // tidy the address (older links carry c=1)
     closed = false;

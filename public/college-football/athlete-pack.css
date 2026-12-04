@@ -12,8 +12,9 @@
   position:absolute;
   inset:var(--pack-top) var(--opening-gutter) var(--pack-bottom);
   display:grid;
-  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr);
   justify-items:center;
+  padding-bottom:clamp(27px,5.2cqh,44px);
   text-align:center;
 }
 .pack-heading {
@@ -22,38 +23,19 @@
   text-transform:uppercase;
   text-shadow:0 .08em var(--team-deep),0 .12em .6em #0007;
 }
+.s-pack:not(.is-revealed) .pack-heading {translate:0 clamp(8px,2cqh,18px)}
 .s-pack.is-revealed .pack-heading {
   position:relative;
   z-index:3;
-  color:#fff0ca;
-  filter:drop-shadow(0 1px 1px #5b2711)
-         drop-shadow(0 0 .25em #ffb85e84)
-         drop-shadow(0 0 .58em color-mix(in srgb,var(--team-accent) 60%,transparent));
-  text-shadow:none;
+  color:var(--team-paper);
 }
 .s-pack.active.is-revealed .pack-heading {
   animation:pack-title-in .54s cubic-bezier(.18,.83,.24,1) both;
-}
-@supports (background-clip:text) {
-  .s-pack.is-revealed .pack-heading {
-    color:transparent;
-    background:
-      linear-gradient(112deg,transparent 43%,#fffaf0 49.5%,#fff9dd 50.5%,transparent 57%) 100% 50%/255% 100% no-repeat,
-      linear-gradient(#fff6dd 18%,#ffe4a6 54%,#e9a746 96%);
-    background-clip:text;
-  }
-  .s-pack.active.is-revealed .pack-heading {
-    animation:pack-title-in .54s cubic-bezier(.18,.83,.24,1) both,pack-title-shine .87s .25s ease-out both;
-  }
 }
 @keyframes pack-title-in {
   0% {opacity:0;transform:translateY(.18em) scale(.92)}
   55% {opacity:1;transform:scale(1.045)}
   to {opacity:1;transform:none}
-}
-@keyframes pack-title-shine {
-  from {background-position:100% 50%,0 0}
-  to {background-position:0% 50%,0 0}
 }
 .pack-stage {
   --pack-width:min(75cqw,38cqh,322px,calc((100cqh - var(--pack-top) - var(--pack-bottom) - 86px) * .64));
@@ -61,10 +43,11 @@
   --pack-card-width:min(84cqw,43cqh,365px,calc((100cqh - var(--pack-top) - var(--pack-bottom) - 134px) * .72));
   --pack-card-height:calc(var(--pack-card-width) * 1200 / 864);
   --pack-card-center:max(calc(50% - 41px),calc(var(--pack-card-height) / 2 + 5px));
-  --pack-seam-height:calc(50% - var(--pack-height) * .355);
   --pack-rip-at:.16s;
   --pack-drop-at:.97s;
-  --pack-flip-at:1.51s;
+  --pack-fan-at:1.51s;
+  --pack-fan-time:760ms;
+  --pack-flip-at:var(--pack-fan-at);
   --tear:0;
   --tear-origin:left;
   --tear-direction:1;
@@ -79,6 +62,10 @@
   perspective:900px;
   isolation:isolate;
 }
+.has-card-deck .pack-stage {
+  --pack-card-width:min(78cqw,43cqh,365px,calc((100cqh - var(--pack-top) - var(--pack-bottom) - 162px) * .72));
+  --pack-flip-at:calc(var(--pack-fan-at) + var(--pack-fan-time));
+}
 .pack-stage[data-tear-side="right"] {
   --tear-origin:right;
   --tear-direction:-1;
@@ -86,6 +73,20 @@
   --tear-right:calc(var(--tear) * 100%);
   --tear-light-left:calc((1 - var(--tear)) * 100%);
   --tear-light-right:0%;
+}
+.pack-instruction {
+  position:absolute;
+  z-index:4;
+  inset-inline:0;
+  top:max(clamp(11px,2.8cqh,23px),calc(50% - var(--pack-height) / 2 - 2.15em));
+  margin:0;
+  color:var(--team-paper);
+  font:800 clamp(.86rem,min(4.6cqw,3.2cqh),1.16rem)/1.1 Barlow,sans-serif;
+  text-shadow:0 2px 7px #000a;
+  pointer-events:none;
+}
+.has-pack-film .pack-instruction {
+  top:max(clamp(11px,2.8cqh,23px),calc(50% - var(--film-h) * .4 - 2.05em));
 }
 .pack-wrapper {
   position:relative;
@@ -158,18 +159,10 @@
   inset:13.7% 4% auto;
   height:6.1%;
   border-radius:54% 46% 46% 52% / 54% 57% 45% 40%;
-  background:linear-gradient(177deg,#8b8380 0%,#282426 18%,#09090b 35% 63%,#514945 77%,#bcb0a0 88%,#211e22);
-  box-shadow:0 3px 4px #000b,inset 0 2px 1px #fcf2e665;
+  background:linear-gradient(177deg,#65666d 0%,#262427 18%,#09090b 35% 63%,#45454c 77%,#85848b 88%,#211e22);
+  box-shadow:0 3px 4px #000b,inset 0 1px #adb1bd50;
   transform:scaleY(.05);
   opacity:0;
-}
-.pack-mouth::after {
-  content:"";
-  position:absolute;
-  inset:57% 6% 0;
-  border-radius:inherit;
-  background:radial-gradient(ellipse at 55% 64%,#ffe9c8a8,transparent 67%);
-  mix-blend-mode:screen;
 }
 .pack-lining {
   position:absolute;
@@ -233,30 +226,10 @@
 .pack-print strong {
   font:italic 900 min(8.3cqw,4.5cqh)/.88 Barlow,sans-serif;
 }
-.pack-edition {font-size:clamp(.48rem,2.3cqw,.72rem);font-weight:800;letter-spacing:.12em}
-.pack-light {
-  position:absolute;
-  width:min(96%,calc(var(--pack-width) * 1.28));
-  height:clamp(40px,10cqh,95px);
-  left:50%;
-  top:var(--pack-seam-height);
-  translate:-50% -50%;
-  opacity:calc(var(--tear) * .72);
-  pointer-events:none;
-  background:
-    radial-gradient(ellipse 45% 14% at 50% 50%,#fffefa,transparent 96%),
-    radial-gradient(ellipse 49% 46% at 50% 52%,#ffc679a6,transparent 93%);
-  mix-blend-mode:screen;
-}
-.pack-reveal-effects {
-  position:absolute;
-  inset:-12% -15%;
-  opacity:0;
-  pointer-events:none;
-  background:
-    radial-gradient(ellipse 30% 29% at 47% 38%,#fff0d999,transparent 94%),
-    radial-gradient(ellipse 51% 51% at 50% 45%,#c9aaa445,transparent 98%);
-  mix-blend-mode:screen;
+.pack-edition,.pack-film-edition {
+  font-size:clamp(.6rem,min(2.9cqw,1.85cqh),.94rem);
+  font-weight:900;
+  letter-spacing:.085em;
 }
 .pack-studio {
   position:absolute;
@@ -300,18 +273,18 @@
   perspective:1000px;
 }
 .pack-card-mount {
+  --card-spread:1;
   position:absolute;
   inset:0;
+  z-index:calc(3 - var(--card-distance,0));
   transform-style:preserve-3d;
-  transform:rotateX(var(--card-tilt-x,0deg)) rotateY(var(--card-tilt-y,0deg));
-  transition:transform .17s ease-out;
 }
 .pack-card-rotor {
   position:absolute;
   inset:0;
   transform-style:preserve-3d;
 }
-.pack-card-back,.pack-card-front,.pack-card-glint {
+.pack-card-back,.pack-card-front {
   position:absolute;
   inset:0;
   width:100%;
@@ -322,58 +295,23 @@
   -webkit-backface-visibility:hidden;
 }
 .pack-card-back {
+  border-radius:6.6% / 4.2%;
+  box-shadow:0 12px 22px #0008;
+}
+.pack-back-print {
+  position:absolute;
+  inset:0;
   display:grid;
-  place-content:center;
-  justify-items:center;
-  gap:8%;
-  border:clamp(5px,2cqw,10px) solid transparent;
-  background:
-    radial-gradient(ellipse at 52% 45%,#292a2c,#101015 89%) padding-box,
-    repeating-linear-gradient(125deg,#ffffff12 0 1px,transparent 1px 4px) border-box,
-    linear-gradient(135deg,#e4daca,#fff7eb 36%,#797e87 68%,#faf5e9) border-box;
-  box-shadow:inset 0 0 0 2px var(--team-red),inset 0 0 0 4px #09090b,0 15px 22px #0009;
+  place-items:center;
+  overflow:hidden;
+  /* The transparent crop carries the filmed rim and its left bevel into the flip. */
+  background:url("art/athlete-card-back.webp") center/100% 100% no-repeat;
 }
-.pack-card-back::before {
-  content:"";
-  position:absolute;
-  inset:-5px;
-  background:linear-gradient(145deg,transparent 15%,var(--team-red) 15% 19%,transparent 19% 78%,var(--team-red) 78% 82%,transparent 82%);
-  clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,9% 7%,9% 93%,91% 93%,91% 7%,9% 7%);
-}
-.pack-card-back::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  border-radius:inherit;
-  background:linear-gradient(119deg,transparent 38%,#cce3ff50 50%,transparent 67%) 0 50%/240% 100%;
-  mix-blend-mode:screen;
-  opacity:0;
-}
-.pack-card-back .pack-logo {
-  width:min(61cqw,33cqh);
-  filter:grayscale(1) contrast(.77) drop-shadow(1px 1px 0 #fff8) drop-shadow(-1px -1px 0 #000);
-}
-.pack-card-back strong {text-transform:uppercase;font-size:clamp(.48rem,2cqw,.8rem);letter-spacing:.12em;color:#f8efe3b0}
+.pack-back-print .pack-logo {width:56%}
 .pack-card-front {transform:rotateY(180deg);box-shadow:0 15px 24px #0009}
-.pack-card-glint {
-  transform:rotateY(180deg) translateZ(1px);
-  pointer-events:none;
-  background:
-    radial-gradient(ellipse 69% 33% at var(--card-glint-x,35%) var(--card-glint-y,18%),#fff8d93e,transparent 77%),
-    linear-gradient(134deg,transparent 31%,#ffd78d2b 46%,#d5dffa29 51%,transparent 68%);
-  mix-blend-mode:screen;
-  opacity:var(--card-glint,.20);
-}
-.pack-card-glint::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  border-radius:inherit;
-  background:linear-gradient(116deg,transparent 44%,#fff7da42 51%,transparent 58%) 100% center/260% 100% no-repeat;
-  opacity:0;
-}
 .pack-card-turn {
   position:absolute;inset:0;
+  z-index:4;
   border:0;background:none;
   border-radius:4%;cursor:grab;
   touch-action:none;
@@ -387,47 +325,32 @@
 .s-pack.is-opening:not(.has-pack-film) .pack-seal-torn {clip-path:none}
 .s-pack.is-opening:not(.has-pack-film) .pack-lifted-seal {animation:pack-tear .64s var(--pack-rip-at) cubic-bezier(.25,.63,.31,1) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-shell {animation:pack-mouth-open .36s var(--pack-rip-at) both}
-.s-pack.is-opening:not(.has-pack-film) .pack-shell::after {animation:pack-metal-sweep 1.12s .11s ease-in-out both}
 .s-pack.is-opening:not(.has-pack-film) .pack-mouth {animation:pack-lip-flex .49s var(--pack-rip-at) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-sleeve {animation:pack-wrapper-drop .54s var(--pack-drop-at) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-studio::after {animation:pack-floor-contact .54s var(--pack-drop-at) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-lining {
   animation:pack-lining-in .23s var(--pack-rip-at) both,pack-wrapper-drop .54s var(--pack-drop-at) both;
 }
-.s-pack.is-opening:not(.has-pack-film) .pack-light {animation:pack-light .74s var(--pack-rip-at) ease-out both}
 .s-pack.is-opening:not(.has-pack-film) .pack-card-flight {
   visibility:visible;
   animation:pack-card-lift 2.04s var(--pack-rip-at) both;
 }
+.s-pack.is-opening:not(.has-pack-film) .pack-card-mount + .pack-card-mount {
+  animation:pack-card-fan var(--pack-fan-time) var(--pack-fan-at) both;
+}
 .s-pack.is-opening:not(.has-pack-film) .pack-card-rotor {animation:pack-card-flip .69s var(--pack-flip-at) cubic-bezier(.55,.09,.15,1) both}
-.s-pack.is-opening:not(.has-pack-film) .pack-card-back::after {animation:pack-metal-sweep .73s .65s ease-in-out both}
-.s-pack.is-opening:not(.has-pack-film) .pack-reveal-effects {animation:pack-reveal-light 2.04s var(--pack-rip-at) ease-out both}
-.s-pack.is-opening:not(.has-pack-film) .pack-card-glint::after {animation:pack-foil-sweep .46s calc(var(--pack-flip-at) + .23s) ease-out both}
-.s-pack.is-revealed .pack-light {opacity:0}
-.s-pack.is-revealed .pack-reveal-effects {opacity:.24}
 .s-pack.is-revealed .pack-card-flight {visibility:visible}
-.pack-card-flight::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  border-radius:4%;
-  pointer-events:none;
-  opacity:0;
-  box-shadow:0 0 5px 1px var(--team-paper),0 0 17px 3px var(--team-accent),
-    0 0 37px 8px color-mix(in srgb,var(--team-red) 64%,transparent);
-  transition:opacity .11s ease-out;
+.s-pack.is-revealed .pack-card-mount {
+  translate:calc(var(--card-offset,0) * 5.75% * var(--card-spread) + var(--deck-edge,0px))
+            calc(var(--card-distance,0) * 5px * var(--card-spread));
+  rotate:calc(var(--card-offset,0) * 1.5deg * var(--card-spread));
+  scale:calc(1 - var(--card-distance,0) * .035 * var(--card-spread));
 }
-.s-pack.is-revealed .pack-card-flight:not(.is-card-turning)::before {
-  opacity:.86;
-  transition:opacity .46s ease-in;
-}
+.is-deck-rebounding .pack-card-mount {transition:translate .28s cubic-bezier(.2,.72,.26,1)}
 .s-pack.is-revealed .pack-card-rotor {
   transform:rotateY(var(--card-turn,180deg));
   transition:transform .62s cubic-bezier(.49,.13,.19,1);
 }
-.pack-controls {z-index:1;min-height:clamp(27px,5.2cqh,44px);display:grid;place-items:center;align-self:end}
-.s-pack.is-revealed .pack-controls {display:none}
-.pack-instruction {font-size:clamp(.68rem,3cqw,.92rem);color:var(--team-paper);font-weight:700}
 .pack-actions {
   position:absolute;
   z-index:4;
@@ -447,6 +370,38 @@
   border-radius:4px;
 }
 .pack-actions button:disabled {opacity:.55;cursor:wait}
+.pack-pagination:not([hidden]) {
+  flex-basis:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  color:var(--team-paper);
+}
+.pack-pagination button {
+  display:grid;
+  place-items:center;
+  width:54px;
+  min-height:32px;
+  padding:3px;
+  border:0;
+  background:none;
+}
+.pack-pagination button[aria-disabled="true"] {opacity:.3;cursor:default}
+.pack-pagination svg {width:42px;height:20px}
+.pack-prev {--swipe-direction:-1}
+.pack-next {--swipe-direction:1}
+.pack-swipe-label {font:800 clamp(.88rem,4.3cqw,1.08rem)/1 Barlow,sans-serif}
+@media (prefers-reduced-motion:no-preference) {
+  .s-pack.active .pack-pagination button svg {
+    animation:pack-swipe-arrow 2.45s .75s ease-in-out infinite;
+  }
+}
+@keyframes pack-swipe-arrow {
+  0%,38%,100% {transform:none}
+  18% {transform:translateX(calc(var(--swipe-direction) * 5px)) scaleX(1.14)}
+  30% {transform:translateX(calc(var(--swipe-direction) * -1px)) scaleX(.96)}
+}
 .pack-actions .pack-cta {
   --ticket-edge:color-mix(in srgb,var(--team-accent) 36%,var(--team-paper));
   position:relative;
@@ -467,9 +422,6 @@
 .pack-cta svg {width:clamp(16px,4.9cqw,21px);height:auto}
 .pack-cta:hover .opening-button-face {filter:brightness(1.2)}
 .pack-cta:active .opening-button-face {filter:brightness(.86)}
-.pack-links {flex-basis:100%;display:flex;justify-content:center;gap:9px}
-.pack-links button {min-height:28px;padding:4px 9px;background:none;border-color:transparent}
-.frame.shared .pack-continue {display:none}
 .frame[data-active-slide~="s-pack"] #share {visibility:hidden}
 @keyframes pack-tear {
   0% {opacity:0;transform:none}
@@ -501,20 +453,10 @@
   88% {transform:translate(5%,55%) rotate(-4deg) rotateX(75deg) scale(.96,.28);opacity:.6}
   to {transform:translate(5.5%,55%) rotate(-4deg) rotateX(76deg) scale(.95,.25);opacity:0}
 }
-@keyframes pack-metal-sweep {
-  0% {opacity:0;background-position:0 50%}
-  33%,61% {opacity:.72}
-  to {opacity:0;background-position:100% 50%}
-}
 @keyframes pack-floor-contact {
   0% {transform:skewX(-28deg) scale(.82);opacity:.44}
   74% {transform:translateX(6%) skewX(-16deg) scale(1.21,.69);filter:blur(3px);opacity:.9}
   to {transform:translateX(6%) skewX(-20deg) scale(.91,.84);opacity:.44}
-}
-@keyframes pack-light {
-  0%,13% {opacity:0;scale:.78}
-  37% {opacity:.97;scale:1}
-  to {opacity:0;scale:1.15}
 }
 @keyframes pack-card-lift {
   0% {transform:translateY(18%) scale(.67) rotate(-4deg);opacity:0}
@@ -529,6 +471,15 @@
   52% {transform:rotateY(91deg) rotateX(-6deg)}
   to {transform:rotateY(180deg) rotateX(0deg)}
 }
+@keyframes pack-card-fan {
+  0%,100% {translate:0 0;rotate:0deg;scale:1}
+  43%,60% {
+    translate:calc(var(--fan-direction) * 17%) 2%;
+    rotate:calc(var(--fan-direction) * 11deg);
+    scale:.91;
+  }
+  0%,60% {animation-timing-function:cubic-bezier(.2,.8,.22,1)}
+}
 @keyframes pack-bob {50% {translate:0 -.85cqh}}
 @keyframes pack-rattle {
   0%,63%,74%,100% {rotate:0deg}
@@ -537,18 +488,10 @@
   69% {rotate:-2.6deg}
   71% {rotate:1.7deg}
 }
-@keyframes pack-reveal-light {
-  0% {opacity:0;scale:.83}
-  24% {opacity:.64;scale:1}
-  60% {opacity:.36}
-  84% {opacity:.55}
-  to {opacity:.24;scale:1}
-}
-@keyframes pack-foil-sweep {0% {opacity:0;background-position:100% center} 33% {opacity:1} 100% {opacity:0;background-position:0 center}}
 @media (prefers-reduced-motion:reduce) {
-  .s-pack.active .pack-wrapper,.s-pack.is-revealed .pack-reveal-effects,
+  .s-pack.active .pack-wrapper,
   .s-pack.active.is-revealed .pack-heading {animation:none!important}
-  .pack-card-mount,.s-pack.is-revealed .pack-card-rotor {transition:none}
+  .s-pack.is-revealed .pack-card-mount,.s-pack.is-revealed .pack-card-rotor {transition:none}
 }
 
 /* The film, tracked print, and live card share the crop's 2:3 coordinate space. */
@@ -599,14 +542,8 @@
   18%,80% {opacity:.84}
   to {opacity:0;background-position:0 50%}
 }
-.pack-film-video,.pack-film-plate,.pack-film-print {position:absolute;inset:0}
-.pack-film-plate {
-  background:url("art/pack-opening-plate.webp") center/100% 100% no-repeat;
-  opacity:0;
-}
-.has-film-plate .pack-film-video {visibility:hidden}
-.has-film-plate .pack-film-plate {opacity:1}
-.has-film-plate .pack-film-print {visibility:hidden}
+.pack-film-video,.pack-film-print {position:absolute;inset:0}
+.has-finished-pack-film .pack-film {visibility:hidden}
 .pack-film-print {
   --print-peel:0;
   --print-bend:0;
@@ -626,8 +563,7 @@
 }
 .pack-film-print strong,.pack-film-edition {
   position:absolute;
-  left:31%;
-  right:24%;
+  inset-inline:25%;
   top:74%;
   opacity:calc(.89 * (1 - var(--print-bend)));
   transform:translateY(calc(34% * var(--print-bend))) skewY(calc(5deg * var(--print-bend))) scaleY(calc(1 - .54 * var(--print-bend)));
@@ -635,7 +571,11 @@
 .pack-film-print strong {
   font:italic 900 min(5.3cqw,3cqh)/.88 Barlow,sans-serif;
 }
-.pack-film-edition {top:84.7%;font-size:min(1.65cqw,.97cqh);font-weight:800;letter-spacing:.13em}
+.pack-film-edition {
+  top:84.7%;
+  opacity:calc(.98 * (1 - var(--print-bend)));
+  text-shadow:0 1px 3px #000a;
+}
 
 .s-pack.has-pack-film .pack-wrapper {
   width:calc(var(--film-w) * .81);
@@ -655,26 +595,27 @@
 }
 .has-pack-film .pack-studio {visibility:hidden}
 .has-pack-film.is-opening .pack-wrapper {pointer-events:none}
-.s-pack.is-filming.has-film-card .pack-card-flight {
+.s-pack:is(.is-filming.has-film-card,.is-film-fanning) .pack-card-flight {
   visibility:visible;
   left:calc(50% + var(--film-card-x) * var(--film-w));
   top:calc(50% + var(--film-card-y) * var(--film-h));
   width:calc(var(--film-card-w) * var(--film-w));
   height:calc(var(--film-card-h) * var(--film-h));
 }
-.s-pack:is(.is-filming,.is-film-flipping) .pack-card-back {
-  border-width:clamp(2px,.9cqw,5px);
-  border-radius:4%;
-  box-shadow:inset 0 0 0 1px var(--team-red),inset 0 0 0 2px #09090b;
+.s-pack.is-filming .pack-card-mount + .pack-card-mount {visibility:hidden}
+.s-pack.is-film-fanning .pack-card-mount + .pack-card-mount {
+  animation:pack-card-fan var(--pack-fan-time) both;
 }
-.s-pack:is(.is-filming,.is-film-flipping) .pack-card-back .pack-logo {width:min(42cqw,25cqh)}
+.s-pack.is-filming:not(.has-finished-pack-film) .pack-card-back {box-shadow:none}
+.s-pack.is-filming:not(.has-finished-pack-film) .pack-back-print {
+  background:none;
+}
 .s-pack.is-film-flipping .pack-card-flight {
   visibility:visible;
   height:var(--pack-card-height);
   transition:left .68s ease,top .68s ease,width .68s ease,height .68s ease;
 }
 .s-pack.is-film-flipping .pack-card-rotor {animation:pack-card-flip .69s cubic-bezier(.55,.09,.15,1) both}
-.s-pack.is-film-flipping .pack-card-glint::after {animation:pack-foil-sweep .45s .24s ease-out both}
 @media (prefers-reduced-motion:reduce) {
   .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {animation:none}
   .s-pack.active .pack-film::after,.s-pack.active .pack-shell::after {animation:none!important}

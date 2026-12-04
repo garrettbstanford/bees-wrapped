@@ -38,6 +38,52 @@
   gap:11px;
   color:var(--white);
 }
+.football .chapter-next {
+  --chapter-bounce-time:1.12s;
+  margin-inline-end:auto;
+  border-radius:8px;
+}
+.football .chapter-next[hidden] {display:none}
+.football .chapter-next svg {
+  filter:drop-shadow(0 2px 4px #0009);
+  transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
+}
+.football .chapter-next.is-pressed svg {scale:.8;transition-duration:.055s}
+.chapter-next :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
+.chapter-next.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
+.chapter-next.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
+.football .chapter-next.is-tapping svg {filter:drop-shadow(0 0 6px var(--team-accent))}
+.chapter-next:is(.is-nudging,.is-tapping) svg {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
+.chapter-next:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
+.chapter-next:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
+.football.paused .chapter-next.is-nudging:not(.is-tapping) :is(svg,path) {animation-play-state:paused}
+@keyframes chapter-arrow-bounce {
+  0%,100% {transform:none;animation-timing-function:cubic-bezier(.3,.04,.5,1)}
+  22% {transform:translateY(-7px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:translateY(10px);animation-timing-function:cubic-bezier(.19,.68,.42,1)}
+  67% {transform:translateY(-4px);animation-timing-function:cubic-bezier(.33,0,.48,1)}
+  82% {transform:translateY(2.5px);animation-timing-function:ease-out}
+  93% {transform:translateY(-.65px);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-stem {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:scaleY(.56);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:scaleY(1.23);animation-timing-function:ease-out}
+  67% {transform:scaleY(.85);animation-timing-function:ease-out}
+  82% {transform:scaleY(1.06);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-head {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:scale(1.16,1.34);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:scale(.91,.71);animation-timing-function:ease-out}
+  67% {transform:scale(1.07,1.14);animation-timing-function:ease-out}
+  82% {transform:scale(.98,.94);animation-timing-function:ease-out}
+}
+@media (prefers-reduced-motion:reduce) {
+  .football .chapter-next svg {transition:none}
+  .football .chapter-next.is-pressed svg {scale:none}
+  .chapter-next:is(.is-nudging,.is-tapping) :is(svg,path) {animation:none}
+}
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
   display:grid;
@@ -332,6 +378,29 @@
 .has-kickoff-scene.active .kickoff-scene,.field-handoff .has-kickoff-scene.is-exiting .kickoff-scene {visibility:visible}
 .has-kickoff-scene.active .kickoff-scene {opacity:1}
 .field-handoff .has-kickoff-scene.is-exiting .kickoff-scene {transition:opacity .14s ease}
+.football.attendance-handoff:not(.is-picking) .shared-field {opacity:1;transition:none}
+.football.attendance-handoff .kickoff.is-exiting {
+  transition:none;
+  animation:kickoff-field-out .52s cubic-bezier(.35,.05,.3,1) both;
+}
+.football.attendance-handoff .kickoff.is-exiting .kickoff-scene {opacity:1;transition:none}
+.football.attendance-handoff .kickoff.is-exiting .bg {
+  animation:kickoff-field-lift .52s cubic-bezier(.3,.05,.25,1) both;
+}
+.football.attendance-handoff .kickoff.is-exiting .body {
+  animation:kickoff-copy-out .28s cubic-bezier(.3,.05,.25,1) both;
+}
+.football.attendance-handoff .s-games.active {
+  transition:none;
+  animation:attendance-field-in .5s .15s cubic-bezier(.21,.67,.3,1) both;
+}
+@keyframes kickoff-field-out {
+  from {opacity:1;visibility:visible}
+  to {opacity:0;visibility:hidden}
+}
+@keyframes kickoff-field-lift {to {translate:0 -3cqh}}
+@keyframes kickoff-copy-out {to {opacity:0;translate:0 -3cqh}}
+@keyframes attendance-field-in {from {opacity:0;transform:translateY(1.8cqh)}}
 .football.film-handoff .intro-film.is-exiting {
   transform:none;
 }
@@ -388,10 +457,14 @@
   letter-spacing:-.022em;
   text-shadow:0 .035em 0 var(--team-deep),0 0 .36em color-mix(in srgb,var(--team-red) 76%,transparent),0 .12em .25em #000;
 }
-.kickoff-cue {
+.kickoff .kickoff-cue {
   --idle:none;
   margin:clamp(3px,1.25cqh,12px) 0 0;
   color:var(--white);
+  font-size:clamp(.95rem,4.5cqw,1.38rem);
+  font-weight:800;
+  letter-spacing:.11em;
+  line-height:1.12;
   text-shadow:0 2px 8px #000;
 }
 .pigskin {
@@ -446,6 +519,8 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .football.film-handoff .kickoff.active {animation:none}
+  .football.attendance-handoff :is(.kickoff.is-exiting,.s-games.active),
+  .football.attendance-handoff .kickoff.is-exiting :is(.bg,.body) {animation:none}
   .football .slide.active,.football .slide.is-exiting,
   .field-handoff .has-kickoff-scene.is-exiting .kickoff-scene,
   .football .shared-field {transition:none}
@@ -460,6 +535,7 @@
   align-items:stretch;
   gap:clamp(13px,3cqh,28px);
   padding: max(55px,10cqh) var(--opening-gutter) max(52px,9cqh);
+  translate:0 calc(-1 * clamp(9px,2.2cqh,20px));
 }
 .attendance-heading {
   margin:0;
@@ -492,7 +568,7 @@
   flex-direction:column;
   align-items:center;
   gap:.11em;
-  margin-bottom:clamp(5px,1.15cqh,11px);
+  margin-bottom:clamp(1px,.42cqh,4px);
   white-space:nowrap;
   font:italic 900 min(6.4cqw,4.1cqh)/.94 Barlow,sans-serif;
   letter-spacing:.065em;
@@ -522,7 +598,7 @@
   gap:.10em;
   white-space:nowrap;
   font:italic 900 min(44cqw,21cqh)/.89 Barlow,sans-serif;
-  text-shadow:.026em .037em var(--team-deep),.045em .065em #000a,0 .07em .27em #0009;
+  text-shadow:none;
 }
 .double-digit-schedule .attendance-total {font-size:min(32cqw,18cqh)}
 .attendance-total .wheel-digit {padding-inline:.045em}
@@ -1517,7 +1593,7 @@
 .football .s-next.has-custom-finale {background:#101012}
 .has-custom-finale iframe {display:block;width:100%;height:100%;border:0}
 .has-custom-finale iframe[inert] {pointer-events:none}
-.football.hold[data-active-slide~="s-next"]:not(.shared) .progress {opacity:1;visibility:visible;transition:none}
+.football.hold:is([data-active-slide~="s-next"],[data-active-slide~="kickoff"]):not(.shared) .progress {opacity:1;visibility:visible;transition:none}
 .football[data-active-slide~="has-custom-finale"] .bottom {bottom:max(36px,env(safe-area-inset-bottom))}
 /* .football:has(.has-finale-partners.active) .bottom {bottom:max(101px,calc(env(safe-area-inset-bottom) + 66px))} */
 .next-ticket-availability {text-align:center;color:var(--team-paper);font-size:.85rem;font-weight:700}

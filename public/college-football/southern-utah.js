@@ -23,6 +23,14 @@ window.footballSeason = {
   },
   finalePage: 'finale/Back_In_2027.html',
   helmet: { color: '#a91f32' },
+  jersey: {
+    color: '#b3172e',
+    lettering: '#f5f1ed',
+    outline: '#221a1d',
+    sleeveStripes: ['#221a1d', '#f5f1ed', '#221a1d'],
+    backNeckMark: true,
+    defaultNumber: '26',
+  },
   colors: {
     accent: '#ff5e63',
     red: '#b3172e',

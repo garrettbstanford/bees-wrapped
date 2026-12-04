@@ -18,8 +18,11 @@
         images: ['scoreboard-night.webp', 'scoreboard-crowd-back.webp', 'scoreboard-crowd-front.webp'].map(art),
       },
       { // Athlete card pack
-        images: ['athlete-pack.webp', 'pack-opening-plate.webp', 'pack-opening-poster.webp'].map(art),
+        images: ['athlete-pack.webp', 'pack-opening-poster.webp', 'athlete-card-back.webp'].map(art),
         videos: [art('pack-opening.mp4')],
+      },
+      { // Personalized jersey
+        images: ['jersey-trophy-wall.webp', 'jersey-display-case.webp', 'jersey-blank.webp'].map(art),
       },
       { // A game you attended
         images: ['suu-rivalry-handoff.webp', 'rivalry-field-helmets.webp', 'rivalry-shell-left.webp',
