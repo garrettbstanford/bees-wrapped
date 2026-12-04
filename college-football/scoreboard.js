@@ -24,7 +24,23 @@
     let panels, lines, mesh, grain, largeDots, smallDots, scale;
     // Drawn once and reused each frame: the unlit board, and each line of lettering once fully lit.
     let base = null, litLines = [];
+    // After the lighting: the finished board as projected, and the layer the sweep is drawn on
+    let still = null, glare = null, glaring = false;
     let raf = 0, clock = 0, previous = 0, active = false, end = 0;
+
+    // A glyph lights in a flicker, in milliseconds from its start: on and hot, a dip, then on for good
+    // while the flash settles. Once the board is lit, a brighter sweep crosses it every few seconds,
+    // lifting each glyph in turn from left to right.
+    const LIT = 110, FLASH = 650;
+    const shine = age => age <= 0 ? 0 : age < 60 || age >= LIT ? 1 : .4;
+    const flash = age => age <= 0 ? 0 : age < 60 ? 1 : age < LIT ? .25 : .85*Math.max(0,1-(age-LIT)/(FLASH-LIT))**2;
+    const SWEEP = { wait:300, every:2600, across:1100, rise:80, fall:420, peak:.55 };
+    function sweep(t, glyph) {
+      if (t < SWEEP.wait) return 0;
+      const since = (t-SWEEP.wait)%SWEEP.every - glyph.order*SWEEP.across;
+      if (since <= 0) return 0;
+      return SWEEP.peak*(since < SWEEP.rise ? since/SWEEP.rise : Math.max(0,1-(since-SWEEP.rise)/SWEEP.fall)**2);
+    }
 
     function position(el) {
       let x = 0, y = 0;
@@ -41,6 +57,8 @@
       return { text, x, y:y+el.offsetHeight/2, font:`${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, start };
     }
 
+    // A bulb grid: one tile per bulb, repeating from the board's top left corner. Also gives the
+    // tile's size, so the lettering can light whole tiles.
     function diodePattern(pitch, lit) {
       const tile = document.createElement('canvas');
       tile.width = tile.height = Math.max(3,Math.round(pitch*scale));
@@ -56,7 +74,44 @@
       ctx.fillRect(0,0,tile.width,tile.height);
       const pattern = (lit?mask:ink).createPattern(tile,'repeat');
       pattern.setTransform(new DOMMatrix().scale(1/scale));
-      return pattern;
+      return { pattern, pitch:tile.width/scale };
+    }
+
+    const sample = document.createElement('canvas');
+    const sampler = sample.getContext('2d',{ willReadFrequently:true });
+    // The box a glyph's ink fills: left, top, right, bottom
+    function measure(glyph) {
+      sampler.setTransform(1,0,0,1,0,0);
+      sampler.font = glyph.font;
+      sampler.textBaseline = 'middle';
+      const box = sampler.measureText(glyph.text);
+      return [glyph.x-box.actualBoundingBoxLeft,glyph.y-box.actualBoundingBoxAscent,glyph.x+box.actualBoundingBoxRight,glyph.y+box.actualBoundingBoxDescent];
+    }
+
+    // The bulbs one of the score's digits lights: every tile of the grid it covers at least half of.
+    // Lighting whole bulbs, not the digit's exact outline, keeps every bulb round. Coverage is read
+    // off the digit drawn at four samples a side per bulb. The smaller lines keep their outlines.
+    function bulbs(glyph, pitch) {
+      const cells = new Path2D();
+      if (!glyph.text.trim()) return cells;
+      const S = 4, [left,top,right,bottom] = glyph.box;
+      const c0 = Math.floor(left/pitch)-1, c1 = Math.ceil(right/pitch)+1;
+      const r0 = Math.floor(top/pitch)-1, r1 = Math.ceil(bottom/pitch)+1;
+      sample.width = (c1-c0)*S;
+      sample.height = (r1-r0)*S;
+      sampler.setTransform(S/pitch,0,0,S/pitch,-c0*S,-r0*S);
+      sampler.font = glyph.font;
+      sampler.textBaseline = 'middle';
+      sampler.fillStyle = '#fff';
+      sampler.fillText(glyph.text,glyph.x,glyph.y);
+      const { data } = sampler.getImageData(0,0,sample.width,sample.height);
+      for (let row = 0; row < r1-r0; row++) for (let col = 0; col < c1-c0; col++) {
+        let covered = 0;
+        for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) covered += data[((row*S+v)*sample.width+col*S+u)*4+3];
+        if (covered >= 255*S*S/2) cells.rect((c0+col)*pitch,(r0+row)*pitch,pitch,pitch);
+      }
+      sampler.setTransform(1,0,0,1,0,0);
+      return cells;
     }
 
     function setup() {
@@ -69,7 +124,7 @@
       plate.width = letters.width = Math.round(fv*scale);
       plate.height = letters.height = Math.round(fh*scale);
       for (const ctx of [output,ink,mask]) ctx.setTransform(scale,0,0,scale,0,0);
-      grain = diodePattern(2.05,false);
+      grain = diodePattern(2.05,false).pattern;
       largeDots = diodePattern(Math.max(2.4,rw*.009),true);
       smallDots = diodePattern(1.9,true);
       panels = [...face.children].map(el=>({ el, xy:position(el), w:el.offsetWidth, h:el.offsetHeight }));
@@ -77,13 +132,19 @@
       const [logoX,logoY] = position(mark);
       const logo = { x:logoX, y:logoY, w:mark.offsetWidth, h:mark.offsetHeight };
       const brand = [...face.querySelectorAll('.scoreboard-team strong,.scoreboard-team span')].map(el=>word(el,el.textContent.trim().toUpperCase()));
-      lines = [...face.querySelectorAll('.scoreboard-led')].map(line=>{
+      lines = [...face.querySelectorAll('.scoreboard-led')].map((line,index)=>{
         const style = getComputedStyle(line);
         const delay = parseFloat(style.getPropertyValue('--line-start'))*1000;
         const step = parseFloat(style.getPropertyValue('--glyph-step'))*1000;
-        return [...line.querySelectorAll('.scoreboard-glyph')].map((el,index)=>word(el,el.textContent,delay+index*step));
+        return [...line.querySelectorAll('.scoreboard-glyph')].map((el,i)=>{
+          const glyph = word(el,el.textContent,delay+i*step);
+          glyph.box = measure(glyph);
+          glyph.order = (glyph.box[0]+glyph.box[2])/2/fv;   // where the sweep finds it, 0 to 1
+          if (index===0) glyph.bulbs = bulbs(glyph,largeDots.pitch);
+          return glyph;
+        });
       });
-      end = Math.max(...lines.flat().map(glyph=>glyph.start))+350;
+      end = Math.max(...lines.flat().map(glyph=>glyph.start))+FLASH;
 
       const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = corners.map(([x,y])=>[x*rw/941,y*rh/1672]);
       const right = [x1-x2,y1-y2], bottom = [x3-x2,y3-y2], diagonal = [x0-x1+x2-x3,y0-y1+y2-y3];
@@ -103,10 +164,15 @@
       draw.static = {logo,brand};
       base = null;
       litLines = [];
+      still = null;
+      glare = layer();
       draw();
     }
 
-    function triangle(tile, origin, horizontal, vertical, reverse) {
+    // One half of a mesh tile: the plate (or another plate-sized layer) mapped onto the board's quad.
+    // Each half is drawn a little oversize, so neighbours overlap and no antialias seam shows between
+    // them; an added layer is drawn true to size instead, so the overlaps don't add up twice.
+    function triangle(tile, origin, horizontal, vertical, reverse, source = plate, grow = 1.018) {
       const {x,y,w,h} = tile;
       const sign = reverse?-1:1;
       const a=(horizontal[0]-origin[0])/w*sign, b=(horizontal[1]-origin[1])/w*sign;
@@ -115,12 +181,11 @@
       const mx=(origin[0]+horizontal[0]+vertical[0])/3, my=(origin[1]+horizontal[1]+vertical[1])/3;
       output.save();
       output.beginPath();
-      // The small overlap avoids fine antialias seams where the triangles meet.
-      for(const [u,v] of [origin,horizontal,vertical]) output.lineTo(mx+(u-mx)*1.018,my+(v-my)*1.018);
+      for(const [u,v] of [origin,horizontal,vertical]) output.lineTo(mx+(u-mx)*grow,my+(v-my)*grow);
       output.closePath();
       output.clip();
       output.transform(a,b,c,d,origin[0]-a*sourceX-c*sourceY,origin[1]-b*sourceX-d*sourceY);
-      output.drawImage(plate,0,0,plate.width/scale,plate.height/scale);
+      output.drawImage(source,0,0,plate.width/scale,plate.height/scale);
       output.restore();
     }
 
@@ -131,6 +196,15 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(scale,0,0,scale,0,0);
       return [canvas,ctx];
+    }
+
+    // A glyph's lit shape in the letters mask: the score's digits as whole bulbs, the rest as lettering
+    function shape(glyph) {
+      if (glyph.bulbs) mask.fill(glyph.bulbs);
+      else {
+        mask.font=glyph.font;
+        mask.fillText(glyph.text,glyph.x,glyph.y);
+      }
     }
 
     // The unlit board: panels, emblem and team name.
@@ -164,21 +238,21 @@
       }
     }
 
-    // One line of lit lettering with its glow, as far as the clock has lit it.
+    // One line of lit lettering with its glow, as far as the clock has lit it: each glyph's shape, then
+    // the bulb grid laid into it.
     function paintLine(ink,index,glyphs) {
       mask.clearRect(0,0,letters.width/scale,letters.height/scale);
       mask.textBaseline='middle';
       mask.fillStyle='#fff';
       for(const glyph of glyphs) {
-        const progress=Math.max(0,Math.min(1,(clock-glyph.start)/280));
-        if (!progress) continue;
-        mask.globalAlpha=progress<.45?progress*(2-progress):progress;
-        mask.font=glyph.font;
-        mask.fillText(glyph.text,glyph.x,glyph.y);
+        const lit=shine(clock-glyph.start);
+        if (!lit) continue;
+        mask.globalAlpha=lit;
+        shape(glyph);
       }
       mask.globalAlpha=1;
       mask.globalCompositeOperation='source-in';
-      mask.fillStyle=index===0?largeDots:smallDots;
+      mask.fillStyle=(index===0?largeDots:smallDots).pattern;
       mask.fillRect(0,0,letters.width/scale,letters.height/scale);
       mask.globalCompositeOperation='source-over';
       ink.shadowColor='#ed732847';
@@ -187,8 +261,77 @@
       ink.shadowBlur=0;
     }
 
+    // Glyphs burning hotter than lit, each by its amount: their bulbs again, added over the board with
+    // a wide glow. Gives the area it painted, glow included.
+    function paintHot(target, hot) {
+      const pw=plate.width/scale, ph=plate.height/scale;
+      const area=[Infinity,Infinity,-Infinity,-Infinity];
+      for(const index of new Set(hot.map(([,line])=>line))) {
+        const glyphs=hot.filter(([,line])=>line===index);
+        const glow=index===0?16:6, pad=glow/scale*2+4;
+        const x0=Math.max(0,Math.floor(Math.min(...glyphs.map(([glyph])=>glyph.box[0]))-pad));
+        const y0=Math.max(0,Math.floor(Math.min(...glyphs.map(([glyph])=>glyph.box[1]))-pad));
+        const x1=Math.min(pw,Math.ceil(Math.max(...glyphs.map(([glyph])=>glyph.box[2]))+pad));
+        const y1=Math.min(ph,Math.ceil(Math.max(...glyphs.map(([glyph])=>glyph.box[3]))+pad));
+        if (x1<=x0 || y1<=y0) continue;
+        mask.clearRect(x0,y0,x1-x0,y1-y0);
+        mask.textBaseline='middle';
+        mask.fillStyle='#fff';
+        for(const [glyph,,amount] of glyphs) {
+          mask.globalAlpha=Math.min(1,amount);
+          shape(glyph);
+        }
+        mask.globalAlpha=1;
+        mask.globalCompositeOperation='source-in';
+        mask.fillStyle=(index===0?largeDots:smallDots).pattern;
+        mask.fillRect(x0,y0,x1-x0,y1-y0);
+        mask.globalCompositeOperation='source-over';
+        target.globalCompositeOperation='lighter';
+        target.shadowColor='#ffa04f99';
+        target.shadowBlur=glow;
+        target.drawImage(letters,x0*scale,y0*scale,(x1-x0)*scale,(y1-y0)*scale,x0,y0,x1-x0,y1-y0);
+        target.shadowBlur=0;
+        target.globalCompositeOperation='source-over';
+        area[0]=Math.min(area[0],x0); area[1]=Math.min(area[1],y0);
+        area[2]=Math.max(area[2],x1); area[3]=Math.max(area[3],y1);
+      }
+      return area;
+    }
+
+    function hotGlyphs(amount) {
+      const hot=[];
+      for(const [index,glyphs] of lines.entries()) for(const glyph of glyphs) {
+        const heat=amount(glyph);
+        if (heat>.01) hot.push([glyph,index,heat]);
+      }
+      return hot;
+    }
+
+    // Once the board is lit: the finished board as it stands, with the sweep added over just the
+    // tiles it crosses. Between sweeps nothing is drawn.
+    function idle() {
+      const t=clock-end;
+      const hot=hotGlyphs(glyph=>sweep(t,glyph));
+      if (!hot.length && !glaring) return;
+      output.clearRect(0,0,screen.width/scale,screen.height/scale);
+      output.drawImage(still,0,0,screen.width/scale,screen.height/scale);
+      glaring=hot.length>0;
+      if (!glaring) return;
+      const [canvas,ctx]=glare;
+      ctx.clearRect(0,0,plate.width/scale,plate.height/scale);
+      const [x0,y0,x1,y1]=paintHot(ctx,hot);
+      output.globalCompositeOperation='lighter';
+      for(const tile of mesh) {
+        if (tile.x>x1 || tile.x+tile.w<x0 || tile.y>y1 || tile.y+tile.h<y0) continue;
+        triangle(tile,tile.tl,tile.tr,tile.bl,false,canvas,1);
+        triangle(tile,tile.br,tile.bl,tile.tr,true,canvas,1);
+      }
+      output.globalCompositeOperation='source-over';
+    }
+
     function draw() {
       if (!mesh) return;
+      if (clock>=end && still) { idle(); return; }
       const pw=plate.width/scale, ph=plate.height/scale;
       ink.clearRect(0,0,pw,ph);
       output.clearRect(0,0,screen.width/scale,screen.height/scale);
@@ -201,7 +344,7 @@
 
       for(const [index,glyphs] of lines.entries()) {
         if (glyphs.every(glyph=>clock<=glyph.start)) continue;           // nothing lit yet
-        if (glyphs.every(glyph=>clock>=glyph.start+280)) {               // fully lit: reuse it
+        if (glyphs.every(glyph=>clock>=glyph.start+LIT)) {               // fully lit: reuse it
           if (!litLines[index]) {
             const [canvas,ctx] = layer();
             paintLine(ctx,index,glyphs);
@@ -210,10 +353,19 @@
           ink.drawImage(litLines[index],0,0,pw,ph);
         } else paintLine(ink,index,glyphs);
       }
+      const hot=hotGlyphs(glyph=>flash(clock-glyph.start));
+      if (hot.length) paintHot(ink,hot);
 
       for(const tile of mesh) {
         triangle(tile,tile.tl,tile.tr,tile.bl,false);
         triangle(tile,tile.br,tile.bl,tile.tr,true);
+      }
+      if (clock>=end) {   // lit and settled: keep the board as it stands for the sweep
+        still??=document.createElement('canvas');
+        still.width=screen.width;
+        still.height=screen.height;
+        still.getContext('2d').drawImage(screen,0,0);
+        glaring=false;
       }
     }
 
@@ -223,7 +375,7 @@
       clock+=previous?Math.min(100,time-previous):0;
       previous=time;
       draw();
-      if(clock<end) raf=requestAnimationFrame(tick);
+      if(clock<end || !reduced.matches) raf=requestAnimationFrame(tick);
     }
 
     function sync() {
@@ -237,20 +389,21 @@
         active=true;
         clock=reduced.matches?end:0;
         previous=0;
+        still=null;
         draw();
       }
       if(frame.classList.contains('paused')||document.hidden) {
         cancelAnimationFrame(raf);
         raf=0;
         previous=0;
-      } else if(!raf && clock<end) raf=requestAnimationFrame(tick);
+      } else if(!raf && (clock<end || !reduced.matches)) raf=requestAnimationFrame(tick);
     }
     new ResizeObserver(setup).observe(rig);
     const updates=new MutationObserver(sync);
     for(const element of [slide,frame]) updates.observe(element,{attributeFilter:['class']});
     document.addEventListener('visibilitychange',sync);
     document.fonts.ready.then(setup);
-    emblem.addEventListener('load',()=>{ base=null; draw(); });
+    emblem.addEventListener('load',()=>{ base=null; still=null; draw(); });
     if(art.openingEmblem||art.emblem) emblem.src=new URL(art.openingEmblem||art.emblem,document.currentScript.src).href;
     setup();
     sync();

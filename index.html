@@ -34,17 +34,23 @@
     </symbol>
   </svg>
   <div class="shared-field" aria-hidden="true"></div>
-  <section class="slide story s-kickoff kickoff" data-shared-field data-hold data-next-cue="3.4" aria-label="Kickoff">
+  <section class="slide story s-kickoff kickoff" data-shared-field data-hold data-next-cue="2.5" aria-label="Kickoff">
     <div class="bg" aria-hidden="true">
       <canvas class="kickoff-scene"></canvas>
     </div>
     <div class="pigskin fx" aria-hidden="true"><span></span></div>
     <div class="body">
       <h2 class="kickoff-title">
-        <span class="kickoff-title-lead fx rise" style="--d:1.58s;--o:.03s">This season was</span>
-        <strong class="kickoff-title-hit fx" style="--d:2.2s;--o:0s">HYPE!</strong>
+        <span class="kickoff-title-lead fx rise" style="--d:.66s;--o:.03s">This season was</span>
+        <strong class="kickoff-title-hit fx" style="--d:1.28s;--o:0s">HYPE!</strong>
       </h2>
-      <p class="eyebrow fx rise kickoff-cue" style="--d:2.86s;--o:0s"><span class="touch-cue">Swipe up</span><span class="mouse-cue">Scroll down</span> to continue <span class="scroll-chevron" aria-hidden="true"></span></p>
+      <p class="eyebrow fx rise kickoff-cue" style="--d:1.94s;--o:0s"><span class="kickoff-cue-text"><span class="touch-cue">Swipe up</span><span class="mouse-cue">Scroll down</span><span class="scroll-chevron" aria-hidden="true"></span></span></p>
+    </div>
+    <div class="swipe-hint" aria-hidden="true">
+      <span class="swipe-hint-gesture">
+        <span class="swipe-hint-beam"></span>
+        <svg class="swipe-hint-hand" viewBox="0 0 32 36"><path d="M12 19V7a2.25 2.25 0 0 1 4.5 0v9l2.4-.8 3.4 1 2.9.3a3 3 0 0 1 2.6 3.2l-.5 5.4a11 11 0 0 1-2.7 6.3l-.4 1.3h-12l-.4-2.1-6.3-7.9a2.4 2.4 0 0 1 3.5-3.2l3 2.6Z"/></svg>
+      </span>
     </div>
   </section>
 
@@ -86,10 +92,6 @@
       </div>
       <div class="scoreboard-optics" aria-hidden="true"></div>
     </div>
-    <div class="scoreboard-crowd" aria-hidden="true">
-      <div class="scoreboard-crowd-back"></div>
-      <div class="scoreboard-crowd-front"></div>
-    </div>
     <div class="scoreboard-confetti" aria-hidden="true"></div>
   </section>
 
@@ -97,7 +99,7 @@
     <div class="pack-layout">
       <h2 class="pack-heading">Open your pack</h2>
       <div class="pack-stage">
-        <p class="pack-instruction" id="pack-instruction">Tap the pack to open</p>
+        <p class="pack-instruction" id="pack-instruction">Tap to open</p>
         <div class="pack-film" aria-hidden="true">
           <video class="pack-film-video" data-entry-clip muted playsinline preload="none" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
           <div class="pack-film-print">
@@ -186,12 +188,7 @@
           </div>
           <div class="jersey-story-caption">My game day <strong>jersey</strong></div>
         </div>
-        <p class="jersey-tap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m14 6 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.5 15z"/>
-          </svg>
-          Tap to edit
-        </p>
+        <p class="jersey-tap">Tap to edit</p>
         <div class="jersey-case">
           <div class="jersey-cabinet" aria-hidden="true"></div>
           <canvas class="jersey-uniform" width="900" height="900" role="img" aria-label="Personalized jersey in a display case"></canvas>
@@ -247,12 +244,13 @@
 
   <section class="slide story s-moment" data-duration="18600" data-next-cue="1.35" aria-label="A game you attended">
     <div class="rivalry-scene" aria-hidden="true">
-      <canvas class="rivalry-fireworks"></canvas>
       <span class="rivalry-shell rivalry-home"></span>
       <span class="rivalry-shell rivalry-away"></span>
       <canvas class="rivalry-decal rivalry-home" width="320" height="236"></canvas>
       <canvas class="rivalry-decal rivalry-away" width="320" height="236"></canvas>
+      <span class="rivalry-focus"><i></i><i></i><i></i></span>
     </div>
+    <canvas class="rivalry-fireworks" aria-hidden="true"></canvas>
     <div class="body rivalry-layout">
       <header class="rivalry-heading fx rise" style="--d:calc(var(--moment-lead) + .24s)">
         <h2 data-copy="highlightTitle"></h2>
@@ -365,8 +363,9 @@
       <span class="story-team-mark" role="img" data-aria="team"><span data-copy="shortTeam" aria-hidden="true"></span></span>
       <span class="story-wrapped-mark"><span>Season</span> <strong>Wrapped</strong></span>
     </div>
-    <button class="btn close" id="close" aria-label="Close Wrapped">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    <a class="header-bubble decision-link" href="/college-football/for-schools.html" aria-label="For athletics departments" title="For athletics departments"><span aria-hidden="true">?</span></a>
+    <button class="header-bubble" id="close" type="button" aria-label="Close Wrapped">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>
     </button>
     <span class="shared-pill">Someone else’s Wrapped</span>   <!-- shown on a shared link -->
   </header>
@@ -390,6 +389,7 @@
         <g class="on"><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></g>
         <g class="off" style="display:none"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
       </svg>
+      <span class="intro-sound-label" aria-hidden="true">Sound on</span>
     </button>
     <button class="btn" id="pause" aria-label="Pause">   <!-- bars while playing, a play triangle while paused -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
@@ -401,30 +401,35 @@
 
   <div class="pause-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
   <div class="toast" id="toast" role="status"></div>
+  <div class="edge-glow" aria-hidden="true"></div>   <!-- kickoff.js: the screen's edges, for a move the story doesn't take -->
   <div class="picker" id="picker">
     <div class="picker-art" aria-hidden="true">
       <i class="sky-bloom"></i><i class="sky-wine"></i><i class="sky-flare"></i>
       <i class="sky-beam"></i><i class="sky-beam"></i>
       <i class="field-haze"></i><i class="field-haze"></i>
     </div>
-    <a class="decision-link" href="/college-football/for-schools.html"><span class="decision-link-label"><span>For athletics</span> <span>departments</span></span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/></svg></a>
     <div class="opening-hero">
       <h1 class="opening-title">
         <span class="opening-name" data-copy="recipientPossessive"></span>
-        <span class="opening-title-lead">Season</span>
-        <strong>Wrapped</strong>
+        <span class="opening-title-lead">Year in</span>
+        <strong>Review</strong>
+        <span class="opening-team"><span class="opening-team-with">with</span> <span class="opening-team-mark" aria-hidden="true"></span><span><span data-copy="shortTeam"></span> Football</span></span>
       </h1>
     </div>
-    <div class="choices"><button class="choice" type="button">
-      <span class="opening-button-face" aria-hidden="true"></span>
-      Start the recap
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/></svg>
-    </button></div>
-    <footer class="legal">Private concept preview. Fan attendance is illustrative.</footer>
+    <div class="choices">
+      <button class="choice" type="button">
+        <span class="opening-button-face" aria-hidden="true"></span>
+        Start the recap
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/></svg>
+      </button>
+    </div>
+    <footer class="legal">Private concept preview. Fan attendance is illustrative.<span class="photo-credit" hidden>Stadium photo: <a data-credit="author" target="_blank" rel="noopener"></a>, <a data-credit="license" target="_blank" rel="noopener"></a>, adapted</span></footer>
   </div>
 </main>
 <script src="/college-football/southern-utah.js"></script>
 <script src="/college-football/season.js"></script>
+<script src="/college-football/opening-lightning.js"></script>
+<script src="/college-football/opening-title.js"></script>
 <script src="/college-football/athlete-pack.js"></script>
 <script src="/college-football/kickoff.js"></script>
 <script src="/college-football/scoreboard.js"></script>

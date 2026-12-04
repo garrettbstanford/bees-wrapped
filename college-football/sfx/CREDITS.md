@@ -4,6 +4,7 @@ The freely reusable Freesound recordings below are licensed under [CC0 1.0](http
 
 | Local cue | Original recording |
 | --- | --- |
+| `crowd-welcome.mp3`, `crowd-build.mp3`, `crowd-roar.mp3` | Layered excerpts with bass EQ, a lowered crowd layer and short echoes. [Millerntor Stadium Crowd Reaction by Philipp Feit / itmightgetloud](https://freesound.org/people/itmightgetloud/sounds/829453/) and [Mineirão stadium crowd by Félix Blume](https://freesound.org/people/felix.blume/sounds/612076/). |
 | `applause.mp3` | [applause.wav by cognito perceptu](https://freesound.org/people/cognito%20perceptu/sounds/57587/) |
 | `card-fan.mp3`, `card-slide.mp3` | [Shuffle cards by Breviceps](https://freesound.org/people/Breviceps/sounds/447918/) |
 | `cloth.mp3` | [Fabric Flapping by IENBA](https://freesound.org/people/IENBA/sounds/701647/) |
@@ -13,6 +14,8 @@ The freely reusable Freesound recordings below are licensed under [CC0 1.0](http
 | `snare.mp3` | [Rpeople_Snare1.wav by rhythmpeople](https://freesound.org/people/rhythmpeople/sounds/165209/) |
 | `switch.mp3` | [Light Switch Click On and Off by SomeoneCool15](https://freesound.org/people/SomeoneCool15/sounds/423512/) |
 | `wood.mp3` | [Wood Knock by Mrguff](https://freesound.org/people/Mrguff/sounds/369710/) |
+
+`stadium-hit.mp3` and `stadium-boom.mp3` are original synthesized bass-drum impacts with stereo echoes made for the opening titles and player reveal.
 
 `foil-rip.mp3` uses the supplied `foil rip.mp3` recording, trimmed and retimed to the filmed tear.
 

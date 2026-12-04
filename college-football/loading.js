@@ -156,18 +156,18 @@
     document.querySelectorAll('video').forEach(video => {
       if (video.currentTime > 0 || !video.paused) return;
       // season.js leaves the opening film without an address (only data-src) so it isn't fetched twice.
-      if (new URL(video.currentSrc || video.src || video.dataset.src || '', location.href).pathname !== path) return;
+      if (new URL(video.currentSrc || video.src || video.dataset.src || '', location.href).href !== new URL(path, location.href).href) return;
       video.preload = 'auto';   // the copy is local, so have its first frame ready
       video.src = url;
     });
   }, error => {
     // No local copy is coming, so a video that was waiting for one streams from the site instead.
     document.querySelectorAll('video[data-src]:not([src])').forEach(video => {
-      if (new URL(video.dataset.src, location.href).pathname === path) video.src = video.dataset.src;
+      if (new URL(video.dataset.src, location.href).href === new URL(path, location.href).href) video.src = video.dataset.src;
     });
     // A clip that was left for this download (preload "none") goes back to fetching its opening itself.
     document.querySelectorAll('video[src][preload="none"]').forEach(video => {
-      if (new URL(video.src, location.href).pathname === path) video.preload = 'metadata';
+      if (video.src === new URL(path, location.href).href) video.preload = 'metadata';
     });
     throw error;
   });
