@@ -11,15 +11,29 @@
 .football[data-active-slide~="s-jersey"] .shared-pill {display:none}
 .football.hold[data-active-slide~="s-jersey"]:not(.shared) .progress {opacity:1;visibility:visible}
 
+/* Two spotlights from the top corners, meeting on the case. They're how the screen comes and goes: the room is dark
+   until they bang on and sweep onto the case, and they cut out and swing off as it leaves (transitions.css). The
+   room's darkness (::before) sits under the beams, and a pool of light gathers on the case where they meet (::after). */
 .jersey-spotlights {
   position:absolute;
   inset:0;
   pointer-events:none;
 }
+.jersey-spotlights::before,.jersey-spotlights::after {
+  content:"";
+  position:absolute;
+  inset:0;
+}
+.jersey-spotlights::before {background:#040406;opacity:0}
+.jersey-spotlights::after {
+  background:radial-gradient(ellipse 52% 34% at 50% 45%,#fff1d038,transparent 72%);
+  mix-blend-mode:screen;
+  opacity:.5;
+}
 .jersey-spotlights i {
   position:absolute;
   inset:0;
-  opacity:.48;
+  opacity:.56;
   background:conic-gradient(from 145deg at 16% 0,transparent 0deg,#fff4d591 8deg,#fff5d558 16deg,transparent 34deg);
   mask-image:linear-gradient(#0008,#000 20%,transparent 77%);
   transform-origin:16% 0;
@@ -29,14 +43,7 @@
   inset:0 auto 0 0;
   width:100%;
   scale:-1 1;
-  opacity:.37;
-}
-.is-jersey-entering .jersey-spotlights i {animation:jersey-light .95s .45s both ease-out}
-.is-jersey-entering .jersey-spotlights i + i {animation-delay:.64s}
-@keyframes jersey-light {
-  0% {opacity:0;transform:rotate(-13deg)}
-  38% {opacity:.65}
-  100% {transform:rotate(0)}
+  opacity:.44;
 }
 
 .jersey-content {
@@ -71,16 +78,6 @@
   transition:bottom .48s cubic-bezier(.22,.7,.21,1);
 }
 .is-jersey-preview h2 {bottom:calc(100% - var(--jersey-center) + var(--jersey-story-width) * 8 / 9 + .24em)}
-.is-jersey-entering h2 {
-  --jersey-title-drop:calc(var(--jersey-case-width) * .29 + .4em);
-  animation:jersey-title 1.15s both cubic-bezier(.21,.77,.26,1);
-}
-@keyframes jersey-title {
-  0% {opacity:0;transform:translateY(calc(var(--jersey-title-drop) + 8px)) scale(.8)}
-  32% {opacity:1;transform:translateY(var(--jersey-title-drop)) scale(1.43)}
-  50% {transform:translateY(var(--jersey-title-drop)) scale(1.35)}
-  100% {transform:none}
-}
 .jersey-case {
   position:absolute;
   top:var(--jersey-center);
@@ -365,18 +362,14 @@
   padding:0;
 }
 .jersey-action {
-  min-height:38px;
-  padding:0 15px;
-  border-radius:999px;
-  font:800 .84rem Barlow,sans-serif;
+  --action-size:clamp(.98rem,4.4cqw,1.25rem);
+  min-height:44px;
+  padding:0 18px;
 }
 .jersey-share {
-  position:relative;
   z-index:1;
   grid-auto-flow:column;
   gap:7px;
-  background:#fff;
-  color:#19171a;
 }
 .jersey-share svg {width:1rem;height:1rem}
 .jersey-socials {display:flex;gap:var(--jersey-social-gap);padding-top:3px}
@@ -460,7 +453,8 @@
   text-align:center;
   font-size:.74rem;
 }
-.is-loading .is-jersey-entering *,.paused .is-jersey-entering * {animation-play-state:paused}
+.is-loading .is-jersey-entering *,.paused .is-jersey-entering *,
+.is-loading .s-jersey :is(.jersey-spotlights i,.jersey-spotlights::before,.jersey-spotlights::after) {animation-play-state:paused}
 .jersey-shine.is-edit-shining {animation-play-state:running}
 @media (prefers-reduced-motion:reduce) {
   .s-jersey *,.jersey-social::after,.jersey-edit-hint::before {animation:none!important;transition:none!important}

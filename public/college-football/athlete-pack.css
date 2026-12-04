@@ -1,9 +1,136 @@
 .football .s-pack {
   --pack-art:var(--art-cardPack,url("art/athlete-pack.webp"));
+  background:#171a20;
+}
+/* Keep the printed marks registered to the merchandise as the photo crops to the frame. */
+.pack-shop {
+  position:absolute;
+  left:50%;
+  top:50%;
+  translate:-50% -50%;
+  /* Give tall phones a little more of each retail aisle. The marks scale with the fabric. */
+  width:max(100%,49cqh);
+  height:max(100%,calc(100cqw * 1672 / 941));
+  scale:1.07;
+  filter:blur(clamp(4px,1.4cqw,7px)) brightness(.54);
+  pointer-events:none;
+  isolation:isolate;
+  background:url("art/pack-team-store.webp") center/100% 100% no-repeat;
+}
+.pack-shop::before,.pack-shop::after {
+  content:"";
+  position:absolute;
+  inset:0;
+}
+.pack-shop::before {
+  background:color-mix(in srgb,var(--team-red) 92%,#a6aeba);
+  mask:url("art/pack-store-fabric.webp") center/100% 100% no-repeat;
+  mix-blend-mode:multiply;
+}
+.pack-shop::after {
+  background:linear-gradient(to bottom,#0b101b66,transparent 31%,#11182414 60%,#090e188c 96%);
+}
+.shop-mark {
+  position:absolute;
+  background:var(--art-emblem,var(--art-openingEmblem,none)) center/contain no-repeat;
+  opacity:.92;
+}
+.shop-jersey {
+  left:.8%;
+  top:14%;
+  width:15%;
+  height:7%;
+  transform:rotate(-4deg);
+}
+.shop-hoodie {
+  left:.5%;
+  top:44.8%;
+  width:14%;
+  height:7.5%;
+  transform:rotate(3deg);
+}
+.shop-cap {
+  left:88.8%;
+  top:21.6%;
+  width:6.4%;
+  height:2.8%;
+  transform:skewX(-9deg);
+}
+.shop-folded {
+  left:82%;
+  top:43.5%;
+  width:9%;
+  height:3%;
+  transform:rotate(-6deg) scaleY(.56);
+}
+.shop-pennant {
+  left:68.7%;
+  top:20.5%;
+  width:5.6%;
+  height:3.5%;
+}
+/* Two countertop cartons with the sealed edges of each row receding toward the field. */
+.shop-tray {
+  position:absolute;
+  bottom:9%;
+  width:37%;
+  display:flex;
+  gap:2%;
+  padding:0 1%;
+  box-sizing:border-box;
+  transform-origin:center bottom;
+  filter:drop-shadow(1px 5px 3px #05070bc4);
+}
+.shop-tray-left {
+  left:4%;
+  --recede:4%;
+  transform:perspective(540px) rotateY(12deg) rotateZ(2deg);
+}
+.shop-tray-right {
+  right:4%;
+  bottom:11%;
+  --recede:-4%;
+  transform:perspective(540px) rotateY(-14deg) rotateZ(-2deg);
+}
+.shop-tray::before,.shop-tray::after {
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+}
+.shop-tray::before {
+  height:75%;
+  background:linear-gradient(100deg,#393b40,#181a1e 40%,#37393d);
+  clip-path:polygon(0 69%,8% 0,92% 0,100% 69%,100% 100%,0 100%);
+}
+.shop-tray::after {
+  height:25%;
+  border-top:2px solid #a3a6aa;
+  background:linear-gradient(165deg,transparent 62%,var(--team-red) 62% 75%,transparent 75%),
+             linear-gradient(#545860,#2c2f34);
+}
+.shop-pack-row {position:relative;width:49%;aspect-ratio:768/1200}
+.shop-pack-row > i {
+  --depth:0;
+  position:absolute;
+  inset:0;
+  background:var(--pack-art) center/100% 100% no-repeat;
+  transform-origin:center bottom;
+  transform:translate(calc(var(--depth) * var(--recede)),calc(var(--depth) * -9%))
+            scale(calc(1 - var(--depth) * .025));
+  filter:drop-shadow(0 -1px 1px #15171b);
+}
+.shop-pack-row > i:nth-last-child(2) {--depth:1}
+.shop-pack-row > i:nth-last-child(3) {--depth:2}
+.shop-pack-row > i:nth-last-child(4) {--depth:3}
+.shop-pack-row > i:nth-last-child(5) {--depth:4}
+.shop-pack-row > i::after {
+  content:"";
+  position:absolute;
+  inset:0;
   background:
-    radial-gradient(ellipse at 50% 47%,color-mix(in srgb,var(--team-red) 24%,#121418) 0%,transparent 57%),
-    radial-gradient(ellipse at 88% 18%,#36527529,transparent 45%),
-    linear-gradient(#080b12,#121318 61%,#0b0c0f);
+    var(--art-emblem,var(--art-openingEmblem,none)) center 37%/54% 33% no-repeat,
+    linear-gradient(148deg,transparent 55%,var(--team-paper) 55% 60%,var(--team-red) 60% 68%,transparent 68%);
+  mask:var(--pack-art) center/100% 100% no-repeat;
 }
 .football.hold[data-active-slide~="s-pack"]:not(.shared) .progress {opacity:1;visibility:visible}
 .pack-layout {
@@ -29,7 +156,7 @@
   z-index:3;
   color:var(--team-paper);
 }
-.s-pack.active.is-revealed .pack-heading {
+.s-pack.active.is-revealed:not(.is-returning) .pack-heading {
   animation:pack-title-in .54s cubic-bezier(.18,.83,.24,1) both;
 }
 @keyframes pack-title-in {
@@ -74,19 +201,51 @@
   --tear-light-left:calc((1 - var(--tear)) * 100%);
   --tear-light-right:0%;
 }
+/* "Tap to open" floats large over the middle of the sealed pack, above the pack and clear of the tap hand, glowing
+   in the hand's color; taps pass through it to the pack. athlete-pack.js splits it into letters (.pack-char), and
+   transitions.css brings it in last, once the pack has landed, and pulses it with each tap of the hand. */
 .pack-instruction {
+  --tap-glow:0 0 3px var(--team-accent),0 0 9px var(--team-red),0 3px 12px #000c;
   position:absolute;
   z-index:4;
   inset-inline:0;
-  top:max(clamp(11px,2.8cqh,23px),calc(50% - var(--pack-height) / 2 - 2.15em));
+  top:calc(50% - .5em);
   margin:0;
-  color:var(--team-paper);
-  font:800 clamp(.86rem,min(4.6cqw,3.2cqh),1.16rem)/1.1 Barlow,sans-serif;
-  text-shadow:0 2px 7px #000a;
+  color:var(--hint-ink);
+  font:italic 900 calc(var(--pack-width) * .2)/1 Barlow,sans-serif;   /* sized to the pack, across most of it */
+  text-transform:uppercase;
+  white-space:nowrap;
+  text-shadow:var(--tap-glow);
   pointer-events:none;
 }
-.has-pack-film .pack-instruction {
-  top:max(clamp(11px,2.8cqh,23px),calc(50% - var(--film-h) * .4 - 2.05em));
+.pack-char {display:inline-block}
+.has-pack-film .pack-instruction {   /* the filmed pack: between the emblem and the stripe */
+  top:calc(50% - .5em - var(--film-h) * .045);
+  font-size:calc(var(--film-w) * .15);
+}
+/* Still on the sealed pack a while (athlete-pack.js, .is-hinting), the screen dims as it does at kickoff (.swipe-hint,
+   football.css), all but "Tap to open" and the hand, which stand over the dimming. It sits in the stage, under the
+   wrapper (the hand) and the words, reaching out to the slide's edges, and over the filmed pack. The heading stands
+   over the stage, so it dims to match, as does the drawn pack when there's no film (it carries the hand). */
+.pack-hint-dim {
+  position:absolute;
+  inset:-100cqh -100cqw;
+  z-index:2;
+  background:#0000009e;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .3s ease,visibility 0s .3s;
+}
+.s-pack.active.is-hinting .pack-hint-dim {opacity:1;visibility:visible;transition:opacity .28s ease-out}
+.pack-heading,.pack-sleeve {transition:filter .3s ease}
+.s-pack.active.is-hinting .pack-heading,.s-pack.active.is-hinting:not(.has-pack-film) .pack-sleeve {
+  filter:brightness(.38);
+  transition:filter .28s ease-out;
+}
+@media (prefers-reduced-motion:reduce) {
+  .pack-hint-dim,.s-pack.active.is-hinting .pack-hint-dim,
+  .pack-heading,.pack-sleeve,.s-pack.active.is-hinting :is(.pack-heading,.pack-sleeve) {transition:none}
 }
 .pack-wrapper {
   position:relative;
@@ -107,25 +266,24 @@
 .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) .pack-wrapper {
   animation:pack-bob 3.6s ease-in-out infinite,pack-rattle 6.5s ease-in-out infinite;
 }
-.pack-wrapper:focus-visible,.pack-actions button:focus-visible {outline:2px solid var(--team-accent)}
+.pack-wrapper:focus-visible,:is(.pack-pagination,.pack-actions) button:focus-visible {outline:2px solid var(--team-accent)}
 .pack-tap-hint {
   position:absolute;
   z-index:4;
   left:66%;
   top:49%;
   width:clamp(56px,19cqw,78px);
-  color:color-mix(in srgb,var(--team-accent) 73%,#fff);
   opacity:0;
   visibility:hidden;
   pointer-events:none;
-  filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
+  transform-origin:44.5% 14%;
 }
 .pack-tap-hint svg {display:block;width:100%}
 .pack-tap-hint::before {
   content:"";
   position:absolute;
-  top:10%;
-  left:44%;
+  top:14%;
+  left:44.5%;
   width:55%;
   aspect-ratio:1;
   translate:-50% -50%;
@@ -223,13 +381,12 @@
   font:italic 900 min(11cqw,7cqh)/1 Barlow,sans-serif;
 }
 .has-opening-emblem .pack-logo span {visibility:hidden}
-.pack-print strong {
-  font:italic 900 min(8.3cqw,4.5cqh)/.88 Barlow,sans-serif;
-}
-.pack-edition,.pack-film-edition {
-  font-size:clamp(.6rem,min(2.9cqw,1.85cqh),.94rem);
-  font-weight:900;
-  letter-spacing:.085em;
+.pack-print strong {   /* "Trading Cards", along the bottom of the wrapper, under the centred logo */
+  position:absolute;
+  inset:auto 0 0;
+  text-align:center;
+  white-space:nowrap;
+  font:italic 900 min(6.6cqw,3.6cqh)/.88 Barlow,sans-serif;
 }
 .pack-studio {
   position:absolute;
@@ -351,27 +508,25 @@
   transform:rotateY(var(--card-turn,180deg));
   transition:transform .62s cubic-bezier(.49,.13,.19,1);
 }
-.pack-actions {
+.pack-pagination {
   position:absolute;
   z-index:4;
   top:calc(var(--pack-card-center) + var(--pack-card-height) / 2 + clamp(12px,2cqh,19px));
   inset-inline:0;
 }
-.pack-actions:not([hidden]) {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 13px}
-.pack-actions button {
-  border:1px solid #eee3d563;
-  background:#12121c;
-  color:var(--team-paper);
-  padding:9px clamp(9px,3cqw,15px);
-  min-height:38px;
-  cursor:pointer;
-  font-size:clamp(.64rem,2.9cqw,.86rem);
-  font-weight:800;
-  border-radius:4px;
+.pack-actions {
+  position:absolute;
+  z-index:4;
+  inset-inline:clamp(12px,4cqw,22px);
+  bottom:max(12px,env(safe-area-inset-bottom));
+}
+.pack-actions:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:clamp(8px,3cqw,16px);
 }
 .pack-actions button:disabled {opacity:.55;cursor:wait}
 .pack-pagination:not([hidden]) {
-  flex-basis:100%;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -379,6 +534,9 @@
   color:var(--team-paper);
 }
 .pack-pagination button {
+  color:var(--team-paper);
+  cursor:pointer;
+  border-radius:4px;
   display:grid;
   place-items:center;
   width:54px;
@@ -403,26 +561,15 @@
   30% {transform:translateX(calc(var(--swipe-direction) * -1px)) scaleX(.96)}
 }
 .pack-actions .pack-cta {
-  --ticket-edge:color-mix(in srgb,var(--team-accent) 36%,var(--team-paper));
-  position:relative;
-  isolation:isolate;
+  --action-size:clamp(1.4rem,7.7cqw,2rem);
   display:inline-flex;
   gap:.43em;
   align-items:center;
   justify-content:center;
-  padding:8px 13px;
-  width:min(32cqw,132px);
-  min-height:43px;
-  border:0;
-  background:none;
-  font:italic 900 clamp(.97rem,5.1cqw,1.28rem)/1 Barlow,sans-serif;
-  text-transform:uppercase;
-  text-shadow:0 2px 5px #0009;
+  padding:10px;
+  min-height:clamp(58px,8.3cqh,76px);
 }
-.pack-cta svg {width:clamp(16px,4.9cqw,21px);height:auto}
-.pack-cta:hover .opening-button-face {filter:brightness(1.2)}
-.pack-cta:active .opening-button-face {filter:brightness(.86)}
-.frame[data-active-slide~="s-pack"] #share {visibility:hidden}
+.pack-cta svg {width:clamp(22px,6.4cqw,32px);height:auto}
 @keyframes pack-tear {
   0% {opacity:0;transform:none}
   12% {opacity:1;transform:translateY(-1%) rotate(calc(var(--tear-direction) * -7deg))}
@@ -508,9 +655,13 @@
   height:var(--film-h);
   transform-origin:51% 53%;
   pointer-events:none;
-  mask-image:linear-gradient(90deg,transparent,#000 7% 93%,transparent),
-             linear-gradient(transparent,#000 5% 94%,transparent);
-  mask-composite:intersect;
+  filter:drop-shadow(0 12px 11px #0008);
+}
+.pack-film-matte {
+  position:absolute;
+  inset:0;
+  /* The first silhouette also fits the sealed poster. Playback selects the matching frame. */
+  mask:url("art/pack-opening-mask.webp") 0 0 / 800% 600% no-repeat;
 }
 .has-pack-film .pack-film {display:block}
 .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {
@@ -523,7 +674,7 @@
   64% {rotate:-.8deg}
   66% {rotate:.5deg}
 }
-.pack-film::after {
+.pack-film-matte::after {
   content:"";
   position:absolute;
   inset:0;
@@ -533,7 +684,7 @@
   mix-blend-mode:screen;
   opacity:0;
 }
-.s-pack.active:not(.is-opening,.is-revealed) .pack-film::after,
+.s-pack.active:not(.is-opening,.is-revealed) .pack-film-matte::after,
 .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) .pack-shell::after {
   animation:pack-first-shine .74s .34s ease-out both;
 }
@@ -545,36 +696,31 @@
 .pack-film-video,.pack-film-print {position:absolute;inset:0}
 .has-finished-pack-film .pack-film {visibility:hidden}
 .pack-film-print {
-  --print-peel:0;
   --print-bend:0;
   color:var(--team-paper);
   text-transform:uppercase;
+}
+.pack-film-flap {
+  position:absolute;
+  inset:0;
+  /* The lower tip of the peeling triangle stays pinned at (140, 425) in the 420 × 630 crop. */
+  transform-origin:33.3333% 67.4603%;
 }
 .pack-film-print .pack-logo {
   position:absolute;
   left:34%;
   top:27%;
   width:33%;
-  opacity:calc(1 - var(--print-peel));
-  transform-origin:5% 0;
-  transform:translate(calc(22% * var(--print-peel)),calc(-38% * var(--print-peel)))
-            rotate(calc(16deg * var(--print-peel))) rotateY(calc(61deg * var(--print-peel)));
   filter:brightness(.92);
 }
-.pack-film-print strong,.pack-film-edition {
+.pack-film-print strong {   /* "Trading Cards", along the bottom of the wrapper, just above its crimp */
   position:absolute;
-  inset-inline:25%;
-  top:74%;
+  inset-inline:20%;
+  top:84.7%;
+  white-space:nowrap;
   opacity:calc(.89 * (1 - var(--print-bend)));
   transform:translateY(calc(34% * var(--print-bend))) skewY(calc(5deg * var(--print-bend))) scaleY(calc(1 - .54 * var(--print-bend)));
-}
-.pack-film-print strong {
-  font:italic 900 min(5.3cqw,3cqh)/.88 Barlow,sans-serif;
-}
-.pack-film-edition {
-  top:84.7%;
-  opacity:calc(.98 * (1 - var(--print-bend)));
-  text-shadow:0 1px 3px #000a;
+  font:italic 900 min(4.2cqw,2.4cqh)/.88 Barlow,sans-serif;
 }
 
 .s-pack.has-pack-film .pack-wrapper {
@@ -588,12 +734,19 @@
 .has-pack-film .pack-wrapper > * {visibility:hidden}
 .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint {
   visibility:visible;
-  animation:pack-tap-prompt 2.8s 1.35s ease-in-out infinite both;
+  animation:pack-tap-prompt 2.8s var(--pack-tap-at,1.35s) ease-in-out infinite both;   /* after the pack lands, in time with "Tap to open" (transitions.css) */
 }
 .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint::before {
-  animation:pack-tap-ring 2.8s 1.35s ease-out infinite both;
+  animation:pack-tap-ring 2.8s var(--pack-tap-at,1.35s) ease-out infinite both;
 }
-.has-pack-film .pack-studio {visibility:hidden}
+/* Keep the light behind the subject as the film gives way to the live cards. */
+.has-pack-film .pack-studio {
+  z-index:-1;
+  background:
+    radial-gradient(ellipse 51% 41% at 37% 36%,#c6d9f521,transparent),
+    radial-gradient(ellipse 48% 42% at 66% 58%,color-mix(in srgb,var(--team-red) 16%,transparent),transparent);
+}
+.has-pack-film .pack-studio::before,.has-pack-film .pack-studio::after {content:none}
 .has-pack-film.is-opening .pack-wrapper {pointer-events:none}
 .s-pack:is(.is-filming.has-film-card,.is-film-fanning) .pack-card-flight {
   visibility:visible;
@@ -618,7 +771,7 @@
 .s-pack.is-film-flipping .pack-card-rotor {animation:pack-card-flip .69s cubic-bezier(.55,.09,.15,1) both}
 @media (prefers-reduced-motion:reduce) {
   .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {animation:none}
-  .s-pack.active .pack-film::after,.s-pack.active .pack-shell::after {animation:none!important}
+  .s-pack.active .pack-film-matte::after,.s-pack.active .pack-shell::after {animation:none!important}
   .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint {opacity:.85;animation:none}
   .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint::before {animation:none}
 }

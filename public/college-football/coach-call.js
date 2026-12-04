@@ -4,13 +4,29 @@
 
   const slide = button.closest('.s-coach');
   const thumb = button.querySelector('.coach-accept-thumb');
-  let drag = null;
+  const hint = button.querySelector('.coach-answer-hint');
+  const frame = slide.closest('.frame');
+  let drag = null, idleTimer;
+
+  function waitForIdle() {
+    clearTimeout(idleTimer);
+    hint.hidden = true;
+    if (drag || !slide.matches('.active.is-call-ready') || frame.matches('.paused,.is-picking') || document.hidden) return;
+    idleTimer = setTimeout(() => { hint.hidden = false; }, 3000);
+  }
+
+  const state = new MutationObserver(waitForIdle);
+  for (const el of [frame, slide]) state.observe(el, { attributes:true, attributeFilter:['class'] });
+  for (const event of ['pointerdown','keydown','wheel']) slide.addEventListener(event, waitForIdle, { passive:true });
+  document.addEventListener('visibilitychange', waitForIdle);
+  waitForIdle();
 
   function reset() {
     drag = null;
     button.classList.remove('is-dragging');
     button.style.removeProperty('--coach-thumb-x');
     button.style.removeProperty('--coach-slide-progress');
+    waitForIdle();
   }
 
   button.addEventListener('pointerdown', event => {
@@ -38,7 +54,7 @@
     event.preventDefault();
     if (!event.repeat) button.click();
   });
-  slide.closest('.frame').addEventListener('slideleave', event => {
+  frame.addEventListener('slideleave', event => {
     if (event.detail === slide) reset();
   });
 })();

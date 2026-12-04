@@ -27,6 +27,7 @@ window.wrappedRecordedSounds = {
     pop: ['card-slide', .22, .16],
   },
   animations: {
+    'numbers-pass-clock': ['cloth'],
     'numbers-break-open': ['stadiumBoom'],
     'kickoff-pass': ['cloth'],
     'attendance-check': ['attendance'],

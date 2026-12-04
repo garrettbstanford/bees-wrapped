@@ -23,7 +23,7 @@
         images: ['scoreboard-night.webp'].map(art),
       },
       { // Athlete card pack
-        images: ['athlete-pack.webp', 'pack-opening-poster.webp', 'athlete-card-back.webp'].map(art),
+        images: ['pack-team-store.webp', 'pack-store-fabric.webp', 'athlete-pack.webp', 'pack-opening-poster.webp', 'pack-opening-mask.webp', 'athlete-card-back.webp'].map(art),
         videos: [art('pack-opening.mp4')],
       },
       { // Personalized jersey

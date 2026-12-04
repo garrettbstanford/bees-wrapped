@@ -35,7 +35,7 @@ Use the [SUU shot list](tools/football-intros/southern-utah-2026.json) and [unif
 
 Drop the MP4s into `.intro-media/southern-utah-2026/approved/` using the shot IDs as filenames, such as `stadium.mp4`. Each clip should contain at least the shot's `seconds` of usable footage after its optional `start` offset. With FFmpeg installed, run `node tools/football-intro.mjs assemble` to get a silent, vertical H.264 rough cut at `.intro-media/southern-utah-2026/intro.mp4`.
 
-Copy the finished MP4 into `public/college-football/art/` and set `introVideo` in the season config to its relative path. **Start the Recap** plays the film and advances to **This season was HYPE!**. The same film plays for all recipients of that school and season.
+Copy the finished MP4 into `public/college-football/art/` and set `introVideo` in the season config to its relative path. **Start the Recap** plays the film and advances to the “Swipe to see your stats!” prompt. The same film plays for all recipients of that school and season.
 
 ## BYU Athletics Wrapped (donor prototype)
 

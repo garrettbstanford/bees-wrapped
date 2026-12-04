@@ -10,9 +10,9 @@ window.footballSeason = {
   ticketsUrl: 'https://tbirdtickets.com/',
   introVideo: 'art/suu-opening-film.mp4',
   introMotionImage: 'art/suu-opening-film-motion.webp',
-  introFrames: { image: 'art/suu-opening-film-frames.webp', count: 98 },
-  introTitleCue: 55 / 24, // first frame of the player close-up
-  introMusicCue: 3.15,
+  introFrames: { image: 'art/suu-opening-film-frames.webp', count: 77 },
+  introTitleCue: 49 / 24, // first frame of the player close-up
+  introMusicCue: 2.275,
   highlightTransition: {
     video: 'art/suu-rivalry-handoff.mp4',
     poster: 'art/suu-rivalry-handoff.webp',
@@ -43,6 +43,7 @@ window.footballSeason = {
   colors: {
     accent: '#ff5e63',
     red: '#b3172e',
+    redOnDark: '#c84153',   // the red lifted to read on black, as on the schools page: 73% red, 27% #ffb4b7
     deep: '#6d0b1e',
     background: '#120d10',
     paper: '#f8efe2',

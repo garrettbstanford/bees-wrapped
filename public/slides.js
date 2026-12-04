@@ -234,6 +234,7 @@
     const pass = document.createElement('canvas'), pctx = pass.getContext('2d');
     const TAPS = [[-3, 1 / 64], [-2, 6 / 64], [-1, 15 / 64], [0, 20 / 64], [1, 15 / 64], [2, 6 / 64], [3, 1 / 64]];
     const COLORS = window.storyTheme?.fireworks || ['255,214,120', '255,244,218', '233,185,73', '226,72,52', '255,250,244', '255,170,84'];
+    const drawAir = window.createFireworkAir(.055);
     const STYLES = ['peony', 'peony', 'twotone', 'ring', 'willow', 'crackle'];
     const rand = (a, b) => a + Math.random() * (b - a);
     const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -278,7 +279,16 @@
       horizonY = iw ? H - ih * Math.max(W / iw, H / ih) * (1 - horizon) : H * .62;
       wrap.style.setProperty('--hz', (horizonY / H * 100).toFixed(2) + '%');   // slides.css masks below it
       lit = true;
+      paintSky();
     }
+    // Seed both the sharp and soft views before either can be revealed by a transition.
+    function paintSky() {
+      if (reduce.matches || !W || !H) return;
+      const skyHeight = Math.max(1, Math.min(H, horizonY + H * .05));
+      for (const target of [ctx, sctx]) drawAir(target, clock, W, H, skyHeight, lights);
+      present();
+    }
+    drawAir.ready.then(paintSky);
     new ResizeObserver(resize).observe(canvas);
 
     // the soft renderer's blur: weighted, offset copies of the scene add up to one blurred image
@@ -333,7 +343,7 @@
         sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx, vy, life: 1, span: willow ? rand(2.2, 3) : rand(1.1, 1.7),
                       drag: willow ? 2.3 : 1.5, c: i % 2 ? c2 : c1, thin: willow, crackle: r.style === 'crackle' });
       }
-      lights.push({ x: r.x, y: r.y, rgb: COLORS[c1], t: 0 });
+      lights.push({ x: r.x, y: r.y, rgb: COLORS[c1], t: 0, radius: speed, life: willow ? 2.6 : 1.7, gone: 4.2 });
       sound.firework('burst', r.x / W, r.style);
     }
     function step(dt) {
@@ -363,7 +373,7 @@
       }
       sparks = sparks.filter(s => s.life > 0);
       for (const l of lights) l.t += dt;
-      lights = lights.filter(l => l.t < 2.5);
+      lights = lights.filter(l => l.t < l.gone);
     }
 
     const batches = new Map();
@@ -374,6 +384,7 @@
       ctx.fillStyle = `rgba(0,0,0,${fade})`;
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter';
+      drawAir(ctx, clock, W, H, Math.max(1, Math.min(H, horizonY + H * .05)), lights, fade);
       // each burst lights the sky around it, with a flash the instant it goes off. These are redrawn
       // every frame into the fading canvas, so each draw adds `fade` of the brightness it should
       // settle at; that keeps them equally bright on 60 Hz and 120 Hz screens.
@@ -438,9 +449,8 @@
       start() {
         if (running || reduce.matches) return;
         running = true;
-        resize();
-        for (const c of [ctx, sctx, ltx]) c.clearRect(0, 0, W, H);
         clock = 0; next = .25; rockets = []; sparks = []; lights = [];
+        resize();
         last = performance.now();
         if (!document.hidden && !frame.classList.contains('paused')) raf = requestAnimationFrame(tick);
       },

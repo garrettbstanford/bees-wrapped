@@ -23,6 +23,24 @@
   const turn = slide.querySelector('.pack-card-turn');
   const heading = slide.querySelector('.pack-heading');
   const instruction = slide.querySelector('.pack-instruction');
+  {
+    // "Tap to open" lights up a letter at a time with each tap of the hand (transitions.css): read whole, shown as letters
+    const readable = document.createElement('span');
+    readable.className = 'wheel-sr';
+    readable.textContent = instruction.textContent;
+    const shown = document.createElement('span');
+    shown.setAttribute('aria-hidden', 'true');
+    let index = 0;
+    shown.append(...Array.from(instruction.textContent, character => {
+      if (character === ' ') return ' ';
+      const letter = document.createElement('span');
+      letter.className = 'pack-char';
+      letter.style.setProperty('--char-index', index++);
+      letter.textContent = character;
+      return letter;
+    }));
+    instruction.replaceChildren(readable, shown);
+  }
   const actions = slide.querySelector('.pack-actions');
   const save = slide.querySelector('.pack-save');
   const share = slide.querySelector('.pack-share');
@@ -31,7 +49,10 @@
   const next = pagination.querySelector('.pack-next');
   const announcement = slide.querySelector('.pack-announcement');
   const film = slide.querySelector('.pack-film-video');
+  const filmMatte = slide.querySelector('.pack-film-matte');
+  const filmLayer = slide.querySelector('.pack-film');
   const filmPrint = slide.querySelector('.pack-film-print');
+  const filmFlap = filmPrint.querySelector('.pack-film-flap');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const scriptUrl = document.currentScript.src;
   const { red, paper } = season.colors;
@@ -243,14 +264,30 @@
     [60, 77, 355, 544, 70, 79, 60, 93, 61, 525, 64, 533, 76, 541, 332, 543, 343, 540, 352, 526, 352, 87, 346, 80, 338, 77],
   ];
   const percent = (value, length) => `${value / length * 100}%`;
+  // Upper left and right corners of the printed foil on frames 5–9 of the 420 × 630 crop.
+  // The lower tip stays at (140, 425). Frame 10 exposes the silver underside.
+  const flapTrack = [
+    [142, 120, 365, 120],
+    [150, 118, 365, 120],
+    [171, 115, 365, 120],
+    [227, 110, 366, 126],
+    [307, 110, 376, 177],
+  ];
   function paintFilm(index) {
     if (index === lastFilmFrame) return;
     lastFilmFrame = index;
-    // The upper print leaves with the first flap. The lower print rides the
-    // front panel until it folds under and passes behind the card.
-    const peel = limit((index - 4) / 6, 1);
+    // The matte is an 8-column, 6-row sheet in the same frame order as the film.
+    filmMatte.style.maskPosition = `${percent(index % 8, 7)} ${percent(Math.floor(index / 8), 5)}`;
+    const flap = flapTrack[index - 5];
+    filmFlap.hidden = index >= 5 + flapTrack.length;
+    if (flap) {
+      const [lx, ly, rx, ry] = flap;
+      // Map the sealed top edge (140,120)–(365,120) around the pinned lower tip.
+      filmFlap.style.transform = `matrix(${(rx-lx)/225},${(ry-ly)/225},${(140-lx)/305},${(425-ly)/305},0,0)`;
+    } else if (index < 5) {
+      filmFlap.style.transform = '';
+    }
     const buckle = limit((index - 25) / 11, 1);
-    filmPrint.style.setProperty('--print-peel', Math.max(0, peel));
     filmPrint.style.setProperty('--print-bend', Math.max(0, buckle));
     const track = cardTrack[index - firstTrackedFrame];
     slide.classList.toggle('has-film-card', Boolean(track));
@@ -463,7 +500,7 @@
     settleSwipe(1);
   }
 
-  function finish(focus = focusReveal) {
+  function finish({ leaving = false } = {}) {
     if (phase !== 'opening') return;
     phase = 'revealed';
     stopFilm();
@@ -473,31 +510,34 @@
     slide.classList.replace('is-opening', 'is-revealed');
     wrapper.hidden = true;
     instruction.hidden = true;
-    actions.hidden = false;
+    // Leaving during the opening finishes the deck for the next visit.
+    // Keep the buttons hidden until that visit so they never flash on the outgoing slide.
+    actions.hidden = leaving;
     pagination.hidden = deck.length < 2;
     turn.hidden = false;
     flight.removeAttribute('aria-hidden');
+    heading.removeAttribute('aria-label');
     heading.textContent = 'Legendary Pull!';
-    if (!reduce.matches && slide.classList.contains('active')) {
+    if (!leaving && !reduce.matches && slide.classList.contains('active')) {
       deck.slice(1).forEach(card => setSpread(card, 0));
       peekDeck(335);
     }
     frame.dispatchEvent(new CustomEvent('packrevealed', { detail:slide }));
     showCard(activeCard);
-    if (focus && slide.classList.contains('active')) {
+    if (!leaving && focusReveal && slide.classList.contains('active')) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll:true });
     }
   }
 
   function open(fromKeyboard = false) {
+    slide.classList.remove('is-pack-pressed');
     if (phase !== 'sealed' || !slide.classList.contains('active')) return;
     phase = 'opening';
     focusReveal = fromKeyboard;
     stage.style.setProperty('--tear', 1);
     wrapper.setAttribute('aria-disabled','true');
     if (!reduce.matches && slide.classList.contains('has-pack-film')) {
-      const filmLayer = film.parentElement;
       const { translate, rotate } = getComputedStyle(filmLayer);
       slide.classList.add('is-filming');
       filmLayer.animate([{ translate, rotate }, { translate:'none', rotate:'none' }], { duration:150, easing:'ease-out' });
@@ -513,7 +553,32 @@
     }
   }
 
-  wrapper.addEventListener('click', event => open(event.detail === 0));
+  // A finger or the mouse pressing on the sealed pack pushes it in where it's pressed (.is-pack-pressed, --press-x/-y,
+  // transitions.css). Letting go opens it, once the press has bottomed out, so even a quick tap shows it; let go off
+  // the pack, or swipe away, and it springs back. A key opens it at once.
+  const PRESS_HOLD = 110;
+  let pressedAt = -Infinity, pendingOpen = 0;
+  const unpress = () => { if (!pendingOpen) slide.classList.remove('is-pack-pressed'); };
+  wrapper.addEventListener('pointerdown', event => {
+    if (phase !== 'sealed' || !slide.classList.contains('active') || event.button > 0 || reduce.matches) return;
+    const box = (slide.classList.contains('has-pack-film') ? wrapper : wrapper.querySelector('.pack-sleeve')).getBoundingClientRect();
+    const across = (value, start, size) => Math.max(-1, Math.min(1, (value - start) / size * 2 - 1)).toFixed(3);
+    stage.style.setProperty('--press-x', across(event.clientX, box.left, box.width));
+    stage.style.setProperty('--press-y', across(event.clientY, box.top, box.height));
+    pressedAt = performance.now();
+    slide.classList.add('is-pack-pressed');
+  });
+  wrapper.addEventListener('pointercancel', unpress);
+  wrapper.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') unpress(); });
+  wrapper.addEventListener('pointerup', () => setTimeout(unpress, 80));   // unless the tap's click has come to open it
+  wrapper.addEventListener('click', event => {
+    const fromKeyboard = event.detail === 0;
+    const wait = fromKeyboard || !slide.classList.contains('is-pack-pressed') ? 0 : pressedAt + PRESS_HOLD - performance.now();
+    clearTimeout(pendingOpen);
+    pendingOpen = 0;
+    if (wait <= 0) { open(fromKeyboard); return; }
+    pendingOpen = setTimeout(() => { pendingOpen = 0; open(); }, wait);
+  });
   flight.addEventListener('animationend', event => {
     if (event.animationName === 'pack-card-fan') slide.classList.replace('is-film-fanning', 'is-film-flipping');
     if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) finish();
@@ -612,11 +677,38 @@
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
     resetDeckMotion();
-    finish(false);
+    finish({ leaving:true });
   });
-  // Coming back to cards already pulled deals them in again (transitions.css)
+  // Still on the sealed pack seven seconds into a visit, as at kickoff (kickoff.js), the screen dims under "Tap to
+  // open" and the hand (.is-hinting, athlete-pack.css) until the pack is opened or the viewer moves on. Counted afresh
+  // each visit, and not while paused or out of sight.
+  const HINT_AFTER = 7000;
+  let hintTimer = 0, waiting = false;
+  const watchHint = () => {
+    const now = phase === 'sealed' && slide.classList.contains('active') && !frame.classList.contains('paused');
+    if (now === waiting) return;
+    waiting = now;
+    clearTimeout(hintTimer);
+    if (!waiting) { slide.classList.remove('is-hinting'); return; }
+    hintTimer = setTimeout(function show() {
+      if (document.hidden) hintTimer = setTimeout(show, 1000);
+      else slide.classList.add('is-hinting');
+    }, HINT_AFTER);
+  };
+  const hintWatch = new MutationObserver(watchHint);
+  for (const target of [slide, frame]) hintWatch.observe(target, { attributes:true, attributeFilter:['class'] });
+  watchHint();
+
+  // Coming back to cards already pulled deals them in again (transitions.css). On the first visit the sealed pack
+  // waits for the heading's first build (season.js) and comes in once it has settled (.is-first-visit). The mark
+  // stays until the next visit, so the pack's entrance keeps its timing all the way through.
+  let visited = false;
   frame.addEventListener('slideenter', event => {
-    if (event.detail === slide) slide.classList.toggle('is-returning', phase === 'revealed');
+    if (event.detail !== slide) return;
+    actions.hidden = phase !== 'revealed';
+    slide.classList.toggle('is-returning', phase === 'revealed');
+    slide.classList.toggle('is-first-visit', !visited);
+    visited = true;
   });
 
   function downloadCard(cardFile = deck[activeCard].file) {
