@@ -27,6 +27,7 @@ body{background:#000}
   background:linear-gradient(#0006,#0009 65%,#000c),url("/college-football/art/school-stadium-lower-bowl.webp") center bottom / cover no-repeat;
   filter:blur(5px);
   clip-path:inset(0);
+  opacity:var(--stadium-opacity,1);
 }
 .site-header,.section,.site-footer,.benefit-grid article{border-color:#ffffff33}
 .header-label,.site-footer span{color:#f0eded}
@@ -50,13 +51,12 @@ svg.lucide{color:var(--school-on-dark)}
 /* Dividers span the viewport, including the black margins. */
 body{overflow-x:hidden}
 .section,.site-header,.site-footer{position:relative;border-color:transparent}
-.section::before,.site-footer::before,.site-header::after,.benefit-grid article::before{
+.section::before,.site-footer::before,.benefit-grid article::before{
   content:"";position:absolute;left:50%;right:auto;width:100vw;transform:translateX(-50%);border-top:1px solid #ffffff80
 }
 .section::before,.site-footer::before,.benefit-grid article::before{top:0}
 .section{border-top:0}
 .section::before{content:none}
-.site-header::after{bottom:0}
 /* Use the same vertical spacing on both sides of content dividers. */
 .section{padding-top:48px;padding-bottom:48px}
 .section-heading>p:last-child{margin-bottom:0}
@@ -75,7 +75,17 @@ body{overflow-x:hidden}
 .benefit-grid{margin-top:32px}
 .benefit-grid article{padding:0 0 32px}
 .benefit-grid article:last-child{padding-bottom:0}
-.site-header{position:sticky;top:0;z-index:10;background:#000}
+.site-header{
+  position:sticky;
+  top:0;
+  z-index:10;
+  margin-inline:calc((100% - 100vw) / 2);
+  padding-inline:calc((100vw - 100%) / 2 + 24px);
+  border-bottom:0;
+  background:#0c0c0cb8;
+  -webkit-backdrop-filter:blur(12px) saturate(.9);
+  backdrop-filter:blur(12px) saturate(.9);
+}
 .back{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;color:#000;flex:none}
 .back svg{width:19px;height:19px}
 body{overflow-x:clip}
@@ -93,7 +103,7 @@ body{overflow-x:clip}
 .header-lockup img{width:48px;height:36px;object-fit:contain}
 .header-lockup>span{display:grid;gap:2px;border-left:1px solid currentColor;padding-left:10px;font:italic 900 16px/.87 Barlow,sans-serif;letter-spacing:.035em;text-transform:uppercase}
 .header-lockup strong{font:inherit;font-size:1.18em}
-.image-placeholder{width:100%;aspect-ratio:3/2;margin-top:24px;border:1px dashed #ffffff66;border-radius:12px}
+.hero-photo{display:block;width:100%;height:auto;margin-top:24px;border-radius:12px}
 .timeline{list-style:none;margin:28px 0 0;padding:0 0 0 30px;counter-reset:timeline}
 .timeline>li{position:relative;padding:0 0 28px 18px;border-left:1px solid #ffffff70;counter-increment:timeline}
 .timeline>li:last-child{border-color:transparent;padding-bottom:0}
@@ -101,8 +111,6 @@ body{overflow-x:clip}
 .timeline h3{margin:0 0 6px;font-size:1.1rem;line-height:25px}
 .timeline p{margin:0;color:#f5f3f3;font-size:1rem;line-height:1.5}
 .concept-note{margin:30px 0 0;color:#d8d3d3;font-size:.85rem;line-height:1.5}
-.site-header::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:#000}
-.site-header{border-bottom:0}
 .research-stat{margin:24px 0 8px;color:var(--school-on-dark);font-size:4.5rem;font-weight:900;line-height:1}
 .research-stat span{font-size:.6em}
 .research-copy{margin:0;font-size:1.1rem;line-height:1.5}
@@ -208,7 +216,8 @@ body{overflow-x:clip}
 @keyframes phone-scroll{0%,20%{transform:translateY(0)}25%,45%{transform:translateY(-100%)}50%,70%{transform:translateY(-200%)}75%,95%{transform:translateY(-300%)}100%{transform:translateY(-300%)}}
 @media(prefers-reduced-motion:reduce){.phone-story{animation:none}}
 .phone-preview{transform:rotate(6deg)}
-.how{padding-bottom:120px;background:#000}
+.how{padding-bottom:120px}
+@media(prefers-reduced-motion:reduce){.how{background:#000}}
 .timeline>li.timeline-send{position:relative;width:100%;margin:32px 0 0;padding:0;text-align:center}
 .timeline>li.timeline-send::before{display:none}
 .timeline-send>.send-bubble{position:relative;z-index:2;max-width:280px;margin:0 auto;padding:18px;border:0;border-radius:12px;background:var(--school-color)}
@@ -594,7 +603,7 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 }
 
 /* White frost with a soft, single edge. */
-:is(.back,.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
+:is(.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
   .sport-chips :where(li:not(:last-child)),.price-teams button,.data-choice,.price-add-on,
   .recap-location-options .price-radio-option,.experience-row,.add-sport-input,
   .add-sport-return,.add-sport-actions .cancel-sport){
@@ -615,7 +624,7 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .add-sport-dialog .add-sport-return{position:fixed}
 .research-stat{border-right-color:#ffffff38}
 
-:is(.back,.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
+:is(.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
   .sport-chips :where(li:not(:last-child)),.price-teams button,.data-choice,.price-add-on,
   .recap-location-options .price-radio-option,.experience-row,.add-sport-input,
   .add-sport-return,.add-sport-actions .cancel-sport)::before{
@@ -640,7 +649,12 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
   color:color-mix(in srgb,var(--school-on-dark) 60%,transparent);
 }
 @media(prefers-reduced-transparency:reduce){
-  :is(.back,.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
+  .site-header{
+    background:#101010;
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  :is(.intro,.benefit-grid p,.research-card,.client-logos,.price-card,
     .sport-chips :where(li:not(:last-child)),.price-teams button,.data-choice,.price-add-on,
     .recap-location-options .price-radio-option,.experience-row,.add-sport-input,
     .add-sport-return,.add-sport-actions .cancel-sport){
@@ -671,7 +685,7 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
   .hero-content>h1.reveal-entered{animation-duration:1s}
   .hero-content>.intro.reveal-entered{animation-delay:1.2s}
   .hero-content>.intro.reveal-entered+.intro.reveal-entered{animation-delay:1.4s}
-  .hero-content>.image-placeholder.reveal-entered{animation-delay:1.6s}
+  .hero-content>.hero-photo.reveal-entered{animation-delay:1.6s}
   .site-header.reveal-entered{animation-delay:2.2s}
   .timeline>li.reveal-entered>p,
   .timeline>li.reveal-entered>div{animation:scroll-reveal 520ms ease-out 140ms both}

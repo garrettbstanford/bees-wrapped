@@ -2,11 +2,45 @@
   const revealed = new WeakSet();
   let stopObserving = () => {};
 
+  function observeTimelineBackground(signal) {
+    const section = document.querySelector('.page .how');
+    if (!section) return;
+    const page = section.closest('.page');
+    let frame = 0;
+
+    function update() {
+      frame = 0;
+      const { top, bottom } = section.getBoundingClientRect();
+      const focusLine = window.innerHeight * .55;
+      const fadeDistance = Math.min(window.innerHeight * .32, 260);
+      const distance = Math.min(focusLine - top, bottom - focusLine);
+      const progress = Math.max(0, Math.min(1, 1 + distance / fadeDistance));
+      const fade = progress * progress * (3 - 2 * progress);
+      page.style.setProperty('--stadium-opacity', (1 - fade).toFixed(3));
+    }
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedule) : null;
+    resizeObserver?.observe(section.parentElement);
+    window.addEventListener('scroll', schedule, { passive: true, signal });
+    window.addEventListener('resize', schedule, { signal });
+    window.addEventListener('pageshow', schedule, { signal });
+    signal.addEventListener('abort', () => {
+      cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      page.style.removeProperty('--stadium-opacity');
+    }, { once: true });
+    update();
+  }
+
   function observePage() {
     stopObserving();
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const listeners = new AbortController();
+    observeTimelineBackground(listeners.signal);
     let loadingObserver;
     let loadingTimer;
     let timelineObserver;
@@ -91,7 +125,7 @@
 
     const blocks = [...document.querySelectorAll([
       ...(location.hash || document.documentElement.dataset.schoolEnter ? [] : ['.page:has(.hero) > .site-header']),
-      '.hero-content > h1', '.hero-content > .intro', '.hero-content > .image-placeholder',
+      '.hero-content > h1', '.hero-content > .intro', '.hero-content > .hero-photo',
       '.section-heading', '.benefit-grid > article',
       '.section > h2', '.research-card', '.research-context', '.timeline > li',
       '.team-section > *', '.pricing-link', '.pricing-section > h1', '.price-calculator > fieldset', '.price-details > *',
