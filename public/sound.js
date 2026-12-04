@@ -548,7 +548,8 @@ window.sound = (() => {
       if (v === openingVideo || v === entryClip || (v.hasAttribute('data-entry-clip') && !v.closest('.moment-cut'))) continue;
       const p = v.play();
       if (p) p.then(() => {
-        if (v.closest('.slide').classList.contains('active')) return;
+        const slide = v.closest('.slide');
+        if (slide.classList.contains('active') && (!v.dataset.videoIntro || slide.classList.contains('has-video-started'))) return;
         v.pause();
         v.currentTime = 0;
       }).catch(() => {});

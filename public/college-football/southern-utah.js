@@ -22,6 +22,13 @@ window.footballSeason = {
     frames: 'art/suu-rivalry-exit-frames.webp',
   },
   finalePage: 'finale/Back_In_2027.html',
+  coachMessage: {
+    name: 'DeLane Fitzgerald',
+    headshot: 'art/suu-coach-fitzgerald.webp',
+    video: 'art/suu-coach-preview.mp4',
+    poster: 'art/suu-coach-preview.webp',
+    preview: true,
+  },
   helmet: { color: '#a91f32' },
   jersey: {
     color: '#b3172e',

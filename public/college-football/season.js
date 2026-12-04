@@ -335,6 +335,32 @@
     frame.querySelector('.kickoff').before(film);
   }
 
+  const coachSlide = frame.querySelector('.s-coach');
+  const coachMessage = season.coachMessage;
+  if (!coachMessage?.video) coachSlide?.remove();
+  else if (coachSlide) {
+    const video = coachSlide.querySelector('video');
+    const portrait = coachSlide.querySelector('.coach-portrait');
+    if (coachMessage.headshot) {
+      portrait.querySelector('img').src = asset(coachMessage.headshot);
+      portrait.hidden = false;
+    }
+    coachSlide.querySelector('.coach-name').textContent = coachMessage.name || 'Head coach';
+    video.src = asset(coachMessage.video);
+    if (coachMessage.poster) video.poster = asset(coachMessage.poster);
+    video.toggleAttribute('data-silent', Boolean(coachMessage.preview));
+    coachSlide.querySelector('.coach-preview').hidden = !coachMessage.preview;
+    if (coachMessage.captions) {
+      const captions = document.createElement('track');
+      captions.kind = 'captions';
+      captions.label = 'English';
+      captions.srclang = 'en';
+      captions.default = true;
+      captions.src = asset(coachMessage.captions);
+      video.append(captions);
+    }
+  }
+
   if (season.finalePage) {
     const slide = frame.querySelector('.s-next');
     const finale = document.createElement('iframe');

@@ -312,6 +312,31 @@
     <p class="wheel-sr fan-announcement" aria-live="polite"></p>
   </section>
 
+  <section class="slide story s-coach" data-duration="5500" aria-label="A message from the head coach">
+    <div class="coach-portrait" aria-hidden="true" hidden><img alt=""></div>
+    <video class="coach-video" data-video-intro="1680" data-video-end-hold="950" playsinline preload="metadata" aria-label="Coach message video"></video>
+    <h2 tabindex="-1">A message for you</h2>
+    <div class="coach-call">
+      <div class="coach-caller">
+        <strong class="coach-name"></strong>
+        <p>Incoming call</p>
+      </div>
+      <button type="button" class="coach-accept" data-video-accept aria-label="Accept coach call">
+        <span class="coach-accept-thumb" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M7.2 3.5H4.5c-.7 0-1.2.6-1.1 1.3.6 8.6 7.2 15.2 15.8 15.8.7.1 1.3-.4 1.3-1.1v-2.7c0-.5-.3-.9-.8-1.1l-3.8-1.4c-.4-.1-.9 0-1.2.3l-1.3 1.3a13.4 13.4 0 0 1-5.3-5.3l1.3-1.3c.3-.3.4-.8.3-1.2L8.3 4.3c-.2-.5-.6-.8-1.1-.8Z"/>
+          </svg>
+        </span>
+        <span class="coach-accept-copy">Slide to answer</span>
+        <svg class="coach-accept-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="coach-playback">
+      <span class="coach-preview" hidden>Sample footage</span>
+      <progress class="coach-progress" data-video-progress value="0" max="1" aria-label="Coach message playback progress"></progress>
+    </div>
+  </section>
+
   <div class="finale-bg" aria-hidden="true">
     <div class="ballpark fx" style="--d:.1s">
       <div class="stadium-back"></div>
@@ -399,6 +424,7 @@
 <script src="/college-football/scoreboard-fireworks.js"></script>
 <script src="/college-football/fan-type.js"></script>
 <script src="/college-football/jersey.js"></script>
+<script src="/college-football/coach-call.js"></script>
 <script src="/college-football/recorded-sounds.js"></script>
 <script src="/sound.js" data-recorded-effects></script>
 <script src="/app.js"></script>

@@ -2,6 +2,8 @@
 
 Internal proof of concept: a story-style "Wrapped" recap of a fan's season. All content is sample data.
 
+The [team intake checklist](docs/team-intake.md) contains the form questions, ready-to-use asset requirements, and separate recipient data handoff. Update it with every change to the information or assets a team supplies.
+
 ## Run it
 
 The Wrapped dev server needs Node 20 or newer and has no runtime dependencies.
@@ -177,6 +179,12 @@ Pausing the story (tap or space bar) freezes all of this, including the reels, a
 Nothing plays on the start screen. The music starts on the tap that starts the story, and the mute button is the one control that stays up through the intro. The music fades in from a section break about halfway through `background music.mp3` and then loops a 24-bar stretch of it whose two ends match, so the loop is seamless. `public/music.mp3` is that part of the song, prepared for looping. If you change the song, the start and loop points in `tools/build-music.js` have to be found again for the new track; for this one, `node tools/build-music.js` rebuilds the file (needs ffmpeg).
 
 The football recap plays [CC0 recordings with source credits](public/college-football/sfx/CREDITS.md). Its cue timing and levels live in `public/college-football/recorded-sounds.js`. The baseball recap uses the sound kit in `public/sound.js`. Both use the slides' animations to time effects and follow the recap's pause and mute controls. Run `sound.preview('card')` to hear a cue, `sound.names` to list cues, and `sound.log = true` to see which cues play.
+
+### Coach message
+
+Set `coachMessage` in `public/college-football/southern-utah.js` to the coach's display name, approved headshot, vertical video, poster, and optional English WebVTT captions. Remove `preview: true` when the approved recording is ready to play with its own audio. The demo portrait is from [DeLane Fitzgerald’s SUU Athletics profile](https://suutbirds.com/staff-directory/delane-fitzgerald/1406).
+
+The sample uses a silent, portrait crop of [Sacramento Marines Recognize Inderkum High School Football Coach](https://www.dvidshub.net/video/866716/sacramento-marines-recognize-inderkum-high-school-football-coach), filmed by Staff Sgt. Seaira Moore, U.S. Marine Corps. The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
 
 Pausing the story pauses the music. The mute button covers both, and a slide's video sound too. With reduced-motion settings the music still plays, but the effects are off, since everything on a slide would appear, and sound, at once. On iPhone the sound plays even with the ringer switch off, like a video.
 

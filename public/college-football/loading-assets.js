@@ -33,6 +33,9 @@
         images: ['suu-rivalry-exit.webp', 'fan-medallion.webp', 'fan-tailgate.webp', 'fan-wheel-pointer.webp'].map(art),
         videos: [art('suu-rivalry-exit.mp4')],
       },
+      { // Coach message
+        images: ['suu-coach-fitzgerald.webp', 'suu-coach-preview.webp'].map(art),
+      },
       { // Finale: only the flag this browser plays (finale/Back_In_2027.html makes the same choice)
         videos: [{ apple: art('finale-flag-apple.mov'), other: art('finale-flag.webm') }],
         // The finale is its own page in a frame; fetching it now means the last swipe doesn't wait on it.

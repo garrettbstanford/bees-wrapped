@@ -7,6 +7,7 @@
   const nextChapter = frame.querySelector('.chapter-next');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
   let tickRaf = 0;
+  let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -85,6 +86,7 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
+    if (videoIntro > 0 || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);
@@ -95,6 +97,20 @@
         });
       }
     });
+  }
+  function waitingForVideoAccept() {
+    return videoAccept && !slides[cur].classList.contains('has-video-started');
+  }
+  function startChapterVideo(video) {
+    if (!video || videoIntro > 0) { sound.showing(null); return; }
+    if (waitingForVideoAccept()) {
+      slides[cur].classList.add('is-call-ready');
+      sound.showing(null);
+      return;
+    }
+    if (video.dataset.videoIntro) slides[cur].classList.add('has-video-started');
+    playChapterVideo(video);
+    sound.showing(video.hasAttribute('data-silent') ? null : video);
   }
   function useOpeningImage(video) {
     if (videoOf(cur) !== video || openingFallback || !video.dataset.motionImage) return;
@@ -145,6 +161,7 @@
     frame.dispatchEvent(new CustomEvent('slideleave', { detail: slides[cur] }));   // slides.js notes where it got to
     watch(null);
     const old = videoOf(cur) || handoffVideoOf(cur); if (old) old.pause();
+    leaving.classList.remove('has-video-started', 'is-call-ready');
     leaving.querySelector('.cut-using-frames')?.classList.remove('cut-using-frames');
     handoffFallback = null;
     openingFallback?.image.remove();
@@ -197,14 +214,18 @@
     if (handoff) handoff.currentTime = 0;
     setPaused(false, false);
     const v = videoOf(cur);
+    videoIntro = reduceMotion ? 0 : Number(v?.dataset.videoIntro) || 0;
+    videoEndElapsed = 0;
+    videoProgress = slides[cur].querySelector('[data-video-progress]');
+    videoAccept = slides[cur].querySelector('[data-video-accept]');
+    if (videoProgress) videoProgress.value = 0;
     // a phone that won't play it with sound still shows it, silently
     if (v) {
       v.currentTime = 0;
       v.muted = muted;
-      playChapterVideo(v);
     }
     if (handoff) playHandoff(handoff);
-    sound.showing(v);   // its sound comes up, and the music ducks under it
+    startChapterVideo(v);
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
   }
 
@@ -223,6 +244,10 @@
     sound.pause(p || isWatching());
     if (introRunning && hitPlaying) p ? clipEl.pause() : clipEl.play().catch(() => {});
     const v = videoOf(cur);
+    if (!p && updateMedia && shared && v?.ended && v.dataset.videoEndHold) {
+      v.currentTime = 0;
+      videoEndElapsed = 0;
+    }
     if (updateMedia && v && !openingFallback) p ? v.pause() : playChapterVideo(v);
     const handoff = handoffVideoOf(cur);
     if (updateMedia && handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
@@ -254,6 +279,17 @@
   frame.addEventListener('chapterreveal', event => {
     if (event.target === slides[cur]) cueNextChapter(event.detail ?? 0);
   });
+  frame.addEventListener('click', event => {
+    if (!videoAccept || event.detail !== 0 || !videoAccept.contains(event.target) || !waitingForVideoAccept()) return;
+    const slide = slides[cur];
+    if (closed || !slide.classList.contains('is-call-ready')) return;
+    slide.classList.remove('is-call-ready');
+    slide.classList.add('has-video-started');
+    if (document.activeElement === videoAccept) slide.querySelector('h2')?.focus({ preventScroll:true });
+    if (paused) setPaused(false, false);
+    startChapterVideo(videoOf(cur));
+    requestTick();
+  });
 
   function tick(t) {
     tickRaf = 0;
@@ -261,6 +297,11 @@
     const dt = last == null ? 0 : Math.min(t - last, 100); last = t;   // capped: a frame after the page was hidden counts as one frame
     let prog = 0;
     const v = videoOf(cur);
+    const introducingVideo = videoIntro > 0;
+    if (introducingVideo) {
+      videoIntro = Math.max(0, videoIntro - dt);
+      if (!videoIntro) startChapterVideo(v);
+    }
     const handoff = handoffVideoOf(cur);
     if (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden') {
       if (handoffFallback) {
@@ -292,12 +333,14 @@
       openingTime = v.currentTime;
       if (v.error || openingWait > 6500) useOpeningImage(v);
     }
-    if (openingFallback) {
+    if (introducingVideo || waitingForVideoAccept()) {
+      prog = 0;
+    } else if (openingFallback) {
       const { image } = openingFallback;
       if (image.complete && image.naturalWidth) openingFallback.time += dt;
       else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) openingFallback.time = 4100;
       prog = openingFallback.time / 4100;
-    } else if (v && isFinite(v.duration) && v.duration > 0) {
+    } else if (v && !v.error && isFinite(v.duration) && v.duration > 0) {
       prog = v.currentTime / v.duration;
       if (v.ended) prog = 1;
     } else if (slides[cur].hasAttribute('data-hold')) {
@@ -308,14 +351,21 @@
           !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open], input:focus')) elapsed += dt;
       prog = elapsed / (+slides[cur].dataset.duration || 6000);
     }
+    if (videoProgress) videoProgress.value = Math.min(1, prog);
     if (prog >= 1) {
       prog = 1;
-      if (cur < slides.length - 1) go(cur + 1);
-      else if (!paused) setPaused(true);
+      const hold = Number(v?.dataset.videoEndHold) || 0;
+      videoEndElapsed += dt;
+      if (videoEndElapsed >= hold) {
+        if (cur < slides.length - 1 && (!shared || !hold)) go(cur + 1);
+        else if (!paused) setPaused(true);
+      }
+    } else {
+      videoEndElapsed = 0;
     }
     if (slides[cur].hasAttribute('data-hold')) prog = 0;
     fills[cur].style.transform = `scaleY(${prog})`;
-    if (!slides[cur].hasAttribute('data-hold') || v) requestTick();
+    if ((!slides[cur].hasAttribute('data-hold') || v) && (videoIntro > 0 || !waitingForVideoAccept())) requestTick();
   }
 
   // Tap to pause, swipe up/down to move between slides

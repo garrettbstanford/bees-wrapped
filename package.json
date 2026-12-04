@@ -16,7 +16,7 @@
     "deploy": "node tools/deploy.mjs",
     "deploy:byu": "node tools/deploy-byu.mjs",
     "deploy:both": "npm run deploy && npm run deploy:tote",
-    "test": "node --test tools/access.test.mjs tools/tote.test.mjs tools/story.test.mjs",
+    "test": "node --test tools/access.test.mjs tools/tote.test.mjs tools/story.test.mjs tools/team-intake.test.mjs",
     "deploy:suu": "node tools/deploy-suu.mjs"
   },
   "engines": {
