@@ -17,6 +17,7 @@ window.sound = (() => {
   const recordings = document.currentScript.hasAttribute('data-recorded-effects')
     ? window.wrappedRecordedSounds ?? { effects:{}, animations:{} }
     : null;
+  const musicLevel = recordings?.musicLevel ?? LEVEL.music;
   const sampleLoads = new Map(), samples = new Map(), lastSample = new Map();
   const frame = document.getElementById('frame');
   const finaleBg = frame.querySelector('.finale-bg');
@@ -445,7 +446,7 @@ window.sound = (() => {
     bus = ctx.createGain();
     bus.connect(muteGain).connect(pauseGain).connect(limiter).connect(pageGain).connect(ctx.destination);
     musicBus = ctx.createGain();
-    musicBus.gain.value = LEVEL.music;
+    musicBus.gain.value = musicLevel;
     musicBus.connect(bus);
     fxBus = ctx.createGain();
     fxBus.gain.value = LEVEL.fx;
@@ -599,15 +600,22 @@ window.sound = (() => {
     'fx-grow': el => cue('zip', el, { n: nth(el.closest('li')) }),
     'fx-reveal': el => cue('night', el),
   };
-  frame.addEventListener('animationstart', e => {
-    if (recordings) {
-      const spec = recordings.animations[e.animationName];
-      if (spec && (!spec[1] || e.target.matches(spec[1]))) cue(spec[0], e.target);
-      return;
+  if (recordings) {
+    function playAnimationCue(event) {
+      const spec = recordings.animations[event.animationName];
+      if (!spec) return;
+      const [effect, selector, repeats] = spec;
+      if (event.type === 'animationiteration' && !repeats) return;
+      if (!selector || event.target.matches(selector)) cue(effect, event.target);
     }
-    const c = live() && CUES[e.animationName];
-    if (c) c(e.target, e);
-  });
+    frame.addEventListener('animationstart', playAnimationCue);
+    frame.addEventListener('animationiteration', playAnimationCue);
+  } else {
+    frame.addEventListener('animationstart', e => {
+      const c = live() && CUES[e.animationName];
+      if (c) c(e.target, e);
+    });
+  }
 
   // Leaving a slide cuts off whatever it had left to play
   frame.addEventListener('slideleave', e => release(e.detail));
@@ -693,7 +701,7 @@ window.sound = (() => {
       else wake();
     },
     // From app.js: the video now showing, or null
-    showing(v) {
+    showing(v, musicScale = 1) {
       if (!ctx) return;
       if (musicCueVideo && musicCueVideo !== v) {
         musicCueVideo = null;
@@ -702,7 +710,7 @@ window.sound = (() => {
       const t = ctx.currentTime, on = v && videos.has(v) && !v.error;
       for (const [el, g] of videos) g.gain.setTargetAtTime(el === v ? 1 : 0, t, .05);
       const duck = v?.hasAttribute('data-music-cue') ? .25 : LEVEL.duck;
-      musicBus.gain.setTargetAtTime(LEVEL.music * (on ? duck : 1), t, on ? .25 : .5);
+      musicBus.gain.setTargetAtTime(musicLevel * (on ? duck : musicScale), t, on ? .25 : .5);
     },
     mute(m) {
       muted = m;
@@ -716,6 +724,7 @@ window.sound = (() => {
     },
     land(el, value) { if (live()) cue('land', el, { value }); },
     effect: cue,
+    stopEffects: release,
     fanDrum(el) { if (live()) cue('fanDrum', el); },
     firework(kind, x, style) { if (isOn(finaleBg)) play(kind, finaleBg, { pan: (x * 2 - 1) * .8, style }); },
     soften(p) { soft = p; if (ctx) applySoft(); },

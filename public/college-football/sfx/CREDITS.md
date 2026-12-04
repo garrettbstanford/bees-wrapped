@@ -15,3 +15,5 @@ The freely reusable Freesound recordings below are licensed under [CC0 1.0](http
 | `wood.mp3` | [Wood Knock by Mrguff](https://freesound.org/people/Mrguff/sounds/369710/) |
 
 `foil-rip.mp3` uses the supplied `foil rip.mp3` recording, trimmed and retimed to the filmed tear.
+
+`coach-ring.mp3` is a trimmed, filtered, and level-adjusted excerpt of [Iskra Eta 80 telephone ringing](https://commons.wikimedia.org/wiki/File:WWS_AutomatictelephoneIskraEta80ringing.ogg), recorded by Boštjan Troha for Work With Sounds and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

@@ -1,5 +1,6 @@
 window.wrappedRecordedSounds = {
   base: new URL('sfx/', document.currentScript.src),
+  musicLevel: .34,
   // Recording, gain, and optional minimum time between cues in seconds.
   effects: {
     applause: ['applause', .30, 1],
@@ -7,6 +8,7 @@ window.wrappedRecordedSounds = {
     lights: ['switch', .32, .18],
     attendance: ['wood', .22, .12],
     foilRip: ['foil-rip', .46],
+    coachRing: ['coach-ring', .39],
     fanCards: ['card-fan', .29, .2],
     card: ['card-slide', .31, .13],
     shutter: ['shutter', .26, .25],
@@ -29,6 +31,7 @@ window.wrappedRecordedSounds = {
     'jersey-rise': ['shutter', '.jersey-share'],
     'rivalry-winner-pulse': ['applause', '.match-score .rivalry-winner-stamp'],
     'fan-medallion-in': ['glass'],
+    'coach-ring': ['coachRing', '.coach-caller', true],
     'fx-pop': ['pop'],
   },
 };

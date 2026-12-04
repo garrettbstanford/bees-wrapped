@@ -105,7 +105,7 @@
     if (!video || videoIntro > 0) { sound.showing(null); return; }
     if (waitingForVideoAccept()) {
       slides[cur].classList.add('is-call-ready');
-      sound.showing(null);
+      sound.showing(null, .65);
       return;
     }
     if (video.dataset.videoIntro) slides[cur].classList.add('has-video-started');
@@ -283,11 +283,13 @@
     if (!videoAccept || event.detail !== 0 || !videoAccept.contains(event.target) || !waitingForVideoAccept()) return;
     const slide = slides[cur];
     if (closed || !slide.classList.contains('is-call-ready')) return;
+    const video = videoOf(cur);
     slide.classList.remove('is-call-ready');
     slide.classList.add('has-video-started');
-    if (document.activeElement === videoAccept) slide.querySelector('h2')?.focus({ preventScroll:true });
+    sound.stopEffects(slide);
+    if (document.activeElement === videoAccept) video?.focus({ preventScroll:true });
     if (paused) setPaused(false, false);
-    startChapterVideo(videoOf(cur));
+    startChapterVideo(video);
     requestTick();
   });
 
