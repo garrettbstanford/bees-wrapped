@@ -43,6 +43,7 @@
   const frame = slide.closest('.frame');
   const intro = slide.querySelector('.loadout-intro');
   const introContinue = slide.querySelector('.loadout-intro-continue');
+  const stopwatch = intro.querySelector('.loadout-stopwatch video');
   const content = slide.querySelector('.loadout-content');
   const heading = slide.querySelector('h3');
   const question = heading.querySelector('.loadout-question-text');
@@ -948,8 +949,51 @@
     if (motion.matches) intro.classList.add('is-continuing');
     else finishIntro();
   });
+
+  let watchTimeout;
+  function preloadStopwatch() {
+    if (!motion.matches || stopwatch.hasAttribute('src')) return;
+    const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
+    const appleVideo = appleBrowser && stopwatch.canPlayType('video/mp4; codecs="hvc1"');
+    stopwatch.preload = 'auto';
+    stopwatch.src = new URL(appleVideo ? 'art/loadout/stopwatch-apple.mp4' : 'art/loadout/stopwatch.webm', base).href;
+  }
+  function showStopwatchStill() {
+    if (intro.hidden || introSeen) return;
+    clearTimeout(watchTimeout);
+    stopwatch.pause();
+    intro.classList.add('is-watch-still');
+    intro.classList.remove('is-watch-waiting');
+  }
+  function syncStopwatch() {
+    if (intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
+      document.documentElement.classList.contains('is-loading')) {
+      clearTimeout(watchTimeout);
+      stopwatch.pause();
+      return;
+    }
+    if (!stopwatch.paused || stopwatch.ended || intro.classList.contains('is-watch-still')) return;
+    preloadStopwatch();
+    if (intro.classList.contains('is-watch-waiting')) watchTimeout = setTimeout(showStopwatchStill, 850);
+    stopwatch.play().catch(error => {
+      if (error.name !== 'AbortError') showStopwatchStill();
+    });
+  }
+  stopwatch.addEventListener('playing', () => {
+    clearTimeout(watchTimeout);
+    intro.classList.remove('is-watch-waiting');
+  });
+  stopwatch.addEventListener('error', showStopwatchStill);
+  const watchPlayback = new MutationObserver(syncStopwatch);
+  for (const target of [frame, document.documentElement]) {
+    watchPlayback.observe(target, { attributes:true, attributeFilter:['class'] });
+  }
+  document.addEventListener('visibilitychange', syncStopwatch);
+
   motion.addEventListener('change', () => {
+    syncStopwatch();
     if (motion.matches) return;
+    intro.classList.remove('is-watch-waiting');
     if (!locationDemo.classList.contains('is-confirming')) stopLocationDemo();
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
     if (intro.hidden) return;
@@ -964,6 +1008,7 @@
   });
   let warmed = false;
   frame.addEventListener('slideenter', event => {
+    if (!introSeen && (event.detail === slide || event.detail === slide.previousElementSibling)) preloadStopwatch();
     if (!warmed && (event.detail === slide || event.detail === slide.previousElementSibling)) {
       warmed = true;
       decorateFanCave();
@@ -979,8 +1024,12 @@
     intro.classList.remove('is-continuing');
     introContinue.hidden = motion.matches;
     introContinue.disabled = false;
+    intro.classList.remove('is-watch-still');
+    intro.classList.toggle('is-watch-waiting', !introSeen && motion.matches);
+    if (!introSeen && stopwatch.src) stopwatch.currentTime = 0;
     intro.hidden = introSeen;
     content.inert = !introSeen;
+    syncStopwatch();
     if (step === stages.length && !post.hidden) return;
     render();
   });
@@ -996,6 +1045,7 @@
     stopLocationDemo();
     resetLocationDrag();
     intro.hidden = true;
+    syncStopwatch();
     marker?.reset();
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
   });
