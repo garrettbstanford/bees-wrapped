@@ -124,13 +124,13 @@
 }
 .football.shared .top {flex-wrap:wrap;row-gap:10px}
 .football.shared .shared-pill {margin-inline-start:auto;max-width:9em;white-space:normal;text-align:center;line-height:1.1}
-.football:is(.is-picking,[data-active-slide~="intro-film"]) :is(.top,.bottom) {z-index:9}
+.football:is(.is-picking,[data-active-slide~="opening-chapter"]) :is(.top,.bottom) {z-index:9}
 .football.is-picking .story-lockup {color:var(--white)}
-.football[data-active-slide~="intro-film"]:not(.is-picking) .story-lockup {opacity:0;visibility:hidden}
-.football[data-active-slide~="intro-film"] :is(.pause-glyph,.toast) {visibility:hidden}
+.football[data-active-slide~="opening-chapter"]:not(.is-picking) .story-lockup {opacity:0;visibility:hidden}
+.football[data-active-slide~="opening-chapter"] :is(.pause-glyph,.toast) {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   .football .story-lockup {transition:color .3s,opacity .4s ease,visibility 0s}
-  .football[data-active-slide~="intro-film"]:not(.is-picking) .story-lockup {
+  .football[data-active-slide~="opening-chapter"]:not(.is-picking) .story-lockup {
     transition:var(--opening-fade-out);
   }
   .football.film-handoff:not(.is-picking) .story-lockup {
@@ -502,9 +502,52 @@
   line-height:1.35;
   text-align:center;
 }
-.photo-credit {display:block;margin-top:.25em;font-size:.9em;opacity:.72}
-.photo-credit[hidden] {display:none}
-.photo-credit a {color:inherit;text-decoration:underline;text-decoration-color:#f8efe266;text-underline-offset:2px}
+.credits-link {
+  display:block;
+  margin:0 auto;
+  min-height:26px;
+  padding:0 10px;
+  border:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-decoration:underline;
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+.media-credits {
+  width:min(27rem,calc(100% - 32px));
+  max-height:80dvh;
+  padding:0;
+  border:1px solid #ffffff38;
+  border-radius:14px;
+  background:#1c191d;
+  color:#faf7f3;
+  font:400 1.0625rem/1.55 system-ui,sans-serif;
+  box-shadow:0 16px 56px #0009;
+  overscroll-behavior:contain;
+}
+.media-credits::backdrop {background:#080609b8}
+.credits-panel {padding:1.25rem clamp(1rem,5vw,1.5rem)}
+.credits-panel header {display:flex;align-items:center;justify-content:space-between;gap:14px}
+.credits-panel h2 {margin:0;font:700 1.75rem/1.2 Barlow,sans-serif}
+.credits-panel header button {
+  width:40px;height:40px;margin-right:-8px;border:0;border-radius:50%;
+  background:transparent;color:inherit;font:400 26px/1 Barlow,sans-serif;cursor:pointer;
+}
+.credits-panel h3,.credits-panel summary {font-weight:650;font-size:1.125rem}
+.credits-panel h3 {margin:1rem 0 0}
+.credits-panel p {margin:.5rem 0 1rem}
+.credits-panel a[href] {color:#ffdfab;text-underline-offset:.17em}
+.credits-panel details {margin-top:1rem;padding-top:1rem;border-top:1px solid #ffffff38}
+.credits-panel ul {margin:0;padding-inline-start:1.35em}
+.credits-panel li + li {margin-top:.375rem}
+.credits-panel summary {cursor:pointer}
+.credits-link:focus-visible,.credits-panel :focus-visible {outline:2px solid currentColor;outline-offset:2px}
+@media (prefers-reduced-motion:no-preference) {
+  .media-credits[open] {animation:credits-in .18s ease-out}
+  @keyframes credits-in {from {opacity:0;transform:translateY(6px)}}
+}
 /* The schools link and close button share one outlined circle (.header-actions) and trade places inside it: the
    "?" on the opening screen, the X during the story. The circle holds still while one fades out as the other fades
    in, on Start and when the X opens the opening screen again. */
@@ -546,9 +589,8 @@
   right:calc(100% + 9px);
   align-self:center;
   width:36px;height:36px;
-  opacity:0;visibility:hidden;pointer-events:none;
 }
-.football:not(.is-picking) #intro-skip:enabled {opacity:1;visibility:visible;pointer-events:auto}
+.football #intro-skip[hidden],.football.is-picking #intro-skip {display:none}
 .header-bubble::after {content:"";position:absolute;inset:-5px;border-radius:50%}
 .football.is-picking #close,.football:not(.is-picking) .decision-link {visibility:hidden;opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
@@ -565,12 +607,12 @@
 /* Once the viewer moves on from kickoff, as the rest of the toolbar arrives and the sound button's circle fades,
    the circle around the X fades too, leaving the X where it was. The X opening the opening screen brings the circle
    back as the "?" fades in. */
-.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) .header-actions {
+.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .header-actions {
   border-color:transparent;background-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;
 }
-.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) #close:hover {background:none}
+.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #close:hover {background:none}
 @media (prefers-reduced-motion:no-preference) {
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) .header-actions {
+  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .header-actions {
     transition:border-color .45s ease .45s,background-color .45s ease .45s,
       -webkit-backdrop-filter .45s ease .45s,backdrop-filter .45s ease .45s,scale .12s;
   }
@@ -754,9 +796,9 @@
 /* The chapter dots stay off the opening screen, the opening film and the kickoff until the viewer first moves on
    from it (.awaiting-swipe, kickoff.js), then fade in. On every later slide `animation` keeps the same value, so
    moving through the story doesn't replay it. */
-.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) .progress {visibility:hidden;opacity:0;transition:none}
+.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .progress {visibility:hidden;opacity:0;transition:none}
 @media (prefers-reduced-motion:no-preference) {
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) .progress {
+  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .progress {
     animation:progress-in .6s .45s cubic-bezier(.2,.8,.2,1) backwards;
   }
 }
@@ -770,18 +812,18 @@
 .football #mute::before {
   content:"";position:absolute;inset:4px;z-index:-1;pointer-events:none;opacity:0;
 }
-.football:is(.awaiting-swipe,[data-active-slide~="intro-film"]) #mute::before {opacity:1}
+.football:is(.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute::before {opacity:1}
 .intro-sound-label {
   position:absolute;right:calc(100% + 6px);top:50%;translate:0 -50%;
   color:var(--white);font:600 14px/1 Barlow,sans-serif;white-space:nowrap;
   visibility:hidden;pointer-events:none;
 }
 .sound-char {display:inline-block}   /* app.js splits the label into letters */
-.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) .bottom > :not(#mute) {visibility:hidden}
-.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) #mute {translate:calc(100% + var(--control-gap)) 0}
+.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .bottom > :not(#mute) {visibility:hidden}
+.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
 @media (prefers-reduced-motion:no-preference) {
-  .football #intro-skip {transition:opacity .3s ease,visibility 0s .3s}
-  .football:not(.is-picking) #intro-skip:enabled {transition:opacity .4s ease .45s,visibility 0s .45s}
+  .football:not(.is-picking) #intro-skip:not([hidden]) {animation:intro-skip-in .4s .45s ease backwards}
+  @keyframes intro-skip-in {from {opacity:0;visibility:hidden}}
   .football:not(.is-picking) .intro-film.active:has(.opening-cards.is-leading) ~ .bottom #mute {
     animation:sound-button-in .48s calc(.45s + var(--opening-lead-offset)) both paused;
   }
@@ -789,13 +831,13 @@
     animation:sound-char-scrawl var(--opening-lead-duration)
       calc(var(--opening-lead-offset) + var(--char-index) * 30ms) both paused;
   }
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"],.shared) #mute {
+  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"],.shared) #mute {
     animation:sound-join-toolbar .5s .45s cubic-bezier(.2,.8,.2,1) backwards;
   }
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) #mute::before {
+  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute::before {
     transition:opacity .45s ease .45s;
   }
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"],.shared) .bottom > .btn:not(#mute) {
+  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"],.shared) .bottom > .btn:not(#mute) {
     animation:toolbar-button-in .5s .45s ease backwards;
   }
 }
@@ -820,6 +862,136 @@
 @keyframes toolbar-button-in {from {opacity:0;visibility:hidden} to {opacity:1;visibility:visible}}
 @keyframes progress-in {from {opacity:0;transform:translateX(10px)}}
 
+/* The first two shots keep the same type baseline across the cut. The sideline
+   insert breaks that framing before the printed season ticket lands. */
+.football .supporter-note {background:#080709;color:var(--paper)}
+.supporter-beat {
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  display:grid;align-content:end;padding:0 7.5cqw min(20cqh,37cqw);
+  opacity:0;visibility:hidden;pointer-events:none;
+}
+.supporter-beat.is-showing {opacity:1;visibility:visible;z-index:1}
+.supporter-beat::before,.supporter-beat::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.supporter-beat::before {background-position:center;background-size:cover}
+.supporter-beat h2 {
+  margin:0;font:italic 900 min(36cqw,22cqh)/.78 Barlow,sans-serif;
+  text-transform:uppercase;letter-spacing:-.045em;text-shadow:.014em .022em 0 #30121c;
+}
+.supporter-beat h2 span {
+  display:flex;align-items:center;gap:.6em;margin-bottom:.65em;
+  font:700 min(4.7cqw,3.4cqh)/1 Barlow,sans-serif;letter-spacing:.13em;text-shadow:0 1px 4px #000;
+}
+.supporter-beat h2 span::before {
+  content:"";width:1.85em;height:.19em;background:var(--team-accent);transform:skewX(-18deg);
+}
+.supporter-beat h2 strong {display:block;width:fit-content;font:inherit;transform-origin:left bottom}
+.supporter-snap::before {background-image:var(--art-openingStadium,none);background-position:50% 62%;filter:saturate(.68)}
+.supporter-roar::before {background-image:var(--art-supporterAction,var(--art-openingStadium,none));background-position:50% 36%}
+.supporter-roar::after {
+  background:linear-gradient(180deg,#0c090d45,transparent 37%,#110c124d 51%,#13090fde 83%,#0d090e);
+}
+.supporter-snap::after {
+  background:radial-gradient(ellipse at 102% 44%,#f6bc9b38,transparent 23%),
+    radial-gradient(ellipse at 91% 34%,color-mix(in srgb,var(--team-red) 22%,transparent),transparent 53%),
+    linear-gradient(180deg,#0c090d45,transparent 37%,#110c124d 51%,#13090fde 83%,#0d090e);
+}
+.supporter-roar {background:#130e12}
+.supporter-snap h2::after {
+  content:"";position:absolute;right:-8%;top:44%;width:48%;height:1px;
+  box-shadow:0 0 10px 1px #ffa99c50;
+  background:linear-gradient(90deg,transparent,#ffd7b59c,transparent);
+}
+.supporter-with {
+  align-content:center;padding:23cqh 7cqw 0;
+  background:linear-gradient(152deg,var(--team-red) 5%,var(--team-deep) 56%,#260f19 100%);
+}
+.supporter-with::before {
+  background:var(--art-openingEmblem,var(--art-emblem,none)) right -19cqw bottom -3cqh / 81cqw auto no-repeat;
+  opacity:.12;filter:grayscale(1);
+}
+.supporter-reel {
+  position:absolute;inset:0 0 50%;z-index:-1;overflow:hidden;
+  background:#221a20 var(--art-supporterAction,var(--art-openingStadium,none)) center 32%/cover no-repeat;
+  clip-path:polygon(0 0,100% 0,100% 80%,0 100%);filter:grayscale(1);
+}
+.supporter-reel canvas {display:block;width:100%;height:100%;object-fit:cover;object-position:50% 32%}
+.supporter-reel::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0003,transparent 52%,#08060978)}
+.supporter-with h2 {font-size:min(25.5cqw,16cqh);line-height:.84}
+.supporter-with h2 span::before {background:var(--paper)}
+.supporter-with h2 strong:first-of-type {font-size:.78em}
+.supporter-signed {
+  place-content:center;padding:0 6cqw;
+  background:radial-gradient(ellipse at 60% 35%,var(--team-deep),#140f14 75%);
+}
+.supporter-signed::before {
+  background:var(--art-openingStadium,none) center 72% / cover no-repeat;
+  opacity:.22;filter:grayscale(1);
+}
+.supporter-letter {
+  --stock:#f5e7cf;--print:#271e20;--stub-height:min(11cqh,21cqw);
+  position:relative;isolation:isolate;width:min(80cqw,49cqh);padding:0 7cqw;
+  color:var(--print);background:linear-gradient(118deg,#fff6e4,var(--stock) 48%,#e9d6b7);
+  transform:rotate(-4deg);border-block:.7cqw solid var(--team-red);
+  mask-image:radial-gradient(circle at 0 var(--stub-height),transparent 1.8cqw,#000 calc(1.8cqw + 1px)),
+    radial-gradient(circle at 100% var(--stub-height),transparent 1.8cqw,#000 calc(1.8cqw + 1px));
+  mask-composite:intersect;
+}
+.supporter-letter::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--art-openingEmblem,var(--art-emblem,none)) right -13cqw center / 80% auto no-repeat;
+  filter:grayscale(1);opacity:.075;
+}
+.supporter-stub {
+  height:var(--stub-height);display:flex;align-items:center;justify-content:space-between;
+  margin:0 -7cqw;padding:0 7cqw;border-bottom:1.5px dashed #49343570;
+  font:800 min(5cqw,3cqh)/1 Barlow,sans-serif;letter-spacing:.13em;
+}
+.supporter-crest {width:12cqw;height:8cqw;background:var(--art-openingEmblem,var(--art-emblem,none)) left center/contain no-repeat}
+.supporter-signed h2 {padding-block:.2em .14em;font-size:min(22cqw,15cqh);line-height:.81;text-shadow:none;color:var(--team-deep)}
+.supporter-letter p {margin:0;padding:0 0 min(4.5cqh,9cqw);font:500 min(4.4cqw,3cqh)/1.3 Barlow,sans-serif}
+.supporter-letter p strong {font-weight:750}
+@media (prefers-reduced-motion:no-preference) {
+  .supporter-beat {transition:opacity .16s ease,visibility 0s .16s}
+  .supporter-beat.is-showing {transition-delay:0s}
+  .supporter-note.active .supporter-snap:is(.is-showing,.is-leaving) h2 span {animation:supporter-lead .36s .22s ease-out both}
+  .supporter-note.active .supporter-snap:is(.is-showing,.is-leaving) h2 strong {animation:supporter-impact .62s .42s both}
+  .supporter-note.active .supporter-roar:is(.is-showing,.is-leaving) h2 strong {animation:supporter-impact .48s both}
+  .supporter-note.active .supporter-snap:is(.is-showing,.is-leaving)::before {animation:supporter-field 3s ease-out both}
+  .supporter-note.active .supporter-roar:is(.is-showing,.is-leaving)::before {animation:supporter-run 2.35s ease-out both}
+  .supporter-note.active .supporter-snap:is(.is-showing,.is-leaving) h2::after {animation:supporter-light 1.15s .36s ease-out both}
+  .supporter-note.active .supporter-with:is(.is-showing,.is-leaving) .supporter-reel {animation:supporter-cut .42s cubic-bezier(.17,.8,.22,1) both}
+  .supporter-note.active .supporter-with:is(.is-showing,.is-leaving) h2 span {animation:supporter-lead .34s .12s ease-out both}
+  .supporter-note.active .supporter-with:is(.is-showing,.is-leaving) h2 strong {animation:supporter-impact .48s .28s both}
+  .supporter-note.active .supporter-with:is(.is-showing,.is-leaving) h2 strong:last-child {animation-delay:.46s}
+  .supporter-note.active .supporter-signed:is(.is-showing,.is-leaving) .supporter-letter {animation:supporter-deal .86s cubic-bezier(.16,.8,.22,1) both}
+  .supporter-note.active .supporter-signed:is(.is-showing,.is-leaving) p {animation:supporter-lead .55s .55s ease-out both}
+  .supporter-note.active .supporter-signed:is(.is-showing,.is-leaving) .supporter-letter::after {
+    content:"";position:absolute;inset:-10% -60%;pointer-events:none;
+    background:linear-gradient(106deg,transparent 43%,#fff8dc66 49%,#fff9e4a6 50%,transparent 57%);
+    animation:supporter-foil 1.05s .7s both;
+  }
+  .supporter-note.is-finishing .supporter-signed {opacity:0;transition:opacity .4s ease-in}
+  @keyframes supporter-field {from {transform:scale(1.16) translateY(2%)} to {transform:scale(1.02)}}
+  @keyframes supporter-run {
+    from {transform:scale(1.18) translateX(-3%)} 22% {transform:scale(1.07)}
+    to {transform:scale(1.13) translateX(1%)}
+  }
+  @keyframes supporter-light {0% {opacity:0;scale:.3 1} 28% {opacity:.75} to {opacity:0;scale:1.12 1}}
+  @keyframes supporter-lead {from {opacity:0;translate:0 .6em}}
+  @keyframes supporter-impact {
+    0% {opacity:0;transform:translate(.13em,.12em) scale(.83,1.12);color:var(--team-accent)}
+    48% {opacity:1;transform:translate(-.015em,0) scale(1.035,.975)}
+    72% {transform:scale(.994,1.01)} to {transform:none}
+  }
+  @keyframes supporter-cut {from {clip-path:polygon(0 0,100% 0,100% 0,0 15%)}}
+  @keyframes supporter-deal {
+    0% {opacity:0;transform:perspective(750px) translate(9%,20%) rotate(7deg) rotateX(23deg) scale(.88)}
+    58% {opacity:1;transform:perspective(750px) translate(-.7%,-1%) rotate(-5.3deg) rotateX(-3deg)}
+    to {transform:rotate(-4deg)}
+  }
+  @keyframes supporter-foil {from {transform:translateX(-78%)} to {transform:translateX(78%)}}
+}
+@media (prefers-reduced-motion:reduce) {.supporter-reel canvas {display:none}}
 .football .intro-film {background:#000}
 .opening-cards {position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
 /* The black behind the cards is a layer of its own, so the greeting can reveal the film by fading it (opacity runs

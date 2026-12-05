@@ -48,6 +48,10 @@
   .football.snap .slide {transition:none}
 
   /* ---------- Handoffs ---------- */
+  .football .supporter-note.before,.football .supporter-note.before + .intro-film.active {
+    transform:none;transition:opacity .45s ease,visibility 0s .45s;
+  }
+  .football .supporter-note.before + .intro-film.active {transition-delay:0s}
   .football.film-handoff .intro-film:not(.active) {
     transform:none;
     transition:opacity .34s ease,visibility 0s .34s;

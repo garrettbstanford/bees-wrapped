@@ -509,6 +509,11 @@ window.sound = (() => {
   }
 
   // ---------- Music ----------
+  function cueOpeningMusic(video) {
+    musicCueVideo = video?.hasAttribute('data-music-cue') ? video : null;
+    musicFadeIn = musicCueVideo ? .72 : MUSIC.fadeIn;
+    if (musicCueVideo) stopMusic(.45);
+  }
   function startMusic() {
     if (!track || !begun || music || musicCueVideo) return;
     const src = ctx.createBufferSource(), fade = ctx.createGain();
@@ -686,12 +691,12 @@ window.sound = (() => {
       unlock();
       if (!ctx) return;
       begun = true;
-      musicCueVideo = openingVideo?.hasAttribute('data-music-cue') ? openingVideo : null;
-      musicFadeIn = musicCueVideo ? .72 : MUSIC.fadeIn;
       prime(openingVideo, entryClip);
       stopMusic(.05);
+      cueOpeningMusic(openingVideo);
       startMusic();
     },
+    cueOpeningMusic,
     // Back to the start screen: the music fades out and everything stops
     end() {
       if (!ctx) return;

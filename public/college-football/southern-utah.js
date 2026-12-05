@@ -8,6 +8,7 @@ window.footballSeason = {
   venue: 'Eccles Coliseum',
   city: 'Cedar City, Utah',
   ticketsUrl: 'https://tbirdtickets.com/',
+  previewSupporterThanks: false,
   introVideo: 'art/suu-opening-film.mp4',
   introMotionImage: 'art/suu-opening-film-motion.webp',
   introFrames: { image: 'art/suu-opening-film-frames.webp', count: 77 },
@@ -52,6 +53,7 @@ window.footballSeason = {
   },
   // Opening art is independent so the rest of the story can use different crops.
   artwork: {
+    supporterAction: 'art/cards/floyd-chalk-action.webp',
     openingStadium: 'art/eccles-opener.webp',
     openingEmblem: 'art/suu-thunderbird.png',
     stadium: '',

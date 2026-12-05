@@ -37,6 +37,25 @@
     </symbol>
   </svg>
   <div class="shared-field" aria-hidden="true"></div>
+  <section class="slide story opening-chapter supporter-note" data-no-seg aria-label="A thank-you from the team">
+    <div class="supporter-beat supporter-snap" data-duration="2650">
+      <h2><span>Before the first</span> <strong>Snap</strong></h2>
+    </div>
+    <div class="supporter-beat supporter-roar" data-duration="2150">
+      <h2><span>Before the first</span> <strong>Roar</strong></h2>
+    </div>
+    <div class="supporter-beat supporter-with" data-duration="3400">
+      <div class="supporter-reel" aria-hidden="true"><canvas width="320" height="568"></canvas></div>
+      <h2><span>We already feel</span> <strong>Your</strong> <strong>Support</strong></h2>
+    </div>
+    <div class="supporter-beat supporter-signed" data-duration="4050">
+      <div class="supporter-letter">
+        <div class="supporter-stub"><i class="supporter-crest" aria-hidden="true"></i><span data-copy="season"></span></div>
+        <h2>Thank<br>you</h2>
+        <p>From all of us at<br><strong><span data-copy="team"></span> Football</strong></p>
+      </div>
+    </div>
+  </section>
   <section class="slide story s-kickoff kickoff" data-shared-field data-hold data-next-cue="2.5" aria-label="Kickoff">
     <div class="bg" aria-hidden="true">
       <canvas class="kickoff-scene"></canvas>
@@ -422,7 +441,7 @@
       </span>
     </div>
     <span class="header-actions">   <!-- the schools link and close button share one spot -->
-      <button class="header-bubble" id="intro-skip" type="button" aria-label="Skip intro" title="Skip intro" disabled>
+      <button class="header-bubble" id="intro-skip" type="button" aria-label="Skip intro" title="Skip intro" hidden>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 6l8 6-8 6zM12 6l8 6-8 6z"/>
         </svg>
@@ -488,10 +507,42 @@
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/></svg>
       </button>
     </div>
-    <footer class="legal">Private concept preview. Fan attendance is illustrative.<span class="photo-credit" hidden>Stadium photo: <a data-credit="author" target="_blank" rel="noopener"></a>, <a data-credit="license" target="_blank" rel="noopener"></a>, adapted</span></footer>
+    <footer class="legal">Private concept preview. Fan attendance is illustrative.
+      <button type="button" class="credits-link" aria-haspopup="dialog" aria-controls="media-credits">Media credits</button>
+    </footer>
   </div>
   <div class="recap-curtain" aria-hidden="true" hidden></div>
 </main>
+<dialog id="media-credits" class="media-credits" aria-labelledby="credits-title">
+  <div class="credits-panel">
+    <header>
+      <h2 id="credits-title">Media credits</h2>
+      <form method="dialog"><button autofocus aria-label="Close media credits">×</button></form>
+    </header>
+    <section class="photo-credit" hidden>
+      <h3>Stadium photo</h3>
+      <p>Adapted from a photograph by <a data-credit="author" target="_blank" rel="noopener"></a><span data-credit-license>, licensed under <a data-credit="license" target="_blank" rel="noopener"></a></span>.</p>
+    </section>
+    <details>
+      <summary>Sound recordings</summary>
+      <p>Stadium crowds by <a target="_blank" rel="noopener" href="https://freesound.org/people/itmightgetloud/sounds/829453/">Philipp Feit</a> and <a target="_blank" rel="noopener" href="https://freesound.org/people/felix.blume/sounds/612076/">Félix Blume</a>, mixed from recordings released under <a target="_blank" rel="noopener" href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</p>
+      <p>Telephone ring adapted from <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:WWS_AutomatictelephoneIskraEta80ringing.ogg">Boštjan Troha’s recording for Work With Sounds</a>, licensed under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      <p>Fireworks include public-domain recordings by Stephan and ezwa from PDSounds.</p>
+      <p>Additional effects adapted from CC0 recordings on Freesound</p>
+      <ul>
+        <li>Applause · <a href="https://freesound.org/people/cognito%20perceptu/sounds/57587/" target="_blank" rel="noopener">cognito perceptu</a></li>
+        <li>Cards · <a href="https://freesound.org/people/Breviceps/sounds/447918/" target="_blank" rel="noopener">Breviceps</a></li>
+        <li>Fabric · <a href="https://freesound.org/people/IENBA/sounds/701647/" target="_blank" rel="noopener">IENBA</a></li>
+        <li>Explosion · <a href="https://freesound.org/people/Rudmer_Rotteveel/sounds/336011/" target="_blank" rel="noopener">Rudmer_Rotteveel</a></li>
+        <li>Glass · <a href="https://freesound.org/people/qubodup/sounds/189318/" target="_blank" rel="noopener">qubodup</a></li>
+        <li>Shutter · <a href="https://freesound.org/people/f-idam/sounds/637302/" target="_blank" rel="noopener">f-idam</a></li>
+        <li>Snare · <a href="https://freesound.org/people/rhythmpeople/sounds/165209/" target="_blank" rel="noopener">rhythmpeople</a></li>
+        <li>Switch · <a href="https://freesound.org/people/SomeoneCool15/sounds/423512/" target="_blank" rel="noopener">SomeoneCool15</a></li>
+        <li>Wood · <a href="https://freesound.org/people/Mrguff/sounds/369710/" target="_blank" rel="noopener">Mrguff</a></li>
+      </ul>
+    </details>
+  </div>
+</dialog>
 <script src="/college-football/southern-utah.js"></script>
 <script src="/college-football/season.js"></script>
 <script src="/college-football/opening-lightning.js"></script>
