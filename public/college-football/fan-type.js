@@ -145,7 +145,7 @@
   }
 
   let shown = false;
-  const visible = () => shown && !frame.classList.contains('paused') && !document.hidden;
+  const visible = () => shown && slide.classList.contains('active') && !frame.classList.contains('paused') && !document.hidden;
   const cutReady = () => !slide.classList.contains('has-current-cut') || slide.style.getPropertyValue('--cut-content-visibility') === 'visible';
 
   function advance(now) {
@@ -216,13 +216,16 @@
     drawWheel();
   }
   window.storyTheme.watchSceneVisibility(slide, visible => {
-    if (visible && !shown) startSpin();
+    if (visible && !shown && slide.dataset.fanPhase !== 'result') startSpin();
     if (!visible && shown) {
       titleMove?.cancel();
       playing = false;
     }
     shown = visible;
     sync();
+  });
+  frame.addEventListener('slideenter', event => {
+    if (event.detail === slide && slide.dataset.fanPhase === 'result') slide.classList.add('is-fan-returning');
   });
   document.addEventListener('visibilitychange', sync);
   reduced.addEventListener('change', () => {

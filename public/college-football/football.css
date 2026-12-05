@@ -2396,7 +2396,7 @@
   overflow:hidden;
   background:#0b0b14;
 }
-.s-fan.active .fan-sky {animation:moment-arrive .55s ease-out backwards}
+.s-fan.active:not(.is-fan-returning) .fan-sky {animation:moment-arrive .55s ease-out backwards}
 .fan-sky::before,.fan-sky::after {
   content:"";
   position:absolute;
@@ -2561,10 +2561,10 @@
   transform-origin:50% 100%;
   animation:fan-reveal .48s ease-out backwards;
 }
-.s-fan[data-fan-phase="result"] .fan-result :is(.eyebrow,.fan-copy) {animation:fan-reveal .5s var(--fan-detail-delay,.2s) ease-out backwards}
-.s-fan[data-fan-phase="result"] .fan-share-button {animation:moment-arrive .42s var(--fan-detail-delay) ease-out backwards}
+.s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-result :is(.eyebrow,.fan-copy) {animation:fan-reveal .5s var(--fan-detail-delay,.2s) ease-out backwards}
+.s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-share-button {animation:moment-arrive .42s var(--fan-detail-delay) ease-out backwards}
 @media (prefers-reduced-motion:no-preference) {
-  .s-fan.active[data-fan-phase="result"] .fan-share-button .recap-action-face::before {
+  .s-fan.active[data-fan-phase="result"]:not(.is-fan-returning) .fan-share-button .recap-action-face::before {
     animation:recap-action-sweep .62s var(--fan-detail-delay) ease-out backwards,recap-action-shine 5s 2.6s infinite;
   }
 }
@@ -2620,10 +2620,10 @@
   height:auto;
   filter:drop-shadow(0 3px 2px #1b1012bb);
 }
-.s-fan[data-fan-phase="result"] .fan-medallion {
+.s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-medallion {
   animation:fan-medallion-in .56s .15s cubic-bezier(.2,.75,.3,1) both;
 }
-.s-fan[data-fan-phase="result"] .fan-medallion::after {animation:fan-medallion-shine .62s .36s ease-out}
+.s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-medallion::after {animation:fan-medallion-shine .62s .36s ease-out}
 @keyframes fan-medallion-in {from {opacity:0;translate:0 13px;transform:perspective(440px) rotateY(-36deg) scale(.78)}}
 @keyframes fan-medallion-shine {to {translate:110%}}
 .fan-result .fan-copy {
@@ -2646,9 +2646,9 @@
 .fan-share-button:focus-visible {outline:2px solid var(--team-accent);outline-offset:3px}
 @media (prefers-reduced-motion:reduce) {
   .fan-wheel-stage {display:none}
-  .s-fan[data-fan-phase="result"] .fan-result {animation:moment-arrive .18s ease-out}
-  .s-fan[data-fan-phase="result"] .fan-result :is(.eyebrow,.fan-copy,.fan-share-button,.fan-medallion),
-  .s-fan[data-fan-phase="result"] .fan-medallion::after {animation:none}
+  .s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-result {animation:moment-arrive .18s ease-out}
+  .s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-result :is(.eyebrow,.fan-copy,.fan-share-button,.fan-medallion),
+  .s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-medallion::after {animation:none}
 }
 
 .football .finale-bg {background:#100811}
