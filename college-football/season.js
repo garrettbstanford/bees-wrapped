@@ -338,10 +338,63 @@
     addMomentCut(frame.querySelector('.fan-card'), 'moment', season.highlightExitTransition);
   }
 
+  const supporterNote = frame.querySelector('.supporter-note');
+  const supporterCanvas = supporterNote.querySelector('.supporter-reel canvas');
+  const supporterFrames = season.previewSupporterThanks && asset(season.highlightTransition?.frames);
+  const supporterMotion = matchMedia('(prefers-reduced-motion: no-preference)');
+  let supporterSheet, supporterFrame = -1;
+  let supporterDuration = 0, currentSupporterBeat = null;
+  const supporterBeats = [...supporterNote.querySelectorAll('.supporter-beat')].map(element => {
+    const startsAt = supporterDuration;
+    supporterDuration += Number(element.dataset.duration);
+    return { element, startsAt, endsAt:supporterDuration };
+  });
+  supporterNote.dataset.duration = supporterDuration;
+  function paintSupporterNote(elapsed) {
+    const beat = supporterBeats.find(item => elapsed < item.endsAt) ?? supporterBeats.at(-1);
+    if (elapsed > 0 && supporterFrames && supporterMotion.matches) {
+      if (!supporterSheet) {
+        supporterSheet = new Image();
+        supporterSheet.src = supporterFrames;
+      }
+      // The 31-frame sideline insert settles on its final frame like a printed photograph.
+      if (beat.element.classList.contains('supporter-with') && supporterSheet.naturalWidth && supporterSheet.complete) {
+        const index = Math.min(30, Math.floor((elapsed - beat.startsAt) * .019));
+        if (index !== supporterFrame) {
+          const { width, height } = supporterCanvas;
+          supporterCanvas.getContext('2d')?.drawImage(supporterSheet, index % 8 * width, Math.floor(index / 8) * height,
+            width, height, 0, 0, width, height);
+          supporterFrame = index;
+        }
+      }
+    }
+    supporterNote.classList.toggle('is-finishing', elapsed >= supporterDuration - 420);
+    if (beat === currentSupporterBeat) return;
+    for (const item of supporterBeats) {
+      // Keep the outgoing camera and type at their current pose during the dissolve.
+      item.element.classList.toggle('is-leaving', item === currentSupporterBeat);
+      item.element.classList.toggle('is-showing', item === beat);
+      item.element.setAttribute('aria-hidden', String(item !== beat));
+    }
+    currentSupporterBeat = beat;
+  }
+  if (season.previewSupporterThanks) {
+    frame.addEventListener('slideenter', ({ detail }) => {
+      if (detail === supporterNote) {
+        // Replay the first entrance even after closing the preview on its first beat.
+        currentSupporterBeat?.element.classList.remove('is-showing');
+        currentSupporterBeat = null;
+        supporterFrame = -1;
+        void supporterNote.offsetWidth;
+        paintSupporterNote(0);
+      }
+    });
+  } else supporterNote.remove();
+
   if (season.introVideo) {
     const film = document.createElement('section');
     const video = document.createElement('video');
-    film.className = 'slide story intro-film';
+    film.className = 'slide story opening-chapter intro-film';
     film.setAttribute('aria-label', 'Opening film');
     film.toggleAttribute('data-no-seg', true);   // no dot on the chapter nav (app.js)
     video.preload = 'auto';
@@ -542,7 +595,7 @@
     video.src = asset(coachMessage.video);
     if (coachMessage.poster) video.poster = asset(coachMessage.poster);
     video.toggleAttribute('data-silent', Boolean(coachMessage.preview));
-    coachSlide.querySelector('.coach-preview').hidden = !coachMessage.preview;
+    coachSlide.querySelector('.coach-sample').hidden = coachMessage.preview !== 'animated';
     if (coachMessage.captions) {
       const captions = document.createElement('track');
       captions.kind = 'captions';
@@ -894,15 +947,21 @@
     frame.style.setProperty('--opening-skyline-tilt', `${skyline.tilt || 0}deg`);
     frame.classList.add('has-opening-skyline');
   }
-  // A licensed opening photo is credited under the opening's fine print
+  const creditsDialog = document.getElementById('media-credits');
+  const creditsButton = frame.querySelector('.credits-link');
+  creditsButton.addEventListener('click', () => creditsDialog.showModal());
+  creditsDialog.addEventListener('click', event => {
+    if (event.target === creditsDialog) creditsDialog.close();
+  });
   const credit = season.artwork.openingStadiumCredit;
-  const creditLine = frame.querySelector('.photo-credit');
-  if (credit?.author && creditLine) {
+  const creditLine = creditsDialog.querySelector('.photo-credit');
+  if (credit?.author) {
     const author = creditLine.querySelector('[data-credit="author"]');
     const license = creditLine.querySelector('[data-credit="license"]');
     author.textContent = credit.author;
     if (credit.source) author.href = credit.source;
     license.textContent = credit.license || '';
+    creditLine.querySelector('[data-credit-license]').hidden = !credit.license;
     if (credit.licenseUrl) license.href = credit.licenseUrl;
     creditLine.hidden = false;
   }
@@ -911,7 +970,7 @@
   if (season.artwork.stadium) frame.classList.add('has-stadium');
 
   window.storyTheme = {
-    animateScene, watchSceneVisibility,
+    animateScene, watchSceneVisibility, paintSupporterNote,
     fontFamily: 'Barlow',
     accent, paper, background, fireworks,
     team: season.team,

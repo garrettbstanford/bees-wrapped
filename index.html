@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/college-football/football.css">
 <link rel="stylesheet" href="/college-football/athlete-pack.css">
 <link rel="stylesheet" href="/college-football/jersey.css">
+<link rel="stylesheet" href="/college-football/gameday-loadout.css">
 <link rel="stylesheet" href="/college-football/transitions.css">
 </head>
 <body data-load-recap="true" data-loading-art="/college-football/art/eccles-opener.webp,/college-football/art/suu-thunderbird.png">
@@ -37,6 +38,25 @@
     </symbol>
   </svg>
   <div class="shared-field" aria-hidden="true"></div>
+  <section class="slide story opening-chapter supporter-note" data-no-seg aria-label="A thank-you from the team">
+    <div class="supporter-beat supporter-snap" data-duration="2650">
+      <h2><span>Before the first</span> <strong>Snap</strong></h2>
+    </div>
+    <div class="supporter-beat supporter-roar" data-duration="2150">
+      <h2><span>Before the first</span> <strong>Roar</strong></h2>
+    </div>
+    <div class="supporter-beat supporter-with" data-duration="3400">
+      <div class="supporter-reel" aria-hidden="true"><canvas width="320" height="568"></canvas></div>
+      <h2><span>We already feel</span> <strong>Your</strong> <strong>Support</strong></h2>
+    </div>
+    <div class="supporter-beat supporter-signed" data-duration="4050">
+      <div class="supporter-letter">
+        <div class="supporter-stub"><i class="supporter-crest" aria-hidden="true"></i><span data-copy="season"></span></div>
+        <h2>Thank<br>you</h2>
+        <p>From all of us at<br><strong><span data-copy="team"></span> Football</strong></p>
+      </div>
+    </div>
+  </section>
   <section class="slide story s-kickoff kickoff" data-shared-field data-hold data-next-cue="2.5" aria-label="Kickoff">
     <div class="bg" aria-hidden="true">
       <canvas class="kickoff-scene"></canvas>
@@ -274,6 +294,163 @@
     <div class="jersey-glare" aria-hidden="true"></div>
   </section>
 
+  <section class="slide story s-loadout" data-hold aria-label="Build your Gameday Loadout">
+    <div class="loadout-intro" hidden>
+      <h2 aria-label="It’s time… to build your Gameday Loadout.">
+        <span class="loadout-intro-time" aria-hidden="true">
+          <span class="loadout-time-words"><span>It’s</span> <span>time…</span></span>
+          <span class="loadout-stopwatch">
+            <img src="/college-football/art/loadout/stopwatch.webp" alt="">
+            <span class="loadout-stopwatch-face">
+              <span class="loadout-stopwatch-numbers"><span>60</span><span>15</span><span>30</span><span>45</span></span>
+              <span class="loadout-stopwatch-hand"></span>
+              <span class="loadout-stopwatch-pin"></span>
+            </span>
+          </span>
+        </span>
+        <span class="loadout-intro-build" aria-hidden="true">
+          <span class="loadout-intro-kicker"><span>to</span> <span>build</span> <span>your</span></span>
+          <strong>
+            <span class="loadout-title-line">
+              <span class="loadout-title-word">GAMEDAY</span>
+              <span class="loadout-title-bubble loadout-title-heart">
+                <svg viewBox="0 0 24 24"><use href="#recap-reaction-heart"/></svg>
+              </span>
+            </span>
+            <span class="loadout-title-line">
+              <span class="loadout-title-word">LOADOUT</span>
+              <span class="loadout-title-bubble loadout-title-popcorn">
+                <svg viewBox="0 0 24 24">
+                  <path fill-rule="evenodd" d="M4.5 10.2C3.1 9.2 3.6 7 5.4 6.6 5.6 4.8 7.7 4 9 5.2c.6-2.3 3.8-2.3 4.6-.1 1.4-1.1 3.6-.4 4 1.3 2.1-.2 3.4 2 2 3.8L17.5 21h-11Zm3.3 2.2 1.05 6.8h1.55l-.6-6.8Zm3.4 0v6.8h1.6v-6.8Zm3.2 0-.6 6.8h1.55l1.05-6.8Z"/>
+                </svg>
+              </span>
+            </span>
+          </strong>
+        </span>
+      </h2>
+      <button class="loadout-intro-continue" type="button" aria-label="Tap to continue" hidden>
+        <span class="pack-instruction" aria-hidden="true">Tap to continue</span>
+      </button>
+    </div>
+    <div class="loadout-content">
+      <div class="loadout-scene" aria-hidden="true">
+        <div class="loadout-location-card loadout-under-card" hidden><img class="loadout-location-under" alt="" draggable="false"></div>
+        <div class="loadout-location-card loadout-current-card"><img class="loadout-location" alt="" draggable="false"></div>
+        <div class="loadout-scene-shade"></div>
+        <div class="loadout-items"></div>
+      </div>
+      <button class="loadout-hit" type="button" aria-label="Lock in this choice"></button>
+      <h3 class="loadout-question" tabindex="-1">
+        <span class="loadout-question-text">
+          <span class="loadout-question-line">Where are you watching</span>
+          <span class="loadout-question-line">the big game?<span class="loadout-marker" aria-hidden="true"></span></span>
+        </span>
+      </h3>
+      <button class="btn chapter-arrow loadout-back" type="button" aria-label="Back" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="chapter-arrow-stem" d="M12 4.25v15" vector-effect="non-scaling-stroke"/>
+          <path class="chapter-arrow-head" d="m5.75 13 6.25 6.25L18.25 13" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </button>
+      <div class="loadout-details">
+        <div class="loadout-browser">
+          <p class="loadout-choice-name" aria-live="polite" aria-atomic="true"></p>
+          <div class="loadout-dots" role="group" aria-label="Browse choices"></div>
+          <p class="loadout-gesture" aria-hidden="true">Double tap to select</p>
+        </div>
+      </div>
+      <div class="loadout-result-post" hidden>
+        <div class="loadout-post-card">
+          <div class="loadout-post-header">
+            <span class="loadout-post-team-mark" aria-hidden="true"></span>
+            <strong data-copy="team"></strong>
+          </div>
+          <div class="loadout-post-art">
+            <img class="loadout-post-venue" alt="" draggable="false">
+            <h3 class="loadout-result-title" aria-label="Your Gameday is set!" tabindex="-1">
+              <span aria-hidden="true">Your Gameday</span><span aria-hidden="true">is set!</span>
+            </h3>
+            <div class="loadout-portrait">
+              <img class="loadout-avatar" src="/college-football/art/loadout/avatar-silhouette.webp" alt="" draggable="false">
+              <img class="loadout-avatar-body" alt="" draggable="false" hidden>
+              <button class="loadout-face" type="button" aria-label="Add your gameday face!">
+                <img class="loadout-face-photo" alt="" draggable="false" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span class="loadout-face-chip" aria-hidden="true">Add your gameday face!</span>
+              </button>
+              <input type="file" class="loadout-face-file" accept="image/*" hidden>
+            </div>
+            <div class="loadout-post-items" aria-hidden="true"></div>
+            <p class="loadout-post-cheer"></p>
+          </div>
+          <div class="loadout-post-actions" role="group" aria-label="Post reactions">
+            <button type="button" class="loadout-post-like" aria-label="Like" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#recap-reaction-heart"/></svg>
+            </button>
+            <button type="button" class="loadout-post-comment" aria-label="Comments" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.3-.65L4 21l1.65-4.5a8.5 8.5 0 1 1 14.85-5Z"/></svg>
+            </button>
+            <span class="loadout-post-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#recap-share-icon"/></svg>
+            </span>
+            <span class="loadout-post-icon loadout-post-bookmark" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="pack-actions loadout-result-actions" role="group" aria-label="Export loadout" hidden>
+        <button type="button" class="pack-cta pack-save recap-action" disabled>
+          <span class="recap-action-face" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>
+          Save
+        </button>
+        <button type="button" class="pack-cta pack-share recap-action" disabled>
+          <span class="recap-action-face" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></svg>
+          Share
+        </button>
+        <p class="wheel-sr loadout-result-status" role="status"></p>
+      </div>
+      <dialog class="loadout-post-dialog loadout-photo-editor" aria-labelledby="loadout-crop-title">
+        <form method="dialog">
+          <h3 id="loadout-crop-title">Crop your photo</h3>
+          <button class="loadout-crop-close" type="button" aria-label="Cancel photo crop" autofocus>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+          <canvas class="loadout-crop-preview" tabindex="0" role="img" aria-label="Photo crop preview. Pinch to zoom, or use plus and minus to zoom and the arrow keys to move the photo."></canvas>
+          <button class="loadout-use-photo recap-action" type="submit" value="apply">
+            <span class="recap-action-face" aria-hidden="true"></span>
+            Use photo
+          </button>
+        </form>
+      </dialog>
+      <dialog class="loadout-post-dialog loadout-comments" aria-labelledby="loadout-comments-title">
+        <form>
+          <h3 id="loadout-comments-title">Comments</h3>
+          <p>Comments stay on this page.</p>
+          <ul class="loadout-comment-list" aria-live="polite" hidden></ul>
+          <label>Comment <input class="loadout-comment-input" type="text" maxlength="180" required></label>
+          <div class="loadout-dialog-actions">
+            <button type="button" class="loadout-comments-done">Done</button>
+            <button type="submit">Add comment</button>
+          </div>
+        </form>
+      </dialog>
+      <div class="loadout-location-demo" aria-hidden="true" hidden>
+        <svg class="loadout-demo-hand tutorial-hand" viewBox="0 0 32 36">
+          <path fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="loadout-demo-knuckles" d="M16.5 16v3m4.5-3v3.6m4-2.5v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <span class="loadout-demo-cue loadout-demo-swipe-copy pack-instruction">Swipe to browse</span>
+        <span class="loadout-demo-tap-ring"></span>
+        <svg class="loadout-demo-heart" viewBox="0 0 24 24"><use href="#recap-reaction-heart"/></svg>
+        <svg class="loadout-demo-pointer tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+        <span class="loadout-demo-cue loadout-demo-select-copy pack-instruction">Double tap to select</span>
+      </div>
+    </div>
+  </section>
+
   <section class="slide story s-moment" data-duration="18600" data-next-cue="1.35" aria-label="A game you attended">
     <div class="rivalry-scene" aria-hidden="true">
       <canvas class="rivalry-shadows"></canvas>
@@ -350,8 +527,18 @@
     <div class="coach-portrait" aria-hidden="true" hidden><img alt=""></div>
     <div class="coach-bubble">
       <video class="coach-video" data-video-intro="2480" data-video-end-hold="950" playsinline preload="metadata" tabindex="-1" aria-label="Coach message video"></video>
+      <div class="coach-sample" hidden>
+        <span class="coach-sample-label">Sample Video</span>
+        <div class="coach-sample-portrait"><img src="/college-football/art/coach-sample-avatar.webp" alt=""></div>
+        <p class="coach-sample-copy">
+          <span>Send your fans a</span>
+          <strong>VIDEO</strong>
+          <strong>MESSAGE</strong>
+          <span>from your</span>
+          <strong>HEAD COACH</strong>
+        </p>
+      </div>
       <div class="coach-playback">
-        <span class="coach-preview" hidden>Sample footage</span>
         <div class="coach-controls">
           <button type="button" class="coach-pause" data-video-pause aria-label="Pause">   <!-- the story's pause (app.js) -->
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -422,7 +609,7 @@
       </span>
     </div>
     <span class="header-actions">   <!-- the schools link and close button share one spot -->
-      <button class="header-bubble" id="intro-skip" type="button" aria-label="Skip intro" title="Skip intro" disabled>
+      <button class="header-bubble" id="intro-skip" type="button" aria-label="Skip intro" title="Skip intro" hidden>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 6l8 6-8 6zM12 6l8 6-8 6z"/>
         </svg>
@@ -438,7 +625,7 @@
   <nav class="progress" id="progress" aria-label="Season chapters"></nav>
 
   <div class="bottom">
-    <button class="btn chapter-next" type="button" aria-label="Next chapter" hidden>
+    <button class="btn chapter-arrow chapter-next" type="button" aria-label="Next chapter" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path class="chapter-arrow-stem" d="M12 4.25v15" vector-effect="non-scaling-stroke"/>
         <path class="chapter-arrow-head" d="m5.75 13 6.25 6.25L18.25 13" vector-effect="non-scaling-stroke"/>
@@ -488,10 +675,42 @@
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/></svg>
       </button>
     </div>
-    <footer class="legal">Private concept preview. Fan attendance is illustrative.<span class="photo-credit" hidden>Stadium photo: <a data-credit="author" target="_blank" rel="noopener"></a>, <a data-credit="license" target="_blank" rel="noopener"></a>, adapted</span></footer>
+    <footer class="legal">Private concept preview. Fan attendance is illustrative.
+      <button type="button" class="credits-link" aria-haspopup="dialog" aria-controls="media-credits">Media credits</button>
+    </footer>
   </div>
   <div class="recap-curtain" aria-hidden="true" hidden></div>
 </main>
+<dialog id="media-credits" class="media-credits" aria-labelledby="credits-title">
+  <div class="credits-panel">
+    <header>
+      <h2 id="credits-title">Media credits</h2>
+      <form method="dialog"><button autofocus aria-label="Close media credits">×</button></form>
+    </header>
+    <section class="photo-credit" hidden>
+      <h3>Stadium photo</h3>
+      <p>Adapted from a photograph by <a data-credit="author" target="_blank" rel="noopener"></a><span data-credit-license>, licensed under <a data-credit="license" target="_blank" rel="noopener"></a></span>.</p>
+    </section>
+    <details>
+      <summary>Sound recordings</summary>
+      <p>Stadium crowds by <a target="_blank" rel="noopener" href="https://freesound.org/people/itmightgetloud/sounds/829453/">Philipp Feit</a> and <a target="_blank" rel="noopener" href="https://freesound.org/people/felix.blume/sounds/612076/">Félix Blume</a>, mixed from recordings released under <a target="_blank" rel="noopener" href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.</p>
+      <p>Telephone ring adapted from <a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:WWS_AutomatictelephoneIskraEta80ringing.ogg">Boštjan Troha’s recording for Work With Sounds</a>, licensed under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      <p>Fireworks include public-domain recordings by Stephan and ezwa from PDSounds.</p>
+      <p>Additional effects adapted from CC0 recordings on Freesound</p>
+      <ul>
+        <li>Applause · <a href="https://freesound.org/people/cognito%20perceptu/sounds/57587/" target="_blank" rel="noopener">cognito perceptu</a></li>
+        <li>Cards · <a href="https://freesound.org/people/Breviceps/sounds/447918/" target="_blank" rel="noopener">Breviceps</a></li>
+        <li>Fabric · <a href="https://freesound.org/people/IENBA/sounds/701647/" target="_blank" rel="noopener">IENBA</a></li>
+        <li>Explosion · <a href="https://freesound.org/people/Rudmer_Rotteveel/sounds/336011/" target="_blank" rel="noopener">Rudmer_Rotteveel</a></li>
+        <li>Glass · <a href="https://freesound.org/people/qubodup/sounds/189318/" target="_blank" rel="noopener">qubodup</a></li>
+        <li>Shutter · <a href="https://freesound.org/people/f-idam/sounds/637302/" target="_blank" rel="noopener">f-idam</a></li>
+        <li>Snare · <a href="https://freesound.org/people/rhythmpeople/sounds/165209/" target="_blank" rel="noopener">rhythmpeople</a></li>
+        <li>Switch · <a href="https://freesound.org/people/SomeoneCool15/sounds/423512/" target="_blank" rel="noopener">SomeoneCool15</a></li>
+        <li>Wood · <a href="https://freesound.org/people/Mrguff/sounds/369710/" target="_blank" rel="noopener">Mrguff</a></li>
+      </ul>
+    </details>
+  </div>
+</dialog>
 <script src="/college-football/southern-utah.js"></script>
 <script src="/college-football/season.js"></script>
 <script src="/college-football/opening-lightning.js"></script>
@@ -504,6 +723,7 @@
 <script src="/college-football/scoreboard-fireworks.js"></script>
 <script src="/college-football/fan-type.js"></script>
 <script src="/college-football/jersey.js"></script>
+<script src="/college-football/gameday-loadout.js"></script>
 <script src="/college-football/jersey-dust.js"></script>
 <script src="/college-football/coach-call.js"></script>
 <script src="/college-football/recorded-sounds.js"></script>

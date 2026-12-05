@@ -509,6 +509,11 @@ window.sound = (() => {
   }
 
   // ---------- Music ----------
+  function cueOpeningMusic(video) {
+    musicCueVideo = video?.hasAttribute('data-music-cue') ? video : null;
+    musicFadeIn = musicCueVideo ? .72 : MUSIC.fadeIn;
+    if (musicCueVideo) stopMusic(.45);
+  }
   function startMusic() {
     if (!track || !begun || music || musicCueVideo) return;
     const src = ctx.createBufferSource(), fade = ctx.createGain();
@@ -556,7 +561,9 @@ window.sound = (() => {
         attach(v);
         v.muted = false;
       }
-      if (v === openingVideo || v === entryClip || (v.hasAttribute('data-entry-clip') && !v.closest('.moment-cut'))) continue;
+      // An answered call keeps its current frame when the viewer opens the recap again.
+      if (v === openingVideo || v === entryClip || v.closest('.s-coach.has-video-started') ||
+          (v.hasAttribute('data-entry-clip') && !v.closest('.moment-cut'))) continue;
       const p = v.play();
       if (p) p.then(() => {
         const slide = v.closest('.slide');
@@ -686,12 +693,12 @@ window.sound = (() => {
       unlock();
       if (!ctx) return;
       begun = true;
-      musicCueVideo = openingVideo?.hasAttribute('data-music-cue') ? openingVideo : null;
-      musicFadeIn = musicCueVideo ? .72 : MUSIC.fadeIn;
       prime(openingVideo, entryClip);
       stopMusic(.05);
+      cueOpeningMusic(openingVideo);
       startMusic();
     },
+    cueOpeningMusic,
     // Back to the start screen: the music fades out and everything stops
     end() {
       if (!ctx) return;

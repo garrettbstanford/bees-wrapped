@@ -1,9 +1,12 @@
 (() => {
   const portraitPrompt = document.querySelector('.portrait-prompt');
-  const sidewaysPhone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 540px)');
+  const touchScreen = matchMedia('(pointer: coarse)');
   function syncOrientation() {
-    if (sidewaysPhone.matches === portraitPrompt.open) return;
-    if (sidewaysPhone.matches) {
+    // The keyboard can make a portrait phone's viewport wider than it is tall.
+    const landscape = screen.orientation?.type?.startsWith('landscape') ?? (screen.width > screen.height);
+    const sidewaysPhone = touchScreen.matches && landscape && Math.min(screen.width, screen.height) <= 540;
+    if (sidewaysPhone === portraitPrompt.open) return;
+    if (sidewaysPhone) {
       portraitPrompt.showModal();
       screen.orientation?.lock?.('portrait').catch(() => {});
     } else {
@@ -12,7 +15,9 @@
     portraitPrompt.dispatchEvent(new Event('orientationchange'));
   }
   portraitPrompt.addEventListener('cancel', event => event.preventDefault());
-  sidewaysPhone.addEventListener('change', syncOrientation);
+  touchScreen.addEventListener('change', syncOrientation);
+  screen.orientation?.addEventListener('change', syncOrientation);
+  window.addEventListener('resize', syncOrientation);
   syncOrientation();
 
   const root = document.documentElement;

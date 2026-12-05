@@ -8,6 +8,7 @@ window.footballSeason = {
   venue: 'Eccles Coliseum',
   city: 'Cedar City, Utah',
   ticketsUrl: 'https://tbirdtickets.com/',
+  previewSupporterThanks: false,
   introVideo: 'art/suu-opening-film.mp4',
   introMotionImage: 'art/suu-opening-film-motion.webp',
   introFrames: { image: 'art/suu-opening-film-frames.webp', count: 77 },
@@ -29,9 +30,13 @@ window.footballSeason = {
     headshot: 'art/suu-coach-fitzgerald.webp',
     video: 'art/suu-coach-preview.mp4',
     poster: 'art/suu-coach-preview.webp',
-    preview: true,
+    preview: 'animated',
   },
   helmet: { color: '#a91f32' },
+  gamedayLoadout: {
+    locations: [{ label: 'Stadium', image: 'art/loadout/suu-eccles-coliseum.webp' }],
+    snacks: [{ label: 'Thunder Dog', image: 'art/loadout/hot-dog.webp' }],
+  },
   jersey: {
     color: '#b3172e',
     lettering: '#f5f1ed',
@@ -52,6 +57,7 @@ window.footballSeason = {
   },
   // Opening art is independent so the rest of the story can use different crops.
   artwork: {
+    supporterAction: 'art/cards/floyd-chalk-action.webp',
     openingStadium: 'art/eccles-opener.webp',
     openingEmblem: 'art/suu-thunderbird.png',
     stadium: '',
