@@ -15,7 +15,6 @@
     uniform vec2 size;
     uniform float time;
     uniform float drawBall;
-    uniform vec2 bankPower; // left and right floodlights, on the same clock as the pass
     uniform float breakPass;
     uniform float motion;
     uniform float away;   // 0 in play, 1 out of frame: see LEAVE below
@@ -50,20 +49,11 @@
     const vec3 LEFT_LIGHT = vec3(-.82,.42,.39);
     const vec3 RIGHT_LIGHT = vec3(.81,.46,.36);
 
-    // Size the haze relative to the photographed lamp bank, which scales with the frame width.
-    float bankBloom(vec2 uv, vec2 center) {
-      vec2 d = uv - center;
-      d.y *= size.y/size.x;
-      float r2 = dot(d,d);
-      float halo = 1.0/(1.0 + 160.0*r2);
-      return halo*halo;
-    }
-
     vec3 bankReflection(vec3 normal, vec3 ray) {
       vec2 diffuse = max(vec2(dot(normal,LEFT_LIGHT),dot(normal,RIGHT_LIGHT)),0.0);
       vec2 gloss = max(vec2(dot(normal,normalize(LEFT_LIGHT-ray)),
                             dot(normal,normalize(RIGHT_LIGHT-ray))),0.0);
-      vec2 light = bankPower*(.34*diffuse + .58*pow(gloss,vec2(8.0)));
+      vec2 light = vec2(.64,.60)*(.34*diffuse + .58*pow(gloss,vec2(8.0)));
       return light.x*WARM_BANK + light.y*COOL_BANK;
     }
 
@@ -293,13 +283,7 @@
         ball.xy = CAMERA.xy + vec2((2.0*screen.x-1.0)*size.x/size.y*.55, (.5-screen.y)*1.1+.047)*ball.z;
       }
       ball += away * .6 * (center - thrown);
-      vec2 screen = uv*.5 + .5;
-      vec2 bloom = bankPower*vec2(bankBloom(screen,vec2(.055,.777)),bankBloom(screen,vec2(.948,.793)));
-      vec3 haze = (WARM_BANK*bloom.x + COOL_BANK*bloom.y)/max(.0001,bloom.x+bloom.y);
-      // The pass crosses the black title first. Bring up the fixtures only as the field
-      // comes through the wipe (the lens flare uses the same interval in transitions.css).
-      float fieldLight = breakPass > .5 ? smoothstep(.75,1.15,time) : 1.0;
-      vec4 color = over(ballShadow(ray,ball),vec4(haze,min(1.0,bloom.x+bloom.y)*.20*(1.0-away)*fieldLight));
+      vec4 color = ballShadow(ray,ball);
       if (drawBall > 0.0) color = over(passBall(ray, ball, p), color);
       gl_FragColor = color;
     }
@@ -326,7 +310,6 @@
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
   const size = gl.getUniformLocation(program, 'size');
   const clock = gl.getUniformLocation(program, 'time');
-  const bankPower = gl.getUniformLocation(program, 'bankPower');
   const motion = gl.getUniformLocation(program, 'motion');
   const away = gl.getUniformLocation(program, 'away');
   const breakPass = gl.getUniformLocation(program, 'breakPass');
@@ -379,8 +362,6 @@
     }
     const seconds = elapsed / 1000;
     gl.uniform1f(clock, reduce.matches ? 3.1 : seconds);
-    const pulse = reduce.matches ? 0 : .16;
-    gl.uniform2f(bankPower, .64 + pulse*Math.sin(seconds*1.32), .60 + pulse*Math.sin(seconds*1.08 + 2.1));
     gl.uniform1f(away, out * out);   // gathering speed on the way out, settling on the way back
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -474,7 +455,6 @@
     gl.viewport(0, 0, STILL.width, STILL.height);
     gl.uniform2f(size, STILL.width, STILL.height);
     gl.uniform1f(portrait, 1);
-    gl.uniform2f(bankPower, .64, .60);
     gl.uniform1f(motion, 0);
     gl.uniform1f(away, 0);
     for (let turn = 0; turn < STILL.frames; turn++) {

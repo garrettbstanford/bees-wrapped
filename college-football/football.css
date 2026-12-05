@@ -1394,8 +1394,11 @@
 }
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) .shared-field {opacity:1}
 .kickoff .bg {
-  /* Lower the exposure on the floodlit stands behind the ball. */
-  background:linear-gradient(#050a102e 0% 28%,transparent 48%);
+  /* Shade the photographed lamps and sky beneath the football canvas. */
+  background:
+    radial-gradient(ellipse 32% 23% at 4% 22%,#050a107a,transparent),
+    radial-gradient(ellipse 32% 23% at 96% 22%,#050a107a,transparent),
+    linear-gradient(#050a105c 0% 27%,transparent 52%);
 }
 .football.field-handoff .shared-field {
   transition:opacity .74s ease,transform 1.10s cubic-bezier(.38,.10,.22,1),filter .8s ease;
@@ -1995,14 +1998,6 @@
   pointer-events:none;
   mix-blend-mode:screen;
 }
-/* Align the same lens reflections with the kickoff photo’s upper-right floodlight. */
-.kickoff .stadium-optics {
-  translate:5.8% 7.9%;
-  opacity:.16;
-  mix-blend-mode:normal;
-}
-.kickoff .stadium-optics.is-lit::before,.kickoff .stadium-optics.is-lit::after {animation:none}
-.kickoff:not(.active) .stadium-optics {opacity:0;transition:opacity .24s ease-in}
 .stadium-optics::before,.stadium-optics::after {
   content:"";
   position:absolute;
