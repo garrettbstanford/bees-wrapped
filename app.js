@@ -236,7 +236,7 @@
   };
 
   function atSchoolHandoff() {
-    return !shared && schoolInfo && cur === slides.length - 1 && slides[cur].matches('.s-next');
+    return !shared && schoolInfo && cur === slides.length - 1 && slides[cur].matches('.s-next,.s-merch');
   }
 
   function updateNextChapter() {
@@ -318,6 +318,8 @@
         leaving.classList.contains('kickoff') && slides[i].classList.contains('s-games'));
       frame.classList.toggle('coach-finale-handoff', !reduceMotion && !fromCover && i === cur + 1 &&
         leaving.classList.contains('s-coach') && slides[i].classList.contains('s-next'));
+      frame.classList.toggle('merch-handoff', (leaving.matches('.s-next.has-custom-finale') && slides[i].matches('.s-merch')) ||
+        (leaving.matches('.s-merch') && slides[i].matches('.s-next.has-custom-finale')));
       frame.classList.toggle('moment-handoff', !shared && !reduceMotion && (i > cur || fromCover) &&
         !!slides[i].querySelector('.moment-cut video'));
     }

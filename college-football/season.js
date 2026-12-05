@@ -664,6 +664,69 @@
     return repaint;
   }
 
+  const merchSlide = frame.querySelector('.s-merch');
+  function merchUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+  const storeUrl = merchUrl(season.merch?.storeUrl);
+  if (merchSlide && storeUrl) {
+    merchSlide.querySelector('.merch-shop').href = storeUrl;
+    for (const word of merchSlide.querySelectorAll('.merch-heading > span')) {
+      const letters = Array.from(word.textContent, (character, index) => {
+        const letter = document.createElement('span');
+        letter.textContent = character;
+        letter.style.setProperty('--letter-index', index);
+        return letter;
+      });
+      word.setAttribute('aria-hidden', 'true');
+      word.replaceChildren(...letters);
+    }
+    const list = merchSlide.querySelector('.merch-products');
+    function showProducts(items) {
+      if (!Array.isArray(items)) return;
+      const cards = [];
+      const seen = new Set();
+      for (const item of items) {
+        const href = merchUrl(item?.url), photo = merchUrl(item?.image);
+        const name = typeof item?.name === 'string' ? item.name.trim() : '';
+        if (!href || !photo || !name || seen.has(href)) continue;
+        seen.add(href);
+        const card = document.createElement('li');
+        card.style.setProperty('--merch-index', cards.length);
+        const link = document.createElement('a');
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const bubble = document.createElement('span');
+        bubble.className = 'merch-bubble';
+        const image = document.createElement('img');
+        image.alt = '';
+        image.referrerPolicy = 'no-referrer';
+        image.decoding = 'async';
+        image.loading = 'lazy';
+        image.addEventListener('error', () => { bubble.hidden = true; }, { once:true });
+        image.src = photo;
+        const label = document.createElement('span');
+        label.className = 'merch-product-name';
+        label.textContent = name;
+        bubble.append(image);
+        link.append(bubble, label);
+        card.append(link);
+        cards.push(card);
+        if (cards.length === 3) break;
+      }
+      list.replaceChildren(...cards);
+      list.hidden = !cards.length;
+    }
+    showProducts(season.merch.items);
+    const catalog = asset(season.merch.catalog);
+    if (catalog && list.hidden) fetch(catalog).then(response => response.ok ? response.json() : null)
+      .then(data => showProducts(data?.items)).catch(() => {});
+  } else merchSlide?.remove();
+
   if (season.finalePage) {
     const slide = frame.querySelector('.s-next');
     const finale = document.createElement('iframe');
@@ -671,14 +734,18 @@
     finale.allow = 'autoplay';
     finale.src = asset(season.finalePage);
     slide.classList.add('has-custom-finale');
+    if (storeUrl && merchSlide) frame.classList.add('has-merch-finale');
     slide.replaceChildren();
     let visible = false;
+    const showingMerch = () => !!storeUrl && merchSlide?.classList.contains('active');
     function syncPlayback() {
       const doc = finale.contentDocument;
       const root = doc?.documentElement;
       if (!root?.classList.contains('in-season-story')) return;
       // Built ahead of its slide, the page stays paused at its first frame until the slide is up.
-      const paused = frame.classList.contains('paused') || !visible;
+      const merch = showingMerch();
+      root.classList.toggle('merch-view', merch);
+      const paused = frame.classList.contains('paused') || !visible || merch;
       if (root.classList.contains('story-paused') !== paused) {
         root.classList.toggle('story-paused', paused);
         doc.dispatchEvent(new finale.contentWindow.Event('storyplayback'));
@@ -780,6 +847,7 @@
     let buildTimer = 0;
     const mount = held => {
       if (held) finale.dataset.held = ''; else delete finale.dataset.held;   // the page reads this as it starts
+      finale.toggleAttribute('data-merch', showingMerch());
       finale.inert = true;
       slide.append(finale);
     };
@@ -790,7 +858,7 @@
       const ahead = open && !!before?.classList.contains('active');
       if (!ahead) { clearTimeout(buildTimer); buildTimer = 0; }
       if (visible) {
-        if (!finale.isConnected) mount(false);
+        if (!finale.isConnected) mount(showingMerch());
         else syncPlayback();
       } else if (ahead) {
         if (wasVisible) {

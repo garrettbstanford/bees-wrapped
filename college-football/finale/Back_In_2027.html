@@ -11,7 +11,10 @@
 <script>
   // Inside the season recap this page can be built before its slide is up; it then waits, paused at
   // its first frame, until the recap starts it.
-  try { if (frameElement && 'held' in frameElement.dataset) document.documentElement.classList.add('story-paused'); } catch {}
+  try {
+    if (frameElement?.hasAttribute('data-merch')) document.documentElement.classList.add('merch-view');
+    if (frameElement?.hasAttribute('data-held')) document.documentElement.classList.add('story-paused');
+  } catch {}
 </script>
 <script src="../southern-utah.js"></script>
 <script src="../firework-air.js"></script>
@@ -122,6 +125,22 @@
     background:
       radial-gradient(ellipse at 40% 50%, #0e030a96, #10030a3d 48%, transparent 73%) top / 100% 49% no-repeat,
       linear-gradient(transparent 71%, color-mix(in srgb, var(--team-primary) 10%, #080509 50%) 86%, color-mix(in srgb, var(--team-primary) 10%, #080509) 100%);
+  }
+
+  .merch-view .finale :is(.flag-layer,.scanlines,.fireworks,.lockup,.action,.aether-credit,.finale-control) {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .merch-view .venue { filter: blur(13px) brightness(.68); }
+  @media (prefers-reduced-motion: no-preference) {
+    .finale :is(.flag-layer,.scanlines,.fireworks,.lockup,.action,.aether-credit,.finale-control) {
+      transition: opacity .48s ease-out, visibility 0s;
+    }
+    .merch-view .finale :is(.flag-layer,.scanlines,.fireworks,.lockup,.action,.aether-credit,.finale-control) {
+      transition-delay: 0s,.48s;
+    }
+    .venue { transition: filter .55s ease-in-out; }
   }
 
   .lockup {
@@ -344,7 +363,7 @@
     .lead { animation: lead-in .42s .14s cubic-bezier(.16,1,.3,1) both; }
     .year { animation: year-in .51s .49s cubic-bezier(.16,1,.3,1) both; }
     .title-rule { transform-origin: left center; animation: underline-in .40s .8s ease-out both; }
-    .action { animation: action-in .4s .98s ease-out both; }
+    .action { animation: action-in .4s .98s ease-out backwards; }
     .action:focus-within { animation: none; }
     .ticket-availability {
       animation: action-in .45s 1.16s ease-out backwards, availability-glow 3.6s 1.7s ease-in-out infinite;

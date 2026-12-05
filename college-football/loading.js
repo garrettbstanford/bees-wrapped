@@ -44,7 +44,7 @@
     if (!['/college-football/', schoolsPath].includes(destination.pathname)) return;
     event.preventDefault();
     if (root.classList.contains('page-exiting')) return;
-    if (destination.pathname === schoolsPath && link.closest('.football:not(.is-picking)')?.querySelector('.s-next.active')) {
+    if (destination.pathname === schoolsPath && link.closest('.football:not(.is-picking)')?.querySelector(':is(.s-next,.s-merch).active')) {
       destination.hash = 'recap-end';
     }
     root.classList.add('page-exiting');
