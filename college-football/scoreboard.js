@@ -714,11 +714,9 @@
         spin: +(side * random(155, 370)).toFixed(0),
       };
     });
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    let width = 0, height = 0, dpr = 1, raf = 0, previous = null, clock = 0, shown = false, colored = false;
-    const playing = () => slide.classList.contains('active') && !frame.classList.contains('paused') && !document.hidden && !reduce.matches;
+    let width = 0, height = 0, dpr = 1, colored = false;
 
-    function paint() {
+    function paint(clock) {
       if (!colored) {   // the team colours are set on the frame by season.js
         const styles = getComputedStyle(frame);
         for (const piece of pieces) if (piece.color.startsWith('--')) piece.color = styles.getPropertyValue(piece.color).trim() || '#d7dce7';
@@ -730,39 +728,15 @@
     function resize() {
       width = sheet.clientWidth;
       height = sheet.clientHeight;
-      dpr = Math.min(devicePixelRatio || 1, 3);
+      // The pieces are drawn from 1x tiles, so past 2x the full-screen sheet only adds pixels to clear and send every frame
+      dpr = Math.min(devicePixelRatio || 1, 2);
       sheet.width = Math.round(width * dpr);
       sheet.height = Math.round(height * dpr);
       paper.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (shown && width) paint();
-    }
-    function tick(now) {
-      raf = 0;
-      if (!playing()) return;
-      if (previous !== null) clock += (now - previous) / 1000;
-      previous = now;
-      paint();
-      raf = requestAnimationFrame(tick);
-    }
-    // Like the animations it replaces: it starts over each time the slide comes up, freezes while
-    // the story is paused, and holds its last frame while the slide fades out.
-    function sync() {
-      const active = slide.classList.contains('active');
-      if (active && !shown) { clock = 0; previous = null; paper.clearRect(0, 0, width, height); }
-      shown = active;
-      if (!playing()) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-        previous = null;
-      } else if (!raf) raf = requestAnimationFrame(tick);
     }
     confetti.append(sheet);
-    const observer = new MutationObserver(sync);
-    for (const element of [slide, frame]) observer.observe(element, { attributeFilter: ['class'] });
-    new ResizeObserver(resize).observe(sheet);
-    reduce.addEventListener('change', sync);
-    document.addEventListener('visibilitychange', sync);
     resize();
-    sync();
+    const repaint = window.storyTheme.animateScene(slide, paint);
+    new ResizeObserver(() => { resize(); repaint(); }).observe(sheet);
   }
 })();

@@ -36,6 +36,7 @@
       const letter = document.createElement('span');
       letter.className = 'pack-char';
       letter.style.setProperty('--char-index', index++);
+      letter.dataset.char = character;   // its white flare (athlete-pack.css)
       letter.textContent = character;
       return letter;
     }));
@@ -62,6 +63,7 @@
     const back = mount.querySelector('.pack-card-back');
     const stats = athlete.stats.slice(0, 3);
     const summary = `${athlete.name}, number ${athlete.number}, ${athlete.position}. ${stats.map(([value, label]) => `${value} ${label}`).join(', ')}.`;
+    mount.style.setProperty('--card-index', index);
     mount.style.setProperty('--fan-direction', index === 1 ? -1 : 1);
     mount.setAttribute('aria-hidden', 'true');
     back.setAttribute('aria-hidden', 'true');
@@ -353,14 +355,15 @@
   document.addEventListener('visibilitychange', syncFilmPlayback);
   if (!film.error) slide.classList.add('has-pack-film');
 
+  const swipeDistance = 20; // CSS pixels of sideways travel to turn one page in the deck
   let cardDrag = null, skipTurnClick = false;
   let deckMotion = null, motionFrame = 0, peekFrame = 0;
+  let edgeBounce = null;
 
   const limit = (amount, maximum) => Math.max(-maximum, Math.min(maximum, amount));
   const clamp = value => Math.max(0, Math.min(1, value));
   const mix = (from, to, progress) => from + (to - from) * progress;
   const easeOut = progress => 1 - (1 - progress) ** 3;
-  const smooth = progress => progress * progress * (3 - 2 * progress);
 
   function syncCardActions() {
     save.disabled = share.disabled = !deck[activeCard].file;
@@ -378,13 +381,8 @@
     if (index < 0 || index >= deck.length) return;
     const changed = activeCard !== index;
     activeCard = index;
-    deck.forEach(({ mount }, position) => {
-      const offset = position - index;
-      const distance = Math.abs(offset);
-      mount.style.setProperty('--card-offset', offset);
-      mount.style.setProperty('--card-distance', distance);
-      mount.setAttribute('aria-hidden', String(distance !== 0));
-    });
+    flight.style.setProperty('--deck-position', index);
+    deck.forEach(({ mount }, position) => mount.setAttribute('aria-hidden', String(position !== index)));
     previous.setAttribute('aria-disabled', String(index === 0));
     next.setAttribute('aria-disabled', String(index === deck.length - 1));
     describeCard();
@@ -415,68 +413,53 @@
     peekFrame = requestAnimationFrame(step);
   }
 
-  function stackPose(position, selected, width, spread = 1) {
-    const offset = position - selected;
-    const distance = Math.abs(offset) * spread;
-    return [offset * width * .0575 * spread, distance * 5, 1 - distance * .035, offset * 1.5 * spread];
-  }
-
   function paintSwipe(progress) {
-    const { target, direction, span, width } = deckMotion;
+    const landed = progress === 1 && deckMotion.progress < 1 && deckMotion.target > activeCard;
     deckMotion.progress = progress;
-    const halfway = progress >= .5;
-    const segment = halfway ? (progress - .5) * 2 : progress * 2;
-    const eased = smooth(segment);
-    deck.forEach(({ mount, spread }, position) => {
-      const from = stackPose(position, activeCard, width, spread);
-      const to = stackPose(position, target, width);
-      const outgoing = position === activeCard;
-      const incoming = position === target;
-      const across = outgoing ? direction : -direction;
-      // Move the pair apart before exchanging their depth so the overlapping faces never pop.
-      const middle = outgoing || incoming
-        ? [across * span / 2, outgoing ? -10 : -3, .91, across * 4]
-        : from.map((value, i) => mix(value, to[i], .5));
-      const pose = halfway
-        ? middle.map((value, i) => mix(value, to[i], eased))
-        : from.map((value, i) => mix(value, middle[i], outgoing && i === 0 ? segment : eased));
-      const [x, y, scale, angle] = pose;
-      mount.style.translate = `${x}px ${y}px`;
-      mount.style.rotate = `${angle}deg`;
-      mount.style.scale = scale;
-      mount.style.zIndex = (halfway ? incoming : outgoing) ? 3 : outgoing || incoming ? 2 : 1;
-    });
+    flight.style.setProperty('--deck-position', mix(activeCard, deckMotion.target, progress));
+    flight.style.setProperty('--swipe-progress', progress);
+    if (landed && !reduce.matches) {
+      // Compress into the left pile, then spring past the resting edge and settle.
+      edgeBounce?.cancel();
+      edgeBounce = deck[activeCard].mount.animate([
+        { transform:'none', easing:'ease-out' },
+        { offset:.20, transform:'translateX(-4px) skewX(-1.4deg) scale(.968,1.015)', easing:'ease-in-out' },
+        { offset:.51, transform:'translateX(5px) skewX(.85deg) scale(1.018,.993)', easing:'ease-in-out' },
+        { offset:.76, transform:'translateX(-2px) skewX(-.3deg) scale(.995,1.003)', easing:'ease-in-out' },
+        { transform:'none' },
+      ], { duration:360 });
+    }
   }
 
   function clearSwipe() {
     cancelAnimationFrame(motionFrame);
     deckMotion = null;
-    for (const { mount } of deck) {
-      mount.style.removeProperty('translate');
-      mount.style.removeProperty('rotate');
-      mount.style.removeProperty('scale');
-      mount.style.removeProperty('z-index');
-    }
+    flight.style.setProperty('--deck-position', activeCard);
+    flight.style.removeProperty('--swipe-progress');
   }
 
   function startSwipe(target) {
     cancelAnimationFrame(peekFrame);
     flight.classList.remove('is-deck-rebounding');
     flight.style.removeProperty('--deck-edge');
-    const width = flight.clientWidth;
-    deckMotion = { target, direction:Math.sign(activeCard - target), width, span:width * 1.06, progress:0, destination:0 };
+    deckMotion = { target, direction:Math.sign(activeCard - target), span:flight.clientWidth * 1.06, progress:0, destination:0 };
   }
 
   function settleSwipe(destination) {
     if (!deckMotion) { peekDeck(0); return; }
     cancelAnimationFrame(motionFrame);
-    const { target, progress } = deckMotion;
+    const motion = deckMotion;
+    const { target, progress } = motion;
     deckMotion.destination = destination;
     const start = performance.now();
-    const duration = destination ? mix(300, 510, 1 - progress) : mix(180, 380, progress);
+    const parking = destination && target > activeCard;
+    const duration = parking ? 310 * (1 - progress)
+      : destination ? mix(300, 510, 1 - progress) : mix(180, 380, progress);
     function step(now) {
-      const time = clamp((now - start) / duration);
-      paintSwipe(mix(progress, destination, easeOut(time)));
+      const time = duration ? clamp((now - start) / duration) : 1;
+      // Carry a little speed into contact rather than coasting to a stop before the bounce.
+      const travel = parking ? time * (1.6 - .6 * time) : easeOut(time);
+      paintSwipe(mix(progress, destination, travel));
       if (time < 1) {
         motionFrame = requestAnimationFrame(step);
         return;
@@ -485,6 +468,7 @@
       if (destination) {
         deck.forEach(card => setSpread(card, 1));
         showCard(target);
+        if (motion.nextStep) browseCard(motion.nextStep);
       } else {
         peekDeck(0);
       }
@@ -492,10 +476,16 @@
     motionFrame = requestAnimationFrame(step);
   }
 
-  function browseCard(index) {
-    if (index < 0 || index >= deck.length || index === activeCard || cardDrag) return;
+  function browseCard(step) {
+    const settling = deckMotion?.destination === 1;
+    const index = (settling ? deckMotion.target : activeCard) + step;
+    if (index < 0 || index >= deck.length || cardDrag) return;
+    if (settling) {
+      deckMotion.nextStep = step;
+      return;
+    }
     if (reduce.matches) { showCard(index); return; }
-    if (deckMotion && deckMotion.target !== index) return;
+    if (deckMotion && deckMotion.target !== index) clearSwipe();
     if (!deckMotion) startSwipe(index);
     settleSwipe(1);
   }
@@ -556,7 +546,7 @@
   // A finger or the mouse pressing on the sealed pack pushes it in where it's pressed (.is-pack-pressed, --press-x/-y,
   // transitions.css). Letting go opens it, once the press has bottomed out, so even a quick tap shows it; let go off
   // the pack, or swipe away, and it springs back. A key opens it at once.
-  const PRESS_HOLD = 110;
+  const PRESS_HOLD = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--press-in')) * 1000 || 200;
   let pressedAt = -Infinity, pendingOpen = 0;
   const unpress = () => { if (!pendingOpen) slide.classList.remove('is-pack-pressed'); };
   wrapper.addEventListener('pointerdown', event => {
@@ -583,35 +573,58 @@
     if (event.animationName === 'pack-card-fan') slide.classList.replace('is-film-fanning', 'is-film-flipping');
     if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) finish();
   });
-  previous.addEventListener('click', () => browseCard(activeCard - 1));
-  next.addEventListener('click', () => browseCard(activeCard + 1));
+  previous.addEventListener('click', () => browseCard(-1));
+  next.addEventListener('click', () => browseCard(1));
   slide.addEventListener('keydown', event => {
     if (phase !== 'revealed' || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    if (!event.repeat) browseCard(activeCard + (event.key === 'ArrowRight' ? 1 : -1));
+    if (!event.repeat) browseCard(event.key === 'ArrowRight' ? 1 : -1);
   });
+  // Trackpad momentum can deliver many wheel events after a single two-finger swipe.
+  let lastWheel = -Infinity, wheelAxis, wheelTravel, wheelMoved;
+  slide.addEventListener('wheel', event => {
+    if (phase !== 'revealed' || deck.length < 2 || event.ctrlKey || (!event.deltaX && !event.deltaY)) return;
+    if (event.timeStamp - lastWheel >= 200) {
+      wheelAxis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? 'x' : 'y';
+      wheelTravel = 0;
+      wheelMoved = false;
+    }
+    lastWheel = event.timeStamp;
+    if (wheelAxis !== 'x') return;
+    event.preventDefault();
+    if (wheelMoved) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? slide.clientWidth : 1;
+    wheelTravel += event.deltaX * unit;
+    if (Math.abs(wheelTravel) >= swipeDistance) {
+      wheelMoved = true;
+      browseCard(Math.sign(wheelTravel));
+    }
+  }, { passive:false });
+
   turn.addEventListener('pointerdown', event => {
     if (phase !== 'revealed' || event.button !== 0 || !event.isPrimary) return;
-    cancelAnimationFrame(motionFrame);
+    const settling = deckMotion?.destination === 1;
+    if (!settling) cancelAnimationFrame(motionFrame);
     flight.classList.remove('is-deck-rebounding');
-    skipTurnClick = Boolean(deckMotion);
-    const offset = deckMotion ? deckMotion.progress * deckMotion.span * deckMotion.direction : 0;
-    cardDrag = {
-      id:event.pointerId, x:event.clientX, y:event.clientY, offset, axis:null,
-      maxProgress:(deckMotion?.progress ?? 0) > .5 ? 1 : .5, destination:deckMotion?.destination ?? 0,
-    };
+    const cardBox = turn.getBoundingClientRect();
+    skipTurnClick = Boolean(deckMotion) || event.clientX < cardBox.left || event.clientX > cardBox.right;
+    const offset = deckMotion && !settling ? deckMotion.progress * deckMotion.span * deckMotion.direction : 0;
+    cardDrag = { id:event.pointerId, x:event.clientX, y:event.clientY, offset, axis:null, settling };
     turn.setPointerCapture(event.pointerId);
   });
   function trackDrag(event) {
     if (cardDrag?.id !== event.pointerId) return;
     const dx = event.clientX - cardDrag.x;
     const dy = event.clientY - cardDrag.y;
-    if (!cardDrag.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) {
-      cardDrag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (!cardDrag.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+      if (Math.abs(dx) >= Math.abs(dy)) cardDrag.axis = 'x';
+      else if (Math.abs(dy) > Math.abs(dx) * 1.3) cardDrag.axis = 'y';
       skipTurnClick = true;
     }
-    if (cardDrag.axis !== 'x' || reduce.matches || deck.length < 2) return;
+    if (cardDrag.axis !== 'x' || deck.length < 2) return;
+    event.preventDefault(); // Keep a sideways swipe in the deck even if the finger later drifts vertically.
+    if (reduce.matches || (cardDrag.settling && deckMotion?.destination)) return;
     const offset = cardDrag.offset + dx;
     const target = activeCard - Math.sign(offset);
     if (deckMotion && target !== deckMotion.target) clearSwipe();
@@ -621,23 +634,25 @@
     }
     if (target === activeCard) return;
     if (!deckMotion) startSwipe(target);
-    paintSwipe(Math.min(cardDrag.maxProgress, Math.abs(offset) / deckMotion.span));
+    paintSwipe(clamp(Math.abs(offset) / deckMotion.span));
   }
   turn.addEventListener('pointermove', trackDrag);
   turn.addEventListener('pointerup', event => {
     if (cardDrag?.id !== event.pointerId) return;
     trackDrag(event);
     const dx = event.clientX - cardDrag.x;
-    const { axis, destination } = cardDrag;
+    const { axis, settling, offset } = cardDrag;
     cardDrag = null;
     if (axis === 'x' && deck.length > 1) {
-      event.preventDefault();
-      if (reduce.matches && Math.abs(dx) >= Math.max(28, flight.clientWidth * .15)) {
-        showCard(activeCard - Math.sign(dx));
+      const travel = dx + offset;
+      const commit = Math.abs(travel) >= swipeDistance;
+      if (reduce.matches || (settling && deckMotion?.destination)) {
+        if (commit) browseCard(-Math.sign(travel));
+      } else {
+        settleSwipe(Number(commit));
       }
-      settleSwipe(Number((deckMotion?.progress ?? 0) >= .155));
-    } else if (deckMotion) {
-      settleSwipe(destination);
+    } else if (deckMotion && !deckMotion.destination) {
+      settleSwipe(0);
     }
     releaseEdge();
   });
@@ -648,9 +663,8 @@
   }
   turn.addEventListener('lostpointercapture', () => {
     if (!cardDrag) return;
-    const { destination } = cardDrag;
     cardDrag = null;
-    settleSwipe(destination);
+    if (!deckMotion?.destination) settleSwipe(0);
     releaseEdge();
   });
   turn.addEventListener('click', event => {
@@ -662,6 +676,8 @@
   });
 
   function resetDeckMotion() {
+    edgeBounce?.cancel();
+    edgeBounce = null;
     const destination = deckMotion?.destination ? deckMotion.target : activeCard;
     cardDrag = null;
     clearSwipe();
@@ -676,6 +692,7 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
+    releaseAction();
     resetDeckMotion();
     finish({ leaving:true });
   });
@@ -721,6 +738,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     announcement.textContent = 'Card download started.';
   }
+  // The buttons show their press from the moment of contact (.is-pressed, haptics.js). Leaving lets go of them.
+  const releaseAction = () => actions.querySelectorAll('.is-pressed').forEach(button => button.classList.remove('is-pressed'));
   save.addEventListener('click', () => downloadCard());
   share.addEventListener('click', async () => {
     const { athlete, file:cardFile } = deck[activeCard];

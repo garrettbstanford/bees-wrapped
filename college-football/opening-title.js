@@ -25,6 +25,7 @@
       for (const character of segmenter ? Array.from(segmenter.segment(word), part => part.segment) : word) {
         const letter = document.createElement('span');
         letter.className = 'title-letter';
+        letter.dataset.letter = character;   // its accent tint as it lands (football.css)
         letter.textContent = character;
         letter.style.setProperty('--i', letters.length);
         letters.push(letter);
@@ -98,7 +99,7 @@
   });
 })();
 
-// Leaving. Start fades the opening out (styles.css .picker, longer under the film's first title, football.css), and
+// Leaving. Start fades the opening out (football.css), and
 // whatever was moving on it carries on as it fades, rather than stopping short: .opening-leaving keeps the opening's
 // animations in football.css on from the moment the frame stops picking until the fade has finished. Its observer is
 // set up here, ahead of the scripts after this one, so the class is on before anything they do can restyle the page.

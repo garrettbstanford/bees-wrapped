@@ -10,6 +10,10 @@
   const attendedGame = game => attended.has(String(game.id ?? game.date));
   const fanName = fan.name?.trim();
   const firstName = fan.recipientType === 'company' ? '' : (fan.firstName?.trim() || fanName?.split(/\s+/)[0]);
+  let fullName = fanName;
+  if (fan.recipientType !== 'company' && (!fanName || fanName === fan.firstName?.trim())) {
+    fullName = [fan.firstName?.trim(), fan.lastName?.trim()].filter(Boolean).join(' ');
+  }
   const games = homeGames.filter(attendedGame);
   const wins = games.filter(game => game.points > game.allowed).length;
   const points = games.reduce((sum, game) => sum + game.points, 0);
@@ -68,7 +72,7 @@
   const dateLabel = date => formatDate.format(new Date(date));
   const values = {
     ...season,
-    recipientPossessive: fanName ? `${fanName}’s` : '',
+    recipientPossessive: fullName ? `${fullName}’s` : '',
     nextSeason: season.season + 1,
     seasonLabel: `${season.season} Season Wrapped`,
     fanType: fanType?.name,
@@ -285,8 +289,9 @@
         if (event.detail !== moment) return;
         reset();
         if (unavailable) return;
+        // The final score holds about three seconds once its card has risen in, then turns over to the highlights.
         const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
-        previewTimer = setTimeout(showPreview, 1700 + lead);
+        previewTimer = setTimeout(showPreview, 4500 + lead);
       });
       // A playing video stops at once. Otherwise the card is put back after the screen has left
       // (transitions.css), so it doesn't flip over on its way out.
@@ -549,6 +554,63 @@
     }
   }
 
+  // A departing slide remains visible until its CSS visibility transition finishes.
+  // Read that same state on reversals, instant cuts and changes to playback controls.
+  function watchSceneVisibility(scene, update) {
+    const sync = () => update(!frame.classList.contains('is-picking') &&
+      (scene.classList.contains('active') || getComputedStyle(scene).visibility === 'visible'));
+    const observer = new MutationObserver(sync);
+    observer.observe(scene, { attributeFilter: ['class'] });
+    observer.observe(frame, { attributeFilter: ['class', 'data-active-slide'] });
+    for (const type of ['transitionend', 'transitioncancel']) scene.addEventListener(type, event => {
+      if (event.target === scene && event.propertyName === 'visibility') sync();
+    });
+    scene.addEventListener('animationend', event => {
+      if (event.target === scene) sync();   // the kickoff handoff animates visibility on the slide itself
+    });
+    sync();
+  }
+
+  for (const optics of frame.querySelectorAll('.stadium-optics')) {
+    watchSceneVisibility(optics.closest('.slide'), visible => optics.classList.toggle('is-lit', visible));
+  }
+
+  function animateScene(slide, draw, end = Infinity) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let shown = false, raf = 0, clock = 0, last = 0;
+    function tick(now) {
+      const previous = clock;
+      clock += Math.max(0, now - last) / 1000;
+      last = now;
+      draw(clock, previous);
+      raf = clock < end ? requestAnimationFrame(tick) : 0;
+    }
+    function repaint() {
+      if (shown && !reduce.matches) draw(clock, clock);
+    }
+    function sync() {
+      if (!shown || document.hidden || reduce.matches || frame.classList.contains('paused')) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!raf && clock < end) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    }
+    watchSceneVisibility(slide, visible => {
+      const arriving = visible && !shown;
+      shown = visible;
+      if (arriving) {
+        clock = 0;
+        repaint();
+      }
+      sync();
+    });
+    document.addEventListener('visibilitychange', sync);
+    reduce.addEventListener('change', sync);
+    return repaint;
+  }
+
   if (season.finalePage) {
     const slide = frame.querySelector('.s-next');
     const finale = document.createElement('iframe');
@@ -557,13 +619,13 @@
     finale.src = asset(season.finalePage);
     slide.classList.add('has-custom-finale');
     slide.replaceChildren();
-    const showing = () => slide.classList.contains('active') && !frame.classList.contains('is-picking');
+    let visible = false;
     function syncPlayback() {
       const doc = finale.contentDocument;
       const root = doc?.documentElement;
       if (!root?.classList.contains('in-season-story')) return;
       // Built ahead of its slide, the page stays paused at its first frame until the slide is up.
-      const paused = frame.classList.contains('paused') || !showing();
+      const paused = frame.classList.contains('paused') || !visible;
       if (root.classList.contains('story-paused') !== paused) {
         root.classList.toggle('story-paused', paused);
         doc.dispatchEvent(new finale.contentWindow.Event('storyplayback'));
@@ -578,7 +640,7 @@
       const doc = finale.contentDocument;
       if (!doc?.documentElement.classList.contains('in-season-story')) return;
       const sound = doc.getElementById('fireworks-sound');
-      const audible = showing() && !frame.matches('.paused,.muted,.shared') &&
+      const audible = slide.classList.contains('active') && visible && !frame.matches('.paused,.muted,.shared') &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (sound && !sound.hidden && !sound.disabled && (sound.getAttribute('aria-pressed') === 'true') !== audible) {
         sound.click();
@@ -623,18 +685,30 @@
       }, { passive: false });
       // A swipe moves the story wherever it starts, the page's own buttons included; a tap on one stays its own.
       let press = null, swept = false;
+      const forwardPointer = (type, event) => frame.dispatchEvent(new PointerEvent(type, {
+        pointerId:event.pointerId, pointerType:event.pointerType, buttons:event.buttons, clientX:event.clientX, clientY:event.clientY,
+      }));
       doc.addEventListener('pointerdown', event => {
-        press = { x:event.clientX, y:event.clientY, control:!!event.target.closest('button, a') };
+        if (!event.isPrimary || event.button !== 0) return;
+        press = { id:event.pointerId, x:event.clientX, y:event.clientY, control:!!event.target.closest('button, a') };
         swept = false;
-        frame.dispatchEvent(new PointerEvent('pointerdown', { clientX: event.clientX, clientY: event.clientY }));
+        forwardPointer('pointerdown', event);
+      });
+      doc.addEventListener('pointermove', event => {
+        if (press?.id === event.pointerId) forwardPointer('pointermove', event);
+      });
+      doc.addEventListener('pointercancel', event => {
+        if (press?.id !== event.pointerId) return;
+        press = null;
+        forwardPointer('pointercancel', event);
       });
       doc.addEventListener('pointerup', event => {
-        const dy = press ? event.clientY - press.y : 0, dx = press ? event.clientX - press.x : 0;
+        if (press?.id !== event.pointerId) return;
+        const dy = event.clientY - press.y, dx = event.clientX - press.x;
         swept = Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx);
-        const onControl = press?.control;
+        const onControl = press.control;
         press = null;
-        if (onControl && !swept) { frame.dispatchEvent(new PointerEvent('pointercancel')); return; }
-        frame.dispatchEvent(new PointerEvent('pointerup', { clientX: event.clientX, clientY: event.clientY }));
+        forwardPointer(onControl && !swept ? 'pointercancel' : 'pointerup', event);
       });
       doc.addEventListener('click', event => {
         if (!swept || !event.detail) return;
@@ -650,37 +724,33 @@
     // again on leaving the finale, so each visit starts from the top.
     const storySlides = [...frame.querySelectorAll('.slide')];
     const before = storySlides[storySlides.indexOf(slide) - 1];
-    let shown = false, buildTimer = 0;
+    let buildTimer = 0;
     const mount = held => {
       if (held) finale.dataset.held = ''; else delete finale.dataset.held;   // the page reads this as it starts
       finale.inert = true;
       slide.append(finale);
     };
-    const syncFinale = () => {
+    watchSceneVisibility(slide, showing => {
+      const wasVisible = visible;
+      visible = showing;
       const open = !frame.classList.contains('is-picking');
       const ahead = open && !!before?.classList.contains('active');
       if (!ahead) { clearTimeout(buildTimer); buildTimer = 0; }
-      if (showing()) {
-        shown = true;
+      if (visible) {
         if (!finale.isConnected) mount(false);
         else syncPlayback();
       } else if (ahead) {
-        if (shown) {
-          // Going back: the page stays, paused, while its slide travels away, then is rebuilt
-          shown = false;
-          syncPlayback();
-          clearTimeout(buildTimer);
-          buildTimer = setTimeout(() => { buildTimer = 0; finale.remove(); mount(true); }, 700);
+        if (wasVisible) {
+          // Once the outgoing page is hidden, prepare a fresh visit behind the preceding slide.
+          finale.remove();
+          mount(true);
         } else if (!finale.isConnected && !buildTimer) {
           buildTimer = setTimeout(() => { buildTimer = 0; mount(true); }, 350);
         }
       } else {
         finale.remove();
-        shown = false;
       }
-    };
-    const observer = new MutationObserver(syncFinale);
-    for (const el of [frame, slide, before]) if (el) observer.observe(el, { attributeFilter: ['class'] });
+    });
   }
 
   const schedule = frame.querySelector('.match-grid');
@@ -841,6 +911,7 @@
   if (season.artwork.stadium) frame.classList.add('has-stadium');
 
   window.storyTheme = {
+    animateScene, watchSceneVisibility,
     fontFamily: 'Barlow',
     accent, paper, background, fireworks,
     team: season.team,

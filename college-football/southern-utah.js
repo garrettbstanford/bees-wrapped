@@ -39,6 +39,7 @@ window.footballSeason = {
     sleeveStripes: ['#221a1d', '#f5f1ed', '#221a1d'],
     backNeckMark: true,
     defaultNumber: '26',
+    verified: true,   // the verified check after the team name in the story preview
   },
   colors: {
     accent: '#ff5e63',

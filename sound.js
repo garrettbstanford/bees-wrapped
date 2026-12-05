@@ -527,6 +527,10 @@ window.sound = (() => {
     if (!music) return;
     const { src, fade } = music, t = ctx.currentTime;
     music = null;
+    if (!seconds) {
+      src.stop();
+      return;
+    }
     if (fade.gain.cancelAndHoldAtTime) fade.gain.cancelAndHoldAtTime(t);
     else { fade.gain.cancelScheduledValues(t); fade.gain.setValueAtTime(fade.gain.value, t); }
     fade.gain.linearRampToValueAtTime(0, t + seconds);

@@ -50,13 +50,13 @@
     const vec3 LEFT_LIGHT = vec3(-.82,.42,.39);
     const vec3 RIGHT_LIGHT = vec3(.81,.46,.36);
 
-    // Broad, side-lit haze at the upper touchlines. Keep the glow behind the ball.
+    // Size the haze relative to the photographed lamp bank, which scales with the frame width.
     float bankBloom(vec2 uv, vec2 center) {
       vec2 d = uv - center;
-      d.x *= size.x/size.y;
+      d.y *= size.y/size.x;
       float r2 = dot(d,d);
-      float halo = 1.0/(1.0 + 420.0*r2);
-      return .58*halo*halo + .34*exp(-3200.0*r2);
+      float halo = 1.0/(1.0 + 160.0*r2);
+      return halo*halo;
     }
 
     vec3 bankReflection(vec3 normal, vec3 ray) {
@@ -65,18 +65,6 @@
                             dot(normal,normalize(RIGHT_LIGHT-ray))),0.0);
       vec2 light = bankPower*(.34*diffuse + .58*pow(gloss,vec2(8.0)));
       return light.x*WARM_BANK + light.y*COOL_BANK;
-    }
-
-    // A second, smaller row of lamps on each side of the far stand.
-    // The individual bulbs merge into a soft strip at this distance.
-    float standLamps(vec2 uv, vec2 center) {
-      vec2 d = uv - center;
-      d.x *= size.x/size.y;
-      float led = clamp(floor(d.x/.006 + .5),-2.0,2.0);
-      vec2 bulb = vec2(d.x-led*.006,d.y);
-      float core = exp(-dot(bulb,bulb)*160000.0);
-      float glow = 1.0/(1.0 + dot(d,d)*3100.0);
-      return .69*core + .35*glow*glow;
     }
 
     vec4 ballShadow(vec3 ray, vec3 ball) {
@@ -307,12 +295,11 @@
       ball += away * .6 * (center - thrown);
       vec2 screen = uv*.5 + .5;
       vec2 bloom = bankPower*vec2(bankBloom(screen,vec2(.055,.777)),bankBloom(screen,vec2(.948,.793)));
-      bloom += bankPower*vec2(standLamps(screen,vec2(.245,.613)),standLamps(screen,vec2(.762,.617)));
       vec3 haze = (WARM_BANK*bloom.x + COOL_BANK*bloom.y)/max(.0001,bloom.x+bloom.y);
       // The pass crosses the black title first. Bring up the fixtures only as the field
       // comes through the wipe (the lens flare uses the same interval in transitions.css).
       float fieldLight = breakPass > .5 ? smoothstep(.75,1.15,time) : 1.0;
-      vec4 color = over(ballShadow(ray,ball),vec4(haze,min(1.0,bloom.x+bloom.y)*.54*(1.0-away)*fieldLight));
+      vec4 color = over(ballShadow(ray,ball),vec4(haze,min(1.0,bloom.x+bloom.y)*.20*(1.0-away)*fieldLight));
       if (drawBall > 0.0) color = over(passBall(ray, ball, p), color);
       gl_FragColor = color;
     }
@@ -366,14 +353,16 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   // As the story moves on, the pass carries on out of frame, and coming back to the kickoff it comes back the
   // way it went. out is how far along that path the ball is, from 0 (in play) to 1 (out of frame, about .7 on).
-  // Going out takes LEAVE ms, which transitions.css keeps the canvas up for; coming back takes RETURN ms.
+  // Advance the flight and the outgoing slide fade together, including when the next chapter takes a long frame.
   const LEAVE = 450, RETURN = 600, LANDED = 1350;   // LANDED: when the pass lands, on the shader's clock
+  const MAX_FLIGHT_STEP = 40;
   let raf = 0, elapsed = 0, last = null, out = 0, heading = 0, wasActive = false;   // heading: 1 out, -1 back
-  let impactClock = null;
+  let impactClock = null, departureFade = null;
   const ready = () => (slide.classList.contains('active') || heading > 0) && !frame.matches('.paused,.is-picking') && !document.hidden;
 
   function draw() {
-    const scale = Math.min(devicePixelRatio || 1, 1.4);
+    // 2x: below it the emblem and laces turn jagged on 3x phones; 3x costs over twice as much for little more
+    const scale = Math.min(devicePixelRatio || 1, 2);
     const width = Math.max(1, Math.round(canvas.clientWidth * scale));
     const height = Math.max(1, Math.round(canvas.clientHeight * scale));
     if (canvas.width !== width || canvas.height !== height) {
@@ -390,7 +379,7 @@
     }
     const seconds = elapsed / 1000;
     gl.uniform1f(clock, reduce.matches ? 3.1 : seconds);
-    const pulse = reduce.matches ? 0 : .34;
+    const pulse = reduce.matches ? 0 : .16;
     gl.uniform2f(bankPower, .64 + pulse*Math.sin(seconds*1.32), .60 + pulse*Math.sin(seconds*1.08 + 2.1));
     gl.uniform1f(away, out * out);   // gathering speed on the way out, settling on the way back
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -399,40 +388,57 @@
   function animate(time) {
     raf = 0;
     if (!ready() || reduce.matches) return;
-    if (last !== null) {
-      elapsed += time - last;
-      out = Math.min(Math.max(out + heading * (time - last) / (heading > 0 ? LEAVE : RETURN), 0), 1);
-    }
+    const delta = last === null ? 0 : Math.max(0, time - last);
+    const step = heading ? Math.min(delta, MAX_FLIGHT_STEP) : delta;
+    elapsed += step;
+    out = Math.min(Math.max(out + heading * step / (heading > 0 ? LEAVE : RETURN), 0), 1);
+    if (departureFade) departureFade.currentTime += step;
     last = time;
+    draw();
     if (heading < 0 && out === 0) heading = 0;
-    if (heading > 0 && out === 1) {   // out of frame: nothing left to draw
+    if (heading > 0 && out === 1) {
+      departureFade?.play();
+      departureFade = null;
       heading = 0;
       last = null;
       return;
     }
-    draw();
     raf = requestAnimationFrame(animate);
   }
 
   function update() {
     const active = slide.classList.contains('active');
-    if (frame.classList.contains('is-picking')) out = heading = 0;   // a story started over throws a new pass
     if (active && !wasActive) {
-      impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock');
-      gl.uniform1f(breakPass, impactClock ? 1 : 0);
-      // Back from further on, a ball that went out of frame comes back the way it went, landed.
-      // Otherwise a new pass is thrown.
-      if (out > 0 && frame.classList.contains('story-back') && !reduce.matches) {
+      // Reverse an interrupted flight from its current pose. After a full exit, return to the landed pose.
+      if ((heading > 0 || out > 0) && frame.classList.contains('story-back') && !reduce.matches) {
         heading = -1;
-        elapsed = Math.max(elapsed, LANDED);
+        if (out === 1) elapsed = Math.max(elapsed, LANDED);
       } else {
+        impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock');
+        gl.uniform1f(breakPass, impactClock ? 1 : 0);
         out = heading = elapsed = 0;
       }
     } else if (!active && wasActive) {
       impactClock = null;
       // Only a ball that is in play carries on out of frame
-      heading = raf ? 1 : 0;
-      if (!raf) out = elapsed = 0;
+      heading = slide.classList.contains('is-exiting') && !reduce.matches ? 1 : 0;
+      last = null;
+      if (heading) {
+        departureFade = slide.getAnimations().find(a => a.animationName === 'kickoff-fade-out');
+        if (departureFade) {
+          departureFade.pause();
+          departureFade.currentTime = 0;
+        }
+      }
+    }
+    if (frame.classList.contains('is-picking')) out = heading = 0;   // a story started over throws a new pass
+    else if (!active && heading > 0 && (reduce.matches || !slide.classList.contains('is-exiting'))) {
+      out = 1;
+      heading = 0;
+    }
+    if (departureFade && heading !== 1) {
+      if (slide.getAnimations().includes(departureFade)) departureFade.play();
+      departureFade = null;
     }
     wasActive = active;
     if (!ready() || reduce.matches) {
@@ -479,7 +485,7 @@
     gl.uniform1f(portrait, 0);
     gl.uniform1f(roll, 0);
     window.storyTheme.ballStrip = { image:strip, ...STILL };
-    if (slide.classList.contains('active')) draw();
+    if (slide.classList.contains('active') || heading > 0) draw();
   }
 
   if (!artwork.football) {
@@ -512,7 +518,7 @@
 
   const observer = new MutationObserver(update);
   const resize = new ResizeObserver(() => {
-    if (slide.classList.contains('active')) draw();
+    if (slide.classList.contains('active') || heading > 0) draw();
   });
   observer.observe(frame, { attributes: true, attributeFilter: ['class'] });
   observer.observe(slide, { attributes: true, attributeFilter: ['class'] });
@@ -522,6 +528,7 @@
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     cancelAnimationFrame(raf);
+    departureFade?.play();
     observer.disconnect();
     resize.disconnect();
     reduce.removeEventListener('change', update);

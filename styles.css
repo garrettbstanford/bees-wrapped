@@ -4,6 +4,10 @@
   --white:#fff;
   --scrim:rgba(0,0,0,.28);
   --dim:rgba(255,255,255,.4);
+  /* Pressing a control: long enough to see the squeeze, eased so it starts moving at once and settles in.
+     haptics.js holds a quick tap down this long, so the squeeze always plays out before the release. */
+  --press-in:.2s;
+  --press-in-ease:cubic-bezier(.3,.6,.4,1);
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -116,12 +120,14 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 .frame.paused #pause .ic-play{display:inline}
 
 .progress{position:absolute;right:10px;top:50%;translate:0 -50%;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px}
-.seg{position:relative;width:4px;height:4px;padding:0;border:0;border-radius:4px;background:var(--dim);cursor:pointer;
+.seg{--seg-size:4px;position:relative;width:var(--seg-size);height:var(--seg-size);padding:0;border:0;border-radius:4px;background:var(--dim);cursor:pointer;
      overflow:hidden;transition:height .35s cubic-bezier(.7,0,.2,1),background .3s}
 .seg::before{content:"";position:absolute;inset:-8px -10px}
 .seg.done{background:var(--white)}
 .seg.current{height:46px}
-.seg .fill{position:absolute;left:0;right:0;top:0;height:100%;background:var(--white);transform-origin:top;transform:scaleY(0)}
+/* the elapsed part of the current segment (--fill, 0 to 1), a pill of its own inside it: from a dot in its top end at
+   the start, never shorter than it is wide, so it keeps its round ends at any length */
+.seg .fill{position:absolute;inset:0;background:var(--white);clip-path:inset(0 0 calc((100% - var(--seg-size)) * (1 - var(--fill,0))) round 99px)}
 
 .frame.light .logo{color:var(--black)}
 .frame.light .btn{color:var(--black)}
@@ -211,14 +217,15 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 
 /* Press feedback: quick squeeze on press, springy release */
 .btn,.choice{transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .4s ease,background .3s ease,color .3s ease}
-.btn:active{transform:scale(.8);opacity:.5;transition:transform .15s ease-out,opacity .15s ease-out,background .15s ease-out,color .15s ease-out}
-.btn:not(.close):active{background:rgba(255,255,255,.18)}
-.frame.light .btn:not(.close):active{background:rgba(0,0,0,.1)}
-.btn.close:active{background:var(--gold);color:var(--black)}
-.choice:active{transform:scale(.92);opacity:.5;background:var(--gold);color:var(--black);transition:transform .15s ease-out,opacity .15s ease-out,background .15s ease-out,color .15s ease-out}
-.choice:active .arrow{transform:translateX(6px)}
+/* .is-pressed: set the moment a finger lands (haptics.js), as touch browsers can hold :active back until the tap ends */
+.btn:is(:active,.is-pressed){transform:scale(.8);opacity:.5;transition:transform var(--press-in) var(--press-in-ease),opacity var(--press-in) var(--press-in-ease),background var(--press-in) ease-out,color var(--press-in) ease-out}
+.btn:not(.close):is(:active,.is-pressed){background:rgba(255,255,255,.18)}
+.frame.light .btn:not(.close):is(:active,.is-pressed){background:rgba(0,0,0,.1)}
+.btn.close:is(:active,.is-pressed){background:var(--gold);color:var(--black)}
+.choice:where(:not(.recap-action)):is(:active,.is-pressed){transform:scale(.92);opacity:.5;background:var(--gold);color:var(--black);transition:transform var(--press-in) var(--press-in-ease),opacity var(--press-in) var(--press-in-ease),background var(--press-in) ease-out,color var(--press-in) ease-out}
+.choice:is(:active,.is-pressed) .arrow{transform:translateX(6px)}
 .seg{transition:height .35s cubic-bezier(.7,0,.2,1),background .3s,transform .4s cubic-bezier(.2,.8,.2,1),opacity .4s ease}
-.seg:active{transform:scale(1.8);opacity:.5;transition:height .35s cubic-bezier(.7,0,.2,1),transform .15s ease-out,opacity .15s ease-out}
+.seg:is(:active,.is-pressed){transform:scale(1.8);opacity:.5;transition:height .35s cubic-bezier(.7,0,.2,1),transform var(--press-in) var(--press-in-ease),opacity var(--press-in) var(--press-in-ease)}
 @media (hover:hover){
   .btn:not(.close):hover{background:rgba(255,255,255,.12)}
   .frame.light .btn:not(.close):hover{background:rgba(0,0,0,.08)}
@@ -226,7 +233,7 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
   .choice:hover{background:var(--gold);color:var(--black)}
   .choice:hover .arrow{transform:translateX(3px)}
 }
-@media (prefers-reduced-motion:reduce){ .btn:active,.choice:active,.seg:active{transform:none} }
+@media (prefers-reduced-motion:reduce){ :is(.btn,.choice,.seg):is(:active,.is-pressed){transform:none} }
 .legal{padding:0 0 22px;font-size:.68rem;line-height:1.5;
        color:rgba(255,255,255,.55);text-align:center}
 .legal p{margin:0 0 .5em}
