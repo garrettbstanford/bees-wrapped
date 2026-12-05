@@ -63,7 +63,8 @@ async function renderFanAvatar(season, headless = false) {
     ink.shadowBlur = 2;
     drawImage(ink, mark, width * .34, height * .75, width * .32, height * .15);
   }
-  return canvas.toDataURL('image/webp', .92);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .92));
+  return blob ? URL.createObjectURL(blob) : null;
 }
 
 function setupPhotoCrop(slide, input, onCrop, onError) {

@@ -84,8 +84,11 @@
   let marker, lastQuestionLetter, selectionDemoPending = false;
   let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
 
-  const result = import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
-    setupGamedayResult(slide, season));
+  let result;
+  function loadResult() {
+    return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
+      setupGamedayResult(slide, season));
+  }
 
   const markerReady = import(new URL('animated-marker.js', base)).then(({createAnimatedMarker}) => {
     marker = createAnimatedMarker({
@@ -249,6 +252,11 @@
     return image.decode().then(() => image, () => null);
   }
 
+  async function encodeArt(canvas, quality) {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+    return blob ? URL.createObjectURL(blob) : null;
+  }
+
   async function decorateFanCave() {
     const roomUrl = new URL('art/loadout/fan-cave.webp', base).href;
     const option = stages[0].options.find(option => option.image === roomUrl);
@@ -327,7 +335,9 @@
       ink.restore();
     }
 
-    option.image = result.toDataURL('image/webp', .87);
+    const decorated = await encodeArt(result, .87);
+    if (!decorated) return;
+    option.image = decorated;
     if (location.src === roomUrl) location.src = option.image;
     if (underLocation.src === roomUrl) underLocation.src = option.image;
     if (postVenue.src === roomUrl) postVenue.src = option.image;
@@ -379,7 +389,7 @@
         ink.drawImage(mark, canvas.width * .55 - width / 2, canvas.height * .78 - height / 2, width, height);
       }
     }
-    return canvas.toDataURL('image/webp', .9);
+    return encodeArt(canvas, .9);
   }
 
   function optionImage(option) {
@@ -408,7 +418,7 @@
 
   uniformSource?.addEventListener('jerseyrendered', () => {
     for (const canvas of slide.querySelectorAll('.loadout-prop canvas')) copyUniform(canvas);
-    if (step === stages.length) result.then(view => view.refresh());
+    if (step === stages.length) loadResult().then(view => view.refresh());
   });
 
   function setVenue(image, venue) {
@@ -782,7 +792,7 @@
       showChoice();
     } else {
       showScene();
-      result.then(view => view.refresh());
+      loadResult().then(view => view.refresh());
     }
     presentQuestion();
     if (focusHeading) (stage ? heading : postTitle).focus({ preventScroll:true });
@@ -960,6 +970,7 @@
       }
     }
     if (event.detail !== slide) return;
+    loadResult();
     intro.classList.remove('is-continuing');
     introContinue.hidden = motion.matches;
     introContinue.disabled = false;
