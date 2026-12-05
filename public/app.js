@@ -188,7 +188,7 @@
       return;
     }
     if (video.dataset.videoIntro) slides[cur].classList.add('has-video-started');
-    playChapterVideo(video);
+    if (!paused) playChapterVideo(video);
     sound.showing(video.hasAttribute('data-silent') ? null : video);
   }
   function useOpeningImage(video, useSheet = true) {
@@ -261,7 +261,8 @@
     go(i, false, chapterGesture);
   }
   function go(i, fromCover = false, chapterGesture = false) {
-    if (!closed && !fromCover && (!chapterGesture || shared) && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
+    const opensJerseyPreview = i > cur && slides[cur].matches('.s-jersey:not(.is-jersey-preview)');
+    if (!closed && !fromCover && (!chapterGesture || shared || opensJerseyPreview) && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
       cancelable: true, detail: Math.sign(i - cur),
     }))) return;
     if (shared && i !== sharedIndex) return;   // a shared link shows its one slide
@@ -280,7 +281,9 @@
     const old = videoOf(cur) || handoffVideoOf(cur); if (old) old.pause();
     // A theme's exit can keep the paused picture up while the slide travels away
     if (theme && i !== cur) leaving.classList.toggle('was-watching', leaving.classList.contains('has-video-started'));
-    leaving.classList.remove('has-video-started', 'is-call-ready', 'cut-using-frames');
+    // Accepting a call also unlocks the video for later visits.
+    if (!videoAccept) leaving.classList.remove('has-video-started');
+    leaving.classList.remove('is-call-ready', 'cut-using-frames');
     leaving.querySelector('.cut-using-frames')?.classList.remove('cut-using-frames');
     handoffFallback = null;
     stopOpeningCut();
@@ -300,6 +303,8 @@
       frame.classList.toggle('field-handoff', i !== cur && slides[cur].hasAttribute('data-shared-field') && slides[i].hasAttribute('data-shared-field'));
       frame.classList.toggle('attendance-handoff', !reduceMotion && !fromCover &&
         leaving.classList.contains('kickoff') && slides[i].classList.contains('s-games'));
+      frame.classList.toggle('coach-finale-handoff', !reduceMotion && !fromCover && i === cur + 1 &&
+        leaving.classList.contains('s-coach') && slides[i].classList.contains('s-next'));
       frame.classList.toggle('moment-handoff', !shared && !reduceMotion && (i > cur || fromCover) &&
         !!slides[i].querySelector('.moment-cut video'));
     }
@@ -345,16 +350,16 @@
     sky.showing(cur === 0);
     const handoff = handoffVideoOf(cur);
     if (handoff) handoff.currentTime = 0;
-    setPaused(false, false);
     const v = videoOf(cur);
-    videoIntro = reduceMotion ? 0 : Number(v?.dataset.videoIntro) || 0;
+    const returningToVideo = slides[cur].classList.contains('has-video-started');
+    videoIntro = reduceMotion || returningToVideo ? 0 : Number(v?.dataset.videoIntro) || 0;
     videoEndElapsed = 0;
     videoProgress = slides[cur].querySelector('[data-video-progress]');
     videoAccept = slides[cur].querySelector('[data-video-accept]');
-    if (videoProgress) videoProgress.value = 0;
+    if (videoProgress) videoProgress.value = returningToVideo ? v.currentTime / v.duration || 0 : 0;
     // a phone that won't play it with sound still shows it, silently
     if (v) {
-      v.currentTime = 0;
+      if (!returningToVideo) v.currentTime = 0;
       v.muted = muted;
       if (openingCards[0]?.dataset.filmCue === '0') {
         // Unlock audible playback on the opening tap. Pause in the same task, before a frame advances.
@@ -366,6 +371,7 @@
         slides[cur].querySelector('.opening-cards').classList.add('is-leading');
       }
     }
+    setPaused(returningToVideo, false);
     if (handoff) playHandoff(handoff);
     startChapterVideo(v);
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
@@ -387,7 +393,7 @@
     sound.pause(p || isWatching());
     if (introRunning && hitPlaying) p ? clipEl.pause() : clipEl.play().catch(() => {});
     const v = videoOf(cur);
-    if (!p && updateMedia && shared && v?.ended && v.dataset.videoEndHold) {
+    if (!p && updateMedia && (shared || videoAccept) && v?.ended && v.dataset.videoEndHold) {
       v.currentTime = 0;
       videoEndElapsed = 0;
     }
@@ -614,6 +620,8 @@
     suppressSwipeClick = false;
     if (closed || (editingInput() && !theme)) return;
     const control = e.target.closest('button, a, input, label');
+    // Let the jersey fields handle touch, selection and focus changes natively.
+    if (control?.matches('.jersey-editor input')) return;
     // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
     if (!theme && control && !control.closest('.s-jersey, .chapter-next, .pack-card-turn')) return;
     press = { id:e.pointerId, x:e.clientX, y:e.clientY, slide:cur, control };
@@ -630,6 +638,10 @@
     press = null;   // The rest of the drag and its release belong to this one chapter change.
     suppressSwipeClick = true;
     if (origin === cur && !closed) {
+      if (typedIn?.matches('.jersey-editor input')) {
+        leaveField();
+        return true;
+      }
       if (theme) leaveField();
       if (!editingInput()) navigate(cur + (dy < 0 ? 1 : -1), true);
     }

@@ -44,25 +44,25 @@
   min-width:0;
   color:var(--white);
 }
-.football .chapter-next {
+.football .chapter-arrow {
   --chapter-bounce-time:1.12s;
-  margin-inline-end:auto;
   border-radius:8px;
 }
-.football .chapter-next[hidden] {display:none}
-.football .chapter-next svg {
+.football .chapter-next {margin-inline-end:auto}
+.football .chapter-arrow[hidden] {display:none}
+.football .chapter-arrow svg {
   filter:drop-shadow(0 2px 4px #0009);
   transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
 }
-.football .chapter-next.is-pressed svg {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
-.chapter-next :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
-.chapter-next.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
-.chapter-next.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
-.football .chapter-next.is-tapping svg {filter:drop-shadow(0 0 6px var(--team-accent))}
-.chapter-next:is(.is-nudging,.is-tapping) svg {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
-.chapter-next:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
-.chapter-next:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
-.football.paused .chapter-next.is-nudging:not(.is-tapping) :is(svg,path) {animation-play-state:paused}
+.football .chapter-arrow.is-pressed svg {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
+.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
+.chapter-arrow.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
+.chapter-arrow.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
+.football .chapter-arrow.is-tapping svg {filter:drop-shadow(0 0 6px var(--team-accent))}
+.chapter-arrow:is(.is-nudging,.is-tapping) svg {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
+.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(svg,path) {animation-play-state:paused}
 @keyframes chapter-arrow-bounce {
   0%,100% {transform:none;animation-timing-function:cubic-bezier(.3,.04,.5,1)}
   22% {transform:translateY(-7px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
@@ -86,9 +86,9 @@
   82% {transform:scale(.98,.94);animation-timing-function:ease-out}
 }
 @media (prefers-reduced-motion:reduce) {
-  .football .chapter-next svg {transition:none}
-  .football .chapter-next.is-pressed svg {scale:none}
-  .chapter-next:is(.is-nudging,.is-tapping) :is(svg,path) {animation:none}
+  .football .chapter-arrow svg {transition:none}
+  .football .chapter-arrow.is-pressed svg {scale:none}
+  .chapter-arrow:is(.is-nudging,.is-tapping) :is(svg,path) {animation:none}
 }
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
@@ -286,9 +286,8 @@
   .field-haze+.field-haze {animation-duration:19s;animation-delay:-9s;animation-direction:alternate-reverse}
   .football:not(.is-picking,.opening-leaving) .picker-art>i {animation-play-state:paused}
   /* Start: the camera tilts gently up off the stands into the night above them (.sky-above) while the cover fades
-     out. Only the scene moves: the title and button stay with the viewer as they fade, and the sky's glows reach on
-     up past its top edge. The move eases in slowly and is still under way when the cover is gone, so it never
-     settles. The fade starts as soon as the viewer presses Start.
+     out. The sky's glows reach up past its top edge. The move eases in slowly and is still under way when the cover
+     is gone. The fade starts as soon as the viewer presses Start.
      Arriving, the reverse, smaller: the camera comes down out of a little of that night onto the stands as the
      cover fades in, and settles. The title intro runs its own animation on the art too (title-intro-in), so it
      lists both, the camera starting with its reveal. */
@@ -375,6 +374,8 @@
   font:inherit;
   color:var(--white);
 }
+/* Hide the animated words before the cover starts fading to black. */
+.football:not(.is-picking) :is(.opening-title-lead,.opening-title strong) {visibility:hidden}
 /* "Year in Review" pulses now and then (opening-title-pulse): each line swells a touch from its left edge as a faint
    glow in the accent color comes up behind it and fades. The lines hug their words, so the glow sits behind them. */
 .opening-title {--pulse:4.6s var(--pulse-delay,2.2s) infinite}
@@ -583,8 +584,7 @@
   .header-actions {transition:none}
 }
 @media (prefers-reduced-motion:no-preference) {
-  /* While the opening shows, and on through its fade after Start (.opening-leaving, opening-title.js), so pressing
-     Start never stops anything short: whatever is moving carries on as it fades. */
+  /* Keep the opening animation clocks running through the fade after Start (.opening-leaving, opening-title.js). */
   .football:is(.is-picking,.opening-leaving) .opening-kicker {animation:opening-rise .55s .08s both}
   /* Each line comes in, then idles (opening-drift, opening-name-glint, below) */
   .football:is(.is-picking,.opening-leaving) .opening-name {animation:opening-rise .58s .16s both,opening-name-glint 9s 2.4s infinite,opening-drift 6s 1.2s ease-in-out infinite}
@@ -1449,7 +1449,7 @@
   opacity:0;
 }
 .tutorial-hand {overflow:visible}
-.pack-tap-hint,.swipe-hint-hand,.coach-hint-finger .tutorial-hand,
+.pack-tap-hint,.swipe-hint-hand,.coach-hint-finger .tutorial-hand,.loadout-demo-hand,.loadout-demo-pointer,
 .swipe-hint::after,.coach-answer-hint::before {
   color:var(--hint-ink);
   filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
@@ -2711,6 +2711,7 @@
   .fan-result .eyebrow {font-size:clamp(.8rem,3.9cqw,1.05rem)}
 }
 .football .s-coach {
+  --coach-copy-fade:.26s ease;
   isolation:isolate;
   background:#13151c;
   color:#fffaf4;
@@ -2746,9 +2747,15 @@
   scale:1.44;
   transform-origin:61% 0;
 }
-.s-coach.active .coach-portrait {animation:coach-photo-in .72s .5s both ease-out}
+.s-coach.active:not(.was-watching) .coach-portrait {
+  animation:coach-photo-in .72s .5s both ease-out,coach-photo-color .8s 1.6s both ease-out;
+}
 .s-coach.has-video-started .coach-portrait {visibility:hidden;transition:visibility 0s .42s}
 @keyframes coach-photo-in {from {opacity:0;transform:translateY(calc(var(--from,1) * 5cqh))}}
+@keyframes coach-photo-color {
+  from {filter:brightness(0)}
+  to {filter:brightness(1)}
+}
 /* Answered, the message plays in a big rounded bubble that grows out of the coach's photo: 9:16 like the video, as
    large as fits between the header and the story's controls, with its own pause button and progress bar along its
    foot (.coach-playback) */
@@ -2773,12 +2780,89 @@
 }
 .s-coach .coach-video {object-position:50% 50%}
 @media (prefers-reduced-motion:no-preference) {
-  .s-coach.has-video-started .coach-bubble {animation:coach-bubble-in .62s cubic-bezier(.2,.8,.24,1) both}
+  .s-coach.has-video-started:not(.was-watching) .coach-bubble {animation:coach-bubble-in .62s cubic-bezier(.2,.8,.24,1) both}
 }
 @keyframes coach-bubble-in {   /* from about the photo's size, over it */
   from {opacity:0;scale:.47}
   35% {opacity:1}
 }
+.coach-video:has(+ .coach-sample:not([hidden])) {opacity:0}
+.coach-sample {
+  position:absolute;
+  inset:0;
+  container-type:inline-size;
+  overflow:hidden;
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% 13%,color-mix(in srgb,var(--team-red) 32%,#151318),#100f12 77%);
+  color:var(--team-paper);
+}
+.coach-sample-label {
+  position:absolute;
+  z-index:1;
+  inset:4% 0 auto;
+  text-align:center;
+  font:700 clamp(.75rem,4.2cqw,1rem)/1 Barlow,sans-serif;
+  letter-spacing:.06em;
+}
+.coach-sample-portrait {
+  position:absolute;
+  z-index:1;
+  top:9.5%;
+  left:16.5%;
+  width:67%;
+  mask-image:linear-gradient(#000 64%,transparent 89.5%);
+}
+.coach-sample-portrait::before {
+  --avatar-mask:url("art/coach-sample-avatar.webp");
+  --outline-width:.24cqw;
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(115deg,#fff 37%,var(--team-accent) 46%,var(--team-red) 52%,#fff 62%)
+    100% 50% / 300% 100% no-repeat;
+  /* The shifted masks extend the silhouette by the width of the outline. */
+  mask-image:var(--avatar-mask),var(--avatar-mask),var(--avatar-mask),var(--avatar-mask);
+  mask-position:var(--outline-width) 0,calc(-1 * var(--outline-width)) 0,
+    0 var(--outline-width),0 calc(-1 * var(--outline-width));
+  mask-size:100% 100%;
+  mask-repeat:no-repeat;
+}
+.coach-sample-portrait img {
+  position:relative;
+  display:block;
+  width:100%;
+  filter:grayscale(1);
+}
+.coach-sample-copy {
+  position:absolute;
+  z-index:1;
+  inset:44.5% 4% auto;
+  display:grid;
+  justify-items:center;
+  margin:0;
+  text-align:center;
+}
+.coach-sample-copy span {font:600 5.8cqw/1 Barlow,sans-serif}
+.coach-sample-copy strong {font:italic 900 19cqw/.78 Barlow,sans-serif}
+.coach-sample-copy span:first-child {margin-bottom:4cqw}
+.coach-sample-copy span:nth-child(4) {margin-block:4cqw 2.5cqw}
+.coach-sample-copy strong:last-child {
+  font-size:13.4cqw;
+  color:color-mix(in srgb,var(--team-accent) 76%,var(--team-paper));
+}
+@media (prefers-reduced-motion:no-preference) {
+  .coach-sample-portrait {animation:coach-sample-enter 1.2s .12s both paused cubic-bezier(.22,.61,.36,1)}
+  .coach-sample-portrait::before {animation:coach-sample-outline 3s linear infinite paused}
+  .coach-sample-copy > * {animation:coach-sample-word .7s var(--sample-delay) both paused ease-out}
+  .coach-sample-copy > :nth-child(1) {--sample-delay:.95s}
+  .coach-sample-copy > :nth-child(2) {--sample-delay:1.4s}
+  .coach-sample-copy > :nth-child(3) {--sample-delay:1.64s}
+  .coach-sample-copy > :nth-child(4) {--sample-delay:2.32s}
+  .coach-sample-copy > :nth-child(5) {--sample-delay:2.56s}
+}
+@keyframes coach-sample-enter {from {opacity:0;transform:translate(-29%,14%)}}
+@keyframes coach-sample-outline {to {background-position:0 50%}}
+@keyframes coach-sample-word {from {opacity:0;transform:translateY(4cqw)}}
 .s-coach h2 {
   position:absolute;
   z-index:1;
@@ -2792,11 +2876,14 @@
   text-shadow:0 3px 20px #000b;
   opacity:0;
 }
-.s-coach.active h2 {animation:coach-title-in 2.4s both cubic-bezier(.21,.73,.23,1)}
+.s-coach.active:not(.was-watching) h2 {
+  opacity:1;
+  scale:1.64;
+  animation:coach-title-in .384s cubic-bezier(.21,.73,.23,1);
+}
+.s-coach.active:is(.is-call-ready,.has-video-started) h2 {opacity:0;transition:opacity var(--coach-copy-fade)}
 @keyframes coach-title-in {
-  0% {opacity:0;scale:1.35}
-  16%,77% {opacity:1;scale:1.64}
-  100% {opacity:0;scale:1.64}
+  from {opacity:0;scale:1.35}
 }
 .coach-call {
   position:absolute;
@@ -2810,7 +2897,7 @@
   opacity:0;
   visibility:hidden;
   translate:0 8px;
-  transition:opacity .26s ease,translate .32s cubic-bezier(.2,.72,.27,1);
+  transition:opacity var(--coach-copy-fade),translate .32s cubic-bezier(.2,.72,.27,1);
   pointer-events:none;
 }
 .s-coach.is-call-ready .coach-call {opacity:1;visibility:visible;translate:none}
@@ -2943,8 +3030,6 @@
 .coach-playback {   /* along the bubble's foot, over a shade so the controls read on any shot */
   position:absolute;
   inset:auto 0 0;
-  display:grid;
-  gap:10px;
   padding:clamp(44px,8cqh,72px) clamp(14px,4.4cqw,20px) clamp(14px,4.4cqw,20px);
   background:linear-gradient(#08080c00,#08080cc7);
   opacity:0;
@@ -2969,14 +3054,6 @@
 .coach-pause .ic-play,.frame.paused .coach-pause .ic-pause {display:none}   /* bars while playing, a triangle paused */
 .frame.paused .coach-pause .ic-play {display:inline}
 .coach-pause:focus-visible {outline:2px solid #fffaf4;outline-offset:3px}
-.coach-preview {
-  justify-self:start;
-  font:700 .72rem/1 Barlow,sans-serif;
-  letter-spacing:.07em;
-  text-transform:uppercase;
-  color:#fffdf0dc;
-  text-shadow:0 1px 8px #000;
-}
 .coach-progress {
   appearance:none;
   flex:1;
@@ -2992,10 +3069,13 @@
 .coach-progress::-webkit-progress-bar {background:#fff6}
 .coach-progress::-webkit-progress-value {background:#fffaf4;border-radius:5px}
 .coach-progress::-moz-progress-bar {background:#fffaf4;border-radius:5px}
-.s-coach.has-video-started .coach-bubble {opacity:1;visibility:visible}
+.s-coach.has-video-started .coach-bubble {opacity:1;visibility:inherit}
 .s-coach.has-video-started .coach-playback {opacity:1;visibility:visible;transition-delay:.32s}   /* once the bubble has grown */
+.s-coach.was-watching .coach-playback {transition:none}
 .football[data-active-slide~="s-coach"] .progress {visibility:hidden}
 @media (prefers-reduced-motion:reduce) {
-  .s-coach.active :is(h2,.coach-portrait,.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}
-  .s-coach :is(.coach-playback,.coach-portrait,.coach-call,.coach-accept-thumb) {transition:none}
+  .s-coach.active:not(.was-watching) :is(h2,.coach-portrait),
+  .s-coach.active :is(.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}
+  .s-coach :is(.coach-playback,.coach-portrait,.coach-call,.coach-accept-thumb),
+  .s-coach.active:is(.is-call-ready,.has-video-started) h2 {transition:none}
 }

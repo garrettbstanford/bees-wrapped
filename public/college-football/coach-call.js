@@ -8,6 +8,28 @@
   const frame = slide.closest('.frame');
   let drag = null, idleTimer;
 
+  const sample = slide.querySelector('.coach-sample:not([hidden])');
+  if (sample) {
+    const video = slide.querySelector('.coach-video');
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    let animations = [], sampleFrame = 0;
+
+    function syncSample() {
+      cancelAnimationFrame(sampleFrame);
+      for (const animation of animations) animation.currentTime = video.currentTime * 1000;
+      if (animations.length && !video.paused && !video.ended) sampleFrame = requestAnimationFrame(syncSample);
+    }
+
+    function updateMotion() {
+      animations = motion.matches ? sample.getAnimations({ subtree:true }) : [];
+      syncSample();
+    }
+
+    for (const event of ['play', 'pause', 'seeked', 'ended']) video.addEventListener(event, syncSample);
+    motion.addEventListener('change', updateMotion);
+    updateMotion();
+  }
+
   function waitForIdle() {
     clearTimeout(idleTimer);
     hint.hidden = true;

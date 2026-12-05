@@ -1,0 +1,401 @@
+function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5) {
+  const sourceWidth = image?.naturalWidth ?? image?.width;
+  const sourceHeight = image?.naturalHeight ?? image?.height;
+  if (!sourceWidth || !sourceHeight) return false;
+  if (image.currentSrc) {
+    const url = new URL(image.currentSrc);
+    if (url.origin !== location.origin && url.protocol !== 'data:' && image.crossOrigin !== 'anonymous') return false;
+  }
+  const scale = (cover ? Math.max : Math.min)(width / sourceWidth, height / sourceHeight);
+  const drawnWidth = sourceWidth * scale;
+  const drawnHeight = sourceHeight * scale;
+  ink.drawImage(image, x + (width - drawnWidth) * alignX, y + (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+  return true;
+}
+
+async function loadArt(path) {
+  if (!path) return null;
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.src = new URL(path, import.meta.url);
+  return image.decode().then(() => image, () => null);
+}
+
+async function renderFanAvatar(season, headless = false) {
+  const [template, mark] = await Promise.all([
+    loadArt(headless ? 'art/loadout/avatar-fan-shirt-headless.webp' : 'art/loadout/avatar-fan-shirt.webp'),
+    loadArt(season.artwork?.emblem).then(image => image ?? loadArt(season.artwork?.openingEmblem)),
+  ]);
+  const source = template ?? (headless ? await loadArt('art/loadout/avatar-fan-shirt.webp') : null);
+  if (!source) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = source.naturalWidth;
+  canvas.height = source.naturalHeight;
+  const ink = canvas.getContext('2d', {willReadFrequently:true});
+  ink.fillStyle = season.colors.red;
+  ink.fillRect(0, 0, 1, 1);
+  const teamColor = ink.getImageData(0, 0, 1, 1).data;
+  ink.clearRect(0, 0, 1, 1);
+  ink.drawImage(source, 0, 0);
+  if (!template && headless) ink.clearRect(0, 0, canvas.width, Math.round(canvas.height * .6));
+  ink.clearRect(0, Math.round(canvas.height * .94), canvas.width, canvas.height);
+  const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    if (pixels.data[i + 3] < 20) {
+      pixels.data[i + 3] = 0;
+      continue;
+    }
+    const red = pixels.data[i], green = pixels.data[i + 1], blue = pixels.data[i + 2];
+    // Green isolates the fabric from the neutral face and keeps the shirt folds visible.
+    const coverage = Math.max(0, Math.min(1, (green - Math.max(red, blue) - 6) / 32));
+    if (!coverage) continue;
+    const shade = .28 + .72 * green / 190;
+    const shine = Math.max(0, (green - 200) / 255) * .65;
+    for (let channel = 0; channel < 3; channel++) {
+      const tint = teamColor[channel] * shade + (255 - teamColor[channel]) * shine;
+      pixels.data[i + channel] += (tint - pixels.data[i + channel]) * coverage;
+    }
+  }
+  ink.putImageData(pixels, 0, 0);
+  if (mark) {
+    const {width, height} = canvas;
+    ink.shadowColor = season.colors.paper;
+    ink.shadowBlur = 2;
+    drawImage(ink, mark, width * .34, height * .75, width * .32, height * .15);
+  }
+  return canvas.toDataURL('image/webp', .92);
+}
+
+function setupPhotoCrop(slide, input, onCrop, onError) {
+  const dialog = slide.querySelector('.loadout-photo-editor');
+  const canvas = dialog.querySelector('.loadout-crop-preview');
+  const ink = canvas.getContext('2d');
+  const style = getComputedStyle(slide);
+  canvas.width = 360;
+  canvas.height = Math.round(canvas.width * parseFloat(style.getPropertyValue('--loadout-photo-head-height')) /
+    parseFloat(style.getPropertyValue('--loadout-photo-head-width')));
+  const pointers = new Map();
+  let source, sourceUrl, photoRequest = 0, offsetX, offsetY, zoom;
+
+  function drawCrop() {
+    const {width, height} = canvas;
+    const scale = Math.max(width / source.naturalWidth, height / source.naturalHeight) * zoom;
+    const imageWidth = source.naturalWidth * scale, imageHeight = source.naturalHeight * scale;
+    const limitX = Math.max(0, (imageWidth - width) / 2), limitY = Math.max(0, (imageHeight - height) / 2);
+    offsetX = Math.max(-limitX, Math.min(limitX, offsetX));
+    offsetY = Math.max(-limitY, Math.min(limitY, offsetY));
+    ink.clearRect(0, 0, width, height);
+    ink.save();
+    ink.beginPath();
+    ink.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+    ink.clip();
+    ink.drawImage(source, (width - imageWidth) / 2 + offsetX, (height - imageHeight) / 2 + offsetY, imageWidth, imageHeight);
+    ink.restore();
+  }
+
+  input.addEventListener('change', async () => {
+    const selected = input.files[0];
+    input.value = '';
+    if (!selected) return;
+    const request = ++photoRequest;
+    const url = URL.createObjectURL(selected);
+    const candidate = new Image();
+    candidate.src = url;
+    try {
+      await candidate.decode();
+      if (request !== photoRequest || !slide.matches('.active.has-loadout')) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      source = candidate;
+      sourceUrl = url;
+      offsetX = offsetY = 0;
+      zoom = 1;
+      drawCrop();
+      dialog.showModal();
+    } catch {
+      URL.revokeObjectURL(url);
+      if (request === photoRequest) onError();
+    }
+  });
+  function cropPoint({clientX, clientY}) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - bounds.left) * canvas.width / bounds.width - canvas.width / 2,
+      y: (clientY - bounds.top) * canvas.height / bounds.height - canvas.height / 2,
+    };
+  }
+
+  // Keep the same part of the photo under the pinch midpoint as it moves and scales.
+  function zoomCrop(factor, before = {x:0, y:0}, after = before) {
+    const next = Math.min(3, Math.max(1, zoom * factor));
+    const ratio = next / zoom;
+    offsetX = after.x + (offsetX - before.x) * ratio;
+    offsetY = after.y + (offsetY - before.y) * ratio;
+    zoom = next;
+    drawCrop();
+  }
+
+  dialog.querySelector('.loadout-crop-close').addEventListener('click', () => closeCrop());
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeCrop();
+  });
+  dialog.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    closeCrop(true);
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || pointers.size >= 2) return;
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, cropPoint(event));
+  });
+  canvas.addEventListener('pointermove', event => {
+    const before = pointers.get(event.pointerId);
+    if (!before) return;
+    const after = cropPoint(event);
+    pointers.set(event.pointerId, after);
+    if (pointers.size === 1) {
+      offsetX += after.x - before.x;
+      offsetY += after.y - before.y;
+      drawCrop();
+      return;
+    }
+    const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
+    const beforeDistance = Math.hypot(before.x - other.x, before.y - other.y);
+    const afterDistance = Math.hypot(after.x - other.x, after.y - other.y);
+    zoomCrop(afterDistance / Math.max(1, beforeDistance),
+      {x:(before.x + other.x) / 2, y:(before.y + other.y) / 2},
+      {x:(after.x + other.x) / 2, y:(after.y + other.y) / 2});
+  });
+  canvas.addEventListener('lostpointercapture', event => pointers.delete(event.pointerId));
+  canvas.addEventListener('wheel', event => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    zoomCrop(Math.exp(-event.deltaY * .01), cropPoint(event));
+  }, {passive:false});
+  canvas.addEventListener('keydown', event => {
+    if (['+', '=', '-'].includes(event.key)) {
+      event.preventDefault();
+      zoomCrop(event.key === '-' ? 1 / 1.1 : 1.1);
+      return;
+    }
+    const shift = {ArrowLeft:[-12,0], ArrowRight:[12,0], ArrowUp:[0,-12], ArrowDown:[0,12]}[event.key];
+    if (!shift) return;
+    event.preventDefault();
+    offsetX += shift[0];
+    offsetY += shift[1];
+    drawCrop();
+  });
+  function closeCrop(apply = false) {
+    if (apply && source) onCrop(canvas.toDataURL('image/png'));
+    if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+    sourceUrl = null;
+    source = null;
+    pointers.clear();
+    ink.clearRect(0, 0, canvas.width, canvas.height);
+    dialog.close(apply ? 'apply' : 'cancel');
+  }
+}
+
+function setupPostReactions(slide) {
+  const like = slide.querySelector('.loadout-post-like');
+  like.addEventListener('click', () => {
+    const liked = like.getAttribute('aria-pressed') !== 'true';
+    like.setAttribute('aria-pressed', String(liked));
+    like.setAttribute('aria-label', liked ? 'Unlike' : 'Like');
+  });
+  const comments = slide.querySelector('.loadout-comments');
+  const form = comments.querySelector('form');
+  const list = comments.querySelector('.loadout-comment-list');
+  const input = comments.querySelector('.loadout-comment-input');
+  slide.querySelector('.loadout-post-comment').addEventListener('click', () => comments.showModal());
+  comments.querySelector('.loadout-comments-done').addEventListener('click', () => comments.close());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const item = document.createElement('li');
+    item.textContent = text;
+    list.append(item);
+    list.hidden = false;
+    input.value = '';
+    input.focus();
+  });
+}
+
+export function setupGamedayResult(slide, season) {
+  const art = slide.querySelector('.loadout-post-art');
+  const cheer = art.querySelector('.loadout-post-cheer');
+  cheer.textContent = `Go ${season.mascot || season.shortTeam || season.team}!`;
+  const portrait = slide.querySelector('.loadout-portrait');
+  const avatar = portrait.querySelector('.loadout-avatar');
+  const body = portrait.querySelector('.loadout-avatar-body');
+  const face = portrait.querySelector('.loadout-face');
+  const photo = face.querySelector('.loadout-face-photo');
+  const chip = face.querySelector('.loadout-face-chip');
+  const input = portrait.querySelector('.loadout-face-file');
+  const save = slide.querySelector('.loadout-result-actions .pack-save');
+  const share = slide.querySelector('.loadout-result-actions .pack-share');
+  const status = slide.querySelector('.loadout-result-status');
+  let revision = 0, frame, file;
+  const fanAvatar = renderFanAvatar(season).then(src => {
+    if (src) avatar.src = src;
+  }).catch(() => {});
+  const fanBody = renderFanAvatar(season, true).then(src => {
+    if (src) body.src = src;
+  }).catch(() => {});
+
+  async function makeFile() {
+    const hasPhoto = !photo.hidden;
+    const figure = hasPhoto ? body : avatar;
+    await (hasPhoto ? fanBody : fanAvatar);
+    const background = art.querySelector('.loadout-post-venue:not([hidden])');
+    const props = ['gear', 'snacks'].map(kind => art.querySelector(`[data-kind="${kind}"]`));
+    const propArt = props.map(prop => prop?.querySelector('img, canvas:not([hidden])'));
+    await Promise.all([
+      document.fonts.load('italic 900 100px Barlow').catch(() => []),
+      ...[figure, background, ...propArt, hasPhoto ? photo : null]
+        .filter(image => image instanceof HTMLImageElement)
+        .map(image => image.decode().catch(() => {})),
+    ]);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ink = canvas.getContext('2d');
+    const {width, height} = canvas;
+    ink.fillStyle = season.colors.background;
+    ink.fillRect(0, 0, width, height);
+    drawImage(ink, background, 0, 0, width, height, true, art.classList.contains('is-fan-cave') ? .71 : .5);
+    const shade = ink.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, '#09070be0');
+    shade.addColorStop(.45, '#09070b25');
+    shade.addColorStop(1, '#09070bd9');
+    ink.fillStyle = shade;
+    ink.fillRect(0, 0, width, height);
+
+    ink.fillStyle = season.colors.paper;
+    const css = getComputedStyle(slide);
+    const fraction = name => parseFloat(css.getPropertyValue(name)) / 100;
+    const titleSize = width * .113;
+    const titleY = height * fraction('--loadout-post-title-y');
+    ink.font = `italic 900 ${titleSize}px Barlow, sans-serif`;
+    ink.textAlign = 'center';
+    ink.textBaseline = 'middle';
+    ink.shadowColor = season.colors.red;
+    ink.shadowBlur = titleSize * .21;
+    ink.fillText('YOUR GAMEDAY', width / 2, titleY - titleSize * .415, width * .97);
+    ink.fillText('IS SET!', width / 2, titleY + titleSize * .415, width * .97);
+    ink.shadowBlur = 0;
+
+    const size = width * fraction('--loadout-portrait-size');
+    const avatarX = (width - size) / 2;
+    const avatarY = height * fraction('--loadout-portrait-y') - size / 2;
+    drawImage(ink, figure, avatarX, avatarY, size, size);
+    ink.font = '700 44px Barlow, sans-serif';
+    for (const [index, angle] of [-14, 14].entries()) {
+      const kind = index === 0 ? 'gear' : 'snack';
+      const itemWidth = width * fraction(`--loadout-${kind}-size`);
+      const itemHeight = width * .38;
+      ink.save();
+      ink.translate(width * fraction(`--loadout-${kind}-x`), height * fraction(`--loadout-${kind}-y`));
+      ink.rotate(angle * Math.PI / 180);
+      if (!drawImage(ink, propArt[index], -itemWidth / 2, -itemHeight / 2, itemWidth, itemHeight)) {
+        ink.fillText(props[index]?.textContent ?? '', 0, 0, itemWidth);
+      }
+      ink.restore();
+    }
+
+    if (hasPhoto) {
+      const faceWidth = size * fraction('--loadout-photo-head-width');
+      const faceHeight = size * fraction('--loadout-photo-head-height');
+      const faceY = avatarY + size * fraction('--loadout-photo-head-y');
+      ink.save();
+      ink.beginPath();
+      ink.ellipse(width / 2, faceY, faceWidth / 2, faceHeight / 2, 0, 0, Math.PI * 2);
+      ink.clip();
+      drawImage(ink, photo, (width - faceWidth) / 2, faceY - faceHeight / 2, faceWidth, faceHeight, true);
+      ink.restore();
+    }
+
+    const cheerSize = width * Number(css.getPropertyValue('--loadout-post-cheer-scale'));
+    const cheerY = height * (1 - fraction('--loadout-post-cheer-bottom')) - cheerSize / 2;
+    ink.font = `italic 900 ${cheerSize}px Barlow, sans-serif`;
+    ink.fillStyle = season.colors.paper;
+    ink.shadowColor = '#000a';
+    ink.shadowBlur = 10;
+    ink.fillText(cheer.textContent, width / 2, cheerY, width * .88);
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    return blob ? new File([blob], 'my-gameday-loadout.png', {type:'image/png'}) : null;
+  }
+
+  function refresh() {
+    if (!slide.matches('.active.has-loadout')) return;
+    const request = ++revision;
+    file = null;
+    save.disabled = share.disabled = true;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(async () => {
+      const rendered = await makeFile().catch(() => null);
+      if (request !== revision || !slide.classList.contains('has-loadout')) return;
+      file = rendered;
+      save.disabled = share.disabled = !file;
+      if (!file) status.textContent = 'The loadout image is temporarily unavailable.';
+    });
+  }
+
+  face.addEventListener('click', () => input.click());
+  setupPhotoCrop(slide, input, src => {
+    photo.src = src;
+    photo.hidden = false;
+    avatar.hidden = true;
+    body.hidden = false;
+    face.classList.add('has-photo');
+    face.setAttribute('aria-label', 'Change your gameday photo');
+    status.textContent = 'Photo added on this device.';
+    refresh();
+  }, () => {
+    chip.textContent = 'Choose another photo';
+    status.textContent = 'That image couldn’t be opened.';
+  });
+  setupPostReactions(slide);
+  for (const dialog of slide.querySelectorAll('.loadout-post-dialog')) {
+    for (const event of ['pointerdown', 'keydown', 'wheel']) {
+      dialog.addEventListener(event, e => e.stopPropagation());
+    }
+  }
+
+  function download(image) {
+    const url = URL.createObjectURL(image);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = image.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    status.textContent = 'Gameday loadout download started.';
+  }
+
+  save.addEventListener('click', () => {
+    if (file) download(file);
+  });
+  share.addEventListener('click', async () => {
+    if (!file) return;
+    const image = file;
+    const payload = {title:'Your Gameday is set!', files:[image]};
+    if (!navigator.canShare?.(payload)) {
+      download(image);
+      return;
+    }
+    try {
+      await navigator.share(payload);
+    } catch (error) {
+      if (error.name !== 'AbortError') download(image);
+    }
+  });
+
+  art.addEventListener('load', refresh, {capture:true});
+  art.addEventListener('error', refresh, {capture:true});
+  return { refresh };
+}

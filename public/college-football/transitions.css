@@ -5,10 +5,11 @@
    beat everything on the old screen leaves, piece by piece (its exit). The new screen's own
    entrance plays as it arrives.
 
-   Handoffs. Three changes aren't a travel, because the two screens share something:
+   Handoffs. Some screens swap in place instead of travelling:
      film-handoff        the opening film dissolves into the kickoff stadium
      field-handoff       kickoff, games and scoreboard sit in one stadium, so they swap in place
      attendance-handoff  kickoff to games, going on: the field doesn't even fade
+     coach-finale-handoff  the coach screen dissolves into the finale
    app.js sets these on the frame, with .story-back while the story is going backwards. It also sets
    moment-handoff going on to a screen that opens with a filmed cut, which is a travel: the cut rides in
    on its screen, rising from below, already playing.
@@ -58,6 +59,13 @@
     animation:kickoff-handoff .32s .14s ease both;
   }
   @keyframes kickoff-handoff {from {opacity:0}}
+
+  .football.coach-finale-handoff .s-coach.is-exiting {
+    z-index:1;
+    transform:none;
+    transition:opacity .6s ease-in-out,visibility 0s .6s;
+  }
+  .football.coach-finale-handoff .s-next.active {transition:none}
 
   .football.film-handoff .kickoff.breaking-numbers.active {animation:none}
   .football.film-handoff:not(.is-picking):has(> .breaking-numbers.active) .story-lockup {
@@ -264,7 +272,7 @@
   .s-fan:not(.active) :is(.fan-wheel-window,.fan-pointer) {animation:fan-wheel-out .34s var(--exit) both}
   @keyframes fan-wheel-out {to {opacity:0;transform:translateY(9cqh)}}
 
-  /* Coach: a message that was playing stays on screen in its bubble, paused, and travels off with it */
+  /* Coach: unanswered call elements leave as the screen gives way. */
   .s-coach:not(.active) .coach-portrait {animation:coach-photo-out .28s var(--exit) both}
   @keyframes coach-photo-out {to {opacity:0;scale:.86;transform:translateY(calc(var(--away) * 4cqh))}}
   .s-coach:not(.active) h2 {animation:story-fade-out .18s ease-in both}
@@ -272,9 +280,6 @@
     translate:0 calc(var(--away) * 3cqh);
     transition:opacity .22s ease,translate .3s var(--exit),visibility 0s .3s;
   }
-  .s-coach:not(.active) .coach-playback {transition:opacity .22s ease,visibility 0s .22s}
-  .s-coach.was-watching:not(.active) .coach-bubble {opacity:1;visibility:visible}
-  .s-coach.was-watching:not(.active) .coach-portrait {visibility:hidden}
 
   /* ---------- Entrances ---------- */
   /* Pieces arrive from the side the screen comes from: rising ones come up from below going on and down
@@ -452,8 +457,12 @@
     0% {opacity:0}
     35% {opacity:1}
   }
-  /* Later visits: the spotlights just swing in, flaring a little as they land, and the glare at the lamp comes up */
+  /* On return, the room is already lit once the jersey has been revealed. */
   .s-jersey.active:not(.is-first-visit) .jersey-spotlights i {
+    animation:jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
+              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
+  }
+  .s-jersey.active:not(.is-first-visit,.has-seen-jersey-reveal) .jersey-spotlights i {
     animation:jersey-light .95s ease-out var(--light-again-at) both,
               jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
               jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
@@ -464,6 +473,9 @@
     100% {transform:rotate(0)}
   }
   .s-jersey.active:not(.is-first-visit) .jersey-glare {
+    animation:jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
+  }
+  .s-jersey.active:not(.is-first-visit,.has-seen-jersey-reveal) .jersey-glare {
     animation:fx-fade .6s ease-out .3s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
   }
   .s-jersey.active:not(.is-first-visit) .jersey-spotlights::after {
@@ -505,12 +517,4 @@
   :is(html.is-loading,.football.paused) .s-jersey.active .jersey-spotlights::after,
   :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::before,
   :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::after {animation-play-state:paused}
-  /* ...and to a jersey already made */
-  .s-jersey.active.is-jersey-returning :is(.jersey-case,.jersey-story) {
-    animation:jersey-return .5s cubic-bezier(.2,.8,.2,1) .14s backwards;
-  }
-  .s-jersey.active.is-jersey-returning .jersey-footer {
-    animation:story-arrive .45s cubic-bezier(.2,.8,.2,1) .26s backwards;
-  }
-  @keyframes jersey-return {from {opacity:0;scale:.92;transform:translateY(calc(var(--from) * 5cqh))}}
 }
