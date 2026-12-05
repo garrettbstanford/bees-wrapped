@@ -1,14 +1,18 @@
 (() => {
   const slide = document.querySelector('.s-jersey');
+  const frame = slide.closest('.frame');
   const season = window.footballSeason;
   const fan = window.footballFan;
   const settings = season.jersey ?? {};
   const assetRoot = new URL('.', document.currentScript.src);
   const editor = slide.querySelector('.jersey-editor');
+  const content = slide.querySelector('.jersey-content');
   const actions = slide.querySelector('.jersey-actions');
   const story = slide.querySelector('.jersey-story');
   const hearts = slide.querySelector('.jersey-hearts');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const touchScreen = matchMedia('(pointer: coarse)');
+  const viewport = window.visualViewport;
   const locationTag = story.querySelector('.jersey-story-location');
   const locationPin = locationTag.querySelector('path').getAttribute('d');
   const shine = slide.querySelector('.jersey-shine');
@@ -174,6 +178,8 @@
       const height = mark.height * scale;
       context.drawImage(mark, (size - width) / 2, size * .22 - height / 2, width, height);
     }
+    canvas.dataset.rendered = '';
+    canvas.dispatchEvent(new Event('jerseyrendered'));
   }
 
   function playEditShine() {
@@ -330,7 +336,7 @@
     story.removeAttribute('aria-hidden');
     holdPreview(true);
     slide.classList.remove('is-jersey-entering');
-    slide.classList.add('is-jersey-preview');
+    slide.classList.add('is-jersey-preview', 'has-seen-jersey-reveal');
     syncHeartFlurries();
     if (focusEditor) reopen.focus({ preventScroll:true });
     prepareShare();
@@ -377,9 +383,13 @@
     });
   }
   renderJersey();
-  editor.addEventListener('input', () => {
-    numberField.value = numberField.value.replace(/[^0-9]/g, '').slice(0, 2);
-    renderJersey();
+  editor.addEventListener('input', event => {
+    if (event.target === numberField) {
+      const number = numberField.value.replace(/[^0-9]/g, '').slice(0, 2);
+      if (number !== numberField.value) numberField.value = number;
+    }
+    // The native input displays its own text until blur commits it to the jersey.
+    if (!editor.contains(document.activeElement)) renderJersey();
   });
   editor.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing) return;
@@ -394,13 +404,40 @@
     shine.classList.remove('is-edit-shining');
     if (!saved && !editor.contains(document.activeElement)) slide.dispatchEvent(new Event('chapterreveal', { bubbles:true }));
   });
+  canvas.addEventListener('animationend', event => {
+    if (event.animationName === 'jersey-uniform-in') slide.classList.add('has-seen-jersey-reveal');
+  });
+  function fitEditorToViewport() {
+    const editing = touchScreen.matches && slide.classList.contains('active') && editor.contains(document.activeElement);
+    if (!editing) {
+      content.classList.remove('is-keyboard-compact');
+      return;
+    }
+    const bounds = frame.getBoundingClientRect();
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const top = Math.max(0, viewportTop - bounds.top);
+    const bottom = Math.min(bounds.height, viewportTop + (viewport?.height ?? innerHeight) - bounds.top);
+    const height = bottom - top;
+    const compact = height < 500 || height < bounds.height - 60;
+    content.classList.toggle('is-keyboard-compact', compact);
+    if (compact) {
+      content.style.setProperty('--jersey-viewport-top', `${top}px`);
+      content.style.setProperty('--jersey-viewport-height', `${height}px`);
+    }
+  }
+  viewport?.addEventListener('resize', fitEditorToViewport);
+  viewport?.addEventListener('scroll', fitEditorToViewport);
+  window.addEventListener('resize', fitEditorToViewport);
+  editor.addEventListener('focusin', fitEditorToViewport);
+  editor.addEventListener('focusout', () => requestAnimationFrame(fitEditorToViewport));
+
   editor.querySelectorAll('input').forEach(field => {
     const key = field === nameField ? 'name' : 'number';
     let original;
     field.addEventListener('focus', () => {
       original = readFields()[key];
       editor.classList.add('has-edited');
-      field.select();
+      if (!touchScreen.matches) field.select();
       renderJersey();
     });
     field.addEventListener('blur', () => {
@@ -448,6 +485,11 @@
     }
   });
 
+  function revealArtwork() {
+    if (!artwork || !slide.classList.contains('active') || slide.classList.contains('has-seen-jersey-reveal')) return;
+    slide.classList.add(reducedMotion.matches ? 'has-seen-jersey-reveal' : 'is-jersey-entering');
+  }
+
   let loading;
   function loadArtwork() {
     const logo = season.artwork?.openingEmblem || season.artwork?.emblem;
@@ -466,30 +508,30 @@
       shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
       renderJersey();
       prepareShare();
-      if (slide.classList.contains('active') && !saved) slide.classList.add('is-jersey-entering');
+      revealArtwork();
     }).catch(() => {
       status.textContent = 'The jersey artwork is temporarily unavailable.';
     });
   }
   // Warm the artwork one chapter before the editor opens.
-  const frame = slide.closest('.frame');
   // The first visit opens on the spotlight swinging through the camera (.is-first-visit, transitions.css). The mark
   // stays until the next visit, so that entrance keeps its timing all the way through.
   let visited = false;
   frame.addEventListener('slideenter', event => {
-    if (event.detail === slide || event.detail === slide.previousElementSibling) loadArtwork();
+    if (event.detail === slide || event.detail === slide.previousElementSibling || event.detail?.matches('.s-loadout')) loadArtwork();
     if (event.detail !== slide) return;
     slide.classList.toggle('is-first-visit', !visited);
     visited = true;
-    if (artwork && !saved) slide.classList.add('is-jersey-entering');
-    slide.classList.toggle('is-jersey-returning', Boolean(saved));   // a jersey already made arrives whole
+    revealArtwork();
     syncHeartFlurries();
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
+      if (editor.contains(document.activeElement)) document.activeElement.blur();
+      content.classList.remove('is-keyboard-compact');
       colorFade?.cancel();
       stopHeartFlurries();
-      slide.classList.remove('is-jersey-entering', 'is-jersey-returning', 'has-committed-edit');
+      slide.classList.remove('is-jersey-entering', 'has-committed-edit');
       shine.classList.remove('is-edit-shining');
     }
   });

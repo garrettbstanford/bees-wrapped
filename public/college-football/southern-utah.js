@@ -30,9 +30,13 @@ window.footballSeason = {
     headshot: 'art/suu-coach-fitzgerald.webp',
     video: 'art/suu-coach-preview.mp4',
     poster: 'art/suu-coach-preview.webp',
-    preview: true,
+    preview: 'animated',
   },
   helmet: { color: '#a91f32' },
+  gamedayLoadout: {
+    locations: [{ label: 'Stadium', image: 'art/loadout/suu-eccles-coliseum.webp' }],
+    snacks: [{ label: 'Thunder Dog', image: 'art/loadout/hot-dog.webp' }],
+  },
   jersey: {
     color: '#b3172e',
     lettering: '#f5f1ed',

@@ -182,9 +182,9 @@ The football recap plays [CC0 recordings with source credits](public/college-foo
 
 ### Coach message
 
-Set `coachMessage` in `public/college-football/southern-utah.js` to the coach's display name, approved headshot, vertical video, poster, and optional English WebVTT captions. Remove `preview: true` when the approved recording is ready to play with its own audio. The demo portrait is from [DeLane Fitzgerald’s SUU Athletics profile](https://suutbirds.com/staff-directory/delane-fitzgerald/1406).
+Set `coachMessage` in `public/college-football/southern-utah.js` to the coach's display name, approved headshot, vertical video, poster, and optional English WebVTT captions. Remove `coachMessage.preview` when the approved recording is ready to play with its own audio. The demo portrait is from [DeLane Fitzgerald’s SUU Athletics profile](https://suutbirds.com/staff-directory/delane-fitzgerald/1406).
 
-The sample uses a silent, portrait crop of [Sacramento Marines Recognize Inderkum High School Football Coach](https://www.dvidshub.net/video/866716/sacramento-marines-recognize-inderkum-high-school-football-coach), filmed by Staff Sgt. Seaira Moore, U.S. Marine Corps. The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
+Set `coachMessage.preview` to `"animated"` to show the shared silhouette and animated copy in the team’s existing colors. The silent sample MP4 supplies the playback timing through the same video slot used by the approved recording.
 
 Pausing the story pauses the music. The mute button covers both, and a slide's video sound too. With reduced-motion settings the music still plays, but the effects are off, since everything on a slide would appear, and sound, at once. On iPhone the sound plays even with the ringer switch off, like a video.
 

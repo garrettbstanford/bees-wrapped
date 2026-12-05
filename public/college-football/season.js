@@ -595,7 +595,7 @@
     video.src = asset(coachMessage.video);
     if (coachMessage.poster) video.poster = asset(coachMessage.poster);
     video.toggleAttribute('data-silent', Boolean(coachMessage.preview));
-    coachSlide.querySelector('.coach-preview').hidden = !coachMessage.preview;
+    coachSlide.querySelector('.coach-sample').hidden = coachMessage.preview !== 'animated';
     if (coachMessage.captions) {
       const captions = document.createElement('track');
       captions.kind = 'captions';
