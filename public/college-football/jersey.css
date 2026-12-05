@@ -11,9 +11,16 @@
 .football[data-active-slide~="s-jersey"] .shared-pill {display:none}
 .football.hold[data-active-slide~="s-jersey"]:not(.shared) .progress {opacity:1;visibility:visible}
 
-/* Two spotlights from the top corners, meeting on the case. They're how the screen comes and goes: the room is dark
-   until they bang on and sweep onto the case, and they cut out and swing off as it leaves (transitions.css). The
-   room's darkness (::before) sits under the beams, and a pool of light gathers on the case where they meet (::after). */
+/* A spotlight above the top left, out of the picture (--lamp-rise), throws its beam down onto the case, with a fainter ray down the left wall (the second
+   beam, mirrored about the lamp). It opens the screen the first time: the room is dark until the lamp swings across
+   the camera, straight into the lens, whiting out the screen, then on down onto the case. Later visits it just swings
+   in, and leaving, it swings off (transitions.css). The room's darkness (::before) sits under the beams, a pool of light gathers on
+   the case (::after), and the lamp's glare (.jersey-glare) stands over everything. A beam's cone opens out as it
+   turns toward the camera (--beam-spread, about its middle). At rest it breathes wider and narrower by stretching
+   across instead (scale, with --beam-flip keeping the second beam mirrored): a phone's compositor does that for
+   free, where opening the cone itself would repaint both beams every frame. */
+@property --beam-spread {syntax:"<angle>";inherits:true;initial-value:34deg}
+.football .s-jersey {--lamp-rise:14cqh}
 .jersey-spotlights {
   position:absolute;
   inset:0;
@@ -31,19 +38,64 @@
   opacity:.5;
 }
 .jersey-spotlights i {
+  --beam-spread:34deg;
+  --beam-flip:1;
+  --lamp-x:calc(50% - 34cqw);   /* the lamp, 16% across the screen, in a beam three screens wide (so however wide
+                                   its cone opens and however far it swings, the edges of its box stay off screen) */
+  --beam-aim:166deg;            /* the middle of its cone, from straight up: down and a little right, onto the case */
+  --beam-rest:.8;
   position:absolute;
-  inset:0;
-  opacity:.56;
-  background:conic-gradient(from 145deg at 16% 0,transparent 0deg,#fff4d591 8deg,#fff5d558 16deg,transparent 34deg);
+  inset:calc(-1 * var(--lamp-rise)) -100% 0;   /* the lamp at its top edge, above the screen */
+  opacity:var(--beam-rest);
+  background:conic-gradient(from calc(var(--beam-aim) - var(--beam-spread) / 2) at var(--lamp-x) 0,transparent 0deg,
+    #fff7dfcc calc(var(--beam-spread) * .235),#fff5d87a calc(var(--beam-spread) * .47),transparent var(--beam-spread));
   mask-image:linear-gradient(#0008,#000 20%,transparent 77%);
-  transform-origin:16% 0;
+  transform-origin:var(--lamp-x) 0;
+  scale:var(--beam-flip) 1;
   mix-blend-mode:screen;
 }
 .jersey-spotlights i + i {
-  inset:0 auto 0 0;
+  --beam-rest:.58;
+  --beam-flip:-1;
+}
+/* Dust in the air (jersey-dust.js), seen only where the light crosses it: far specks and mid motes behind the case,
+   in the room, and a few out-of-focus near ones in front of it, over the case. */
+.jersey-dust {
+  position:absolute;
+  inset:0;
   width:100%;
-  scale:-1 1;
-  opacity:.44;
+  height:100%;
+  pointer-events:none;
+}
+/* The lamp's glare: a white-hot bloom about the lamp, above the top edge, with a flare streaking across it. At rest
+   just a glow at the edge; turned on the camera it swells to fill the screen. */
+.jersey-glare {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  opacity:.14;
+  mix-blend-mode:screen;
+}
+.jersey-glare::before,.jersey-glare::after {
+  content:"";
+  position:absolute;
+  left:16%;
+  top:calc(-1 * var(--lamp-rise));
+  translate:-50% -50%;
+  border-radius:50%;
+}
+.jersey-glare::before {
+  width:220cqh;
+  aspect-ratio:1;
+  scale:.22;
+  background:radial-gradient(closest-side,#fffdf6,#fff6de 12%,#ffe9b8d9 28%,#ffd48c5c 52%,transparent);
+}
+.jersey-glare::after {
+  width:240cqw;
+  height:1.6cqh;
+  scale:.3 1;
+  background:radial-gradient(closest-side,#fff,#fff3d6a6 35%,transparent);
 }
 
 .jersey-content {
@@ -75,6 +127,8 @@
   font:italic 900 min(10.2cqw,8cqh)/.95 Barlow,sans-serif;
   text-transform:uppercase;
   text-shadow:0 3px 25px #000c;
+  --letter-shadow:none;   /* built letter by letter, its soft shadow is a halo instead (football.css) */
+  --halo:#00000080;
   transition:bottom .48s cubic-bezier(.22,.7,.21,1);
 }
 .is-jersey-preview h2 {bottom:calc(100% - var(--jersey-center) + var(--jersey-story-width) * 8 / 9 + .24em)}
@@ -88,7 +142,7 @@
   container-type:inline-size;
   transition:top .52s cubic-bezier(.22,.7,.21,1),width .52s cubic-bezier(.22,.7,.21,1);
 }
-.jersey-cabinet,.jersey-uniform,.jersey-editor,.jersey-shine {
+.jersey-cabinet,.jersey-uniform,.jersey-previous,.jersey-editor,.jersey-shine {
   position:absolute;
   inset:0;
   width:100%;
@@ -101,6 +155,7 @@
   box-shadow:0 16px 36px #000a;
 }
 .jersey-uniform {filter:drop-shadow(0 4px 6px #000c)}
+.jersey-previous {opacity:0;pointer-events:none}
 .jersey-shine {
   pointer-events:none;
   opacity:0;
@@ -165,10 +220,24 @@
   border-radius:2px;
   background:linear-gradient(90deg,var(--team-paper) 62%,#ffffff45 62%);
 }
+/* The team posts the story like an Instagram account: its mark in a round profile picture, its name as the username
+   with the verified check after it (left out for jersey.verified:false, jersey.js) */
 .jersey-story-team {display:flex;align-items:center;gap:7px;text-align:left}
-.jersey-story-team .story-team-mark {width:min(10cqw,6.5cqh);height:min(8cqw,4.7cqh);font-size:.68rem}
+.jersey-story-team .story-team-mark {
+  flex:none;
+  width:min(10cqw,6.5cqh);
+  height:auto;
+  aspect-ratio:1;
+  border-radius:50%;
+  background-color:color-mix(in srgb,var(--team-background) 60%,#000);
+  background-size:72%;
+  box-shadow:inset 0 0 0 1px #ffffff2e;
+  font-size:.6rem;
+}
 .jersey-story-team strong,.jersey-story-team small {display:block}
-.jersey-story-team strong {font-size:clamp(.68rem,3.2cqw,.92rem);line-height:1}
+.jersey-story-name {display:flex;align-items:center;gap:.24em;font-size:clamp(.68rem,3.2cqw,.92rem);line-height:1}
+.jersey-story-verified {flex:none;width:.96em;height:.96em;fill:#0095f6}
+.jersey-story-verified path + path {fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .jersey-story-team small {font-size:clamp(.56rem,2.5cqw,.75rem);opacity:.78}
 .jersey-story-location {
   position:absolute;
@@ -334,6 +403,53 @@
 .is-jersey-preview .jersey-footer {
   top:calc(var(--jersey-center) + var(--jersey-story-width) * 8 / 9 + 10px);
 }
+.jersey-swatches {
+  --swatch-size:44px;
+  position:relative;
+  display:flex;
+  justify-content:center;
+  grid-area:1 / 1;
+}
+.jersey-swatches::after {
+  content:"";
+  position:absolute;
+  top:50%;
+  left:calc(var(--swatch-size) / 2);
+  width:30px;
+  height:30px;
+  box-sizing:border-box;
+  border:2px solid white;
+  border-radius:50%;
+  pointer-events:none;
+  translate:-50% -50%;
+  transform:translateX(calc(var(--selected-swatch,0) * var(--swatch-size)));
+  transition:transform .32s cubic-bezier(.22,.85,.22,1.09);
+}
+.is-jersey-preview .jersey-swatches {display:none}
+.is-jersey-entering .jersey-swatches {animation:jersey-controls-in .34s 1.94s both}
+.jersey-swatches button {
+  display:grid;
+  place-items:center;
+  width:var(--swatch-size);
+  height:var(--swatch-size);
+  border:0;
+  padding:0;
+  background:transparent;
+  cursor:pointer;
+}
+.jersey-swatches button::before {
+  content:"";
+  width:21px;
+  height:21px;
+  border-radius:50%;
+  background:var(--swatch);
+  box-shadow:inset 0 0 0 1px #ffffff60,0 2px 5px #0008;
+  scale:.87;
+  transition:scale .25s cubic-bezier(.2,.85,.32,1.18);
+}
+.jersey-swatches button[aria-pressed="true"]::before {scale:1}
+.jersey-swatches button:focus-visible {outline:2px solid white;border-radius:8px}
+.jersey-swatches button:active::before {scale:.75;transition-duration:.08s}
 .jersey-tap {
   position:absolute;
   z-index:2;
@@ -349,6 +465,7 @@
 .is-jersey-preview .jersey-tap {visibility:hidden}
 .jersey-actions {
   display:grid;
+  grid-area:1 / 1;
   justify-items:center;
   gap:8px;
   --jersey-social-size:clamp(34px,6cqh,44px);
@@ -426,7 +543,7 @@
 .is-jersey-preview .jersey-social::after {
   animation:jersey-social-shimmer .44s calc(var(--social-delay,.36s) + .42s) both ease-in-out;
 }
-@keyframes jersey-rise {from {opacity:0;transform:translateY(9px) scale(.78)}}
+@keyframes jersey-rise {from {opacity:0;translate:0 9px;scale:.78}}
 @keyframes jersey-social-shimmer {
   0% {opacity:0;background-position:145% 50%}
   27%,67% {opacity:.46}
@@ -453,9 +570,10 @@
   text-align:center;
   font-size:.74rem;
 }
-.is-loading .is-jersey-entering *,.paused .is-jersey-entering *,
-.is-loading .s-jersey :is(.jersey-spotlights i,.jersey-spotlights::before,.jersey-spotlights::after) {animation-play-state:paused}
+.is-loading .is-jersey-entering *,.paused .is-jersey-entering * {animation-play-state:paused}
 .jersey-shine.is-edit-shining {animation-play-state:running}
 @media (prefers-reduced-motion:reduce) {
+  .jersey-previous {display:none}
+  .jersey-swatches::after,.jersey-swatches button::before {transition:none}
   .s-jersey *,.jersey-social::after,.jersey-edit-hint::before {animation:none!important;transition:none!important}
 }

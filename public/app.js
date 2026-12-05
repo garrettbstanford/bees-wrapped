@@ -5,6 +5,7 @@
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
   const nextChapter = frame.querySelector('.chapter-next');
+  const schoolInfo = frame.querySelector('.decision-link');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
   let tickRaf = 0;
   let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
@@ -54,7 +55,7 @@
     b.addEventListener('click', e => {
       e.stopPropagation();
       if (closed && theme) startStory(i);
-      else go(i);
+      else navigate(i);
     });
     nav.appendChild(b);
     return b;
@@ -69,6 +70,17 @@
   let openingCards = [];
   const openingLeadDuration = 3400;
   const bottomToolbar = frame.querySelector('.bottom');
+  const introSkip = frame.querySelector('#intro-skip');
+  const introWatchKey = theme && `wrapped:intro-watched:${theme.filename}`;
+  let introWatched = false;
+  if (introSkip) {
+    try { introWatched = sessionStorage.getItem(introWatchKey) === '1'; } catch {}
+    introSkip.addEventListener('click', () => {
+      if (closed || !introWatched || !slides[cur].matches('.intro-film')) return;
+      go(cur + 1);
+      document.getElementById('close').focus({ preventScroll:true });
+    });
+  }
   let openingCardIndex = 0, openingCardRemaining = 0, openingCardDuration = 0, openingLeadRemaining = 0;
   let openingCardOverlap = 0;
   function openingHoldsFilm() {
@@ -117,7 +129,8 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useOpeningCutFrames(video); });
   }
   function paintHandoff(slide, progress) {
-    slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, progress / .12, (1 - progress) / .24)));
+    // Solid from its first frame, as it rises in on its screen (transitions.css), and fading out over its last quarter
+    slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, (1 - progress) / .24)));
     slide.style.setProperty('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
     slide.style.setProperty('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
     slide.style.setProperty('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
@@ -210,11 +223,16 @@
     s.querySelectorAll('iframe[data-src]').forEach(f => { f.src = f.dataset.src; f.removeAttribute('data-src'); });
   };
 
+  function atSchoolHandoff() {
+    return !shared && schoolInfo && cur === slides.length - 1 && slides[cur].matches('.s-next');
+  }
+
   function updateNextChapter() {
     if (!nextChapter) return;
     const jerseyEditor = slides[cur].matches('.s-jersey:not([data-hold])');
-    nextChapter.hidden = cur === slides.length - 1 || (shared && !jerseyEditor);
-    nextChapter.setAttribute('aria-label', jerseyEditor ? 'Preview jersey story' : 'Next chapter');
+    nextChapter.hidden = (cur === slides.length - 1 && !atSchoolHandoff()) || (shared && !jerseyEditor);
+    nextChapter.setAttribute('aria-label', atSchoolHandoff() ? schoolInfo.getAttribute('aria-label') :
+      jerseyEditor ? 'Preview jersey story' : 'Next chapter');
   }
 
   function cueNextChapter(delay) {
@@ -227,11 +245,22 @@
   }
 
   // The viewer asked for something the story doesn't do here: a tap on a slide that waits for a swipe, a move back
-  // from the first slide (or into the opening film), a sideways swipe or scroll. The slide can point the way on.
+  // from the first slide, a sideways swipe or scroll. The slide can point the way on.
   const promptSlide = kind => slides[cur]?.dispatchEvent(new CustomEvent('storyprompt', { bubbles: true, detail: kind }));
+  function navigate(i, chapterGesture = false) {
+    if (document.documentElement.classList.contains('page-exiting')) return;
+    if (!closed && i === slides.length && atSchoolHandoff()) {
+      schoolInfo.click();
+      return;
+    }
+    if (slides[cur].matches('.intro-film')) return;
+    if (slides[i]?.matches('.intro-film')) {
+      promptSlide('back');
+      return;
+    }
+    go(i, false, chapterGesture);
+  }
   function go(i, fromCover = false, chapterGesture = false) {
-    // A theme's opening film plays once, on the way in: the story doesn't travel back into it
-    if (theme && !fromCover && i < cur && slides[i]?.classList.contains('intro-film')) { promptSlide('back'); return; }
     if (!closed && !fromCover && (!chapterGesture || shared) && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
       cancelable: true, detail: Math.sign(i - cur),
     }))) return;
@@ -281,6 +310,7 @@
       paintHandoff(slides[i], 0);
     }
     cur = i; elapsed = 0; last = null;
+    if (introSkip) introSkip.disabled = !introWatched || !slides[cur].matches('.intro-film');
     slides.forEach((s, k) => {
       s.classList.toggle('before', k < cur);
       if (theme) s.classList.toggle('is-exiting', s === leaving && k !== cur && s.classList.contains('active') && !frame.classList.contains('snap'));
@@ -303,7 +333,7 @@
       s.classList.toggle('current', k === cur);
       if (theme && k === cur) s.setAttribute('aria-current', 'step');
       else s.removeAttribute('aria-current');
-      fills[k].style.transform = 'scaleY(0)';
+      fills[k].style.setProperty('--fill', 0);
     });
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
@@ -350,6 +380,7 @@
     paused = p;
     frame.classList.toggle('paused', p);
     pauseBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
+    frame.querySelectorAll('[data-video-pause]').forEach(button => button.setAttribute('aria-label', p ? 'Play' : 'Pause'));
     if (introRunning) pauseAnims(introAnims, p);
     pauseAnims(idleAnims, p);
     tip.pause(p);
@@ -376,7 +407,7 @@
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));
     elapsed = 0;
     last = null;
-    fills[cur].style.transform = 'scaleY(0)';
+    fills[cur].style.setProperty('--fill', 0);
     updateNextChapter();
     cueNextChapter(slides[cur].hasAttribute('data-hold') ? 1.3 : .45);
     requestTick();
@@ -385,7 +416,7 @@
     if (event.detail !== slides[cur]) return;
     elapsed = 0;
     last = null;
-    fills[cur].style.transform = 'scaleY(0)';
+    fills[cur].style.setProperty('--fill', 0);
     cueNextChapter(.28);
     requestTick();
   });
@@ -523,41 +554,36 @@
       const hold = Number(v?.dataset.videoEndHold) || 0;
       videoEndElapsed += dt;
       if (videoEndElapsed >= hold) {
-        if (cur < slides.length - 1 && (!shared || !hold)) go(cur + 1);
+        if (cur < slides.length - 1 && (!shared || !hold)) {
+          if (introSkip && !introWatched && slides[cur].matches('.intro-film')) {
+            introWatched = true;
+            try { sessionStorage.setItem(introWatchKey, '1'); } catch {}
+          }
+          go(cur + 1);
+        }
         else if (!paused) setPaused(true);
       }
     } else {
       videoEndElapsed = 0;
     }
     if (slides[cur].hasAttribute('data-hold')) prog = 0;
-    fills[cur].style.transform = `scaleY(${prog})`;
+    fills[cur].style.setProperty('--fill', prog);
     if ((!slides[cur].hasAttribute('data-hold') || v) && (videoIntro > 0 || !waitingForVideoAccept())) requestTick();
   }
 
   // Tap to pause, swipe up/down to move between slides
   const editingInput = () => slides[cur].querySelector('input:focus') !== null;
   const leaveField = () => slides[cur].querySelector('input:focus')?.blur();   // moving on ends the typing
-  let chapterTapPending = false, chapterTapCleanup, chapterPressPointer;
+  let chapterTapPending = false, chapterTapCleanup;
+  // Its press shows from the moment of contact (.is-pressed, college-football/haptics.js), except while typing: then
+  // the tap keeps the field's focus, and shows nothing
   nextChapter?.addEventListener('pointerdown', event => {
-    if (editingInput()) {
-      event.preventDefault();
-      return;
-    }
-    if (!event.isPrimary || event.button !== 0) return;
-    chapterPressPointer = event.pointerId;
-    nextChapter.classList.add('is-pressed');
+    if (editingInput()) event.preventDefault();
   });
-  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) {
-    nextChapter?.addEventListener(name, event => {
-      if (event.pointerId !== chapterPressPointer) return;
-      chapterPressPointer = undefined;
-      nextChapter.classList.remove('is-pressed');
-    });
-  }
   nextChapter?.addEventListener('click', () => {
     if (closed || nextChapter.hidden || editingInput() || chapterTapPending) return;
     if (reduceMotion) {
-      go(cur + 1);
+      navigate(cur + 1);
       return;
     }
     const slide = slides[cur];
@@ -570,39 +596,67 @@
     chapterTapCleanup = setTimeout(() => nextChapter.classList.remove('is-tapping'), 420);
     setTimeout(() => {
       chapterTapPending = false;
-      if (!closed && slides[cur] === slide && slide.hasAttribute('data-hold') === held && !editingInput()) go(cur + 1);
+      if (!closed && slides[cur] === slide && slide.hasAttribute('data-hold') === held && !editingInput()) navigate(cur + 1);
     }, 140);
   });
-  let startY = null, startX = null, startControl = null, sweptControl = null;
+  // A tap away from the field being typed in only puts the keyboard away (pointerup below): it doesn't pause the
+  // story, and a tap on the other field doesn't open it. The field is noted as the press begins, before the tap can
+  // move focus. A mouse focuses on mousedown, a touch after touchend (iOS); either is stopped on the other field.
+  let press = null, suppressSwipeClick = false, typedIn = null;
+  const keepFieldClosed = e => {
+    if (typedIn && e.target !== typedIn && e.target.closest?.('input')) e.preventDefault();
+  };
+  frame.addEventListener('mousedown', keepFieldClosed);
+  frame.addEventListener('touchend', keepFieldClosed, { passive:false });
   frame.addEventListener('pointerdown', e => {
-    startY = null;
-    sweptControl = null;
+    if (e.button !== 0 || (e.isTrusted && !e.isPrimary)) return;
+    press = typedIn = null;
+    suppressSwipeClick = false;
     if (closed || (editingInput() && !theme)) return;
-    startControl = e.target.closest('button, a, input');
+    const control = e.target.closest('button, a, input, label');
     // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
-    if (!theme && startControl && !startControl.closest('.s-jersey, .chapter-next, .pack-card-turn')) return;
-    startY = e.clientY; startX = e.clientX;
+    if (!theme && control && !control.closest('.s-jersey, .chapter-next, .pack-card-turn')) return;
+    press = { id:e.pointerId, x:e.clientX, y:e.clientY, slide:cur, control };
+    typedIn = slides[cur].querySelector('input:focus');
+    // Animated letters and effects can disappear underneath a finger before it lifts.
+    if (theme && !control && e.isTrusted && e.pointerType === 'touch') frame.setPointerCapture(e.pointerId);
   });
-  frame.addEventListener('pointercancel', () => { startY = null; });
-  frame.addEventListener('pointerup', e => {
-    if (startY == null) return;
-    const dy = e.clientY - startY, dx = e.clientX - startX;
-    startY = null;
-    if (e.defaultPrevented) return;
-    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) {
-      sweptControl = startControl;
+  frame.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) press = null; });
+  function swipeChapter(e) {
+    if (press?.id !== e.pointerId || e.defaultPrevented) return false;
+    const dy = e.clientY - press.y;
+    if (Math.abs(dy) <= 40 || Math.abs(dy) <= Math.abs(e.clientX - press.x)) return false;
+    const origin = press.slide;
+    press = null;   // The rest of the drag and its release belong to this one chapter change.
+    suppressSwipeClick = true;
+    if (origin === cur && !closed) {
       if (theme) leaveField();
-      if (!editingInput()) go(dy < 0 ? cur + 1 : cur - 1, false, true);
-    } else if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      if (!editingInput()) navigate(cur + (dy < 0 ? 1 : -1), true);
+    }
+    return true;
+  }
+  if (theme) frame.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons & 1) swipeChapter(e);
+  });
+  frame.addEventListener('pointerup', e => {
+    if (press?.id !== e.pointerId || swipeChapter(e)) return;
+    const { x, y, slide, control } = press;
+    press = null;
+    if (e.defaultPrevented || slide !== cur) return;
+    const dx = e.clientX - x, dy = e.clientY - y;
+    const tap = Math.abs(dx) < 10 && Math.abs(dy) < 10;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
       promptSlide('side');
-    } else if (!startControl && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+    } else if (tap && typedIn && control !== typedIn && (!control || control.matches('input'))) {
+      leaveField();
+    } else if (tap && !control) {
       if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
       else if (!frame.classList.contains('hold')) setPaused(!paused);
       else promptSlide('tap');   // a slide that waits for a swipe doesn't pause
     }
   });
   frame.addEventListener('click', e => {
-    if (!e.detail || !sweptControl?.contains(e.target)) return;
+    if (!e.detail || !suppressSwipeClick) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }, true);
@@ -627,52 +681,55 @@
   addEventListener('focus', () => { if (watching) { watch(null); backAt = performance.now() + 600; } });
 
   // Mouse wheel / trackpad scroll
-  // A chapter change consumes the gesture, including uneven trackpad momentum.
-  // Measure quiet between input timestamps so a busy animation frame cannot rearm it.
-  const wheelQuietMs = 200;
-  let wheelLock = 0, wheelLast = -Infinity, wheelSum = 0;
-  frame.addEventListener('wheel', e => {
+  const wheelQuietMs = 320;
+  const chapterTravelMs = 600; // Matches the football slide transition.
+  let wheelLock = 0, wheelLast = -Infinity, wheelSum = 0, wheelBlockedUntil = -Infinity;
+  function scrollChapter(e) {
     if (e.defaultPrevented) return;
     e.preventDefault();
     if (closed || (editingInput() && !theme)) return;
     if (!theme) {
       if (wheelLock || Math.abs(e.deltaY) < 20) return;
       wheelLock = Math.sign(e.deltaY);
-      go(cur + wheelLock);
+      navigate(cur + wheelLock);
       setTimeout(() => wheelLock = 0, 700);
       return;
     }
-    const fresh = e.timeStamp - wheelLast >= wheelQuietMs;
-    wheelLast = e.timeStamp;
-    if (fresh) {
-      wheelLock = 0;
-      wheelSum = 0;
+    const now = e.timeStamp;
+    if (now - wheelLast >= wheelQuietMs) wheelSum = 0;
+    wheelLast = now;
+    // Trackpad momentum can surge or reverse briefly. Consume the entire tail,
+    // including events over the desktop gutters, until the input has gone quiet.
+    if (now < wheelBlockedUntil) {
+      wheelBlockedUntil = Math.max(wheelBlockedUntil, now + wheelQuietMs);
+      return;
     }
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      if (!wheelLock && Math.abs(e.deltaX) >= 20) promptSlide('side');
+      if (Math.abs(e.deltaX) >= 20) promptSlide('side');
       return;
     }
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? frame.clientHeight : 1);
     if (!delta) return;
     const direction = Math.sign(delta);
-    if (wheelLock === direction) {
-      wheelSum = 0;
-      return;
-    }
-    // A deliberate reversal can go back immediately. Tiny direction jitters must
-    // accumulate the same travel as a fresh gesture before they can turn a page.
     if (Math.sign(wheelSum) !== direction) wheelSum = 0;
     wheelSum += delta;
     theme.followKickoffScroll?.(wheelSum);
-    if (Math.abs(wheelSum) < 20) return;
-    wheelLock = direction;
+    if (Math.abs(wheelSum) < 40) return;
+    wheelSum = 0;
     leaveField();
-    go(cur + direction, false, true);
-  }, { passive: false });
+    navigate(cur + direction, true);
+    // The scoreboard can be interrupted as soon as the arriving swipe settles.
+    wheelBlockedUntil = now + (slides[cur].matches('.scoreboard') ? wheelQuietMs : chapterTravelMs);
+  }
+  frame.addEventListener('wheel', scrollChapter, { passive:false });
+  // On desktop the story occupies the middle of the page. The surrounding gutters scroll it too.
+  if (theme) document.addEventListener('wheel', e => {
+    if (!closed && !frame.inert && !portraitPrompt?.open && (e.target === document.body || e.target === document.documentElement)) scrollChapter(e);
+  }, { passive:false });
   document.addEventListener('keydown', e => {
     if (closed || editingInput() || e.target.closest?.('input') || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
-    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) go(cur + 1); }
-    if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) go(cur - 1); }
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur + 1); }
+    if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur - 1); }
     if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
   });
 
@@ -683,6 +740,8 @@
 
   const pauseBtn = document.getElementById('pause');
   pauseBtn.addEventListener('click', () => setPaused(!paused));
+  // A chapter video's own pause button (data-video-pause, the coach's message) is the story's pause too
+  frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) setPaused(!paused); });
 
   const muteBtn = document.getElementById('mute');
   // The opening's "Sound on" label scrawls in and out a letter at a time, so each letter is its own span.
@@ -1549,6 +1608,7 @@
   })();
 
   function stopStory() {
+    if (introSkip) introSkip.disabled = true;
     closed = true; setPaused(true);
     sound.end();
     tip.reset();
@@ -1560,31 +1620,32 @@
   }
   const focusPicker = () => frame.querySelector('.choice').focus({ preventScroll: true });
   const curtain = frame.querySelector('.recap-curtain');
-  document.getElementById('close').addEventListener('click', async () => {
+  let pickerTimer, curtainTimer;
+  function finishClose() {
+    clearTimeout(pickerTimer);
+    clearTimeout(curtainTimer);
+    if (!frame.classList.contains('is-picking')) showPicker();
+    if (curtain) curtain.hidden = true;
+    frame.inert = false;
+    focusPicker();
+  }
+  function finishInterruptedClose() {
+    if (curtain && !curtain.hidden) finishClose();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) finishInterruptedClose();
+  });
+  addEventListener('pagehide', finishInterruptedClose);
+  document.getElementById('close').addEventListener('click', () => {
     if (closed) return;
+    if (curtain && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      frame.inert = true;
+      curtain.hidden = false;
+      // Switch under solid black. Returning control does not depend on a compositor animation finishing.
+      pickerTimer = setTimeout(showPicker, 400);
+      curtainTimer = setTimeout(finishClose, 1400);
+    } else finishClose();
     stopStory();
-    if (!curtain || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      showPicker();
-      focusPicker();
-      return;
-    }
-    frame.inert = true;
-    curtain.hidden = false;
-    try {
-      // Keep the recap behind the curtain until the fade and the beat of black have both finished.
-      await curtain.animate([{ opacity:0 }, { opacity:1 }], {
-        duration:400, endDelay:450, easing:'ease-in-out', fill:'backwards',
-      }).finished;
-      showPicker();
-      await curtain.animate([{ opacity:1 }, { opacity:0 }], {
-        duration:550, easing:'ease-in-out', fill:'forwards',
-      }).finished;
-    } finally {
-      curtain.hidden = true;
-      curtain.getAnimations().forEach(animation => animation.cancel());
-      frame.inert = false;
-      focusPicker();
-    }
   });
   function startStory(index = 0) {
     // Straight back to the start: .snap turns the slide transition off, so the slides in between

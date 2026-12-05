@@ -41,14 +41,22 @@
     const distance = Math.max(0, Math.min(drag.travel, event.clientX - drag.start));
     button.style.setProperty('--coach-thumb-x', `${distance}px`);
     button.style.setProperty('--coach-slide-progress', distance / drag.travel);
+    if (distance >= drag.travel - 2) answer(event.pointerId);
   });
+  // Reaching the end of the track answers at once, finger still down, as a phone does; the thumb stays there. Let go
+  // short of the end and it slides back.
+  function answer(pointerId) {
+    drag = null;
+    button.classList.remove('is-dragging');
+    if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+    button.click();
+  }
   button.addEventListener('pointerup', event => {
-    if (drag?.id !== event.pointerId) return;
-    const accepted = event.clientX - drag.start >= drag.travel * .76;
-    reset();
-    if (accepted) button.click();
+    if (drag?.id === event.pointerId) reset();
   });
-  button.addEventListener('lostpointercapture', reset);
+  button.addEventListener('lostpointercapture', () => {
+    if (drag) reset();
+  });
   button.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();

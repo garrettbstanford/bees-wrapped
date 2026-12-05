@@ -20,3 +20,5 @@ The freely reusable Freesound recordings below are licensed under [CC0 1.0](http
 `foil-rip.mp3` uses the supplied `foil rip.mp3` recording, trimmed and retimed to the filmed tear.
 
 `coach-ring.mp3` is a trimmed, filtered, and level-adjusted excerpt of [Iskra Eta 80 telephone ringing](https://commons.wikimedia.org/wiki/File:WWS_AutomatictelephoneIskraEta80ringing.ogg), recorded by Boštjan Troha for Work With Sounds and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+`shell-lift.mp3` and `shell-crackle.mp3` are original synthesized launch and ember effects. `shell-boom.mp3` reuses the fourth public-domain field recording bundled in the finale’s `embeddedFireworks()` collection (Stephan and ezwa, PDSounds / Wikimedia Commons).

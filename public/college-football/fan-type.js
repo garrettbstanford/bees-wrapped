@@ -135,18 +135,23 @@
         { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` },
         { transform: 'none' },
       ], { duration: 580, easing: 'cubic-bezier(.22,.7,.22,1)' });
+    } else if (!reduced.matches) {
+      titleMove = title.animate([{ opacity:0 }, { opacity:1 }], { duration:360, easing:'ease-out' });
     }
-    announcement.textContent = `Your fan type is ${name}`;
-    slide.dispatchEvent(new CustomEvent('chapterreveal', { bubbles:true, detail:.65 }));
+    if (slide.classList.contains('active')) {
+      announcement.textContent = `Your fan type is ${name}`;
+      slide.dispatchEvent(new CustomEvent('chapterreveal', { bubbles:true, detail:.65 }));
+    }
   }
 
-  const visible = () => slide.classList.contains('active') && !frame.matches('.is-picking,.paused') && !document.hidden;
+  let shown = false;
+  const visible = () => shown && !frame.classList.contains('paused') && !document.hidden;
   const cutReady = () => !slide.classList.contains('has-current-cut') || slide.style.getPropertyValue('--cut-content-visibility') === 'visible';
 
   function advance(now) {
     raf = 0;
     if (!playing || !visible()) { previous = null; return; }
-    if (!cutReady()) { raf = requestAnimationFrame(advance); return; }
+    if (slide.dataset.fanPhase === 'waiting' && !cutReady()) { raf = requestAnimationFrame(advance); return; }
     if (reduced.matches || !ctx) { revealResult(); return; }
     if (slide.dataset.fanPhase === 'waiting') slide.dataset.fanPhase = 'spinning';
     if (previous !== null) elapsed += Math.min(now - previous, 50);
@@ -194,8 +199,7 @@
     }
   }
 
-  frame.addEventListener('slideenter', event => {
-    if (event.detail !== slide) return;
+  function startSpin() {
     playing = true;
     elapsed = 0;
     previous = null;
@@ -210,15 +214,16 @@
     canvas.style.rotate = `${startAngle}deg`;
     pointer.style.rotate = '0deg';
     drawWheel();
+  }
+  window.storyTheme.watchSceneVisibility(slide, visible => {
+    if (visible && !shown) startSpin();
+    if (!visible && shown) {
+      titleMove?.cancel();
+      playing = false;
+    }
+    shown = visible;
     sync();
   });
-  frame.addEventListener('slideleave', event => {
-    if (event.detail !== slide) return;
-    titleMove?.cancel();
-    playing = false;
-    sync();
-  });
-  new MutationObserver(sync).observe(frame, { attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', sync);
   reduced.addEventListener('change', () => {
     if (playing && reduced.matches && visible()) revealResult();

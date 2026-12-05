@@ -38,6 +38,10 @@
 
     if (!['/college-football/', schoolsPath].includes(destination.pathname)) return;
     event.preventDefault();
+    if (root.classList.contains('page-exiting')) return;
+    if (destination.pathname === schoolsPath && link.closest('.football:not(.is-picking)')?.querySelector('.s-next.active')) {
+      destination.hash = 'recap-end';
+    }
     root.classList.add('page-exiting');
     setTimeout(() => { location.href = destination.href; }, reducedMotion.matches ? 0 : 350);
   });

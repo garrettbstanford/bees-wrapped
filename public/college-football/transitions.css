@@ -5,12 +5,13 @@
    beat everything on the old screen leaves, piece by piece (its exit). The new screen's own
    entrance plays as it arrives.
 
-   Handoffs. Four changes aren't a travel, because the two screens share something:
+   Handoffs. Three changes aren't a travel, because the two screens share something:
      film-handoff        the opening film dissolves into the kickoff stadium
      field-handoff       kickoff, games and scoreboard sit in one stadium, so they swap in place
      attendance-handoff  kickoff to games, going on: the field doesn't even fade
-     moment-handoff      a filmed cut covers the screen you're leaving
-   app.js sets these on the frame, with .story-back while the story is going backwards.
+   app.js sets these on the frame, with .story-back while the story is going backwards. It also sets
+   moment-handoff going on to a screen that opens with a filmed cut, which is a travel: the cut rides in
+   on its screen, rising from below, already playing.
 
    Exits. Each screen's pieces leave when it stops being .active. They're written against
    :not(.active), not .is-exiting, so a piece that has left stays gone if the viewer moves on again
@@ -127,17 +128,16 @@
   .football.field-handoff .slide[data-shared-field].active {transition:none}
   .football.attendance-handoff .kickoff.is-exiting {
     animation:kickoff-fade-out .62s ease-in both;
-    transition:visibility 0s .62s;
+    transition:none;
   }
-  @keyframes kickoff-fade-out {from {opacity:1} to {opacity:0}}
+  @keyframes kickoff-fade-out {
+    from {opacity:1;visibility:visible}
+    to {opacity:0;visibility:hidden}
+  }
   .football.attendance-handoff .s-games.active {
     animation:attendance-field-in .64s .08s ease-in-out both;
   }
   @keyframes attendance-field-in {from {opacity:0;transform:translateY(3cqh)}}
-
-  /* The cut fades up over the screen being left, which stays put underneath it */
-  .football .slide.active.has-current-cut {transition:opacity .22s ease-out .1s}
-  .football.moment-handoff .slide.is-exiting {transform:none;transition:opacity 0s .5s,visibility 0s .5s}
 
   /* ---------- Exits ---------- */
   @keyframes story-lift {to {opacity:0;translate:0 calc(var(--away) * 7cqh)}}
@@ -156,15 +156,10 @@
   @keyframes kickoff-pass-out {
     to {translate:calc(-50% + 128cqw) calc(-50% - 25cqh);rotate:-24deg;scale:2.1}
   }
-  /* The drawn ball flies itself out of frame (kickoff.js): this only keeps its canvas up while it does. It
-     is in .bg, whose animations only run while a slide is up (styles.css). */
-  .football .has-kickoff-scene:not(.active) .bg .kickoff-scene {
-    animation:kickoff-ball-out .45s both;
-    animation-play-state:running;
-  }
-  @keyframes kickoff-ball-out {
-    from {visibility:visible;opacity:1}
-    to {visibility:hidden;opacity:1}
+  /* The ball renderer finishes the pass. Its canvas follows the slide's fade without a second cutoff. */
+  .has-kickoff-scene.is-exiting .kickoff-scene {
+    visibility:inherit;
+    opacity:1;
   }
   /* A move on that the kickoff follows (kickoff.js): each piece's exit is added over its entrance, held, and set as
      far along as the move has come, at an even pace. Moving on, the same exit runs on from there at that pace
@@ -227,21 +222,14 @@
     18% {transform:translateY(calc(var(--away) * -1.2cqh)) rotate(calc(var(--away) * .8deg));animation-timing-function:cubic-bezier(.5,0,.85,.35)}
     100% {transform:translateY(calc(var(--away) * 110cqh)) rotate(calc(var(--away) * -8deg))}
   }
-  .s-pack:not(.active) .pack-pagination,
-  .s-pack.is-revealed:not(.active) .pack-cta {animation:story-lift-t .24s var(--exit) both}
+  .s-pack:not(.active) .pack-pagination {animation:story-lift-t .24s var(--exit) both}
+  .s-pack.is-revealed:not(.active) .pack-cta {animation:story-lift .24s var(--exit) both}
 
-  /* Jersey: the spotlights flare, cut out and swing off, the room drops back into the dark, and the case with it */
-  .s-jersey:not(.active) .jersey-spotlights i {animation:jersey-light-off .36s linear both}
+  /* Jersey: the spotlights swing off, the lamp's glare goes with them, and the case drops back into the dark */
+  .s-jersey:not(.active) .jersey-spotlights i {animation:jersey-light-out .3s var(--exit) both}
   .s-jersey:not(.active) .jersey-spotlights i + i {animation-delay:.05s}
-  @keyframes jersey-light-off {
-    0% {transform:rotate(0deg);animation-timing-function:ease-out}
-    16% {opacity:1;transform:rotate(-1deg);animation-timing-function:linear}
-    38% {opacity:.12}
-    50% {opacity:.75;transform:rotate(-5deg);animation-timing-function:cubic-bezier(.5,0,.9,.5)}
-    100% {opacity:0;transform:rotate(-32deg)}
-  }
-  .s-jersey:not(.active) .jersey-spotlights::before {animation:jersey-room-down .3s ease-in .1s both}
-  @keyframes jersey-room-down {to {opacity:.94}}
+  @keyframes jersey-light-out {to {opacity:0;transform:rotate(-13deg)}}
+  .s-jersey:not(.active) .jersey-glare {animation:story-fade-out .3s var(--exit) both}
   .s-jersey:not(.active) .jersey-spotlights::after {animation:story-fade-out .2s ease-in .08s both}
   .s-jersey:not(.active) .jersey-tap {animation:story-fade-out .16s ease-in both}
   .s-jersey:not(.active) .jersey-case {animation:jersey-case-out .32s var(--exit) .04s both}
@@ -276,7 +264,7 @@
   .s-fan:not(.active) :is(.fan-wheel-window,.fan-pointer) {animation:fan-wheel-out .34s var(--exit) both}
   @keyframes fan-wheel-out {to {opacity:0;transform:translateY(9cqh)}}
 
-  /* Coach: a message that was playing stays on screen, paused, and travels off with it */
+  /* Coach: a message that was playing stays on screen in its bubble, paused, and travels off with it */
   .s-coach:not(.active) .coach-portrait {animation:coach-photo-out .28s var(--exit) both}
   @keyframes coach-photo-out {to {opacity:0;scale:.86;transform:translateY(calc(var(--away) * 4cqh))}}
   .s-coach:not(.active) h2 {animation:story-fade-out .18s ease-in both}
@@ -285,10 +273,8 @@
     transition:opacity .22s ease,translate .3s var(--exit),visibility 0s .3s;
   }
   .s-coach:not(.active) .coach-playback {transition:opacity .22s ease,visibility 0s .22s}
-  .s-coach.was-watching:not(.active) .coach-video,
-  .s-coach.was-watching:not(.active)::after {opacity:1}
+  .s-coach.was-watching:not(.active) .coach-bubble {opacity:1;visibility:visible}
   .s-coach.was-watching:not(.active) .coach-portrait {visibility:hidden}
-  .s-coach.active:not(.has-video-started) .coach-video {transition:none}   /* gone before the screen is back */
 
   /* ---------- Entrances ---------- */
   /* Pieces arrive from the side the screen comes from: rising ones come up from below going on and down
@@ -324,17 +310,26 @@
   .s-pack.active:not(.is-revealed) .pack-char {
     animation:pack-char-scrawl 2.8s calc(var(--pack-tap-at) + var(--char-index) * 30ms) infinite;
   }
+  .s-pack.active:not(.is-revealed) .pack-char::after {
+    animation:pack-char-flare 2.8s calc(var(--pack-tap-at) + var(--char-index) * 30ms) infinite;
+  }
+  /* Transforms and opacity only, which phones run on the GPU: the glow at the pop is in the letters' flares */
   @keyframes pack-instruction-pulse {
-    0%,22% {transform:none;filter:none;animation-timing-function:cubic-bezier(.5,0,.75,0)}
-    27% {transform:scale(.84);filter:none;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
-    34% {transform:scale(1.14);filter:drop-shadow(0 0 9px color-mix(in srgb,var(--team-accent) 80%,transparent));animation-timing-function:ease-in-out}
-    46%,100% {transform:none;filter:none}
+    0%,22% {transform:none;animation-timing-function:cubic-bezier(.5,0,.75,0)}
+    27% {transform:scale(.84);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+    34% {transform:scale(1.14);animation-timing-function:ease-in-out}
+    46%,100% {transform:none}
   }
   @keyframes pack-char-scrawl {
-    0%,26% {transform:none;color:var(--hint-ink);text-shadow:var(--tap-glow);animation-timing-function:ease-out}
-    29.5% {transform:translateY(-.22em);color:#fff;text-shadow:0 0 6px var(--team-accent),0 0 16px var(--team-red),0 3px 12px #000c;animation-timing-function:ease-in-out}
-    34% {transform:none;color:color-mix(in srgb,var(--team-accent) 35%,#fff);text-shadow:0 0 10px var(--team-accent),0 0 12px var(--team-red),0 3px 12px #000c}
-    43%,100% {transform:none;color:var(--hint-ink);text-shadow:var(--tap-glow)}
+    0%,26% {transform:none;animation-timing-function:ease-out}
+    29.5% {transform:translateY(-.22em);animation-timing-function:ease-in-out}
+    34%,100% {transform:none}
+  }
+  @keyframes pack-char-flare {   /* the letter's white copy (.pack-char::after, athlete-pack.css) */
+    0%,26% {opacity:0;animation-timing-function:ease-out}
+    29.5% {opacity:1;animation-timing-function:ease-in-out}
+    34% {opacity:.55}
+    43%,100% {opacity:0}
   }
   @keyframes pack-instruction-in {
     0% {opacity:0;scale:.55;filter:blur(6px);animation-timing-function:cubic-bezier(.2,.7,.3,1)}
@@ -353,7 +348,7 @@
   .football .s-pack.is-pack-pressed:not(.has-pack-film,.is-opening,.is-revealed) .pack-sleeve {
     transform:perspective(700px) scale(.8) rotateY(calc(var(--press-x,0) * 26deg))
               rotateX(calc(var(--press-y,0) * -22deg)) rotateZ(calc(var(--press-x,0) * -5deg));
-    transition:transform .11s cubic-bezier(.2,.7,.3,1);
+    transition:transform var(--press-in) var(--press-in-ease);
   }
   @keyframes pack-instruction-out {
     from {visibility:visible}
@@ -393,38 +388,129 @@
     animation:pack-action-in .4s var(--ease) calc(var(--pack-actions-at, .08s) + var(--action-stagger, 0s)) backwards;
   }
   @keyframes pack-action-in {
-    from {visibility:hidden;opacity:0;transform:translateY(calc(var(--from) * 5cqh))}
+    from {visibility:hidden;opacity:0;translate:0 calc(var(--from) * 5cqh)}
     to {visibility:visible}
   }
-  /* Jersey, every visit: the room comes in dark, then the spotlights bang on, top left and then top right. Each
-     flickers up like a stadium light catching, aimed wide, then sweeps in onto the case at full strength, just past
-     and back, before easing down to its glow. The room comes up out of the dark under them, and a pool of light
-     swells on the case where they meet and settles. The case and the jersey come in under them (jersey.css). */
-  .s-jersey.active .jersey-spotlights i {animation:jersey-light-on 1.3s linear .3s backwards}
-  .s-jersey.active .jersey-spotlights i + i {animation-delay:.52s}
-  @keyframes jersey-light-on {
-    0% {opacity:0;transform:rotate(-24deg)}
-    4% {opacity:.85}
-    8% {opacity:.12}
-    13% {opacity:1}
-    17% {opacity:.4}
-    23% {opacity:1;transform:rotate(-19deg);animation-timing-function:cubic-bezier(.3,.1,.3,1)}
-    72% {opacity:1;transform:rotate(1.2deg);animation-timing-function:ease-in-out}
-    100% {transform:rotate(0deg)}
+  /* Jersey, the first visit: the room comes in dark, then the lamp above the top left comes on, aimed off to
+     the right, and swings across the camera: as it turns into the lens its cone opens wide and the glare swells to
+     white out the screen. It carries on down onto the case, the glare falling back to a hot spot at the lamp and the
+     beam closing to its cone, just past and back, at full strength before it eases down to its glow. The room comes
+     up out of the dark as the glare clears, a pool of light swells on the case, and the heading builds (later than
+     on the other chapters, out of the glare) with the case and the jersey coming in under the light (jersey.css). */
+  .football .s-jersey.is-first-visit {--intro-start:.9s}
+  /* Once the light is up (--idle-at) it never quite holds still. The main beam sways slowly about the lamp and the
+     fainter ray on its own, out of step; each breathes in strength and width, and the glare at the lamp breathes
+     with the main beam. The pool on the case slides with the
+     sway and brightens and dims with the beam, and the light sweeps through dust hanging in the air (jersey-dust.js). */
+  .s-jersey {--idle-at:1.2s}
+  .s-jersey.is-first-visit {--idle-at:1.7s}
+  .jersey-spotlights i {--sway-time:8.5s;--breathe-time:6.2s;--light-at:.2s;--light-again-at:.2s}
+  .jersey-spotlights i + i {--sway-time:11s;--breathe-time:7.4s;--light-at:.24s;--light-again-at:.34s}
+  .s-jersey.active.is-first-visit .jersey-spotlights i {
+    animation:jersey-light-on 1.5s linear var(--light-at) backwards,
+              jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
+              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
   }
-  .s-jersey.active .jersey-spotlights::before {animation:jersey-room-up 1.05s ease-in .36s backwards}
+  @keyframes jersey-light-on {
+    0% {opacity:0;--beam-spread:20deg;transform:rotate(-38deg)}
+    14% {opacity:1;--beam-spread:28deg;transform:rotate(-34deg);animation-timing-function:cubic-bezier(.5,0,.6,1)}
+    34% {opacity:1;--beam-spread:150deg;transform:rotate(-14deg);animation-timing-function:cubic-bezier(.3,.1,.3,1)}
+    78% {opacity:1;--beam-spread:34deg;transform:rotate(1.2deg);animation-timing-function:ease-in-out}
+    100% {--beam-spread:34deg;transform:rotate(0deg)}
+  }
+  .s-jersey.active.is-first-visit .jersey-glare {
+    animation:jersey-glare-on 1.5s linear .2s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
+  }
+  @keyframes jersey-glare-on {
+    0% {opacity:0}
+    14% {opacity:.7;animation-timing-function:cubic-bezier(.5,0,.7,1)}
+    34% {opacity:1;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
+    72% {opacity:.3}
+  }
+  .s-jersey.active.is-first-visit .jersey-glare::before {animation:jersey-bloom-on 1.5s linear .2s backwards}
+  .s-jersey.active.is-first-visit .jersey-glare::after {animation:jersey-flare-on 1.5s linear .2s backwards}
+  @keyframes jersey-bloom-on {
+    0% {scale:.1}
+    14% {scale:.3;animation-timing-function:cubic-bezier(.5,0,.7,1)}
+    34% {scale:3.2;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
+    80% {scale:.24}
+  }
+  @keyframes jersey-flare-on {
+    0% {scale:.1 1}
+    14% {scale:.4 1;animation-timing-function:cubic-bezier(.5,0,.7,1)}
+    34% {scale:1.15 1.6;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
+    80% {scale:.32 1}
+  }
+  .s-jersey.active.is-first-visit .jersey-spotlights::before {animation:jersey-room-up .7s ease-out .62s backwards}
   @keyframes jersey-room-up {from {opacity:1}}
-  .s-jersey.active .jersey-spotlights::after {animation:jersey-pool 1.5s ease-out .95s backwards}
+  .s-jersey.active.is-first-visit .jersey-spotlights::after {
+    animation:jersey-pool 1.5s ease-out .95s backwards,
+              jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite,
+              jersey-pool-breathe 6.2s ease-in-out 2.45s infinite;
+  }
   @keyframes jersey-pool {
     0% {opacity:0}
     35% {opacity:1}
   }
+  /* Later visits: the spotlights just swing in, flaring a little as they land, and the glare at the lamp comes up */
+  .s-jersey.active:not(.is-first-visit) .jersey-spotlights i {
+    animation:jersey-light .95s ease-out var(--light-again-at) both,
+              jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
+              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
+  }
+  @keyframes jersey-light {
+    0% {opacity:0;transform:rotate(-13deg)}
+    38% {opacity:1}
+    100% {transform:rotate(0)}
+  }
+  .s-jersey.active:not(.is-first-visit) .jersey-glare {
+    animation:fx-fade .6s ease-out .3s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
+  }
+  .s-jersey.active:not(.is-first-visit) .jersey-spotlights::after {
+    animation:jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite,
+              jersey-pool-breathe 6.2s ease-in-out var(--idle-at) infinite;
+  }
+  /* each starts where the light rests, so the hand-over from the entrance doesn't jump */
+  @keyframes jersey-beam-sway {
+    0%,100% {rotate:0deg}
+    27% {rotate:2.2deg}
+    72% {rotate:-1.8deg}
+  }
+  @keyframes jersey-beam-breathe {
+    0%,100% {opacity:var(--beam-rest);scale:var(--beam-flip) 1}
+    22% {opacity:calc(var(--beam-rest) * 1.18);scale:calc(var(--beam-flip) * 1.09) 1}
+    47% {opacity:calc(var(--beam-rest) * .86);scale:calc(var(--beam-flip) * .955) 1}
+    80% {opacity:calc(var(--beam-rest) * 1.1);scale:calc(var(--beam-flip) * 1.045) 1}
+  }
+  @keyframes jersey-glare-breathe {
+    0%,100% {opacity:.14}
+    22% {opacity:.2}
+    47% {opacity:.11}
+    80% {opacity:.18}
+  }
+  @keyframes jersey-pool-drift {
+    0%,100% {translate:0 0}
+    27% {translate:-2.6cqw .5cqh}
+    72% {translate:2.2cqw -.4cqh}
+  }
+  @keyframes jersey-pool-breathe {
+    0%,100% {opacity:.5}
+    22% {opacity:.64}
+    47% {opacity:.4}
+    80% {opacity:.6}
+  }
+  /* held, like the rest of the jersey's entrance, under the loading screen (a shared jersey opens on it) or paused */
+  :is(html.is-loading,.football.paused) .s-jersey.active :is(.jersey-spotlights i,.jersey-glare),
+  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-spotlights::before,
+  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-spotlights::after,
+  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::before,
+  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::after {animation-play-state:paused}
   /* ...and to a jersey already made */
   .s-jersey.active.is-jersey-returning :is(.jersey-case,.jersey-story) {
-    animation:jersey-return .5s cubic-bezier(.2,.8,.2,1) .62s backwards;   /* as the first light lands */
+    animation:jersey-return .5s cubic-bezier(.2,.8,.2,1) .14s backwards;
   }
   .s-jersey.active.is-jersey-returning .jersey-footer {
-    animation:story-arrive .45s cubic-bezier(.2,.8,.2,1) .74s backwards;
+    animation:story-arrive .45s cubic-bezier(.2,.8,.2,1) .26s backwards;
   }
   @keyframes jersey-return {from {opacity:0;scale:.92;transform:translateY(calc(var(--from) * 5cqh))}}
 }

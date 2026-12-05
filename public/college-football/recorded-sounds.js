@@ -23,7 +23,10 @@ window.wrappedRecordedSounds = {
     tick: ['switch', .12, .045],
     fanDrum: ['snare', .14, .055],
     land: ['wood', .33, .15],
-    burst: ['firework', .20, .35],
+    launch: ['shell-lift', .43],
+    burst: ['firework', .75],
+    shellBoom: ['shell-boom', 1.18],
+    shellCrackle: ['shell-crackle', .54],
     pop: ['card-slide', .22, .16],
   },
   animations: {

@@ -13,7 +13,9 @@
   // its first frame, until the recap starts it.
   try { if (frameElement && 'held' in frameElement.dataset) document.documentElement.classList.add('story-paused'); } catch {}
 </script>
+<script src="../southern-utah.js"></script>
 <script src="../firework-air.js"></script>
+<script src="../stadium-fireworks.js"></script>
 <script src="../haptics.js" defer></script>
 <style>
   :root {
@@ -35,7 +37,7 @@
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 1fr auto auto;
     width: min(100%, 486px);
     min-height: 100svh;
     margin-inline: auto;
@@ -110,9 +112,9 @@
   .fireworks {
     z-index: -2;
     width: 100%;
-    height: 100%;
-    opacity: .84;
-    mask-image: linear-gradient(transparent 32%, #000 43%, #000 53%, transparent 61%);
+    height: 62%;
+    mix-blend-mode: screen;
+    mask-image: linear-gradient(transparent 36%, #000 59% 87%, transparent 100%);
   }
 
   .foreground {
@@ -178,25 +180,19 @@
     box-shadow: 0 0 12px var(--team-accent);
   }
 
-  .action {
+  .ticket-action {
     position: relative;
     display: grid;
     justify-items: center;
-    padding: 16px 28px max(38px, calc(env(safe-area-inset-bottom) + 22px));
-  }
-
-  .lockup .ticket-action {
-    padding: clamp(13px, 4cqw, 22px) 24px 0;
+    gap: 12px;
+    padding: 12px 28px clamp(12px, 5svh, 48px);
+    text-align: center;
   }
   .ticket-availability {
-    position: absolute;
-    top: calc(100% + 9px);
-    inset-inline: 0;
     margin: 0;
-    text-align: center;
     color: #fff4dc;
-    font: 700 clamp(11px, 3.1cqw, 14px)/1.15 Barlow, sans-serif;
-    text-shadow: 0 1px 5px #100609;
+    font: italic 800 clamp(19px, 5.7cqw, 28px)/1.1 Barlow, sans-serif;
+    text-shadow: 0 2px 6px #100609;
     pointer-events: none;
   }
   .in-season-story .finale-control { display: none; }
@@ -325,10 +321,6 @@
   .tickets svg { position: absolute; right: 16px; width: 20px; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .tickets svg { transition: filter .18s, translate .18s; }
-    .tickets:hover svg { translate: 4px 0; }
-    .tickets:active svg { translate: 6px 0; }
-
     .ticket-action .tickets::after { animation: ticket-pulse 2.8s 2.55s ease-in-out infinite; }
     .ticket-action .tickets:is(:hover, :focus-visible, :active)::after { animation-play-state: paused; }
 
@@ -345,7 +337,7 @@
   @media (max-height: 650px) {
     .lockup { margin-top: max(36px, calc(env(safe-area-inset-top) + 16px)); }
     h1 { font-size: min(46cqw, 23svh); }
-    .action { padding-bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); }
+    .ticket-action { gap: 8px; padding-bottom: 12px; }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -354,6 +346,12 @@
     .title-rule { transform-origin: left center; animation: underline-in .40s .8s ease-out both; }
     .action { animation: action-in .4s .98s ease-out both; }
     .action:focus-within { animation: none; }
+    .ticket-availability {
+      animation: action-in .45s 1.16s ease-out backwards, availability-glow 3.6s 1.7s ease-in-out infinite;
+    }
+    @keyframes availability-glow {
+      50% { color: #fff; text-shadow: 0 2px 6px #100609, 0 0 .5em var(--team-accent); }
+    }
     .venue img { animation: venue-in 1s ease-out both; }
 
     .title-shine {
@@ -425,16 +423,16 @@
         <span class="year"><span class="year-label">2027</span><span class="title-shine" aria-hidden="true">2027</span></span>
       </h1>
       <div class="title-rule" aria-hidden="true"></div>
-      <div class="action ticket-action">
-        <a class="tickets recap-action" id="explore-tickets" href="https://www.tbirdtickets.com/">
-          <span class="recap-action-face" aria-hidden="true"></span>
-          Explore Tickets
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/>
-          </svg>
-        </a>
-        <p class="ticket-availability">Available now!</p>
-      </div>
+    </div>
+    <div class="action ticket-action">
+      <a class="tickets recap-action" id="explore-tickets" href="https://www.tbirdtickets.com/">
+        <span class="recap-action-face" aria-hidden="true"></span>
+        Explore Tickets
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.4"/>
+        </svg>
+      </a>
+      <p class="ticket-availability">Available now!</p>
     </div>
 
     <footer class="aether-credit">
@@ -645,193 +643,50 @@
     });
     updateFlagMotion();
 
-    // Particle shapes and trail rendering adapted from the Bees finale.
     function startFinaleFireworks(canvas, preference, playBurst) {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      const COLORS = ['255,214,120', '255,244,218', '233,185,73', '226,72,52', '255,250,244', '255,170,84'];
-      const drawAir = window.createFireworkAir(.36);
-      const STYLES = ['peony', 'peony', 'twotone', 'ring', 'willow', 'crackle'];
-      const rand = (a, b) => a + Math.random() * (b - a);
-      const pick = values => values[Math.floor(Math.random() * values.length)];
-      let W = 0, H = 0, raf = 0, last = 0, clock = 0, next = 0;
-      let rockets = [], sparks = [], lights = [];
-
-      function resize() {
-        const nextWidth = canvas.clientWidth, nextHeight = canvas.clientHeight;
-        if (!nextWidth || !nextHeight || (nextWidth === W && nextHeight === H)) return;
-        if (W && H) {
-          const sx = nextWidth / W, sy = nextHeight / H;
-          for (const p of [...rockets, ...sparks, ...lights]) {
-            p.x *= sx; p.y *= sy;
-            if (p.px != null) { p.px *= sx; p.py *= sy; }
-            if (p.vx != null) { p.vx *= sx; p.vy *= sy; }
-            if (p.g != null) p.g *= sy;
-            if (p.radius != null) p.radius *= sy;
-          }
-        }
-        W = nextWidth;
-        H = nextHeight;
-        const dpr = Math.min(1.5, devicePixelRatio || 1);
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        paintSky();
-      }
-      function paintSky() {
-        if (!preference.matches && W && H) drawAir(ctx, clock, W, H, H * .64, lights);
-      }
-      drawAir.ready.then(paintSky);
-      new ResizeObserver(resize).observe(canvas);
-      resize();
-
-      const glow = (c, x, y, r, rgb, a) => {
-        const g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(${rgb},${a})`);
-        g.addColorStop(1, `rgba(${rgb},0)`);
-        c.fillStyle = g;
-        c.fillRect(x - r, y - r, r * 2, r * 2);
+      // Burst positions are fractions of the stadium composition, above its roofline.
+      const show = [
+        { time:.9, x:.28, y:.45, size:.34, kind:'peony', color:0, pistil:2 },
+        { time:2.15, x:.72, y:.43, size:.32, kind:'chrysanthemum', color:1, finish:'crackle' },
+        { time:3.4, x:.45, y:.46, size:.26, kind:'peony', color:3 },
+        { time:4.6, x:.62, y:.42, size:.39, kind:'willow' },
+        { time:5.85, x:.24, y:.44, size:.33, kind:'chrysanthemum', color:2, finish:'strobe' },
+        { time:6.95, x:.76, y:.46, size:.3, kind:'peony', color:0, pistil:1 },
+      ];
+      const scene = window.createStadiumFireworks(canvas, show, {
+        colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true,
+      });
+      if (!scene) return;
+      let raf = 0, last = 0, clock = 0;
+      const playCue = ({ effect, pan }) => {
+        if (effect === 'burst' || effect === 'shellBoom') playBurst(pan, effect);
       };
-
-      function launch() {
-        const x = W * rand(.15, .85), y = H * .61, top = H * rand(.45, .51), g = H * .55;
-        const flight = .65;
-        rockets.push({ x, y, vx: W * rand(-.03, .03), vy: (top - y) / flight - g * flight / 2,
-                       g, flight, age: 0, style: pick(STYLES), c: Math.floor(Math.random() * COLORS.length) });
-      }
-      function burst(r) {
-        const willow = r.style === 'willow', ring = r.style === 'ring';
-        const n = Math.min(willow ? 54 : ring ? 42 : 72 + Math.floor(Math.random() * 26), 1100 - sparks.length);
-        const speed = H * (willow ? .14 : ring ? .18 : .20) * rand(.85, 1.15);
-        const c1 = willow ? 0 : r.c, c2 = r.style === 'twotone' ? (c1 + 3) % COLORS.length : c1;
-        const tilt = rand(.35, .8), roll = rand(0, Math.PI), cos = Math.cos(roll), sin = Math.sin(roll);
-        for (let i = 0; i < n; i++) {
-          const a = i / n * Math.PI * 2 + (ring ? 0 : rand(-.09, .09));
-          const v = speed * (ring ? 1 : .55 + .45 * Math.sqrt(Math.random()));
-          let vx = Math.cos(a) * v, vy = Math.sin(a) * v;
-          if (ring) { vy *= tilt; [vx, vy] = [vx * cos - vy * sin, vx * sin + vy * cos]; }
-          sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx, vy, life: 1, span: willow ? rand(2.25, 2.85) : rand(1.85, 2.3),
-                        drag: willow ? 2.3 : 1.5, c: i % 2 ? c2 : c1, thin: willow, crackle: r.style === 'crackle' });
-        }
-        lights.push({ x: r.x, y: r.y, rgb: COLORS[c1], t: 0, radius: speed, life: willow ? 2.6 : 1.7, gone: 4.2 });
-        playBurst(r.x / W, r.style);
-      }
-      function step(dt) {
-        clock += dt;
-        // The longest interval between launches is shorter than a burst's bright phase.
-        if (clock >= next) {
-          launch();
-          next += rand(.9, .99);
-        }
-        for (const r of rockets) {
-          r.px = r.x; r.py = r.y;
-          r.vy += r.g * dt; r.x += r.vx * dt; r.y += r.vy * dt;
-          // the rocket sheds embers as it climbs, at a steady rate whatever the frame rate
-          for (r.ember = (r.ember || 0) + dt * 60; r.ember >= 1; r.ember--)
-            sparks.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: W * rand(-.02, .02), vy: H * rand(.01, .05),
-                          life: 1, span: rand(.25, .5), drag: 3, c: 1, thin: true });
-          r.age += dt;
-          if (r.age >= r.flight) { r.dead = true; burst(r); }
-        }
-        rockets = rockets.filter(r => !r.dead);
-        const fall = H * .16 * dt;
-        for (const s of sparks) {
-          const k = Math.exp(-s.drag * dt);
-          s.px = s.x; s.py = s.y;
-          s.vx *= k; s.vy = s.vy * k + fall;
-          s.x += s.vx * dt; s.y += s.vy * dt;
-          s.life -= dt / s.span;
-        }
-        sparks = sparks.filter(s => s.life > 0);
-        for (const l of lights) l.t += dt;
-        lights = lights.filter(l => l.t < l.gone);
-      }
-
-      const batches = new Map();
-      function draw(ctx, dt) {
-        // fade what's there instead of clearing, so sparks leave trails (same length at any frame rate)
-        const fade = 1 - Math.pow(.8, dt * 60);
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.fillStyle = `rgba(0,0,0,${fade})`;
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'lighter';
-        drawAir(ctx, clock, W, H, H * .64, lights, fade);
-        // each burst lights the sky around it, with a flash the instant it goes off. These are redrawn
-        // every frame into the fading canvas, so each draw adds `fade` of the brightness it should
-        // settle at; that keeps them equally bright on 60 Hz and 120 Hz screens.
-        for (const l of lights) {
-          const k = Math.exp(-l.t / .45);
-          if (k > .03) glow(ctx, l.x, l.y, W * .42, l.rgb, .035 * k * fade);
-          if (l.t < .12) glow(ctx, l.x, l.y, W * .05, '255,248,232', .25 * (1 - l.t / .12) * fade);
-        }
-        // sparks, batched by weight, color and brightness
-        batches.clear();
-        const crackle = Array.from({length: 6}, () => new Path2D());
-        for (const s of sparks) {
-          if (s.crackle && s.life < .4) {
-            if (Math.random() < dt * 30) {
-              const bucket = Math.min(5, Math.floor(s.life * 15));
-              crackle[bucket].rect(s.x, s.y, 1.6, 1.6);
-            }
-            continue;
-          }
-          const level = Math.round(Math.min(1, s.life * 1.15) ** 1.5 * 15);
-          if (!level) continue;
-          const key = (s.thin ? 1024 : 0) + s.c * 16 + level;
-          let path = batches.get(key);
-          if (!path) batches.set(key, path = new Path2D());
-          path.moveTo(s.px, s.py);
-          path.lineTo(s.x, s.y);
-        }
-        ctx.lineCap = 'round';
-        for (const [key, path] of batches) {
-          ctx.lineWidth = key >= 1024 ? 1.3 : 1.9;
-          ctx.strokeStyle = `rgba(${COLORS[Math.floor(key % 1024 / 16)]},${(key % 16) / 15})`;
-          ctx.stroke(path);
-        }
-        crackle.forEach((path, i) => {
-          ctx.fillStyle = `rgba(255,252,240,${(i + 1) * .14})`;
-          ctx.fill(path);
-        });
-        ctx.strokeStyle = 'rgba(255,240,205,.95)';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        for (const r of rockets) { ctx.moveTo(r.px ?? r.x, r.py ?? r.y); ctx.lineTo(r.x, r.y); }
-        ctx.stroke();
-      }
-
-      function prime() {
-        // Start with one burst already opening while the first rocket rises.
-        burst({ x: W * .52, y: H * .48, style: 'peony', c: 0 });
-        step(.13);
-        draw(ctx, .13);
-      }
-
-      function tick(time) {
-        const dt = Math.min(.05, (time - last) / 1000);
-        last = time;
-        if (W && H) {
-          if (!clock) prime();
-          step(dt);
-          draw(ctx, dt);
-        }
+      function tick(now) {
+        const before = clock;
+        clock += (now - last) / 1000;
+        last = now;
+        scene.paint(clock, before, playCue);
         raf = requestAnimationFrame(tick);
       }
-
+      function repaint() {
+        if (!preference.matches) scene.paint(clock, clock, playCue);
+      }
       function update() {
         if (preference.matches || document.hidden || storyPaused()) {
           cancelAnimationFrame(raf);
           raf = 0;
           if (preference.matches) {
-            ctx.clearRect(0, 0, W, H);
-            rockets = []; sparks = []; lights = []; clock = 0; next = 0;
+            clock = 0;
+            scene.resize();
           }
         } else if (!raf) {
-          if (!clock && W && H) prime();
           last = performance.now();
           raf = requestAnimationFrame(tick);
         }
       }
+      scene.resize();
+      new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
+      scene.ready.then(repaint);
       preference.addEventListener('change', update);
       document.addEventListener('visibilitychange', update);
       document.addEventListener('storyplayback', update);
@@ -908,9 +763,9 @@
         updateActivity();
       });
 
-      return (x, style) => {
+      return (panPosition, effect) => {
         if (!audible() || !clips || context.state !== 'running') return;
-        const index = style === 'willow' || style === 'ring'
+        const index = effect === 'shellBoom'
           ? 2 + Math.floor(Math.random() * 2)
           : Math.floor(Math.random() * clips.length);
         const source = context.createBufferSource();
@@ -918,7 +773,7 @@
         source.playbackRate.value = .94 + Math.random() * .12;
         if (context.createStereoPanner) {
           const pan = context.createStereoPanner();
-          pan.pan.value = (x * 2 - 1) * .6;
+          pan.pan.value = panPosition;
           source.connect(pan).connect(gain);
           source.onended = () => { source.disconnect(); pan.disconnect(); };
         } else {

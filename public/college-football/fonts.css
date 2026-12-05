@@ -6,5 +6,6 @@
 @font-face {font-family:Barlow;src:url("art/Barlow-Black.woff2") format("woff2");font-weight:900;font-display:swap}
 @font-face {font-family:Barlow;src:url("art/barlow-black-italic.ttf") format("truetype");font-weight:900;font-style:italic;font-display:swap}
 /* Barlow's only italic file is Black, and the browser picks the italic file before the weight, so "italic 700" still
-   draws Black. This family has no italic file: asked for italic, the browser slants the Bold instead. */
+   draws Black. This family lets the browser slant the requested upright weight. */
 @font-face {font-family:"Barlow Slanted";src:url("art/Barlow-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face {font-family:"Barlow Slanted";src:url("art/Barlow-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap}

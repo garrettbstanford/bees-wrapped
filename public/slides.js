@@ -641,6 +641,17 @@
   // Start the shared backdrop on the recap or the closing slide, whichever comes first.
   const finaleFrom = slides.findIndex(s => s.matches('.s-final,.s-next')), lastPage = slides.at(-1);
 
+  function syncFinaleFireworks() {
+    if (!fireworks) return;
+    const visible = !frame.classList.contains('is-picking') && getComputedStyle(finaleBg).visibility === 'visible';
+    if (visible && !reduce.matches) fireworks.start();
+    else fireworks.stop();
+  }
+  for (const type of ['transitionend', 'transitioncancel']) finaleBg?.addEventListener(type, event => {
+    if (event.target === finaleBg && event.propertyName === 'visibility') syncFinaleFireworks();
+  });
+  reduce.addEventListener('change', syncFinaleFireworks);
+
   let wheelRaf = 0;
   function updateWheels() {
     wheelRaf = 0;
@@ -663,7 +674,7 @@
     const finale = finaleFrom >= 0 && activeIndex >= finaleFrom && !slides[activeIndex].classList.contains('has-custom-finale');
     if (finale && !frame.classList.contains('finale') && soften.prepare) soften.prepare();   // ready before the last page
     frame.classList.toggle('finale', finale);
-    if (fireworks) finale ? fireworks.start() : fireworks.stop();
+    syncFinaleFireworks();
     soften(lastPage.classList.contains('active') ? 1 : 0);
   }
   // Class changes land before the next paint, so a slide never flashes its finished numbers

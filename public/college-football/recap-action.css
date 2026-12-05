@@ -38,10 +38,18 @@
   transform:translateX(-110%);
 }
 .recap-action:not(:disabled):hover .recap-action-face {filter:brightness(1.18)}
-.recap-action:not(:disabled):active .recap-action-face {filter:brightness(.86)}
+.recap-action:not(:disabled):is(:active,.is-pressed) .recap-action-face {filter:brightness(.86)}
 .recap-action:focus-visible {outline:2px solid var(--team-paper);outline-offset:4px}
 
 @media (prefers-reduced-motion:no-preference) {
+  .recap-action {transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+  .recap-action:not(:disabled):is(:active,.is-pressed) {
+    transform:scale(.92);
+    transition:transform var(--press-in,.2s) var(--press-in-ease,cubic-bezier(.3,.6,.4,1));
+  }
+  .recap-action > svg {transition:translate .18s}
+  .recap-action:not(:disabled):hover > svg {translate:4px 0}
+  .recap-action:not(:disabled):is(:active,.is-pressed) > svg {translate:6px 0}
   .recap-action-face {transition:filter .18s}
   .recap-action:not(:disabled):hover .recap-action-face::after {animation:recap-action-sweep .8s ease-out both}
   .slide.active .recap-action:not(:disabled) .recap-action-face::before,

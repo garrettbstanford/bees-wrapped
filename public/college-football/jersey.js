@@ -14,11 +14,31 @@
   const shine = slide.querySelector('.jersey-shine');
   const nameField = editor.elements['jersey-name'];
   const numberField = editor.elements['jersey-number'];
+  const swatches = slide.querySelectorAll('.jersey-swatches button');
+  const schoolColor = season.colors.red;
+  const uniforms = {
+    team: {
+      color:settings.color ?? schoolColor, lettering:settings.lettering ?? season.colors.paper,
+      outline:settings.outline ?? '#20191d', stripes:settings.sleeveStripes ?? [],
+    },
+    white: {
+      color:'#f5f4f1', lettering:schoolColor, outline:'#202125',
+      stripes:[schoolColor, '#f5f4f1', schoolColor],
+    },
+    black: {
+      color:'#202125', lettering:'#f5f4f1', outline:schoolColor,
+      stripes:[schoolColor, '#f5f4f1', schoolColor],
+    },
+  };
+  let uniformColor = 'team';
   const shareButtons = [...slide.querySelectorAll('.jersey-share, .jersey-social')];
   const status = slide.querySelector('.jersey-status');
   const cabinet = slide.querySelector('.jersey-cabinet');
   const reopen = slide.querySelector('.jersey-reopen');
   const canvas = slide.querySelector('.jersey-uniform');
+  const previous = slide.querySelector('.jersey-previous');
+  const previousInk = previous.getContext('2d');
+  let colorFade;
   const context = canvas.getContext('2d');
   const size = canvas.width;
   const print = document.createElement('canvas');
@@ -34,6 +54,7 @@
   editor.style.setProperty('--jersey-number-y', `${numberY * 100}%`);
   const defaultNumber = String(settings.defaultNumber ?? '26');
   locationTag.hidden = !season.venue && !season.city;
+  if (settings.verified === false) story.querySelector('.jersey-story-verified')?.remove();
   let artwork;
   let saved;
   let file;
@@ -52,6 +73,7 @@
     return {
       name: (nameField.value.trim() || season.mascot).toLocaleUpperCase(),
       number: numberField.value || defaultNumber,
+      color: uniformColor,
     };
   }
 
@@ -64,7 +86,8 @@
     const height = source.height * scale;
     const x = (size - width) / 2;
     const y = (size - height) / 2;
-    const colors = [settings.color ?? season.colors.red, ...(settings.sleeveStripes ?? [])].map(color => {
+    const palette = uniforms[uniformColor];
+    const colors = [palette.color, ...palette.stripes].map(color => {
       ink.fillStyle = '#ffffff';
       ink.fillStyle = color;
       ink.fillRect(0, 0, 1, 1);
@@ -77,7 +100,7 @@
     for (let i = 0; i < fabric.data.length; i += 4) {
       if (!fabric.data[i + 3]) continue;
       light[i / 4] = .2126 * fabric.data[i] + .7152 * fabric.data[i + 1] + .0722 * fabric.data[i + 2];
-      if (settings.preserveArtworkColors) continue;
+      if (settings.preserveArtworkColors && uniformColor === 'team') continue;
       const px = ((i / 4) % size - x) / width;
       const py = (Math.floor(i / 4 / size) - y) / height;
       const fromEdge = Math.min(px, 1 - px);
@@ -100,12 +123,12 @@
     printInk.textAlign = 'center';
     printInk.textBaseline = 'middle';
     printInk.lineJoin = 'bevel';
-    printInk.strokeStyle = settings.outline ?? '#20191d';
-    printInk.fillStyle = settings.lettering ?? season.colors.paper;
+    printInk.strokeStyle = uniforms[design.color].outline;
+    printInk.fillStyle = uniforms[design.color].lettering;
     function letter(text, y, fontSize, maxWidth, edge, spacing) {
       printInk.font = `900 ${fontSize}px Barlow, sans-serif`;
       printInk.letterSpacing = `${spacing}px`;
-      printInk.lineWidth = edge;
+      printInk.lineWidth = design.color === 'black' ? edge * 1.6 : edge;
       printInk.strokeText(text, printWidth / 2, y * size - printTop, maxWidth);
       printInk.fillText(text, printWidth / 2, y * size - printTop, maxWidth);
     }
@@ -139,7 +162,7 @@
   }
 
   function renderJersey(design = saved ?? readFields()) {
-    canvas.setAttribute('aria-label', `${design.name}, number ${design.number}, on a jersey in a display case`);
+    canvas.setAttribute('aria-label', `${design.name}, number ${design.number}, on a ${design.color === 'team' ? 'team color' : design.color} jersey in a display case`);
     if (!artwork) return;
     context.clearRect(0, 0, size, size);
     context.drawImage(artwork.uniform, 0, 0);
@@ -151,6 +174,30 @@
       const height = mark.height * scale;
       context.drawImage(mark, (size - width) / 2, size * .22 - height / 2, width, height);
     }
+  }
+
+  function playEditShine() {
+    slide.classList.add('has-committed-edit');
+    shine.classList.remove('is-edit-shining');
+    if (reducedMotion.matches) return;
+    void shine.offsetWidth;
+    shine.classList.add('is-edit-shining');
+  }
+
+  function captureVisibleColor() {
+    const opacity = Number(getComputedStyle(previous).opacity);
+    colorFade?.cancel();
+    if (opacity > 0) {
+      // A second tap starts from the blend already on screen.
+      previousInk.globalCompositeOperation = 'destination-in';
+      previousInk.fillStyle = `rgba(0,0,0,${opacity})`;
+      previousInk.fillRect(0, 0, size, size);
+      previousInk.globalCompositeOperation = 'destination-over';
+    } else {
+      previousInk.clearRect(0, 0, size, size);
+    }
+    previousInk.drawImage(canvas, 0, 0);
+    previousInk.globalCompositeOperation = 'source-over';
   }
 
   function drawLocationTag(ink) {
@@ -272,6 +319,8 @@
 
   function showPreview() {
     if (saved) return;
+    colorFade?.cancel();
+    shine.classList.remove('is-edit-shining');
     saved = readFields();
     renderJersey();
     const focusEditor = editor.contains(document.activeElement);
@@ -307,6 +356,26 @@
   nameField.placeholder = season.mascot;
   numberField.value = defaultNumber;
   numberField.placeholder = defaultNumber;
+  for (const [index, button] of swatches.entries()) {
+    const color = button.dataset.uniform;
+    button.style.setProperty('--swatch', uniforms[color].color);
+    button.addEventListener('click', () => {
+      if (saved || uniformColor === color) return;
+      const animate = artwork && !reducedMotion.matches;
+      if (animate) captureVisibleColor();
+      uniformColor = color;
+      button.parentElement.style.setProperty('--selected-swatch', index);
+      for (const swatch of swatches) swatch.setAttribute('aria-pressed', String(swatch === button));
+      if (artwork) Object.assign(artwork, makeUniform(artwork.source));
+      renderJersey();
+      if (animate) {
+        colorFade = previous.animate([{ opacity:1 }, { opacity:0 }], {
+          duration:460, easing:'cubic-bezier(.35,0,.2,1)',
+        });
+        playEditShine();
+      }
+    });
+  }
   renderJersey();
   editor.addEventListener('input', () => {
     numberField.value = numberField.value.replace(/[^0-9]/g, '').slice(0, 2);
@@ -337,10 +406,7 @@
     field.addEventListener('blur', () => {
       renderJersey();
       if (readFields()[key] === original) return;
-      slide.classList.add('has-committed-edit');
-      shine.classList.remove('is-edit-shining');
-      void shine.offsetWidth;
-      shine.classList.add('is-edit-shining');
+      playEditShine();
     });
   });
   reopen.addEventListener('click', () => showEditor(true));
@@ -394,7 +460,7 @@
       document.fonts.load('800 54px Barlow').catch(() => []),
       document.fonts.load('600 43px Barlow').catch(() => []),
     ]).then(([caseImage, uniform, logo]) => {
-      artwork = { cabinet:caseImage, ...makeUniform(uniform), logo };
+      artwork = { cabinet:caseImage, source:uniform, ...makeUniform(uniform), logo };
       cabinet.style.backgroundImage = `url("${caseImage.src}")`;
       shine.style.maskImage = `url("${uniform.src}")`;
       shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
@@ -407,15 +473,21 @@
   }
   // Warm the artwork one chapter before the editor opens.
   const frame = slide.closest('.frame');
+  // The first visit opens on the spotlight swinging through the camera (.is-first-visit, transitions.css). The mark
+  // stays until the next visit, so that entrance keeps its timing all the way through.
+  let visited = false;
   frame.addEventListener('slideenter', event => {
     if (event.detail === slide || event.detail === slide.previousElementSibling) loadArtwork();
     if (event.detail !== slide) return;
+    slide.classList.toggle('is-first-visit', !visited);
+    visited = true;
     if (artwork && !saved) slide.classList.add('is-jersey-entering');
     slide.classList.toggle('is-jersey-returning', Boolean(saved));   // a jersey already made arrives whole
     syncHeartFlurries();
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
+      colorFade?.cancel();
       stopHeartFlurries();
       slide.classList.remove('is-jersey-entering', 'is-jersey-returning', 'has-committed-edit');
       shine.classList.remove('is-edit-shining');

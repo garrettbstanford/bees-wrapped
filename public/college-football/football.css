@@ -9,6 +9,7 @@
   --black:var(--team-background);
   --shadow:#090608;
   --opening-gutter:clamp(18px,5.6cqw,29px);
+  --opening-fade-out:opacity .45s ease-out,visibility 0s .45s;
   background:var(--shadow);
   overflow:clip;
   isolation:isolate;
@@ -35,11 +36,12 @@
   letter-spacing:.095em;
   text-transform:uppercase;
 }
-.football .top {padding:clamp(12px,3.4cqw,20px) var(--opening-gutter)}
+.football .top {padding:clamp(12px,3.4cqw,20px) var(--opening-gutter);gap:10px}
 .football .story-lockup {
   display:flex;
   align-items:center;
   gap:11px;
+  min-width:0;
   color:var(--white);
 }
 .football .chapter-next {
@@ -52,7 +54,7 @@
   filter:drop-shadow(0 2px 4px #0009);
   transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
 }
-.football .chapter-next.is-pressed svg {scale:.8;transition-duration:.055s}
+.football .chapter-next.is-pressed svg {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
 .chapter-next :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
 .chapter-next.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
 .chapter-next.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
@@ -91,6 +93,7 @@
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
   display:grid;
+  flex:none;
   place-items:center;
   width:clamp(42px,12.2cqw,59px);
   height:clamp(32px,8.7cqw,45px);
@@ -100,14 +103,27 @@
 .has-opening-emblem .story-team-mark span {visibility:hidden}
 .story-wrapped-mark {
   display:grid;
+  min-width:0;
   gap:2px;
-  border-left:1px solid currentColor;
-  padding:0 0 0 10px;
-  font:italic 900 16px/.87 Barlow,sans-serif;
-  letter-spacing:.035em;
-  text-transform:uppercase;
+  border-inline-start:1px solid color-mix(in srgb,currentColor 65%,transparent);
+  padding-inline-start:9px;
+  color:#fff;
+  font:italic 800 clamp(18px,4.8cqw,20px)/1.1 "Barlow Slanted",Barlow,sans-serif;
+  letter-spacing:.012em;
+  text-shadow:0 1px 2px #000,0 0 5px #000b;
 }
-.story-wrapped-mark strong {font:inherit;font-size:1.18em}
+.football.light:not(.is-picking) .story-wrapped-mark {
+  color:#15191e;
+  text-shadow:0 1px 2px #fff,0 0 5px #fffc;
+}
+.story-recipient {font-size:.84em;overflow-wrap:anywhere}
+.story-recipient:empty {display:none}
+.story-wrapped-mark strong {
+  font:inherit;
+  white-space:nowrap;
+}
+.football.shared .top {flex-wrap:wrap;row-gap:10px}
+.football.shared .shared-pill {margin-inline-start:auto;max-width:9em;white-space:normal;text-align:center;line-height:1.1}
 .football:is(.is-picking,[data-active-slide~="intro-film"]) :is(.top,.bottom) {z-index:9}
 .football.is-picking .story-lockup {color:var(--white)}
 .football[data-active-slide~="intro-film"]:not(.is-picking) .story-lockup {opacity:0;visibility:hidden}
@@ -115,7 +131,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .football .story-lockup {transition:color .3s,opacity .4s ease,visibility 0s}
   .football[data-active-slide~="intro-film"]:not(.is-picking) .story-lockup {
-    transition:opacity 1.35s ease-in-out,visibility 0s 1.35s;
+    transition:var(--opening-fade-out);
   }
   .football.film-handoff:not(.is-picking) .story-lockup {
     transition:opacity .4s ease .45s,visibility 0s .45s;
@@ -134,6 +150,11 @@
 }
 /* Cover the whole recap, including its controls, while closing back to the picker. */
 .recap-curtain {position:absolute;inset:0;z-index:100;background:#000}
+.recap-curtain:not([hidden]) {animation:recap-close 1.4s ease-in-out both}
+@keyframes recap-close {
+  0%,100% {opacity:0}
+  28.57%,60.71% {opacity:1}
+}
 /* The curtain supplies the fade here. The picker must fully cover the old slide underneath. */
 .football.is-picking:has(.recap-curtain:not([hidden])) .picker {transition:none}
 .football:not(.is-picking) .picker {pointer-events:none}
@@ -267,19 +288,19 @@
   /* Start: the camera tilts gently up off the stands into the night above them (.sky-above) while the cover fades
      out. Only the scene moves: the title and button stay with the viewer as they fade, and the sky's glows reach on
      up past its top edge. The move eases in slowly and is still under way when the cover is gone, so it never
-     settles. The fade (below, and in the film-led rule) waits a moment so the tilt can be seen.
+     settles. The fade starts as soon as the viewer presses Start.
      Arriving, the reverse, smaller: the camera comes down out of a little of that night onto the stands as the
      cover fades in, and settles. The title intro runs its own animation on the art too (title-intro-in), so it
      lists both, the camera starting with its reveal. */
   .football {
-    --opening-camera:opening-camera-up 1.9s cubic-bezier(.55,0,.3,1) both;
+    --opening-camera:opening-camera-up .75s cubic-bezier(.55,0,.3,1) both;
     --opening-camera-in:opening-camera-down 1.8s cubic-bezier(.3,.25,.2,1);
   }
   .football .picker .picker-art {overflow:visible;clip-path:inset(-100% 0 0)}   /* the night above, when tilted */
   .football.is-picking .picker .picker-art {animation:var(--opening-camera-in) both}
   .football.opening-leaving:not(.is-picking) .picker .picker-art {animation:var(--opening-camera)}
   .football.is-picking .picker {transition:opacity .9s ease-out,visibility .9s}
-  .football:not(.is-picking) .picker {transition:opacity .75s cubic-bezier(.4,0,.7,1) .4s,visibility 0s 1.15s}
+  .football:not(.is-picking) .picker {transition:var(--opening-fade-out)}
 }
 @keyframes opening-camera-up {to {translate:0 12%}}
 @keyframes opening-camera-down {from {translate:0 4%}}
@@ -469,7 +490,6 @@
   animation:none;
 }
 .football .choice svg {position:absolute;right:20px;width:24px;height:24px}
-.football .choice:active {opacity:1}
 /* No focus ring, for anyone: the page focuses this button itself when the opening shows, and the ring read as a
    stray outline. Enter still starts the story. */
 .football .choice:focus {outline:none}
@@ -489,15 +509,19 @@
    "?" on the opening screen, the X during the story. The circle holds still while one fades out as the other fades
    in, on Start and when the X opens the opening screen again. */
 .header-actions {
-  display:grid;margin-right:4px;
+  position:relative;display:grid;margin-right:4px;
   transition:border-color .3s ease,background-color .3s ease,-webkit-backdrop-filter .3s ease,backdrop-filter .3s ease,
     scale .12s;
 }
-.header-actions,.football #mute::before {
+.header-actions,.football #intro-skip,.football #mute::before {
   border:1px solid #f8efe266;border-radius:50%;background:#120b0d99;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
 }
-.header-actions:has(.header-bubble:active) {scale:.9}
+.header-actions:has(:is(#close,.decision-link):is(:active,.is-pressed)) {
+  scale:.9;
+  transition:border-color .3s ease,background-color .3s ease,-webkit-backdrop-filter .3s ease,backdrop-filter .3s ease,
+    scale var(--press-in) var(--press-in-ease);
+}
 .football.shared .header-actions {display:none}   /* a shared link never shows the opening screen or the X */
 .header-bubble {
   position:relative;
@@ -517,13 +541,22 @@
   text-decoration:none;
   transition:background .18s;
 }
+.football #intro-skip {
+  position:absolute;
+  right:calc(100% + 9px);
+  align-self:center;
+  width:36px;height:36px;
+  opacity:0;visibility:hidden;pointer-events:none;
+}
+.football:not(.is-picking) #intro-skip:enabled {opacity:1;visibility:visible;pointer-events:auto}
 .header-bubble::after {content:"";position:absolute;inset:-5px;border-radius:50%}
 .football.is-picking #close,.football:not(.is-picking) .decision-link {visibility:hidden;opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
   .header-bubble {transition:background .18s,opacity .6s ease}
-  .football.is-picking #close,.football:not(.is-picking) .decision-link {
+  .football.is-picking #close {
     transition:background .18s,opacity .6s ease,visibility 0s .6s;
   }
+  .football:not(.is-picking) .decision-link {transition:background .18s,var(--opening-fade-out)}
 }
 @media (hover:hover) {
   .header-bubble:hover {background:#ffffff20}
@@ -569,15 +602,11 @@
   .football:is(.is-picking,.opening-leaving) .choices {animation:opening-rise .58s .4s both}
   /* Every few seconds the start button calls: it grows a little for about a second, glowing, as a shine crosses it,
      then settles. Its three parts share one timing (--call), so they stay together. The growth is the scale
-     property, so a press (styles.css, a transform) still squeezes it. */
+     property, so a press (recap-action.css, a transform) still squeezes it. */
   .football .choice {--call:5s var(--call-delay,2.6s) infinite}
   .football:is(.is-picking,.opening-leaving) .choice {animation:opening-button-grow var(--call)}
   .football:is(.is-picking,.opening-leaving) .choice::after {animation:opening-button-glow var(--call)}
   .football:is(.is-picking,.opening-leaving) .choice .recap-action-face::before {animation:recap-action-shine var(--call)}
-  .football .choice svg {transition:filter .18s,translate .18s}
-  .football .choice:hover svg {translate:4px 0}
-  /* A press squeezes the button, dims its face and pushes the arrow on. */
-  .football .choice:active svg {translate:6px 0}
 }
 @keyframes opening-rise {from {opacity:0;transform:translateY(12px)}}
 /* Idle: the lines drift up a few pixels and back, each a little after the one above, so a slow wave runs down them */
@@ -647,8 +676,30 @@
    button and fine print come in just after.
    The script numbers the letters (--i), counts them (--title-letters, --title-step) and measures the move from the
    center (--title-from-x, --title-from-y, --title-from-scale). Everything else waits on the letters. */
-.title-word {display:inline-block;max-width:100%}
-.title-letter {display:inline-block}
+/* Built a letter at a time, the letters change only in transform and opacity, which phones run on the GPU: the accent
+   they land in is a copy of each letter fading out over it (.title-letter::after), and the title's soft shadow is a
+   gradient behind each word (.title-word::before) instead of a blur around every letter, which a phone would paint
+   on its CPU at the size the letters land at, several times over. */
+.title-word {display:inline-block;max-width:100%;position:relative;isolation:isolate}
+.title-word::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-.25em -18% -.45em;
+  background:radial-gradient(closest-side,#1306097a 45%,transparent);
+  pointer-events:none;
+}
+.title-letter {display:inline-block;position:relative;text-shadow:none}
+.title-letter::after {
+  content:attr(data-letter);
+  position:absolute;
+  inset:-.25em;
+  padding:.25em;   /* room for the italic's overhang */
+  color:var(--team-accent);
+  text-align:left;
+  opacity:0;
+  pointer-events:none;
+}
 .football.title-intro {
   --title-letter:.26s;
   --title-settle-at:calc(.1s + var(--title-letters,12) * var(--title-step,30ms) + var(--title-letter) + .08s);
@@ -664,9 +715,15 @@
   .football.title-intro:is(.is-picking,.opening-leaving) .opening-title strong {animation:opening-drift 6s calc(var(--title-reveal-at) + 1.8s) ease-in-out infinite,opening-title-pulse var(--pulse)}
   .football.title-intro .opening-title {--pulse-delay:calc(var(--title-reveal-at) + 1.9s)}
   .football.title-intro .opening-team {--strike-delay:calc(var(--title-reveal-at) + 4s)}
+  /* title-letter-in, its accent a copy fading out (intro-letter-in and intro-letter-tint: the chapter headings' build) */
   .football.title-intro:is(.is-picking,.opening-leaving) .title-letter {
-    animation:title-letter-in var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) both;
+    animation:intro-letter-in var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) both;
   }
+  .football.title-intro:is(.is-picking,.opening-leaving) .title-letter::after {
+    animation:intro-letter-tint var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) both;
+  }
+  /* The shadow behind the words would show on the black before its letters, so it comes in as they settle */
+  .football.title-intro:is(.is-picking,.opening-leaving) .title-word::before {animation:intro-halo-in .5s var(--title-settle-at) backwards}
   .football.title-intro:is(.is-picking,.opening-leaving) .picker .picker-art {transition:none;animation:title-intro-in 1.1s var(--title-reveal-at) ease both,var(--opening-camera-in) var(--title-reveal-at) both}
   .football.title-intro.opening-leaving:not(.is-picking) .picker .picker-art {animation:title-intro-in 1.1s var(--title-reveal-at) ease both,var(--opening-camera)}
   .football.title-intro:is(.is-picking,.opening-leaving) .opening-name {animation:title-intro-rise .5s calc(var(--title-settle-at) + .42s) both,opening-name-glint 9s calc(var(--title-reveal-at) + 2.2s) infinite,opening-drift 6s calc(var(--title-reveal-at) + 1s) ease-in-out infinite}
@@ -691,10 +748,9 @@
 @keyframes title-intro-rise {from {opacity:0;visibility:hidden;transform:translateY(12px)}}
 
 .football .progress {right:clamp(10px,3.3cqw,16px);gap:11px}
-.football .seg {width:6px;height:6px;overflow:visible}
+.football .seg {--seg-size:6px;overflow:visible}
 .football .seg::before {inset:-5px -10px}
 .football .seg.current {height:35px}
-.football .seg .fill {border-radius:inherit}
 /* The chapter dots stay off the opening screen, the opening film and the kickoff until the viewer first moves on
    from it (.awaiting-swipe, kickoff.js), then fade in. On every later slide `animation` keeps the same value, so
    moving through the story doesn't replay it. */
@@ -724,9 +780,8 @@
 .football:is(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) .bottom > :not(#mute) {visibility:hidden}
 .football:is(.is-picking,.awaiting-swipe,[data-active-slide~="intro-film"]) #mute {translate:calc(100% + var(--control-gap)) 0}
 @media (prefers-reduced-motion:no-preference) {
-  .football:not(.is-picking) .intro-film.active:has(.opening-cards.is-leading) ~ .picker {
-    transition:opacity .8s cubic-bezier(.4,0,.7,1) .55s,visibility 0s 1.35s;   /* after the camera has begun to tilt */
-  }
+  .football #intro-skip {transition:opacity .3s ease,visibility 0s .3s}
+  .football:not(.is-picking) #intro-skip:enabled {transition:opacity .4s ease .45s,visibility 0s .45s}
   .football:not(.is-picking) .intro-film.active:has(.opening-cards.is-leading) ~ .bottom #mute {
     animation:sound-button-in .48s calc(.45s + var(--opening-lead-offset)) both paused;
   }
@@ -767,7 +822,10 @@
 
 .football .intro-film {background:#000}
 .opening-cards {position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
-.opening-cards.is-leading,.opening-cards:has(> .opening-card.is-showing) {background:#050304}
+/* The black behind the cards is a layer of its own, so the greeting can reveal the film by fading it (opacity runs
+   on the GPU; a background-color fade repaints the whole screen every frame on phones) */
+.opening-cards::before {content:"";position:absolute;inset:0;background:#050304;opacity:0}
+.opening-cards.is-leading::before,.opening-cards:has(> .opening-card.is-showing)::before {opacity:1}
 .opening-card {
   --upper-arc-y:15%;
   --lower-arc-y:83%;
@@ -775,10 +833,10 @@
 }
 .opening-card.is-showing {visibility:visible}
 .opening-card-greeting {background:transparent}
-.opening-cards:has(> .opening-card-greeting.is-showing) {
+.opening-cards:has(> .opening-card-greeting.is-showing)::before {
   animation:greeting-reveal-film calc(var(--greeting-overlap) * .72) ease-in-out calc(var(--card-duration) - var(--greeting-overlap)) both;
 }
-@keyframes greeting-reveal-film {from {background-color:#050304} to {background-color:transparent}}
+@keyframes greeting-reveal-film {from {opacity:1} to {opacity:0}}
 .opening-card-greeting::before,.opening-card-greeting::after,
 .opening-athlete-cut::before,.opening-athlete-cut::after {display:none}
 .opening-athlete-cut :is(video,canvas) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1163,6 +1221,10 @@
     #081510;
 }
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) .shared-field {opacity:1}
+.kickoff .bg {
+  /* Lower the exposure on the floodlit stands behind the ball. */
+  background:linear-gradient(#050a102e 0% 28%,transparent 48%);
+}
 .football.field-handoff .shared-field {
   transition:opacity .74s ease,transform 1.10s cubic-bezier(.38,.10,.22,1),filter .8s ease;
 }
@@ -1491,6 +1553,8 @@
   font:italic 900 var(--intro-size)/.94 Barlow,sans-serif;
   letter-spacing:.065em;
   text-shadow:.045em .07em var(--team-deep),0 .11em .40em #000b;
+  --letter-shadow:.045em .07em var(--team-deep);
+  --halo:#00000070;
 }
 .attendance-intro-part,.attendance-intro-word {display:block}
 /* The intro builds at the center of the screen a letter at a time, like the opening's title (title-letter-in): each
@@ -1501,13 +1565,26 @@
    and rows (index.html, season.js) follow it in.
    Every part of it runs on the compositor, so it stays smooth while the page is busy bringing the slide in: the
    letters only scale and fade (intro-letter-in), and their accent is a copy of each in the accent color, laid over
-   it, that fades away as it lands (intro-letter-tint), which over white is the same as fading the color. */
+   it, that fades away as it lands (intro-letter-tint), which over white is the same as fading the color.
+   And each letter is cheap to draw. Safari paints every building letter on its own, at the largest the build shows
+   it (6 to 15 times its size, on a 3x screen), on the phone's CPU, so a soft text-shadow there would mean blurring
+   200 px around each letter as it appears. The letters keep only their heading's sharp shadow (--letter-shadow), and
+   the soft dark under them is a gradient behind each word (--halo), which costs the same at any size. */
 :is(.s-games,.s-pack,.s-jersey) {
   --intro-start:.32s;
   --intro-letter:.26s;
   --intro-settle-at:calc(var(--intro-start) + (var(--intro-letters,12) - 1) * var(--intro-step,17ms) + var(--intro-letter) + .06s);
 }
-.attendance-intro-letter {display:inline-block;position:relative}
+.attendance-intro-letter {display:inline-block;position:relative;text-shadow:var(--letter-shadow)}
+:is(.attendance-intro-word,.chapter-intro-word) {position:relative;isolation:isolate}
+:is(.attendance-intro-word,.chapter-intro-word)::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-.3em -20% -.5em;   /* the shadow sat low, and its far letters still need some */
+  background:radial-gradient(closest-side,var(--halo) 40%,transparent);
+  pointer-events:none;
+}
 .attendance-intro-letter::after {
   content:attr(data-letter);
   position:absolute;
@@ -1538,7 +1615,12 @@
   .slide.story.active :is(.attendance-intro,.is-building-title) .attendance-intro-letter::after {
     animation:intro-letter-tint var(--intro-letter) var(--letter-at) cubic-bezier(.2,.7,.3,1) both;
   }
+  /* the halo darkens in as the letters land, from the first to the settle */
+  .slide.story.active :is(.attendance-intro .attendance-intro-word,.is-building-title)::before {
+    animation:intro-halo-in calc(var(--intro-settle-at) - var(--intro-start)) linear var(--intro-start) backwards;
+  }
 }
+@keyframes intro-halo-in {from {opacity:0}}
 /* title-letter-in, but for the color */
 @keyframes intro-letter-in {
   from {opacity:0;transform:scale(1.55)}
@@ -1726,13 +1808,14 @@
   --chassis:#0d1015;
   --board-rail:color-mix(in srgb,var(--team-red) 74%,#ffb594);
   transform-origin:52% 46%;
+  /* Follow the lower rail into shadow where the support beams meet the board. */
   background:
-    linear-gradient(transparent 77%,#05070b38 100%),
+    linear-gradient(187deg,transparent 76%,#03050873 79%,#030508cc 86%,#030508eb 100%),
     url("art/scoreboard-night.webp") center/100% 100% no-repeat,
     #070b13;
 }
-.scoreboard.active .scoreboard-rig {
-  animation:scoreboard-cross-zoom 1.12s cubic-bezier(.38,.10,.22,1) both;
+.scoreboard.active .scoreboard-rig {   /* not held at its end: a kept blur(0) would filter the whole board every frame */
+  animation:scoreboard-cross-zoom 1.12s cubic-bezier(.38,.10,.22,1) backwards;
 }
 .stadium-optics {
   position:absolute;
@@ -1741,7 +1824,13 @@
   mix-blend-mode:screen;
 }
 /* Align the same lens reflections with the kickoff photo’s upper-right floodlight. */
-.kickoff .stadium-optics {translate:5.8% 7.9%}
+.kickoff .stadium-optics {
+  translate:5.8% 7.9%;
+  --flare-start:.14;
+  --flare-peak:.46;
+  --flare-rest:.36;
+  opacity:var(--flare-rest);
+}
 .kickoff:not(.active) .stadium-optics {opacity:0;transition:opacity .24s ease-in}
 .stadium-optics::before,.stadium-optics::after {
   content:"";
@@ -1763,8 +1852,8 @@
     radial-gradient(ellipse 4% 2.25% at 25% 65%,#f09f8a2b,transparent 73%);
 }
 .slide.active .stadium-optics {animation:scoreboard-flare-settle 1.35s ease-out both}
-.slide.active .stadium-optics::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
-.slide.active .stadium-optics::after {animation:scoreboard-flare-drift 4.7s ease-in-out infinite alternate}
+.stadium-optics.is-lit::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
+.stadium-optics.is-lit::after {animation:scoreboard-flare-drift 4.7s ease-in-out infinite alternate}
 .scoreboard-fireworks {
   position:absolute;
   inset:0 0 auto;
@@ -1783,7 +1872,7 @@
 @media (prefers-reduced-motion:reduce) {
   .scoreboard-confetti,.scoreboard-fireworks,.scoreboard-reflections {display:none}
   .slide.active .stadium-optics,
-  .slide.active .stadium-optics::before,.slide.active .stadium-optics::after {animation:none!important}
+  .stadium-optics.is-lit::before,.stadium-optics.is-lit::after {animation:none!important}
 }
 .scoreboard-reflections {mix-blend-mode:screen}
 .scoreboard-screen,.scoreboard-reflections {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -1946,8 +2035,8 @@
 }
 @keyframes scoreboard-flare-settle {
   from {transform:scale(1.10) translate(-1.8%,1.4%);opacity:var(--flare-start,.30)}
-  69% {opacity:1}
-  to {transform:none;opacity:.84}
+  69% {opacity:var(--flare-peak,1)}
+  to {transform:none;opacity:var(--flare-rest,.84)}
 }
 @keyframes scoreboard-lamp-bloom {
   from {opacity:.66;scale:.93}
@@ -2003,6 +2092,17 @@
   aspect-ratio:2/3;
   background:var(--rivalry-photo) center/100% 100%;
   mask-image:linear-gradient(transparent,#000 23% 94%,#000c);
+}
+/* Soften the stadium and far turf beneath the helmet artwork. The narrower
+   falloff follows the midfield stripe through the gap between the facemasks. */
+.rivalry-scene::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  backdrop-filter:blur(1.25cqw);
+  mask-image:linear-gradient(transparent 29%,#000 39% 55%,transparent 62%),
+    radial-gradient(ellipse 15% 24% at 50% 52%,#000 50%,transparent);
 }
 /* The night sky over the stadium, from the top of the screen down to the stands' roofline. The photo is
    2:3 and full width along the bottom, and the roofline is 50.75% down it: 73.875cqw from the bottom. */
@@ -2063,14 +2163,12 @@
   .rivalry-media:has(.rivalry-player:not([hidden]))::after {background:none}
   .rivalry-score-toggle {box-shadow:-1px -1px 3px var(--burst-left),1px -1px 3px var(--burst-right)}
 }
-/* The near grass, below the helmets, falls out of focus: three blurs, each fading in lower than the
-   last, so the softening builds smoothly towards the bottom edge. They blur the scene behind them,
-   recoloured helmets included, and nothing outside it. */
-.rivalry-focus {position:absolute;inset:76% 0 0;pointer-events:none}
+/* Focus falls off gently below the helmet decals and more strongly across the near turf. */
+.rivalry-focus {position:absolute;inset:68% 0 0;pointer-events:none}
 .rivalry-focus i {position:absolute;inset:0}
-.rivalry-focus i:nth-child(1) {backdrop-filter:blur(.5cqw);mask-image:linear-gradient(transparent,#000 35%)}
-.rivalry-focus i:nth-child(2) {backdrop-filter:blur(1cqw);mask-image:linear-gradient(transparent 25%,#000 65%)}
-.rivalry-focus i:nth-child(3) {backdrop-filter:blur(2cqw);mask-image:linear-gradient(transparent 55%,#000 95%)}
+.rivalry-focus i:nth-child(1) {backdrop-filter:blur(.65cqw);mask-image:linear-gradient(transparent,#000 35%)}
+.rivalry-focus i:nth-child(2) {backdrop-filter:blur(1.35cqw);mask-image:linear-gradient(transparent 25%,#000 65%)}
+.rivalry-focus i:nth-child(3) {backdrop-filter:blur(2.6cqw);mask-image:linear-gradient(transparent 55%,#000 95%)}
 .football .rivalry-layout {
   align-items:stretch;
   justify-content:flex-start;
@@ -2156,7 +2254,7 @@
 .match-score {
   display:grid;
   place-items:center;
-  padding:clamp(8px,1.7cqh,16px) clamp(5px,2.5cqw,14px);
+  padding:clamp(6px,1.2cqh,12px) clamp(5px,2.5cqw,14px);
   background:
     linear-gradient(90deg,color-mix(in srgb,var(--team-red) 20%,transparent),transparent 34% 66%,color-mix(in srgb,var(--away-shell,#6e6880) 18%,transparent)),
     linear-gradient(#141a23,#090c12);
@@ -2168,7 +2266,7 @@
   align-items:center;
   justify-items:center;
   width:100%;
-  gap:clamp(4px,1cqh,10px) clamp(1px,1.7cqw,9px);
+  gap:clamp(3px,.65cqh,6px) clamp(1px,1.7cqw,9px);
 }
 .match-side {display:contents;--score-column:3}
 .match-winner {--score-column:1}
@@ -2176,8 +2274,8 @@
 .match-mark {
   grid-row:1;
   display:block;
-  width:clamp(27px,13cqw,56px);
-  height:clamp(20px,5.2cqh,43px);
+  width:min(100%,22cqw,94px);
+  height:clamp(29px,7.8cqh,65px);
   background:var(--score-mark,none) center/contain no-repeat;
 }
 .match-mark-home {--score-mark:var(--score-home-mark,none)}
@@ -2186,8 +2284,11 @@
   grid-row:3;
   margin:0;
   color:#d8dee9;
-  font-size:clamp(.52rem,2.65cqw,.77rem);
-  letter-spacing:.055em;
+  font-size:clamp(.7rem,3.7cqw,1.04rem);
+  line-height:1.05;
+  letter-spacing:.035em;
+  text-align:center;
+  overflow-wrap:anywhere;
 }
 .match-scoreline b {
   grid-row:2;
@@ -2213,6 +2314,10 @@
   top:-.15em;
   left:-.8em;
   font-size:clamp(8px,2.65cqw,12px);
+}
+.match-scoreline .rivalry-winner-stamp {
+  left:.1em;
+  font-size:clamp(15px,5.1cqw,23px);
 }
 .s-moment.active .rivalry-winner-stamp {animation:rivalry-winner-pulse 1.75s ease-in-out infinite}
 @keyframes rivalry-winner-pulse {
@@ -2291,6 +2396,7 @@
   overflow:hidden;
   background:#0b0b14;
 }
+.s-fan.active .fan-sky {animation:moment-arrive .55s ease-out backwards}
 .fan-sky::before,.fan-sky::after {
   content:"";
   position:absolute;
@@ -2319,7 +2425,10 @@
   overflow:hidden;
   opacity:1;
 }
+.s-fan:not([data-fan-phase]) .fan-wheel-stage,
 .s-fan[data-fan-phase="waiting"] .fan-wheel-stage {visibility:hidden}
+.s-fan.active[data-fan-phase="spinning"] .fan-wheel-stage {animation:fan-wheel-in .62s cubic-bezier(.2,.75,.25,1) backwards}
+@keyframes fan-wheel-in {from {opacity:0;transform:translateY(4cqh)}}
 .fan-prompt {
   position:absolute;
   z-index:1;
@@ -2342,8 +2451,13 @@
   text-shadow:0 .055em var(--team-deep),0 .14em .7em #000;
 }
 .fan-question span {color:var(--team-accent)}
-.s-fan[data-fan-phase="spinning"] .fan-prompt {animation:fan-question-in .4s .53s ease-out backwards}
-@keyframes fan-question-in {from {opacity:0;translate:0 calc(var(--from,1) * .9em);scale:.97}}
+.s-fan[data-fan-phase="spinning"] .fan-prompt {animation:fan-reveal .52s .35s ease-out backwards}
+/* A feathered diagonal edge reveals the type in the same direction as the wheel's glint. */
+@keyframes fan-reveal {
+  from,to {mask-image:linear-gradient(110deg,#000 33%,transparent 63%);mask-size:350% 100%}
+  from {opacity:0;mask-position:100% 0;translate:0 .22em}
+  to {opacity:1;mask-position:0 0;translate:0 0}
+}
 .fan-wheel-window {
   position:absolute;
   left:50%;
@@ -2399,20 +2513,30 @@
 .fan-drum i {
   position:absolute;
   z-index:1;
-  left:10%;
-  top:26%;
-  width:61%;
-  height:6%;
-  border-radius:3px;
-  background:linear-gradient(#fff7d7,#bb8d58 58%,#613a33);
-  rotate:14deg;
-  transform-origin:4% 50%;
+  left:4%;
+  top:2%;
+  width:47%;
+  height:5.5%;
+  transform-origin:left center;
+  transform:rotate(3deg);
 }
-.fan-drum i:last-child {left:27%;top:13%;rotate:23deg;--strike-delay:-.095s}
+.fan-drum i::before,.fan-drum i::after {
+  content:"";
+  position:absolute;
+  background:linear-gradient(#fff7d7,#bb8d58 58%,#613a33);
+}
+.fan-drum i::before {
+  inset:0 7% 0 0;
+  border-radius:2px;
+  clip-path:polygon(0 0,58% 9%,100% 35%,100% 65%,58% 91%,0 100%);
+}
+.fan-drum i::after {inset:5% 0 5% 87%;border-radius:50%}
+/* Mirror the stroke about the opposite grip so both tips swing down toward the head. */
+.fan-drum i:last-child {left:96%;scale:-1 1;--strike-delay:-.095s}
 .s-fan[data-fan-phase="spinning"] .fan-drum {animation:fan-drum-shake .19s .55s ease-in-out infinite}
 .s-fan[data-fan-phase="spinning"] .fan-drum i {animation:fan-drum-strike .19s calc(.55s + var(--strike-delay,0s)) ease-in-out infinite}
 @keyframes fan-drum-shake {0%,100% {transform:translateX(-1.5%)} 50% {transform:translate(1.5%,-3%)}}
-@keyframes fan-drum-strike {0%,100% {transform:rotate(-26deg)} 48% {transform:rotate(9deg)}}
+@keyframes fan-drum-strike {0%,100% {transform:rotate(3deg)} 45% {transform:rotate(30deg)}}
 .s-fan[data-fan-phase="result"] .fan-wheel-stage {
   opacity:0;
   translate:0 6%;
@@ -2435,12 +2559,21 @@
   inset:auto var(--opening-gutter) calc(var(--fan-wheel-size) / 2 + clamp(44px,10cqh,94px));
   transform:scale(.8);
   transform-origin:50% 100%;
-  animation:fan-name-in .3s ease-out both;
+  animation:fan-reveal .48s ease-out backwards;
 }
-@keyframes fan-name-in {from {opacity:0;translate:0 calc(var(--from,1) * 2cqh)}}
-.s-fan[data-fan-phase="result"] .fan-result :is(.eyebrow,.fan-copy,.fan-share-button) {animation:fan-question-in .45s var(--fan-detail-delay,.2s) ease-out both}
-.fan-result .eyebrow {color:color-mix(in srgb,var(--team-paper) 70%,var(--team-accent))}
+.s-fan[data-fan-phase="result"] .fan-result :is(.eyebrow,.fan-copy) {animation:fan-reveal .5s var(--fan-detail-delay,.2s) ease-out backwards}
+.s-fan[data-fan-phase="result"] .fan-share-button {animation:moment-arrive .42s var(--fan-detail-delay) ease-out backwards}
+@media (prefers-reduced-motion:no-preference) {
+  .s-fan.active[data-fan-phase="result"] .fan-share-button .recap-action-face::before {
+    animation:recap-action-sweep .62s var(--fan-detail-delay) ease-out backwards,recap-action-shine 5s 2.6s infinite;
+  }
+}
+.fan-result .eyebrow {   /* about twice the other labels: it introduces the reveal */
+  color:color-mix(in srgb,var(--team-paper) 70%,var(--team-accent));
+  font-size:clamp(.95rem,4.9cqw,1.35rem);
+}
 .fan-result h2 {
+  align-self:stretch;
   color:#fff2d9;
   font:italic 900 min(18cqw,10.5cqh)/.86 Barlow,sans-serif;
   text-transform:uppercase;
@@ -2513,6 +2646,7 @@
 .fan-share-button:focus-visible {outline:2px solid var(--team-accent);outline-offset:3px}
 @media (prefers-reduced-motion:reduce) {
   .fan-wheel-stage {display:none}
+  .s-fan[data-fan-phase="result"] .fan-result {animation:moment-arrive .18s ease-out}
   .s-fan[data-fan-phase="result"] .fan-result :is(.eyebrow,.fan-copy,.fan-share-button,.fan-medallion),
   .s-fan[data-fan-phase="result"] .fan-medallion::after {animation:none}
 }
@@ -2549,6 +2683,7 @@
 .football .next-ctas {margin-top:0}
 .football .next-ctas h2 {font-size:min(15cqw,9cqh);margin-bottom:.3em}
 .next-ctas .recap-action {
+  --idle:none;
   --action-size:clamp(1rem,4.9cqw,1.4rem);
   display:grid;
   place-items:center;
@@ -2573,6 +2708,7 @@
   .fan-result h2 {font-size:min(15.2cqw,9cqh)}
   .fan-medallion {width:min(40cqw,21cqh)}
   .fan-result .fan-copy {font-size:clamp(.84rem,3.8cqw,1rem)}
+  .fan-result .eyebrow {font-size:clamp(.8rem,3.9cqw,1.05rem)}
 }
 .football .s-coach {
   isolation:isolate;
@@ -2613,19 +2749,35 @@
 .s-coach.active .coach-portrait {animation:coach-photo-in .72s .5s both ease-out}
 .s-coach.has-video-started .coach-portrait {visibility:hidden;transition:visibility 0s .42s}
 @keyframes coach-photo-in {from {opacity:0;transform:translateY(calc(var(--from,1) * 5cqh))}}
-.s-coach .coach-video {
-  opacity:0;
-  transition:opacity .42s ease;
-  object-position:50% 50%;
-}
-.s-coach::after {
-  content:"";
+/* Answered, the message plays in a big rounded bubble that grows out of the coach's photo: 9:16 like the video, as
+   large as fits between the header and the story's controls, with its own pause button and progress bar along its
+   foot (.coach-playback) */
+.coach-bubble {
+  --coach-top:74px;
+  --coach-bottom:calc(86px + env(safe-area-inset-bottom,0px));
+  --coach-room:calc(100cqh - var(--coach-top) - var(--coach-bottom));
   position:absolute;
-  inset:0;
-  pointer-events:none;
-  background:linear-gradient(180deg,#09090de8,transparent 27%,transparent 69%,#09090de8);
+  z-index:1;
+  top:calc(var(--coach-top) + var(--coach-room) / 2);
+  left:50%;
+  width:min(100cqw - 24px,var(--coach-room) * 9 / 16);
+  aspect-ratio:9/16;
+  translate:-50% -50%;
+  overflow:hidden;
+  border:1px solid #ffffff2e;
+  border-radius:clamp(22px,7cqw,34px);
+  background:#0b0c10;
+  box-shadow:0 22px 60px #000000b3;
   opacity:0;
-  transition:opacity .42s ease;
+  visibility:hidden;
+}
+.s-coach .coach-video {object-position:50% 50%}
+@media (prefers-reduced-motion:no-preference) {
+  .s-coach.has-video-started .coach-bubble {animation:coach-bubble-in .62s cubic-bezier(.2,.8,.24,1) both}
+}
+@keyframes coach-bubble-in {   /* from about the photo's size, over it */
+  from {opacity:0;scale:.47}
+  35% {opacity:1}
 }
 .s-coach h2 {
   position:absolute;
@@ -2788,21 +2940,37 @@
   0%,10% {transform:scaleX(0);animation-timing-function:cubic-bezier(.6,0,.3,1)}
   62%,100% {transform:scaleX(1)}
 }
-.coach-playback {
+.coach-playback {   /* along the bubble's foot, over a shade so the controls read on any shot */
   position:absolute;
-  z-index:1;
-  bottom:calc(82px + env(safe-area-inset-bottom,0px));
-  left:50%;
-  translate:-50% 0;
-  width:min(76%,420px);
+  inset:auto 0 0;
   display:grid;
-  gap:8px;
+  gap:10px;
+  padding:clamp(44px,8cqh,72px) clamp(14px,4.4cqw,20px) clamp(14px,4.4cqw,20px);
+  background:linear-gradient(#08080c00,#08080cc7);
   opacity:0;
   visibility:hidden;
   transition:opacity .3s ease;
 }
+.coach-controls {display:flex;align-items:center;gap:clamp(10px,3cqw,14px)}
+.coach-pause {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:clamp(38px,10.5cqw,46px);
+  aspect-ratio:1;
+  padding:0;
+  border:1px solid #ffffff47;
+  border-radius:50%;
+  background:#0000004d;
+  color:#fffaf4;
+  cursor:pointer;
+}
+.coach-pause svg {width:46%;height:46%}
+.coach-pause .ic-play,.frame.paused .coach-pause .ic-pause {display:none}   /* bars while playing, a triangle paused */
+.frame.paused .coach-pause .ic-play {display:inline}
+.coach-pause:focus-visible {outline:2px solid #fffaf4;outline-offset:3px}
 .coach-preview {
-  justify-self:center;
+  justify-self:start;
   font:700 .72rem/1 Barlow,sans-serif;
   letter-spacing:.07em;
   text-transform:uppercase;
@@ -2811,7 +2979,8 @@
 }
 .coach-progress {
   appearance:none;
-  width:100%;
+  flex:1;
+  min-width:0;
   height:4px;
   border:0;
   border-radius:5px;
@@ -2823,9 +2992,10 @@
 .coach-progress::-webkit-progress-bar {background:#fff6}
 .coach-progress::-webkit-progress-value {background:#fffaf4;border-radius:5px}
 .coach-progress::-moz-progress-bar {background:#fffaf4;border-radius:5px}
-.s-coach.has-video-started :is(.coach-video,.coach-playback),.s-coach.has-video-started::after {opacity:1;visibility:visible}
+.s-coach.has-video-started .coach-bubble {opacity:1;visibility:visible}
+.s-coach.has-video-started .coach-playback {opacity:1;visibility:visible;transition-delay:.32s}   /* once the bubble has grown */
 .football[data-active-slide~="s-coach"] .progress {visibility:hidden}
 @media (prefers-reduced-motion:reduce) {
   .s-coach.active :is(h2,.coach-portrait,.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}
-  .s-coach :is(.coach-video,.coach-playback,.coach-portrait,.coach-call,.coach-accept-thumb),.s-coach::after {transition:none}
+  .s-coach :is(.coach-playback,.coach-portrait,.coach-call,.coach-accept-thumb) {transition:none}
 }
