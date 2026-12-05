@@ -2,6 +2,8 @@
 @property --loadout-watch-scale {syntax:"<number>";inherits:false;initial-value:1}
 @property --loadout-dot-focus {syntax:"<number>";inherits:true;initial-value:0}
 
+.football.hold[data-active-slide~="s-loadout"]:not(.shared,.is-picking) .progress {opacity:1;visibility:visible}
+
 .football .s-loadout {
   --loadout-edge:clamp(17px,5.3cqw,34px);
   --loadout-question-duration:1.64s;
