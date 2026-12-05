@@ -49,8 +49,8 @@
   const markerSlot = heading.querySelector('.loadout-marker');
   const choiceName = slide.querySelector('.loadout-choice-name');
   const scene = slide.querySelector('.loadout-scene');
-  const currentCard = scene.querySelector('.loadout-current-card');
-  const underCard = scene.querySelector('.loadout-under-card');
+  let currentCard = scene.querySelector('.loadout-current-card');
+  let underCard = scene.querySelector('.loadout-under-card');
   let location = currentCard.firstElementChild;
   let underLocation = underCard.firstElementChild;
   const items = slide.querySelector('.loadout-items');
@@ -708,12 +708,15 @@
     function finish() {
       if (locationDrag !== drag) return;
       if (commit) {
-        // Promote the already decoded card so the image never blinks during the swap.
-        currentCard.append(underLocation);
-        underCard.append(location);
+        // Promote the whole layer. Moving its image to another parent can replay the transform on Safari.
+        underCard.style.transform = 'none';
+        currentCard.classList.replace('loadout-current-card', 'loadout-under-card');
+        underCard.classList.replace('loadout-under-card', 'loadout-current-card');
+        [currentCard, underCard] = [underCard, currentCard];
         [location, underLocation] = [underLocation, location];
         location.className = 'loadout-location';
         underLocation.className = 'loadout-location-under';
+        underCard.style.removeProperty('border-radius');
         preview = drag.index;
       }
       resetLocationDrag();
@@ -873,8 +876,10 @@
     scene.classList.remove('is-location-pressed');
     if (pickerSwipe) {
       event.preventDefault();
-      swipe(dx < 0 ? 1 : -1);
-      if (step === 0) showSelectionDemo();
+      if (step === 0) {
+        dragLocation(dx);
+        finishLocationDrag(true);
+      } else swipe(dx < 0 ? 1 : -1);
       return;
     }
     if (itemDragged) {

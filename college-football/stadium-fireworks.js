@@ -172,14 +172,14 @@
       }
     }
 
-    function draw(clock) {
+    function draw(clock, reflections = true) {
       ctx.clearRect(0, 0, width, height);
       bursts.forEach((burst, i) => {
         const age = clock - burst.time;
         smoke[i].t = repeat && age >= 0 ? age % repeat : age;
       });
       drawAir(ctx, clock, width, height, skyHeight, smoke);
-      reflect?.(clock, bursts, white.glow);
+      if (reflections) reflect?.(clock, bursts, white.glow);
       for (const burst of bursts) {
         let age = clock - burst.time;
         // Looping, each shell climbs again `repeat` seconds after its last launch
@@ -202,9 +202,12 @@
         Object.assign(smoke[i], { x:burst.x * width, y:burst.y * height, radius:burst.size * unit });
       });
       const dpr = Math.min(devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(canvas.clientWidth * dpr);
       skyHeight = canvas.clientHeight;
-      canvas.height = Math.round(skyHeight * dpr);
+      const pixelsWide = Math.round(canvas.clientWidth * dpr), pixelsHigh = Math.round(skyHeight * dpr);
+      if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+        canvas.width = pixelsWide;
+        canvas.height = pixelsHigh;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
@@ -233,6 +236,12 @@
       }
       draw(clock);
     }
-    return { paint, resize, ready:drawAir.ready, end };
+    function warm() {
+      if (!width || !skyHeight || !bursts.length) return;
+      draw(bursts[0].time - .12, false);
+      draw(bursts[0].time + .18, false);
+      draw(0, false);
+    }
+    return { paint, resize, warm, ready:drawAir.ready, end };
   };
 })();

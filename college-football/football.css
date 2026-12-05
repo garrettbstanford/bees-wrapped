@@ -1998,11 +1998,10 @@
 /* Align the same lens reflections with the kickoff photo’s upper-right floodlight. */
 .kickoff .stadium-optics {
   translate:5.8% 7.9%;
-  --flare-start:.14;
-  --flare-peak:.46;
-  --flare-rest:.36;
-  opacity:var(--flare-rest);
+  opacity:.16;
+  mix-blend-mode:normal;
 }
+.kickoff .stadium-optics.is-lit::before,.kickoff .stadium-optics.is-lit::after {animation:none}
 .kickoff:not(.active) .stadium-optics {opacity:0;transition:opacity .24s ease-in}
 .stadium-optics::before,.stadium-optics::after {
   content:"";
@@ -2023,7 +2022,7 @@
     radial-gradient(ellipse 10% 5.4% at 41% 51%,transparent 27%,#77bfa92a 53%,transparent 77%),
     radial-gradient(ellipse 4% 2.25% at 25% 65%,#f09f8a2b,transparent 73%);
 }
-.slide.active .stadium-optics {animation:scoreboard-flare-settle 1.35s ease-out both}
+.scoreboard.active .stadium-optics {animation:scoreboard-flare-settle 1.35s ease-out both}
 .stadium-optics.is-lit::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
 .stadium-optics.is-lit::after {animation:scoreboard-flare-drift 4.7s ease-in-out infinite alternate}
 .scoreboard-fireworks {

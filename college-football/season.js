@@ -979,6 +979,7 @@
       name: fanType.name,
       detail: fanType.detail,
       emblem: asset(season.artwork.emblem || season.artwork.openingEmblem),
+      icon: fanSlide.querySelector('.fan-medallion-icon').src,
       filename: `${season.slug}-fan-type-${season.season}.png`,
     },
     subtitle: values.seasonLabel,

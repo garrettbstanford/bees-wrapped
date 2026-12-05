@@ -394,7 +394,7 @@
     <div class="sky" aria-hidden="true"></div>
     <div class="flag-layer" id="finale-flag" aria-hidden="true">
       <img alt="">
-      <video muted loop playsinline disablepictureinpicture preload="none"></video>
+      <video muted loop playsinline disablepictureinpicture preload="metadata"></video>
       <canvas width="384" height="264"></canvas>
     </div>
     <div class="scanlines" aria-hidden="true"></div>
@@ -586,7 +586,7 @@
     function showMotionImage() {
       flag.classList.remove('playing');
       if (flagPaused()) return;
-      if (!flagFrames || framesFailed) {
+      if (appleMobile || !flagFrames || framesFailed) {
         if (flagImage.src !== motionImage) flagImage.src = motionImage;
         return;
       }
@@ -613,7 +613,7 @@
         if (flagImage.src !== still) flagImage.src = still;
         return;
       }
-      if (appleMobile || flagBlocked) {
+      if (flagBlocked) {
         showMotionImage();
         return;
       }
@@ -636,11 +636,12 @@
     document.addEventListener('storyplayback', updateFlagMotion);
     document.addEventListener('visibilitychange', updateFlagMotion);
     document.addEventListener('click', event => {
-      if (!appleMobile && event.isTrusted && flagBlocked && !flagVideo.error && !flagPaused()) {
+      if (event.isTrusted && flagBlocked && !flagVideo.error && !flagPaused()) {
         flagBlocked = false;
         updateFlagMotion();
       }
     });
+    if (!motionPreference.matches) flagVideo.src = useAppleFlag ? appleFlag : webmFlag;
     updateFlagMotion();
 
     function startFinaleFireworks(canvas, preference, playBurst) {

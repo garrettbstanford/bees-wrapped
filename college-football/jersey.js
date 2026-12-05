@@ -358,7 +358,9 @@
   }
 
   const shared = new URLSearchParams(location.search).get('s')?.split('.')[0] === 'jersey';
-  nameField.value = shared ? '' : fan.lastName?.trim() || fan.name?.trim().split(/\s+/).at(-1) || '';
+  const nameParts = fan.name?.trim().split(/\s+/) ?? [];
+  nameField.value = shared || fan.recipientType === 'company' ? '' :
+    (fan.lastName?.trim() || (nameParts.length > 1 ? nameParts.at(-1) : ''));
   nameField.placeholder = season.mascot;
   numberField.value = defaultNumber;
   numberField.placeholder = defaultNumber;
@@ -472,14 +474,14 @@
     if (!button) return;
     if (!file) return;
     const image = file;
-    const service = button.title.replace('Share with ', '');
+    const service = button.dataset.social;
     const payload = { files:[image] };
     try {
-      if (navigator.canShare?.(payload)) await navigator.share(payload);
-      else {
-        download(image, service);
-        if (button.dataset.socialUrl) window.open(button.dataset.socialUrl, '_blank', 'noopener,noreferrer');
+      if (navigator.canShare?.(payload)) {
+        if (service) status.textContent = `Choose ${service}, or save the image and add it to your story in the app.`;
+        await navigator.share(payload);
       }
+      else download(image, service);
     } catch (error) {
       if (error.name !== 'AbortError') download(image, service);
     }
