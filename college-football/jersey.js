@@ -475,11 +475,16 @@
     if (!file) return;
     const image = file;
     const service = button.dataset.social;
-    const payload = { files:[image] };
+    const attachment = { files:[image] };
+    const payload = {
+      title: 'My gameday jersey',
+      text: `Check out the ${season.shortTeam || season.team} jersey I made!`,
+      ...attachment,
+    };
     try {
-      if (navigator.canShare?.(payload)) {
+      if (navigator.canShare?.(attachment)) {
         if (service) status.textContent = `Choose ${service}, or save the image and add it to your story in the app.`;
-        await navigator.share(payload);
+        await navigator.share(navigator.canShare(payload) ? payload : attachment);
       }
       else download(image, service);
     } catch (error) {

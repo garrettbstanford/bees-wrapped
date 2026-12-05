@@ -384,13 +384,14 @@ export function setupGamedayResult(slide, season) {
   share.addEventListener('click', async () => {
     if (!file) return;
     const image = file;
-    const payload = {title:'Your Gameday is set!', files:[image]};
-    if (!navigator.canShare?.(payload)) {
+    const attachment = { files:[image] };
+    if (!navigator.canShare?.(attachment)) {
       download(image);
       return;
     }
+    const payload = { title:'My gameday loadout', text:'Check out my gameday loadout!', ...attachment };
     try {
-      await navigator.share(payload);
+      await navigator.share(navigator.canShare(payload) ? payload : attachment);
     } catch (error) {
       if (error.name !== 'AbortError') download(image);
     }

@@ -993,12 +993,19 @@
     setPaused(true);
     // the link opens the slide being shared; the image (when the device can send one) is for Instagram and co.
     const fan = kind === 'fan' ? theme?.fanShare : null;
-    const title = fan ? `My fan type: ${fan.name}` : theme?.title || 'My Salt Lake Bees Wrapped';
+    const payload = fan ? {
+      title: `My fan type: ${fan.name}`,
+      text: `I got ${fan.name}! What’s your fan type?`,
+    } : {
+      title: theme?.title || 'My Salt Lake Bees Wrapped',
+      text: `Check out my ${theme ? `${theme.team} Football` : 'Salt Lake Bees'} Wrapped!`,
+      url: shareUrl(),
+    };
     const file = shareCard.get(kind);
     try {
-      const payload = fan ? { title, text:fan.detail } : { title, url:shareUrl() };
-      const filePayload = fan ? { files:[file] } : { ...payload, files:[file] };
+      const filePayload = { ...payload, files:[file] };
       if (file && navigator.canShare?.(filePayload)) await navigator.share(filePayload);
+      else if (fan && file && navigator.canShare?.({ files:[file] })) await navigator.share({ files:[file] });
       else if (fan && file) {
         const url = URL.createObjectURL(file);
         const download = document.createElement('a');
@@ -1011,8 +1018,8 @@
         showToast('Preparing your fan type image. Try again in a moment.');
       } else if (navigator.share) await navigator.share(payload);
       else {
-        await navigator.clipboard.writeText(fan ? `${title}. ${fan.detail}` : payload.url);
-        showToast(fan ? 'Fan type copied' : 'Link copied');
+        await navigator.clipboard.writeText(`${payload.text}\n${payload.url}`);
+        showToast('Share message copied');
       }
     } catch (e) {
       if (e && e.name !== 'AbortError') showToast('Sharing isn’t available here');   // AbortError: they closed the sheet

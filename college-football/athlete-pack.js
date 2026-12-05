@@ -744,9 +744,14 @@
   share.addEventListener('click', async () => {
     const { athlete, file:cardFile } = deck[activeCard];
     if (!cardFile) return;
-    const payload = { title:`${athlete.name} · ${season.team} Wrapped`, files:[cardFile] };
-    if (!navigator.canShare?.(payload)) { downloadCard(cardFile); return; }
-    try { await navigator.share(payload); }
+    const attachment = { files:[cardFile] };
+    if (!navigator.canShare?.(attachment)) { downloadCard(cardFile); return; }
+    const payload = {
+      title: `My ${athlete.name} trading card`,
+      text: `Look who I pulled! Check out my ${athlete.name} trading card.`,
+      ...attachment,
+    };
+    try { await navigator.share(navigator.canShare(payload) ? payload : attachment); }
     catch (error) { if (error.name !== 'AbortError') downloadCard(cardFile); }
   });
 })();
