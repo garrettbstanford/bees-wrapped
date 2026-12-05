@@ -4,6 +4,7 @@
   const slides = [...frame.querySelectorAll('.slide')];
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
+  const closeButton = document.getElementById('close');
   const nextChapter = frame.querySelector('.chapter-next');
   const schoolInfo = frame.querySelector('.decision-link');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
@@ -81,7 +82,7 @@
     introSkip.addEventListener('click', () => {
       if (closed || introSkip.hidden) return;
       go(cur + 1);
-      document.getElementById('close').focus({ preventScroll:true });
+      closeButton.focus({ preventScroll:true });
     });
   }
   let openingCardIndex = 0, openingCardRemaining = 0, openingCardDuration = 0, openingLeadRemaining = 0;
@@ -327,6 +328,7 @@
       paintHandoff(slides[i], 0);
     }
     cur = i; elapsed = 0; last = null;
+    if (theme) closeButton.disabled = shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next');
     if (introSkip) introSkip.hidden = !(introWatched && slides[cur].matches('.intro-film') && (fromCover || leaving !== slides[cur]));
     slides.forEach((s, k) => {
       s.classList.toggle('before', k < cur);
@@ -1710,8 +1712,8 @@
     if (document.hidden) finishInterruptedClose();
   });
   addEventListener('pagehide', finishInterruptedClose);
-  document.getElementById('close').addEventListener('click', () => {
-    if (closed) return;
+  closeButton.addEventListener('click', () => {
+    if (closed || closeButton.disabled) return;
     if (curtain && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       frame.inert = true;
       curtain.hidden = false;

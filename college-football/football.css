@@ -549,13 +549,10 @@
   .media-credits[open] {animation:credits-in .18s ease-out}
   @keyframes credits-in {from {opacity:0;transform:translateY(6px)}}
 }
-/* The schools link and close button share one outlined circle (.header-actions) and trade places inside it: the
-   "?" on the opening screen, the X during the story. The circle holds still while one fades out as the other fades
-   in, on Start and when the X opens the opening screen again. */
+/* The cover's schools link and the recap's close button share one outlined circle. */
 .header-actions {
   position:relative;display:grid;margin-right:4px;
-  transition:border-color .3s ease,background-color .3s ease,-webkit-backdrop-filter .3s ease,backdrop-filter .3s ease,
-    scale .12s;
+  transition:opacity .42s ease,visibility 0s,scale .12s;
 }
 .header-actions,.football #intro-skip,.football #mute::before {
   border:1px solid #f8efe266;border-radius:50%;background:#120b0d99;
@@ -563,9 +560,13 @@
 }
 .header-actions:has(:is(#close,.decision-link):is(:active,.is-pressed)) {
   scale:.9;
-  transition:border-color .3s ease,background-color .3s ease,-webkit-backdrop-filter .3s ease,backdrop-filter .3s ease,
-    scale var(--press-in) var(--press-in-ease);
+  transition:opacity .42s ease,visibility 0s,scale var(--press-in) var(--press-in-ease);
 }
+.football:not(.is-picking) .header-actions:has(> #close:disabled) {
+  opacity:0;visibility:hidden;
+  transition-delay:0s,.42s,0s;
+}
+.football #close:disabled {pointer-events:none}
 .football.shared .header-actions {display:none}   /* a shared link never shows the opening screen or the X */
 .header-bubble {
   position:relative;
@@ -605,23 +606,6 @@
   .header-bubble:hover {background:#ffffff20}
 }
 .header-bubble:focus-visible {outline:3px solid #fff;outline-offset:4px}
-/* Once the viewer moves on from kickoff, as the rest of the toolbar arrives and the sound button's circle fades,
-   the circle around the X fades too, leaving the X where it was. The X opening the opening screen brings the circle
-   back as the "?" fades in. */
-.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .header-actions {
-  border-color:transparent;background-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;
-}
-.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #close:hover {background:none}
-@media (prefers-reduced-motion:no-preference) {
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .header-actions {
-    transition:border-color .45s ease .45s,background-color .45s ease .45s,
-      -webkit-backdrop-filter .45s ease .45s,backdrop-filter .45s ease .45s,scale .12s;
-  }
-  .football.is-picking .header-actions {
-    transition:border-color .6s ease,background-color .6s ease,-webkit-backdrop-filter .6s ease,backdrop-filter .6s ease,
-      scale .12s;
-  }
-}
 @media (prefers-reduced-motion:reduce) {
   .header-actions {transition:none}
 }
