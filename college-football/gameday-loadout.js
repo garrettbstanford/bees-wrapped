@@ -590,7 +590,6 @@
     locationDrag = { offset, index, width, scale };
     currentCard.style.transform = locationCardTransform(offset, width, scale);
     currentCard.style.borderRadius = `${(held ? 12 : 0) + (held ? 18 : 30) * lift}px`;
-    underCard.style.transform = motion.matches ? `scale(${1 + .06 * (1 - progress)})` : '';
     if (fadeLabel) choiceName.style.opacity = Math.max(0, 1 - Math.abs(offset) / Math.min(84, width * .23));
     const dotProgress = Math.min(1, progress / .7);
     for (const [dotIndex, dot] of Array.from(dots.children).entries()) {
@@ -709,8 +708,7 @@
     function finish() {
       if (locationDrag !== drag) return;
       if (commit) {
-        // Promote the whole layer. Moving its image to another parent can replay the transform on Safari.
-        underCard.style.transform = 'none';
+        // Keep the revealed card at its final size as it becomes the active layer.
         currentCard.classList.replace('loadout-current-card', 'loadout-under-card');
         underCard.classList.replace('loadout-under-card', 'loadout-current-card');
         [currentCard, underCard] = [underCard, currentCard];
@@ -739,7 +737,6 @@
         { transform, borderRadius },
         { transform:locationCardTransform(end, drag.width, commit ? drag.scale : 1), borderRadius:commit ? borderRadius : '0px' },
       ], timing),
-      underCard.animate([{ transform:underCard.style.transform }, { transform:'scale(1)' }], timing),
       ...Array.from(dots.children, (dot, index) => dot.animate([
         { '--loadout-dot-focus':dot.style.getPropertyValue('--loadout-dot-focus') },
         { '--loadout-dot-focus':index === (commit ? drag.index : preview) ? 1 : 0 },

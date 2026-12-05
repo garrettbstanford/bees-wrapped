@@ -170,8 +170,8 @@ html.is-loading .loadout-intro::before,
   isolation:isolate;
   background:linear-gradient(155deg,color-mix(in srgb,var(--team-red) 36%,#242129),#100e13);
 }
-.loadout-location-card {background:inherit}
-.loadout-current-card {overflow:hidden;z-index:1}
+.loadout-location-card {background:inherit;overflow:hidden}
+.loadout-current-card {z-index:1}
 .loadout-location-card img {object-fit:cover;object-position:center}
 .loadout-content[inert] .loadout-scene[data-stage="0"] .loadout-location-card img,
 .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-location {
