@@ -1,7 +1,7 @@
-// CloudFront viewer-request function. All three sites are public: it only pins each distribution to its own host,
+// CloudFront viewer-request function. It pins each public distribution to its own host,
 // keeps the requests read-only, and keeps the staff implementation notes off the web.
 var site = '__SITE__';
-var hosts = { wrapped: 'bees.builtbyaether.com', tote: 'totebag.builtbyaether.com', byu: 'byuathletics.builtbyaether.com', suu: 'suu.builtbyaether.com' };
+var hosts = { wrapped: 'bees.builtbyaether.com', tote: 'totebag.builtbyaether.com', byu: 'byuathletics.builtbyaether.com', suu: 'suu.builtbyaether.com', 'season-wrapped': 'seasonwrapped.builtbyaether.com' };
 var siteHost = hosts[site] || hosts.wrapped;
 
 function redirect(location) {

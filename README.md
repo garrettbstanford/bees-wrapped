@@ -111,6 +111,23 @@ Point `merch.catalog` to the generated JSON relative to `public/college-football
 
 ## Live deployment
 
+The team-neutral Season Wrapped landing page lives in `public/season-wrapped/`. Preview it at
+`/season-wrapped/` on the local dev server. It links to the Southern Utah college football demo
+and the shared quote builder. No team or recipient inputs are collected by the landing page.
+
+The page is written for athletics departments and reuses the components of the SUU overview
+(`college-football/for-schools.html`): the hand-held phone hero, benefit cards, research cards, the
+how-it-works timeline, and the Aether section. It deploys on its own, so the artwork, fonts, and
+logos it uses are copies under `public/season-wrapped/assets/`. Re-copy them when the SUU originals
+change. The SUU screens, logos, and colors shown on the page are labeled demo samples and use sample fan data.
+`motion.js` runs the scroll reveals, the timeline line, the stadium fade, and the hero clips, and
+respects reduced-motion settings.
+
+Run `npm run deploy:season-wrapped:preview` to update the interim public page at
+https://suu.builtbyaether.com/season-wrapped/. To move the same site to
+`seasonwrapped.builtbyaether.com`, use `npm run deploy:season-wrapped` with access to create the
+`season-wrapped-site` stack, provision its S3 and CloudFront resources, and manage the Aether Route 53 zone.
+
 The new 3D tote page has a separate app and deployment at `totebag.builtbyaether.com`.
 Run `npm run dev:tote` locally or `npm run deploy:tote` to publish it. Patch artwork,
 model replacement, and placement settings are documented in [tote/README.md](tote/README.md).

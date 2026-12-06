@@ -18,7 +18,9 @@
     "deploy:byu": "node tools/deploy-byu.mjs",
     "deploy:both": "npm run deploy && npm run deploy:tote",
     "test": "node --test tools/access.test.mjs tools/tote.test.mjs tools/story.test.mjs tools/team-intake.test.mjs tools/football/packet.test.mjs",
-    "deploy:suu": "node tools/deploy-suu.mjs"
+    "deploy:suu": "node tools/deploy-suu.mjs",
+    "deploy:season-wrapped": "node tools/deploy.mjs --season-wrapped",
+    "deploy:season-wrapped:preview": "node tools/deploy-suu.mjs --landing"
   },
   "engines": {
     "node": ">=22.12"

@@ -9,12 +9,14 @@ const handler = makeHandler('wrapped');
 const toteHandler = makeHandler('tote');
 const byuHandler = makeHandler('byu');
 const suuHandler = makeHandler('suu');
+const landingHandler = makeHandler('season-wrapped');
 const request = (uri, host, options) => ({ uri, method: 'GET', cookies: {}, querystring: {}, ...options,
   headers: { host: { value: host }, ...options.headers } });
 const call = (uri = '/', options = {}) => handler({ request: request(uri, 'bees.builtbyaether.com', options) });
 const callTote = (uri = '/', options = {}) => toteHandler({ request: request(uri, 'totebag.builtbyaether.com', options) });
 const callByu = (uri = '/', options = {}) => byuHandler({ request: request(uri, 'byuathletics.builtbyaether.com', options) });
 const callSuu = (uri = '/', options = {}) => suuHandler({ request: request(uri, 'suu.builtbyaether.com', options) });
+const callLanding = (uri = '/', options = {}) => landingHandler({ request: request(uri, 'seasonwrapped.builtbyaether.com', options) });
 
 test('SUU serves its recap at the root and its directory link', () => {
   assert.equal(callSuu('/').uri, '/');
@@ -34,6 +36,9 @@ test('all sites serve every page and file without a password', () => {
     for (const path of ['/', '/index.html', '/app.js', '/music.mp3', '/stadium.png', '/blur/stadium-blur-1.webp']) {
       assert.equal(callByu(path, { method }).uri, path);
     }
+    for (const path of ['/', '/site.css', '/assets/loadout.webp']) {
+      assert.equal(callLanding(path, { method }).uri, path);
+    }
   }
 });
 
@@ -44,7 +49,7 @@ test('shared slide links open directly, including links signed while the site ha
 });
 
 test('implementation notes are not served on any site, however the path is spelled', () => {
-  for (const invoke of [call, callTote, callByu, callSuu]) {
+  for (const invoke of [call, callTote, callByu, callSuu, callLanding]) {
     for (const path of ['/implementation.html', '/Implementation.HTML', '/%69mplementation.html', '/x/../implementation.html', '/implementation']) {
       const result = invoke(path);
       assert.equal(result.statusCode, 404, path);
@@ -62,13 +67,13 @@ test('the retired password screen sends visitors to the site they were going to'
 });
 
 test('only reads are accepted', () => {
-  for (const invoke of [call, callTote, callByu, callSuu]) {
+  for (const invoke of [call, callTote, callByu, callSuu, callLanding]) {
     for (const method of ['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']) assert.equal(invoke('/index.html', { method }).statusCode, 405);
   }
 });
 
 test('each distribution answers only for its own host', () => {
-  for (const invoke of [call, callTote, callByu, callSuu]) {
+  for (const invoke of [call, callTote, callByu, callSuu, callLanding]) {
     for (const host of ['other.builtbyaether.com', 'example.com', 'distribution.cloudfront.net']) {
       assert.equal(invoke('/', { headers: { host: { value: host } } }).statusCode, 403);
     }
