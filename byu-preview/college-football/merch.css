@@ -1,0 +1,129 @@
+.football .s-merch {
+  --merch-gold:color-mix(in srgb,var(--team-accent) 27%,var(--team-paper));
+  color:var(--team-paper);
+  background:
+    radial-gradient(ellipse at 72% 30%,color-mix(in srgb,var(--team-red) 42%,#130813),transparent 72%),
+    #0c0810;
+}
+.football.has-merch-finale .s-merch {background:transparent}
+.football.hold[data-active-slide~="s-merch"]:not(.shared,.is-picking) .progress {opacity:1;visibility:visible}
+.football[data-active-slide~="s-merch"] .s-next.has-custom-finale {
+  transform:none;
+  opacity:1;
+  visibility:visible;
+  transition:none;
+  pointer-events:none;
+}
+.football[data-active-slide~="s-merch"] .s-merch.active {z-index:1}
+.football.merch-handoff :is(.s-next,.s-merch) {transform:none;transition:none}
+
+.merch-content {
+  position:absolute;
+  inset:max(60px,9cqh) max(22px,6cqw) max(72px,10cqh);
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:clamp(12px,3cqh,26px);
+  text-align:center;
+}
+.merch-heading {
+  display:grid;
+  margin:0;
+  font:italic 900 min(15.8cqw,8.6cqh)/.8 Barlow,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:-.035em;
+  text-shadow:0 3px 24px #000a;
+}
+.merch-heading > span:last-child {color:var(--merch-gold);font-size:1.17em}
+.merch-heading > span > span {display:inline-block}
+.merch-products {
+  width:min(100%,360px);
+  margin:0;
+  padding:0;
+  list-style:none;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  justify-items:center;
+  gap:clamp(8px,2cqh,16px) 8px;
+}
+.merch-products[hidden] {display:none}
+.merch-products li {min-width:0}
+.merch-products li:first-child {grid-column:1/-1}
+.merch-products li:last-child:nth-child(2) {grid-column:1/-1}
+.merch-products a {
+  display:grid;
+  justify-items:center;
+  gap:6px;
+  color:inherit;
+  text-decoration:none;
+}
+.merch-bubble {
+  display:grid;
+  place-items:center;
+  width:min(33cqw,17cqh,148px);
+  aspect-ratio:1;
+  overflow:hidden;
+  isolation:isolate;
+  border-radius:50%;
+  border:2px solid var(--merch-gold);
+  background:#fff;
+  box-shadow:0 10px 28px #0008,0 0 18px color-mix(in srgb,var(--team-accent) 34%,transparent);
+}
+.merch-bubble[hidden] {display:none}
+.merch-products li:first-child .merch-bubble {width:min(37cqw,19cqh,168px)}
+.merch-bubble img {display:block;width:87%;height:87%;object-fit:contain}
+.merch-product-name {
+  font:750 clamp(.79rem,3.9cqw,1rem)/1.05 Barlow,sans-serif;
+  max-width:18ch;
+  min-height:2.1em;
+  text-wrap:balance;
+  text-shadow:0 2px 12px #000;
+}
+.merch-products a:focus-visible {outline:2px solid var(--team-paper);outline-offset:5px;border-radius:8px}
+.merch-shop {
+  --action-size:clamp(18px,5.5cqw,25px);
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 20px;
+  min-height:44px;
+}
+
+@container (max-height:620px) {
+  .merch-content {gap:10px}
+  .merch-products {row-gap:8px}
+  .merch-bubble {width:min(33cqw,16cqh)}
+  .merch-products li:first-child .merch-bubble {width:min(37cqw,18cqh)}
+}
+@container (max-height:460px) {
+  .merch-content {inset:53px max(12px,5cqw) 48px;gap:8px}
+  .merch-heading {font-size:min(13cqw,8.6cqh)}
+  .merch-products {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .merch-products li:nth-child(n) {grid-column:auto}
+  .merch-products:has(li:only-child) {grid-template-columns:1fr}
+  .merch-products:has(li:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .merch-products li:nth-child(n) .merch-bubble {width:min(21cqw,18cqh)}
+  .merch-product-name {font-size:clamp(.7rem,3.4cqw,.88rem)}
+  .merch-shop {padding:5px 13px}
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .s-merch.active .merch-heading > span > span {
+    animation:title-letter-in .3s cubic-bezier(.2,.7,.3,1) calc(.2s + var(--letter-index) * 31ms) both;
+  }
+  .s-merch.active .merch-heading > span:last-child {transform:skewX(-3deg)}
+  .s-merch.active .merch-products li {
+    animation:merch-pop .62s calc(.38s + var(--merch-index) * .12s) ease-out both;
+  }
+  .s-merch.active .merch-shop {animation:opening-rise .4s .77s ease-out both}
+  .merch-bubble {transition:scale .23s ease,box-shadow .23s ease}
+  .merch-products a:is(:hover,:focus-visible) .merch-bubble {
+    scale:1.045;
+    box-shadow:0 12px 32px #0009,0 0 24px color-mix(in srgb,var(--team-accent) 48%,transparent);
+  }
+}
+@keyframes merch-pop {
+  from {opacity:0;transform:translateY(16px) scale(.79)}
+  65% {opacity:1;transform:translateY(-2px) scale(1.035)}
+  to {opacity:1;transform:none}
+}

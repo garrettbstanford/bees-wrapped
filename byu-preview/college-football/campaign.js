@@ -1,0 +1,464 @@
+// Generated from an approved team intake packet. The recipient below is fictional.
+window.footballSeason = {
+  "slug": "byu",
+  "team": "BYU",
+  "shortTeam": "BYU",
+  "mascot": "Cougars",
+  "season": 2026,
+  "venue": "LaVell Edwards Stadium",
+  "city": "Provo, Utah",
+  "ticketsUrl": "https://app.byutickets.com/ticketinterests",
+  "colors": {
+    "red": "#003DA5",
+    "accent": "#90BCFF",
+    "deep": "#002E5D",
+    "background": "#06142E",
+    "paper": "#F4F8FF",
+    "redOnDark": "#9BC4FF",
+    "fireworks": [
+      "44,103,232",
+      "135,180,255",
+      "244,248,255"
+    ]
+  },
+  "artwork": {
+    "emblem": "team-media/byu-football-type.png",
+    "openingStadium": "team-media/lavell-edwards-stadium.webp",
+    "recapField": "team-media/lavell-edwards-stadium.webp",
+    "stadium": "team-media/lavell-edwards-stadium.webp",
+    "favicon": "team-media/byu-football-type.png"
+  },
+  "highlight": {
+    "id": "byu-2026-notre-dame",
+    "title": "A Night to Remember"
+  },
+  "helmet": {
+    "color": "#F6F8FF"
+  },
+  "jersey": {
+    "defaultNumber": "26",
+    "verified": false,
+    "color": "#003DA5",
+    "lettering": "#FFFFFF",
+    "outline": "#E4EEFF",
+    "sleeveStripes": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ]
+  },
+  "finale": {
+    "style": "cinematic",
+    "nextYear": 2027,
+    "stadiumPosition": "50% 62%",
+    "ticketLabel": "Get BYU Ticket Updates",
+    "stadium": "team-media/lavell-edwards-stadium.webp",
+    "stadiumAlt": "LaVell Edwards Stadium on gameday, 2016. Resized and converted to WebP."
+  },
+  "merch": {
+    "storeUrl": "https://www.byustore.com/"
+  },
+  "championship": {
+    "honors": [
+      {
+        "type": "rank",
+        "name": "No. 8",
+        "title": "College Football Playoff ranking",
+        "detail": "Dec. 1, 2026 · penultimate rankings"
+      },
+      {
+        "type": "conference",
+        "name": "Offensive Freshman of the Year",
+        "title": "Legend Glasker",
+        "detail": "Big 12 Conference"
+      }
+    ]
+  },
+  "homeGames": [
+    {
+      "id": "byu-2026-utah-tech",
+      "date": "2026-09-05",
+      "opponent": "Utah Tech",
+      "completed": true,
+      "points": 63,
+      "allowed": 7
+    },
+    {
+      "id": "byu-2026-arizona",
+      "date": "2026-09-12",
+      "opponent": "Arizona",
+      "completed": true,
+      "points": 28,
+      "allowed": 17
+    },
+    {
+      "id": "byu-2026-iowa-state",
+      "date": "2026-10-09",
+      "opponent": "Iowa State",
+      "completed": true,
+      "points": 24,
+      "allowed": 10
+    },
+    {
+      "id": "byu-2026-notre-dame",
+      "date": "2026-10-17",
+      "opponent": "Notre Dame",
+      "completed": true,
+      "points": 28,
+      "allowed": 24,
+      "majorWin": true,
+      "title": "A Night to Remember",
+      "highlightsUrl": "https://www.youtube.com/watch?v=sSh5GVfViLo",
+      "opponentHelmet": {
+        "color": "#b89d62"
+      }
+    },
+    {
+      "id": "byu-2026-arizona-state",
+      "date": "2026-10-31",
+      "opponent": "Arizona State",
+      "completed": true,
+      "points": 27,
+      "allowed": 20
+    },
+    {
+      "id": "byu-2026-baylor",
+      "date": "2026-11-14",
+      "opponent": "Baylor",
+      "completed": true,
+      "points": 28,
+      "allowed": 7
+    },
+    {
+      "id": "byu-2026-cincinnati",
+      "date": "2026-11-28",
+      "opponent": "Cincinnati",
+      "completed": true,
+      "points": 42,
+      "allowed": 10
+    }
+  ],
+  "otherGames": [
+    {
+      "id": "byu-2026-colorado-state",
+      "date": "2026-09-19",
+      "opponent": "Colorado State",
+      "completed": true,
+      "points": 41,
+      "allowed": 23
+    },
+    {
+      "id": "byu-2026-tcu",
+      "date": "2026-10-03",
+      "opponent": "TCU",
+      "completed": true,
+      "points": 17,
+      "allowed": 10
+    },
+    {
+      "id": "byu-2026-ucf",
+      "date": "2026-10-24",
+      "opponent": "UCF",
+      "completed": true,
+      "points": 31,
+      "allowed": 39
+    },
+    {
+      "id": "byu-2026-utah",
+      "date": "2026-11-07",
+      "opponent": "Utah",
+      "completed": true,
+      "points": 20,
+      "allowed": 28,
+      "rivalry": true
+    },
+    {
+      "id": "byu-2026-kansas",
+      "date": "2026-11-21",
+      "opponent": "Kansas",
+      "completed": true,
+      "points": 31,
+      "allowed": 29
+    }
+  ],
+  "athletes": [
+    {
+      "id": "bear-bachmeier",
+      "name": "Bear Bachmeier",
+      "number": "47",
+      "position": "QB",
+      "action": "team-media/card-qb-47.webp",
+      "stats": [
+        [
+          "2,631",
+          "Passing yards"
+        ],
+        [
+          "17",
+          "Passing TDs"
+        ],
+        [
+          "13",
+          "Rushing TDs"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
+    },
+    {
+      "id": "legend-glasker",
+      "name": "Legend Glasker",
+      "number": "1",
+      "position": "WR",
+      "action": "team-media/card-wr-1.webp",
+      "stats": [
+        [
+          "55",
+          "Receptions"
+        ],
+        [
+          "896",
+          "Receiving yards"
+        ],
+        [
+          "7",
+          "Receiving TDs"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/legend-glasker"
+    },
+    {
+      "id": "lj-martin",
+      "name": "LJ Martin",
+      "number": "4",
+      "position": "RB",
+      "action": "team-media/card-rb-4.webp",
+      "stats": [
+        [
+          "655",
+          "Rushing yards"
+        ],
+        [
+          "6",
+          "Rushing TDs"
+        ],
+        [
+          "6.6",
+          "Yards per carry"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/lj-martin"
+    },
+    {
+      "id": "kyler-kasper",
+      "name": "Kyler Kasper",
+      "number": "3",
+      "position": "WR",
+      "action": "team-media/card-wr-3.webp",
+      "stats": [
+        [
+          "42",
+          "Receptions"
+        ],
+        [
+          "621",
+          "Receiving yards"
+        ],
+        [
+          "5",
+          "Receiving TDs"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/kyler-kasper"
+    },
+    {
+      "id": "walker-lyons",
+      "name": "Walker Lyons",
+      "number": "7",
+      "position": "TE",
+      "action": "team-media/card-te-7.webp",
+      "stats": [
+        [
+          "43",
+          "Receptions"
+        ],
+        [
+          "526",
+          "Receiving yards"
+        ],
+        [
+          "2",
+          "Receiving TDs"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/walker-lyons"
+    },
+    {
+      "id": "cade-uluave",
+      "name": "Cade Uluave",
+      "number": "4",
+      "position": "LB",
+      "action": "team-media/card-lb-4.webp",
+      "stats": [
+        [
+          "76",
+          "Tackles"
+        ],
+        [
+          "6.5",
+          "Tackles for loss"
+        ],
+        [
+          "2.5",
+          "Sacks"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/cade-uluave"
+    },
+    {
+      "id": "faletau-satuala",
+      "name": "Faletau Satuala",
+      "number": "11",
+      "position": "S",
+      "action": "team-media/card-s-11.webp",
+      "stats": [
+        [
+          "61",
+          "Tackles"
+        ],
+        [
+          "5",
+          "Tackles for loss"
+        ],
+        [
+          "1",
+          "Interception"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/faletau-satuala"
+    },
+    {
+      "id": "matthias-dunn",
+      "name": "Matthias Dunn",
+      "number": "97",
+      "position": "K",
+      "action": "team-media/card-k-97.webp",
+      "stats": [
+        [
+          "12/15",
+          "Field goals"
+        ],
+        [
+          "45/45",
+          "Extra points"
+        ],
+        [
+          "81",
+          "Points"
+        ]
+      ],
+      "profile": "https://byucougars.com/sports/football/roster/player/matthias-dunn"
+    }
+  ],
+  "gamedayLoadout": {
+    "locations": [
+      {
+        "label": "LaVell Edwards Stadium",
+        "image": "team-media/lavell-edwards-stadium.webp"
+      }
+    ],
+    "snacks": [
+      {
+        "label": "Cougar Tail"
+      },
+      {
+        "label": "Cougar Crunch"
+      },
+      {
+        "label": "Cougar Paw"
+      }
+    ]
+  },
+  "finalePage": "finale/index.html",
+  "mediaCredits": [
+    {
+      "label": "BYU Football preview typography",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "LaVell Edwards Stadium on gameday, 2016. Resized and converted to WebP.",
+      "author": "Aehlert95",
+      "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    {
+      "label": "Bear Bachmeier jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Legend Glasker jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "LJ Martin jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Kyler Kasper jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Walker Lyons jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Cade Uluave jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Faletau Satuala jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Matthias Dunn jersey-number illustration",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    }
+  ]
+};
+window.footballFan = {
+  "id": "demo-fan",
+  "name": "Alex Taylor",
+  "attended": [
+    "byu-2026-utah-tech",
+    "byu-2026-iowa-state",
+    "byu-2026-notre-dame",
+    "byu-2026-baylor",
+    "byu-2026-cincinnati"
+  ]
+};
