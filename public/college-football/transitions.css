@@ -79,11 +79,6 @@
   .numbers-break {display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
   .numbers-break .opening-card-text {z-index:3}
   .kickoff.breaking-numbers .numbers-break {animation:numbers-pass-clock 1.35s steps(1,end) both}
-  .kickoff.breaking-numbers.active .stadium-optics {
-    --flare-start:0;
-    animation-delay:.75s;
-    animation-duration:.4s;
-  }
   @keyframes numbers-pass-clock {from {visibility:visible} to {visibility:hidden}}
   .numbers-break::before {
     content:"";position:absolute;inset:0;background:#050304;

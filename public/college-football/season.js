@@ -25,9 +25,9 @@
   const featuredWin = showcaseWins.find(game => season.highlight?.id != null
     ? String(game.id) === String(season.highlight.id)
     : game.date === season.highlight?.date);
-  const highlight = featuredWin ?? showcaseWins.find(game => game.rivalry)
-    ?? showcaseWins.find(game => game.bowl || game.majorWin);
-  const featured = !!featuredWin;
+  const highlight = season.chapters?.featuredWin === false ? null :
+    featuredWin ?? showcaseWins.find(game => game.rivalry) ?? showcaseWins.find(game => game.bowl || game.majorWin);
+  const featured = Boolean(highlight && highlight === featuredWin);
   const completed = homeGames.filter(game => game.completed ?? hasFinalScore(game));
   const confirmed = completed.filter(attendedGame);
   const rivalryAttended = confirmed.find(game => game.rivalry);
@@ -43,7 +43,7 @@
       qualifies: count >= 2 && count === completed.length,
       detail: `You were there for all ${completed.length} home games this season.` },
     { name: 'Good Luck Charm', mark: 'clover',
-      qualifies: !!featuredWin && attendedGame(featuredWin),
+      qualifies: featured && attendedGame(featuredWin),
       detail: `You were there when ${season.team} beat ${featuredWin?.opponent} ${featuredWin?.points}–${featuredWin?.allowed} in the season’s featured win.` },
     { name: 'The Big Win Crew', mark: 'bolt',
       qualifies: mostly(bigWins),
@@ -64,7 +64,7 @@
       qualifies: count === 1,
       detail: `You joined the home crowd for the game against ${confirmed[0]?.opponent}.` },
   ];
-  const fanType = fanTypes.find(type => type.qualifies);
+  const fanType = season.chapters?.fanType === false ? null : fanTypes.find(type => type.qualifies);
   const fanSlide = frame.querySelector('.s-fan');
   if (!fanType) fanSlide.remove();
   else fanSlide.querySelector('.fan-medallion-icon').src = asset(`art/fan-icons/${fanType.mark}.webp`);
@@ -73,7 +73,7 @@
   const values = {
     ...season,
     recipientPossessive: fullName ? `${fullName}’s` : '',
-    nextSeason: season.season + 1,
+    nextSeason: season.finale?.nextYear ?? season.season + 1,
     seasonLabel: `${season.season} Season Wrapped`,
     fanType: fanType?.name,
     fanDetail: fanType?.detail,
@@ -138,17 +138,27 @@
   });
   frame.querySelectorAll('[data-stat]').forEach(el => { el.dataset.value = values[el.dataset.stat]; });
   frame.querySelectorAll('[data-aria]').forEach(el => { el.setAttribute('aria-label', values[el.dataset.aria]); });
-  frame.querySelector('[data-tickets]').href = season.ticketsUrl;
+  const ticketLink = frame.querySelector('[data-tickets]');
+  ticketLink.href = season.ticketsUrl;
+  if (season.finale?.ticketLabel) {
+    ticketLink.replaceChildren(ticketLink.firstElementChild, season.finale.ticketLabel);
+  }
+  if (season.finale) {
+    const availability = frame.querySelector('.next-ticket-availability');
+    availability.textContent = season.finale.availability || '';
+    availability.hidden = !season.finale.availability;
+  }
   const moment = frame.querySelector('.s-moment');
   if (!highlight) moment.remove();
   else {
+    moment.dataset.gameId = highlight.id ?? highlight.date;
     const scene = moment.querySelector('.rivalry-scene');
     const home = season.helmet ?? {};
     const away = highlight.opponentHelmet ?? {};
     moment.style.setProperty('--home-shell', home.color ?? season.colors.red);
     moment.style.setProperty('--away-shell', away.color ?? '#3e484f');
     const homeLogo = asset(home.logo || season.artwork.emblem || season.artwork.openingEmblem);
-    const awayLogo = asset(away.logo);
+    const awayLogo = asset(away.logo || highlight.opponentLogo);
     if (homeLogo) moment.style.setProperty('--score-home-mark', `url("${homeLogo}")`);
     if (awayLogo) moment.style.setProperty('--score-away-mark', `url("${awayLogo}")`);
     function printDecal(canvas, source, direction) {
@@ -664,6 +674,69 @@
     return repaint;
   }
 
+  const merchSlide = frame.querySelector('.s-merch');
+  function merchUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+  const storeUrl = merchUrl(season.merch?.storeUrl);
+  if (merchSlide && storeUrl) {
+    merchSlide.querySelector('.merch-shop').href = storeUrl;
+    for (const word of merchSlide.querySelectorAll('.merch-heading > span')) {
+      const letters = Array.from(word.textContent, (character, index) => {
+        const letter = document.createElement('span');
+        letter.textContent = character;
+        letter.style.setProperty('--letter-index', index);
+        return letter;
+      });
+      word.setAttribute('aria-hidden', 'true');
+      word.replaceChildren(...letters);
+    }
+    const list = merchSlide.querySelector('.merch-products');
+    function showProducts(items) {
+      if (!Array.isArray(items)) return;
+      const cards = [];
+      const seen = new Set();
+      for (const item of items) {
+        const href = merchUrl(item?.url), photo = merchUrl(item?.image);
+        const name = typeof item?.name === 'string' ? item.name.trim() : '';
+        if (!href || !photo || !name || seen.has(href)) continue;
+        seen.add(href);
+        const card = document.createElement('li');
+        card.style.setProperty('--merch-index', cards.length);
+        const link = document.createElement('a');
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const bubble = document.createElement('span');
+        bubble.className = 'merch-bubble';
+        const image = document.createElement('img');
+        image.alt = '';
+        image.referrerPolicy = 'no-referrer';
+        image.decoding = 'async';
+        image.loading = 'lazy';
+        image.addEventListener('error', () => { bubble.hidden = true; }, { once:true });
+        image.src = photo;
+        const label = document.createElement('span');
+        label.className = 'merch-product-name';
+        label.textContent = name;
+        bubble.append(image);
+        link.append(bubble, label);
+        card.append(link);
+        cards.push(card);
+        if (cards.length === 3) break;
+      }
+      list.replaceChildren(...cards);
+      list.hidden = !cards.length;
+    }
+    showProducts(season.merch.items);
+    const catalog = asset(season.merch.catalog);
+    if (catalog && list.hidden) fetch(catalog).then(response => response.ok ? response.json() : null)
+      .then(data => showProducts(data?.items)).catch(() => {});
+  } else merchSlide?.remove();
+
   if (season.finalePage) {
     const slide = frame.querySelector('.s-next');
     const finale = document.createElement('iframe');
@@ -671,14 +744,18 @@
     finale.allow = 'autoplay';
     finale.src = asset(season.finalePage);
     slide.classList.add('has-custom-finale');
+    if (storeUrl && merchSlide) frame.classList.add('has-merch-finale');
     slide.replaceChildren();
     let visible = false;
+    const showingMerch = () => !!storeUrl && merchSlide?.classList.contains('active');
     function syncPlayback() {
       const doc = finale.contentDocument;
       const root = doc?.documentElement;
       if (!root?.classList.contains('in-season-story')) return;
       // Built ahead of its slide, the page stays paused at its first frame until the slide is up.
-      const paused = frame.classList.contains('paused') || !visible;
+      const merch = showingMerch();
+      root.classList.toggle('merch-view', merch);
+      const paused = frame.classList.contains('paused') || !visible || merch;
       if (root.classList.contains('story-paused') !== paused) {
         root.classList.toggle('story-paused', paused);
         doc.dispatchEvent(new finale.contentWindow.Event('storyplayback'));
@@ -780,6 +857,7 @@
     let buildTimer = 0;
     const mount = held => {
       if (held) finale.dataset.held = ''; else delete finale.dataset.held;   // the page reads this as it starts
+      finale.toggleAttribute('data-merch', showingMerch());
       finale.inert = true;
       slide.append(finale);
     };
@@ -790,7 +868,7 @@
       const ahead = open && !!before?.classList.contains('active');
       if (!ahead) { clearTimeout(buildTimer); buildTimer = 0; }
       if (visible) {
-        if (!finale.isConnected) mount(false);
+        if (!finale.isConnected) mount(showingMerch());
         else syncPlayback();
       } else if (ahead) {
         if (wasVisible) {
@@ -965,6 +1043,29 @@
     if (credit.licenseUrl) license.href = credit.licenseUrl;
     creditLine.hidden = false;
   }
+  if (season.mediaCredits?.length) {
+    const section = document.createElement('details');
+    const heading = document.createElement('summary');
+    const list = document.createElement('ul');
+    heading.textContent = 'School media';
+    function creditText(label, url) {
+      if (!url) return document.createTextNode(label);
+      const link = document.createElement('a');
+      link.textContent = label;
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      return link;
+    }
+    for (const item of season.mediaCredits) {
+      const line = document.createElement('li');
+      line.append(`${item.label} · `, creditText(item.author, item.source));
+      if (item.license) line.append(' · ', creditText(item.license, item.licenseUrl));
+      list.append(line);
+    }
+    section.append(heading, list);
+    creditLine.after(section);
+  }
   if (season.artwork.openingEmblem || season.artwork.emblem) frame.classList.add('has-opening-emblem');
   if (season.artwork.football) frame.classList.add('has-football');
   if (season.artwork.stadium) frame.classList.add('has-stadium');
@@ -979,6 +1080,7 @@
       name: fanType.name,
       detail: fanType.detail,
       emblem: asset(season.artwork.emblem || season.artwork.openingEmblem),
+      icon: fanSlide.querySelector('.fan-medallion-icon').src,
       filename: `${season.slug}-fan-type-${season.season}.png`,
     },
     subtitle: values.seasonLabel,

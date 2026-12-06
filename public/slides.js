@@ -671,7 +671,7 @@
     cancelAnimationFrame(wheelRaf);
     updateWheels();
     const activeIndex = slides.findIndex(isActive);
-    const finale = finaleFrom >= 0 && activeIndex >= finaleFrom && !slides[activeIndex].classList.contains('has-custom-finale');
+    const finale = finaleFrom >= 0 && activeIndex >= finaleFrom && !slides[activeIndex].matches('.has-custom-finale,.s-merch');
     if (finale && !frame.classList.contains('finale') && soften.prepare) soften.prepare();   // ready before the last page
     frame.classList.toggle('finale', finale);
     syncFinaleFireworks();

@@ -6,7 +6,7 @@
     return image;
   });
   const vapor = textures[0];
-  const ready = vapor.decode().catch(() => {});
+  const ready = Promise.allSettled(textures.map(image => image.decode()));
   const halos = new Map();
   function glow(rgb) {
     if (!halos.has(rgb)) {

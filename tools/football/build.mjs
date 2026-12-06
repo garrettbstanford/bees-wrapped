@@ -1,0 +1,247 @@
+import { createWriteStream } from 'node:fs';
+import { cp, lstat, mkdir, mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { assetFilename, COLUMNS, compilePacket, SETTINGS } from './packet.mjs';
+
+const repo = fileURLToPath(new URL('../../', import.meta.url));
+const publicRoot = join(repo, 'public');
+const footballRoot = join(publicRoot, 'college-football');
+const outputRoot = join(repo, '.deploy', 'football');
+const marker = '.football-preview';
+const sharedRoot = ['app.js', 'styles.css', 'slides.js', 'slides.css', 'sound.js', 'music.mp3'];
+const salesFiles = /^(for-schools|pricing|hero-phones|school-entry|school-navigation|scroll-reveal)\./;
+const previewAssets = /^(?:suu-|eccles-opener|beehive-bowl|weber-state|idaho-state|uc-davis|northern-arizona|northern-colorado|chicago-state|finale-flag|school-stadium|hero-|wrapped-fans-phone)/;
+const teamAssetDirectories = new Set(['aether', 'cards', 'championship', 'merch', 'sponsors', 'finale']);
+
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+const htmlAsset = path => '/college-football/' + path;
+const iconPath = season => htmlAsset(season.artwork.favicon || season.artwork.openingEmblem || season.artwork.emblem);
+
+function rewrite(html, target, replacement) {
+  if (!target.test(html)) throw new Error(`Recap template is missing ${target}`);
+  return html.replace(target, () => replacement);
+}
+
+function campaignHtml(html, season, finale = false) {
+  const config = '<script data-season-config src="/college-football/campaign.js"></script>';
+  const icon = `<link rel="icon" data-season-icon href="${escapeHtml(iconPath(season))}">`;
+  const title = finale ? `Back in ${season.finale.nextYear ?? season.season + 1} | ${season.team} Football` :
+    `${season.team} Football Wrapped`;
+  html = rewrite(html, /<script data-season-config src="[^"]+"><\/script>/, config);
+  html = rewrite(html, /<link rel="icon" data-season-icon href="[^"]+">/, icon);
+  html = rewrite(html, /<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>\n<meta name="robots" content="noindex, nofollow">`);
+  if (finale) {
+    html = rewrite(html, /<script data-demo-finale src="[^"]+"><\/script>\n/, '');
+    html = rewrite(html, /(<a class="tickets recap-action" id="explore-tickets" href=")[^"]+"/,
+      `<a class="tickets recap-action" id="explore-tickets" href="${escapeHtml(season.ticketsUrl)}"`);
+    const year = season.finale.nextYear ?? season.season + 1;
+    return rewrite(html, /<span class="year"><span class="year-label">[^<]+<\/span><span class="title-shine" aria-hidden="true">[^<]+<\/span><\/span>/,
+      `<span class="year"><span class="year-label">${year}</span><span class="title-shine" aria-hidden="true">${year}</span></span>`);
+  }
+
+  const mark = htmlAsset(season.artwork.loadingMark || season.artwork.openingEmblem || season.artwork.emblem);
+  html = rewrite(html, /<script data-honors-preview src="[^"]+"><\/script>\n/, '');
+  html = rewrite(html, /(<span class="site-loading-spinner"><\/span>)<img src="[^"]+" alt="">/,
+    `<span class="site-loading-spinner"></span><img src="${escapeHtml(mark)}" alt="">`);
+  html = rewrite(html, /<body data-load-recap="true">/,
+    `<body data-load-recap="true" style="--loading-accent:${season.colors.accent};--loading-highlight:color-mix(in srgb,${season.colors.accent} 34%,white)">`);
+  html = html.replace('Private concept preview. Fan attendance is illustrative.', 'Concept preview. Fan attendance is illustrative.');
+  return rewrite(html, /^ +<a class="header-bubble decision-link".*<\/a>\n/m, '');
+}
+
+function driveId(input) {
+  let url;
+  try { url = new URL(input); } catch { return ''; }
+  if (url.origin !== 'https://drive.google.com') throw new Error('Use an approved Google Drive file link or a local packet.json path');
+  const id = url.pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/|$)/)?.[1] ??
+    (url.pathname === '/open' ? url.searchParams.get('id') : null);
+  if (!id || !/^[\w-]+$/.test(id)) throw new Error('Use the exported packet file link from the response sheet, not a folder link');
+  return id;
+}
+
+function driveAccess(input, token, fetchFile) {
+  const id = driveId(input);
+  if (!id) return null;
+  if (!token) throw new Error('Set GOOGLE_DRIVE_ACCESS_TOKEN for the private packet, or download it and its media locally');
+  const packetKey = new URL(input).searchParams.get('resourcekey');
+  return {
+    packet: async () => (await fetchFile(id, token, packetKey)).json(),
+    async copy(filename, packet, destination) {
+      const entry = Object.hasOwn(packet.files ?? {}, filename) && packet.files[filename];
+      if (!entry || !/^[\w-]+$/.test(entry.id)) throw new Error(`Packet is missing the Drive file for ${filename}`);
+      const response = await fetchFile(entry.id, token, entry.resourceKey);
+      await pipeline(Readable.fromWeb(response.body), createWriteStream(destination, { flags: 'wx' }));
+    },
+  };
+}
+
+async function fetchDriveFile(id, token, resourceKey) {
+  const headers = { Authorization: `Bearer ${token}` };
+  if (resourceKey && /^[\w-]+$/.test(resourceKey)) headers['X-Goog-Drive-Resource-Keys'] = `${id}/${resourceKey}`;
+  const url = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`;
+  const response = await fetch(url, { headers, redirect: 'error' });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`Drive could not read a packet file (HTTP ${response.status}). Check the file access and Drive read scope.`);
+  }
+  return response;
+}
+
+function localAccess(input) {
+  const packetFile = resolve(input);
+  return {
+    packet: async () => JSON.parse(await readFile(packetFile, 'utf8')),
+    async copy(filename, packet, destination) {
+      const source = join(dirname(packetFile), 'media', filename);
+      const info = await lstat(source).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+      if (!info?.isFile()) throw new Error(`Missing local media/${filename}`);
+      await cp(source, destination);
+    },
+  };
+}
+
+async function validateMedia(path, warnings) {
+  const filename = basename(path);
+  const file = await open(path);
+  const bytes = Buffer.alloc(32);
+  let size;
+  try {
+    ({ size } = await file.stat());
+    await file.read(bytes, 0, bytes.length, 0);
+  } finally {
+    await file.close();
+  }
+  const extension = extname(path).toLowerCase();
+  const first = (start, end) => bytes.toString('ascii', start, end);
+  const signatures = {
+    '.png': () => bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
+    '.jpg': () => bytes[0] === 255 && bytes[1] === 216,
+    '.webp': () => first(0, 4) === 'RIFF' && first(8, 12) === 'WEBP',
+    '.ico': () => bytes.readUInt32LE(0) === 0x10000,
+    '.mp4': () => first(4, 8) === 'ftyp',
+    '.mp3': () => first(0, 3) === 'ID3' || (bytes[0] === 255 && (bytes[1] & 0xe0) === 0xe0),
+    '.mov': () => ['ftyp', 'moov', 'mdat', 'wide'].includes(first(4, 8)),
+    '.webm': () => bytes.readUInt32BE(0) === 0x1a45dfa3,
+    '.vtt': () => first(0, 6) === 'WEBVTT' || bytes.toString('utf8').startsWith('\uFEFFWEBVTT'),
+  };
+  const type = extension === '.jpeg' ? '.jpg' : extension;
+  if (!signatures[type]?.()) throw new Error(`media/${filename} does not match its declared file format`);
+  const isVideo = ['.mp4', '.webm', '.mov'].includes(type);
+  const limit = (isVideo ? 20 : type === '.mp3' ? 8 : 3) * 1024 * 1024;
+  if (size > limit) warnings.push(`${filename} is ${(size / 1024 / 1024).toFixed(1)} MB. Check loading on a phone and prepare a web export if needed.`);
+}
+
+async function copyRuntime(output) {
+  await mkdir(output);
+  await Promise.all([
+    ...sharedRoot.map(file => cp(join(publicRoot, file), join(output, file))),
+    cp(footballRoot, join(output, 'college-football'), { recursive: true, filter: source => {
+      const file = basename(source);
+      if (source === footballRoot) return true;
+      return !file.startsWith('.') && !salesFiles.test(file) && !previewAssets.test(file) &&
+        !teamAssetDirectories.has(file) && !['southern-utah.js', 'championship-preview.js'].includes(file) && !/implementation/i.test(file) &&
+        !relative(footballRoot, source).split(/[\\/]/).includes('team-media');
+    } }),
+  ]);
+}
+
+async function replacePreview(next, destination, staging) {
+  const lock = destination + '.lock';
+  await mkdir(lock);
+  try {
+    const info = await lstat(destination).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    const previous = join(staging, 'previous');
+    if (info) {
+      if (!info.isDirectory() || await readFile(join(destination, marker), 'utf8').catch(() => '') !== 'Generated football preview\n') {
+        throw new Error(`Refusing to replace a non-generated folder: ${destination}`);
+      }
+      await rename(destination, previous);
+    }
+    try { await rename(next, destination); }
+    catch (error) {
+      if (info) await rename(previous, destination);
+      throw error;
+    }
+  } finally {
+    await rm(lock, { recursive: true, force: true });
+  }
+}
+
+export async function buildPreview(input, {
+  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile,
+} = {}) {
+  const source = driveAccess(input, token, fetchFile) || localAccess(input);
+  const packet = await source.packet();
+  const { season, fan, files } = compilePacket(packet);
+  const name = `${season.slug}-${season.season}`;
+  await mkdir(targetRoot, { recursive: true });
+  const staging = await mkdtemp(join(targetRoot, '.building-'));
+  const output = join(staging, 'site');
+  const destination = join(targetRoot, name);
+  const warnings = [];
+  try {
+    await copyRuntime(output);
+    const football = join(output, 'college-football');
+    const mediaDir = join(football, 'team-media');
+    await mkdir(mediaDir);
+    for (const filename of files) {
+      if (!assetFilename.test(filename)) throw new Error(`Invalid asset name: ${filename}`);
+      const path = join(mediaDir, filename);
+      await source.copy(filename, packet, path);
+      await validateMedia(path, warnings);
+    }
+    const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
+    await writeFile(join(football, 'campaign.js'), config);
+    const document = campaignHtml(await readFile(join(football, 'index.html'), 'utf8'), season);
+    await Promise.all([
+      writeFile(join(output, 'index.html'), document),
+      writeFile(join(football, 'index.html'), document),
+      writeFile(join(output, marker), 'Generated football preview\n'),
+    ]);
+    if (season.finalePage) {
+      const finale = await readFile(join(footballRoot, 'finale', 'Back_In_2027.html'), 'utf8');
+      await mkdir(join(football, 'finale'));
+      await writeFile(join(football, 'finale', 'index.html'), campaignHtml(finale, season, true));
+    }
+    await replacePreview(output, destination, staging);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+  return { destination, name, warnings };
+}
+
+async function writeWorkbookTemplate(target) {
+  await mkdir(target, { recursive: true });
+  for (const [tab, columns] of Object.entries(COLUMNS)) {
+    const rows = [columns.join(',')];
+    if (tab === 'Settings') rows.push(...Object.keys(SETTINGS).map(key => `${key},`));
+    await writeFile(join(target, `${tab}.csv`), rows.join('\n') + '\n', { flag: 'wx' });
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  try {
+    if (args[0] === '--template' && args.length === 2) {
+      await writeWorkbookTemplate(resolve(args[1]));
+      console.log(`Workbook tab templates written to ${args[1]}`);
+    } else if (args.length === 1) {
+      const { destination, name, warnings } = await buildPreview(args[0]);
+      console.log(`Built ${destination}\nPreview with npm run dev -- --site=football:${name}`);
+      for (const warning of warnings) console.warn(warning);
+    } else {
+      throw new Error('Usage: npm run football:build -- <packet.json or Google Drive file link>\n       npm run football:build -- --template <new directory>');
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

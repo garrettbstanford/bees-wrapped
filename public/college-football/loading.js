@@ -44,7 +44,7 @@
     if (!['/college-football/', schoolsPath].includes(destination.pathname)) return;
     event.preventDefault();
     if (root.classList.contains('page-exiting')) return;
-    if (destination.pathname === schoolsPath && link.closest('.football:not(.is-picking)')?.querySelector('.s-next.active')) {
+    if (destination.pathname === schoolsPath && link.closest('.football:not(.is-picking)')?.querySelector(':is(.s-next,.s-merch).active')) {
       destination.hash = 'recap-end';
     }
     root.classList.add('page-exiting');
@@ -210,14 +210,14 @@
     }
   };
   const start = async () => {
+    const isRecap = document.body.dataset.loadRecap === 'true';
     const fonts = document.fonts ? Promise.allSettled([
       document.fonts.load('400 16px Barlow'),
       document.fonts.load('700 16px Barlow'),
       document.fonts.load('800 16px Barlow'),
       document.fonts.load('900 16px Barlow'),
-      ...(document.body.dataset.loadingArt ? [document.fonts.load('italic 900 16px Barlow')] : [])
+      ...(isRecap || document.body.dataset.loadingArt ? [document.fonts.load('italic 900 16px Barlow')] : [])
     ]) : Promise.resolve();
-    const isRecap = document.body.dataset.loadRecap === 'true';
     const assets = isRecap ? window.wrappedLoadingAssets : null;
     const imagePaths = [...new Set([...(document.body.dataset.loadingArt || '').split(',').filter(Boolean), ...(assets?.start.images || [])])];
     const videoPaths = (assets?.start.videos || []).map(videoPath);

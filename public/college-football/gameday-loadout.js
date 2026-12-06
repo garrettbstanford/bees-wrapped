@@ -24,7 +24,7 @@
       defaults: [
         { ...shared('Foam Finger', 'foam-finger'), theme: 'foam' },
         { ...shared('Blanket', 'blanket'), theme: 'blanket' },
-        { label: 'Uniform', uniform: true },
+        season.chapters?.jersey === false ? shared('Rally Towel', 'towel') : { label: 'Uniform', uniform: true },
       ],
     },
   ];
@@ -43,14 +43,15 @@
   const frame = slide.closest('.frame');
   const intro = slide.querySelector('.loadout-intro');
   const introContinue = slide.querySelector('.loadout-intro-continue');
+  const stopwatch = intro.querySelector('.loadout-stopwatch video');
   const content = slide.querySelector('.loadout-content');
   const heading = slide.querySelector('h3');
   const question = heading.querySelector('.loadout-question-text');
   const markerSlot = heading.querySelector('.loadout-marker');
   const choiceName = slide.querySelector('.loadout-choice-name');
   const scene = slide.querySelector('.loadout-scene');
-  const currentCard = scene.querySelector('.loadout-current-card');
-  const underCard = scene.querySelector('.loadout-under-card');
+  let currentCard = scene.querySelector('.loadout-current-card');
+  let underCard = scene.querySelector('.loadout-under-card');
   let location = currentCard.firstElementChild;
   let underLocation = underCard.firstElementChild;
   const items = slide.querySelector('.loadout-items');
@@ -84,8 +85,11 @@
   let marker, lastQuestionLetter, selectionDemoPending = false;
   let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
 
-  const result = import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
-    setupGamedayResult(slide, season));
+  let result;
+  function loadResult() {
+    return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
+      setupGamedayResult(slide, season));
+  }
 
   const markerReady = import(new URL('animated-marker.js', base)).then(({createAnimatedMarker}) => {
     marker = createAnimatedMarker({
@@ -249,6 +253,11 @@
     return image.decode().then(() => image, () => null);
   }
 
+  async function encodeArt(canvas, quality) {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+    return blob ? URL.createObjectURL(blob) : null;
+  }
+
   async function decorateFanCave() {
     const roomUrl = new URL('art/loadout/fan-cave.webp', base).href;
     const option = stages[0].options.find(option => option.image === roomUrl);
@@ -327,7 +336,9 @@
       ink.restore();
     }
 
-    option.image = result.toDataURL('image/webp', .87);
+    const decorated = await encodeArt(result, .87);
+    if (!decorated) return;
+    option.image = decorated;
     if (location.src === roomUrl) location.src = option.image;
     if (underLocation.src === roomUrl) underLocation.src = option.image;
     if (postVenue.src === roomUrl) postVenue.src = option.image;
@@ -379,7 +390,7 @@
         ink.drawImage(mark, canvas.width * .55 - width / 2, canvas.height * .78 - height / 2, width, height);
       }
     }
-    return canvas.toDataURL('image/webp', .9);
+    return encodeArt(canvas, .9);
   }
 
   function optionImage(option) {
@@ -408,7 +419,7 @@
 
   uniformSource?.addEventListener('jerseyrendered', () => {
     for (const canvas of slide.querySelectorAll('.loadout-prop canvas')) copyUniform(canvas);
-    if (step === stages.length) result.then(view => view.refresh());
+    if (step === stages.length) loadResult().then(view => view.refresh());
   });
 
   function setVenue(image, venue) {
@@ -579,7 +590,6 @@
     locationDrag = { offset, index, width, scale };
     currentCard.style.transform = locationCardTransform(offset, width, scale);
     currentCard.style.borderRadius = `${(held ? 12 : 0) + (held ? 18 : 30) * lift}px`;
-    underCard.style.transform = motion.matches ? `scale(${1 + .06 * (1 - progress)})` : '';
     if (fadeLabel) choiceName.style.opacity = Math.max(0, 1 - Math.abs(offset) / Math.min(84, width * .23));
     const dotProgress = Math.min(1, progress / .7);
     for (const [dotIndex, dot] of Array.from(dots.children).entries()) {
@@ -698,12 +708,14 @@
     function finish() {
       if (locationDrag !== drag) return;
       if (commit) {
-        // Promote the already decoded card so the image never blinks during the swap.
-        currentCard.append(underLocation);
-        underCard.append(location);
+        // Keep the revealed card at its final size as it becomes the active layer.
+        currentCard.classList.replace('loadout-current-card', 'loadout-under-card');
+        underCard.classList.replace('loadout-under-card', 'loadout-current-card');
+        [currentCard, underCard] = [underCard, currentCard];
         [location, underLocation] = [underLocation, location];
         location.className = 'loadout-location';
         underLocation.className = 'loadout-location-under';
+        underCard.style.removeProperty('border-radius');
         preview = drag.index;
       }
       resetLocationDrag();
@@ -725,7 +737,6 @@
         { transform, borderRadius },
         { transform:locationCardTransform(end, drag.width, commit ? drag.scale : 1), borderRadius:commit ? borderRadius : '0px' },
       ], timing),
-      underCard.animate([{ transform:underCard.style.transform }, { transform:'scale(1)' }], timing),
       ...Array.from(dots.children, (dot, index) => dot.animate([
         { '--loadout-dot-focus':dot.style.getPropertyValue('--loadout-dot-focus') },
         { '--loadout-dot-focus':index === (commit ? drag.index : preview) ? 1 : 0 },
@@ -782,7 +793,7 @@
       showChoice();
     } else {
       showScene();
-      result.then(view => view.refresh());
+      loadResult().then(view => view.refresh());
     }
     presentQuestion();
     if (focusHeading) (stage ? heading : postTitle).focus({ preventScroll:true });
@@ -863,8 +874,10 @@
     scene.classList.remove('is-location-pressed');
     if (pickerSwipe) {
       event.preventDefault();
-      swipe(dx < 0 ? 1 : -1);
-      if (step === 0) showSelectionDemo();
+      if (step === 0) {
+        dragLocation(dx);
+        finishLocationDrag(true);
+      } else swipe(dx < 0 ? 1 : -1);
       return;
     }
     if (itemDragged) {
@@ -933,8 +946,51 @@
     if (motion.matches) intro.classList.add('is-continuing');
     else finishIntro();
   });
+
+  let watchTimeout;
+  function preloadStopwatch() {
+    if (!motion.matches || stopwatch.hasAttribute('src')) return;
+    const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
+    const appleVideo = appleBrowser && stopwatch.canPlayType('video/mp4; codecs="hvc1"');
+    stopwatch.preload = 'auto';
+    stopwatch.src = new URL(appleVideo ? 'art/loadout/stopwatch-apple.mp4' : 'art/loadout/stopwatch.webm', base).href;
+  }
+  function showStopwatchStill() {
+    if (intro.hidden || introSeen) return;
+    clearTimeout(watchTimeout);
+    stopwatch.pause();
+    intro.classList.add('is-watch-still');
+    intro.classList.remove('is-watch-waiting');
+  }
+  function syncStopwatch() {
+    if (intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
+      document.documentElement.classList.contains('is-loading')) {
+      clearTimeout(watchTimeout);
+      stopwatch.pause();
+      return;
+    }
+    if (!stopwatch.paused || stopwatch.ended || intro.classList.contains('is-watch-still')) return;
+    preloadStopwatch();
+    if (intro.classList.contains('is-watch-waiting')) watchTimeout = setTimeout(showStopwatchStill, 850);
+    stopwatch.play().catch(error => {
+      if (error.name !== 'AbortError') showStopwatchStill();
+    });
+  }
+  stopwatch.addEventListener('playing', () => {
+    clearTimeout(watchTimeout);
+    intro.classList.remove('is-watch-waiting');
+  });
+  stopwatch.addEventListener('error', showStopwatchStill);
+  const watchPlayback = new MutationObserver(syncStopwatch);
+  for (const target of [frame, document.documentElement]) {
+    watchPlayback.observe(target, { attributes:true, attributeFilter:['class'] });
+  }
+  document.addEventListener('visibilitychange', syncStopwatch);
+
   motion.addEventListener('change', () => {
+    syncStopwatch();
     if (motion.matches) return;
+    intro.classList.remove('is-watch-waiting');
     if (!locationDemo.classList.contains('is-confirming')) stopLocationDemo();
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
     if (intro.hidden) return;
@@ -949,6 +1005,7 @@
   });
   let warmed = false;
   frame.addEventListener('slideenter', event => {
+    if (!introSeen && (event.detail === slide || event.detail === slide.previousElementSibling)) preloadStopwatch();
     if (!warmed && (event.detail === slide || event.detail === slide.previousElementSibling)) {
       warmed = true;
       decorateFanCave();
@@ -960,11 +1017,16 @@
       }
     }
     if (event.detail !== slide) return;
+    loadResult();
     intro.classList.remove('is-continuing');
     introContinue.hidden = motion.matches;
     introContinue.disabled = false;
+    intro.classList.remove('is-watch-still');
+    intro.classList.toggle('is-watch-waiting', !introSeen && motion.matches);
+    if (!introSeen && stopwatch.src) stopwatch.currentTime = 0;
     intro.hidden = introSeen;
     content.inert = !introSeen;
+    syncStopwatch();
     if (step === stages.length && !post.hidden) return;
     render();
   });
@@ -980,6 +1042,7 @@
     stopLocationDemo();
     resetLocationDrag();
     intro.hidden = true;
+    syncStopwatch();
     marker?.reset();
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
   });

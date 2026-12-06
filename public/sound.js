@@ -12,7 +12,14 @@
 // To hear one effect on its own, run sound.preview('card') in the console (see sound.names), and
 // set sound.log = true to see each effect named as it plays.
 window.sound = (() => {
-  const MUSIC = { src: new URL('music.mp3', document.currentScript.src), start: .2, loopStart: 21.478186, loopEnd: 62.329252, fadeIn: 3.5 };
+  const schoolMusic = window.footballSeason?.music;
+  const MUSIC = schoolMusic?.track ? {
+    src: new URL(`/college-football/${schoolMusic.track}`, document.currentScript.src),
+    start: schoolMusic.start ?? 0,
+    loopStart: schoolMusic.loopStart ?? 0,
+    loopEnd: schoolMusic.loopEnd,
+    fadeIn: schoolMusic.fadeIn ?? 3.5,
+  } : { src: new URL('music.mp3', document.currentScript.src), start: .2, loopStart: 21.478186, loopEnd: 62.329252, fadeIn: 3.5 };
   const LEVEL = { music: .5, fx: .55, duck: .12 };   // duck: the music's share while a video plays
   const recordings = document.currentScript.hasAttribute('data-recorded-effects')
     ? window.wrappedRecordedSounds ?? { effects:{}, animations:{} }
@@ -519,13 +526,13 @@ window.sound = (() => {
     const src = ctx.createBufferSource(), fade = ctx.createGain();
     src.buffer = track;
     src.loop = true;
-    src.loopStart = MUSIC.loopStart;
-    src.loopEnd = MUSIC.loopEnd;
+    src.loopStart = MUSIC.loopStart < track.duration ? MUSIC.loopStart : 0;
+    src.loopEnd = Math.min(MUSIC.loopEnd ?? track.duration, track.duration);
     const t = ctx.currentTime + .05;
     fade.gain.setValueAtTime(0, t);
-    fade.gain.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) => (i / 63) ** 2), t, musicFadeIn);
+    fade.gain.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) => (i / 63) ** 2), t, Math.max(.01, musicFadeIn));
     src.connect(fade).connect(musicBus);
-    src.start(t, MUSIC.start);
+    src.start(t, MUSIC.start < track.duration ? MUSIC.start : 0);
     music = { src, fade };
   }
   function stopMusic(seconds) {

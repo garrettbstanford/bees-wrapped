@@ -8,6 +8,7 @@
     "dev:lan": "node server.js --lan",
     "dev:byu": "node server.js --site=byu",
     "dev:byu:lan": "node server.js --site=byu --lan",
+    "football:build": "node tools/football/build.mjs",
     "dev:tote": "vite --config tote/vite.config.mjs --host 0.0.0.0",
     "build:tote": "vite build --config tote/vite.config.mjs",
     "preview:tote": "vite preview --config tote/vite.config.mjs --host 0.0.0.0",
@@ -16,7 +17,7 @@
     "deploy": "node tools/deploy.mjs",
     "deploy:byu": "node tools/deploy-byu.mjs",
     "deploy:both": "npm run deploy && npm run deploy:tote",
-    "test": "node --test tools/access.test.mjs tools/tote.test.mjs tools/story.test.mjs tools/team-intake.test.mjs",
+    "test": "node --test tools/access.test.mjs tools/tote.test.mjs tools/story.test.mjs tools/team-intake.test.mjs tools/football/packet.test.mjs",
     "deploy:suu": "node tools/deploy-suu.mjs"
   },
   "engines": {

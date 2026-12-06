@@ -549,13 +549,10 @@
   .media-credits[open] {animation:credits-in .18s ease-out}
   @keyframes credits-in {from {opacity:0;transform:translateY(6px)}}
 }
-/* The schools link and close button share one outlined circle (.header-actions) and trade places inside it: the
-   "?" on the opening screen, the X during the story. The circle holds still while one fades out as the other fades
-   in, on Start and when the X opens the opening screen again. */
+/* The cover's schools link and the recap's close button share one outlined circle. */
 .header-actions {
   position:relative;display:grid;margin-right:4px;
-  transition:border-color .3s ease,background-color .3s ease,-webkit-backdrop-filter .3s ease,backdrop-filter .3s ease,
-    scale .12s;
+  transition:opacity .42s ease,visibility 0s,scale .12s;
 }
 .header-actions,.football #intro-skip,.football #mute::before {
   border:1px solid #f8efe266;border-radius:50%;background:#120b0d99;
@@ -563,9 +560,13 @@
 }
 .header-actions:has(:is(#close,.decision-link):is(:active,.is-pressed)) {
   scale:.9;
-  transition:border-color .3s ease,background-color .3s ease,-webkit-backdrop-filter .3s ease,backdrop-filter .3s ease,
-    scale var(--press-in) var(--press-in-ease);
+  transition:opacity .42s ease,visibility 0s,scale var(--press-in) var(--press-in-ease);
 }
+.football:not(.is-picking) .header-actions:has(> #close:disabled) {
+  opacity:0;visibility:hidden;
+  transition-delay:0s,.42s,0s;
+}
+.football #close:disabled {pointer-events:none}
 .football.shared .header-actions {display:none}   /* a shared link never shows the opening screen or the X */
 .header-bubble {
   position:relative;
@@ -594,6 +595,7 @@
 .football #intro-skip[hidden],.football.is-picking #intro-skip {display:none}
 .header-bubble::after {content:"";position:absolute;inset:-5px;border-radius:50%}
 .football.is-picking #close,.football:not(.is-picking) .decision-link {visibility:hidden;opacity:0;pointer-events:none}
+.football.is-picking .header-actions:not(:has(.decision-link)) {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   .header-bubble {transition:background .18s,opacity .6s ease}
   .football.is-picking #close {
@@ -605,23 +607,6 @@
   .header-bubble:hover {background:#ffffff20}
 }
 .header-bubble:focus-visible {outline:3px solid #fff;outline-offset:4px}
-/* Once the viewer moves on from kickoff, as the rest of the toolbar arrives and the sound button's circle fades,
-   the circle around the X fades too, leaving the X where it was. The X opening the opening screen brings the circle
-   back as the "?" fades in. */
-.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .header-actions {
-  border-color:transparent;background-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;
-}
-.football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #close:hover {background:none}
-@media (prefers-reduced-motion:no-preference) {
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .header-actions {
-    transition:border-color .45s ease .45s,background-color .45s ease .45s,
-      -webkit-backdrop-filter .45s ease .45s,backdrop-filter .45s ease .45s,scale .12s;
-  }
-  .football.is-picking .header-actions {
-    transition:border-color .6s ease,background-color .6s ease,-webkit-backdrop-filter .6s ease,backdrop-filter .6s ease,
-      scale .12s;
-  }
-}
 @media (prefers-reduced-motion:reduce) {
   .header-actions {transition:none}
 }
@@ -1394,8 +1379,11 @@
 }
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) .shared-field {opacity:1}
 .kickoff .bg {
-  /* Lower the exposure on the floodlit stands behind the ball. */
-  background:linear-gradient(#050a102e 0% 28%,transparent 48%);
+  /* Shade the photographed lamps and sky beneath the football canvas. */
+  background:
+    radial-gradient(ellipse 32% 23% at 4% 22%,#050a107a,transparent),
+    radial-gradient(ellipse 32% 23% at 96% 22%,#050a107a,transparent),
+    linear-gradient(#050a105c 0% 27%,transparent 52%);
 }
 .football.field-handoff .shared-field {
   transition:opacity .74s ease,transform 1.10s cubic-bezier(.38,.10,.22,1),filter .8s ease;
@@ -1995,15 +1983,6 @@
   pointer-events:none;
   mix-blend-mode:screen;
 }
-/* Align the same lens reflections with the kickoff photo’s upper-right floodlight. */
-.kickoff .stadium-optics {
-  translate:5.8% 7.9%;
-  --flare-start:.14;
-  --flare-peak:.46;
-  --flare-rest:.36;
-  opacity:var(--flare-rest);
-}
-.kickoff:not(.active) .stadium-optics {opacity:0;transition:opacity .24s ease-in}
 .stadium-optics::before,.stadium-optics::after {
   content:"";
   position:absolute;
@@ -2023,7 +2002,7 @@
     radial-gradient(ellipse 10% 5.4% at 41% 51%,transparent 27%,#77bfa92a 53%,transparent 77%),
     radial-gradient(ellipse 4% 2.25% at 25% 65%,#f09f8a2b,transparent 73%);
 }
-.slide.active .stadium-optics {animation:scoreboard-flare-settle 1.35s ease-out both}
+.scoreboard.active .stadium-optics {animation:scoreboard-flare-settle 1.35s ease-out both}
 .stadium-optics.is-lit::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
 .stadium-optics.is-lit::after {animation:scoreboard-flare-drift 4.7s ease-in-out infinite alternate}
 .scoreboard-fireworks {

@@ -3,4 +3,5 @@ node_modules/
 .certs/
 .deploy/
 .intro-media/
+.football-intake/
 tote/dist/

@@ -19,7 +19,15 @@ Saving any file in `public/` reloads the page. If port 3000 is taken, the server
 ## College football preview
 
 Open `http://localhost:3000/college-football/` for the Southern Utah concept.
-[southern-utah.js](public/college-football/southern-utah.js) holds the school identity, palette, ticket link, schedule, and sample fan data. The recap derives its totals from that data. To make a preview for another school, provide its season file in the same format and load it ahead of `season.js` in the football page.
+[southern-utah.js](public/college-football/southern-utah.js) holds the SUU demo identity, palette, ticket link, schedule, and sample fan data. The recap derives its totals from that data.
+
+For another school, follow the [football Form questions and workbook formats](docs/team-intake.md#football-form-question-titles-and-formats). Build the preview from the exported Drive packet link or a local packet JSON. The build provides a preview command for that school and season.
+
+```sh
+npm run football:build -- --template .football-intake/workbook
+npm run football:build -- .football-intake/north-summit/packet.json
+npm run dev -- --site=football:north-summit-2028
+```
 
 The attendance checklist lists home games in date order. For a real attendance feed, set a unique `id` on each game and supply the fan’s attended game IDs in `footballFan.attended`. The sample uses ISO dates for games without an ID. Set `artwork.recapField` to customize the backdrop shared by Kickoff and Games Attended.
 
@@ -84,6 +92,22 @@ The photos behind the pages (`byu/public/img/`) come from Wikimedia Commons unde
 holds each one's credit and `credits.html` lists them. They stand in for approved program and personal photos.
 
 The earlier football-fan version of the site is kept for reference in `byu/fan-prototype/` (not deployed).
+
+## Football season honors
+
+Use the optional **Honors** workbook tab or set `footballSeason.championship.honors` directly. Each honor takes a `type` (`rank`, `national`, `conference`, or `bowl`), `name`, and `title`, plus an optional `detail`. A team can attach one shared celebration cutout or a different cutout per honor. Export transparent photos as WebP or PNG and include their photo credits. Use `championship.record` to show an approved overall record. Without any honors, the recap skips the chapter.
+
+The Indiana proof of concept opens at `/college-football/?s=championship&preview=indiana`. It shows the final ranking and results from the [2025 Indiana schedule](https://iuhoosiers.com/sports/football/schedule/2025) and the [final AP poll](https://mississippitoday.org/2026/01/20/season-final-football-poll/). The [trophy-ceremony photograph](https://commons.wikimedia.org/wiki/File:2026-0119_NCG_postgame_trophy_ceremony.jpeg) by Bobak Ha’Eri is licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) and adapted as a cropped crowd background and an AI-assisted cutout.
+
+## Post-finale merchandise
+
+Set `merch.storeUrl` to the approved store or collection. For a store that exposes products in public HTML or Product/ItemList markup, import up to three products into a static catalog:
+
+```sh
+python3 tools/import-merch.py '<public HTTPS store URL>' public/college-football/art/merch/<team-slug>.json
+```
+
+Point `merch.catalog` to the generated JSON relative to `public/college-football/`. The importer looks for a linked bestseller collection and uses the listing order. Use `--match '<product name pattern>'` to select a subset. Review the photo rights, links, and item selection before publishing. Refresh the snapshot by rerunning the importer. For stores that do not expose usable product data, set `merch.items` with approved `name`, `url`, and `image` values, or let the chapter display the store link by itself.
 
 ## Live deployment
 

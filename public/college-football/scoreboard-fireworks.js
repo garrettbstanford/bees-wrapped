@@ -30,12 +30,28 @@
     });
     if (!scene) return;
     const playCue = ({effect, pan, strength}) => window.sound?.effect(effect, canvas, {pan, strength});
+    const chapter = canvas.closest('.slide');
     scene.resize();
-    const repaint = window.storyTheme.animateScene(canvas.closest('.slide'), (clock, before) => {
+    const repaint = window.storyTheme.animateScene(chapter, (clock, before) => {
       scene.paint(clock, before, playCue);
     }, scene.end);
     new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
     scene.ready.then(repaint);
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    chapter.closest('.frame').addEventListener('slideenter', function warmBeforeEntry({detail}) {
+      if (detail !== chapter.previousElementSibling || !motion.matches) return;
+      scene.ready.then(() => {
+        const warm = () => {
+          if (!detail.classList.contains('active') || document.hidden || !motion.matches) return;
+          scene.warm();
+          chapter.closest('.frame').removeEventListener('slideenter', warmBeforeEntry);
+        };
+        setTimeout(() => {
+          if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout:250 });
+          else requestAnimationFrame(warm);
+        }, 650);
+      });
+    });
   }
 
   const scoreboard = document.querySelector('.scoreboard-fireworks');

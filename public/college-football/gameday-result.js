@@ -63,7 +63,8 @@ async function renderFanAvatar(season, headless = false) {
     ink.shadowBlur = 2;
     drawImage(ink, mark, width * .34, height * .75, width * .32, height * .15);
   }
-  return canvas.toDataURL('image/webp', .92);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .92));
+  return blob ? URL.createObjectURL(blob) : null;
 }
 
 function setupPhotoCrop(slide, input, onCrop, onError) {
@@ -383,13 +384,14 @@ export function setupGamedayResult(slide, season) {
   share.addEventListener('click', async () => {
     if (!file) return;
     const image = file;
-    const payload = {title:'Your Gameday is set!', files:[image]};
-    if (!navigator.canShare?.(payload)) {
+    const attachment = { files:[image] };
+    if (!navigator.canShare?.(attachment)) {
       download(image);
       return;
     }
+    const payload = { title:'My gameday loadout', text:'Check out my gameday loadout!', ...attachment };
     try {
-      await navigator.share(payload);
+      await navigator.share(navigator.canShare(payload) ? payload : attachment);
     } catch (error) {
       if (error.name !== 'AbortError') download(image);
     }

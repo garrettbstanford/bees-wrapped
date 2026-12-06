@@ -1,7 +1,12 @@
 (() => {
   const slide = document.querySelector('.s-jersey');
-  const frame = slide.closest('.frame');
   const season = window.footballSeason;
+  if (season.chapters?.jersey === false) {
+    slide?.remove();
+    return;
+  }
+  if (!slide) return;
+  const frame = slide.closest('.frame');
   const fan = window.footballFan;
   const settings = season.jersey ?? {};
   const assetRoot = new URL('.', document.currentScript.src);
@@ -358,7 +363,9 @@
   }
 
   const shared = new URLSearchParams(location.search).get('s')?.split('.')[0] === 'jersey';
-  nameField.value = shared ? '' : fan.lastName?.trim() || fan.name?.trim().split(/\s+/).at(-1) || '';
+  const nameParts = fan.name?.trim().split(/\s+/) ?? [];
+  nameField.value = shared || fan.recipientType === 'company' ? '' :
+    (fan.lastName?.trim() || (nameParts.length > 1 ? nameParts.at(-1) : ''));
   nameField.placeholder = season.mascot;
   numberField.value = defaultNumber;
   numberField.placeholder = defaultNumber;
@@ -472,14 +479,19 @@
     if (!button) return;
     if (!file) return;
     const image = file;
-    const service = button.title.replace('Share with ', '');
-    const payload = { files:[image] };
+    const service = button.dataset.social;
+    const attachment = { files:[image] };
+    const payload = {
+      title: 'My gameday jersey',
+      text: `Check out the ${season.shortTeam || season.team} jersey I made!`,
+      ...attachment,
+    };
     try {
-      if (navigator.canShare?.(payload)) await navigator.share(payload);
-      else {
-        download(image, service);
-        if (button.dataset.socialUrl) window.open(button.dataset.socialUrl, '_blank', 'noopener,noreferrer');
+      if (navigator.canShare?.(attachment)) {
+        if (service) status.textContent = `Choose ${service}, or save the image and add it to your story in the app.`;
+        await navigator.share(navigator.canShare(payload) ? payload : attachment);
       }
+      else download(image, service);
     } catch (error) {
       if (error.name !== 'AbortError') download(image, service);
     }

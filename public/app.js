@@ -4,6 +4,7 @@
   const slides = [...frame.querySelectorAll('.slide')];
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
+  const closeButton = document.getElementById('close');
   const nextChapter = frame.querySelector('.chapter-next');
   const schoolInfo = frame.querySelector('.decision-link');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
@@ -81,13 +82,18 @@
     introSkip.addEventListener('click', () => {
       if (closed || introSkip.hidden) return;
       go(cur + 1);
-      document.getElementById('close').focus({ preventScroll:true });
+      closeButton.focus({ preventScroll:true });
     });
   }
   let openingCardIndex = 0, openingCardRemaining = 0, openingCardDuration = 0, openingLeadRemaining = 0;
   let openingCardOverlap = 0;
+  let openingResumeCue = 0, openingResumeWait = 0;
   function openingHoldsFilm() {
     return openingLeadRemaining > 0 || openingCardRemaining > openingCardOverlap;
+  }
+  function openingShotReady(video) {
+    if (openingFallback) return !openingFallback.frames || openingFallback.image.naturalWidth > 0;
+    return !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime >= openingResumeCue;
   }
   function showOpeningCard(video) {
     const card = openingCards[openingCardIndex++];
@@ -197,7 +203,7 @@
     if (!paused) playChapterVideo(video);
     sound.showing(video.hasAttribute('data-silent') ? null : video);
   }
-  function useOpeningImage(video, useSheet = true) {
+  function useOpeningImage(video, useSheet = true, startAt = video.currentTime) {
     if (videoOf(cur) !== video || openingFallback || (!video.dataset.motionImage && !video.dataset.frameSheet)) return;
     const image = new Image();
     let surface = image, frames = null;
@@ -215,7 +221,7 @@
     surface.className = 'opening-motion';
     surface.setAttribute('aria-hidden', 'true');
     image.src = frames ? video.dataset.frameSheet : video.dataset.motionImage;
-    openingFallback = { image, surface, frames, time:frames ? video.currentTime * 1000 : 0,
+    openingFallback = { image, surface, frames, time:frames ? startAt * 1000 : 0,
       duration:(Number(video.dataset.frameCount) / 24 || 4.1) * 1000, wait:0 };
     video.after(surface);
     video.pause();
@@ -230,7 +236,7 @@
   };
 
   function atSchoolHandoff() {
-    return !shared && schoolInfo && cur === slides.length - 1 && slides[cur].matches('.s-next');
+    return !shared && schoolInfo && cur === slides.length - 1 && slides[cur].matches('.s-next,.s-merch');
   }
 
   function updateNextChapter() {
@@ -303,6 +309,7 @@
     openingCardIndex = 0;
     openingCardRemaining = 0;
     openingLeadRemaining = 0;
+    openingResumeCue = openingResumeWait = 0;
     if (theme) {
       frame.classList.toggle('story-back', i < cur);   // which way the story is travelling
       frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
@@ -311,6 +318,8 @@
         leaving.classList.contains('kickoff') && slides[i].classList.contains('s-games'));
       frame.classList.toggle('coach-finale-handoff', !reduceMotion && !fromCover && i === cur + 1 &&
         leaving.classList.contains('s-coach') && slides[i].classList.contains('s-next'));
+      frame.classList.toggle('merch-handoff', (leaving.matches('.s-next.has-custom-finale') && slides[i].matches('.s-merch')) ||
+        (leaving.matches('.s-merch') && slides[i].matches('.s-next.has-custom-finale')));
       frame.classList.toggle('moment-handoff', !shared && !reduceMotion && (i > cur || fromCover) &&
         !!slides[i].querySelector('.moment-cut video'));
     }
@@ -321,6 +330,7 @@
       paintHandoff(slides[i], 0);
     }
     cur = i; elapsed = 0; last = null;
+    if (theme) closeButton.disabled = shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next');
     if (introSkip) introSkip.hidden = !(introWatched && slides[cur].matches('.intro-film') && (fromCover || leaving !== slides[cur]));
     slides.forEach((s, k) => {
       s.classList.toggle('before', k < cur);
@@ -496,14 +506,26 @@
       openingCardRemaining = Math.max(0, openingCardRemaining - dt);
       if (openingCardRemaining && heldFilm && !openingHoldsFilm() && !openingFallback) playChapterVideo(v);
       if (!openingCardRemaining) {
-        stopOpeningCut();
         const finishedCard = openingCards[openingCardIndex - 1];
-        finishedCard.classList.remove('is-showing');
-        if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && filmEnded)) showOpeningCard(v);
-        else {
-          delete slides[cur].querySelector('.opening-cards').dataset.meterLevel;
-          if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
-          if (!openingFallback && !v.ended) playChapterVideo(v);
+        let skipUnavailableShot = false;
+        // Keep the last title over the paused stadium frame until the player shot is ready to paint.
+        if (finishedCard.dataset.resumeSound && openingResumeCue && !filmEnded && !openingShotReady(v)) {
+          if (!openingResumeWait && !openingFallback) playChapterVideo(v);
+          openingResumeWait += dt;
+          if (openingResumeWait < 2000 && !openingFallback?.image.complete) {
+            if (openingResumeWait >= 350 && v.dataset.frameSheet) useOpeningImage(v, true, openingResumeCue);
+            openingCardRemaining = 1;
+          } else skipUnavailableShot = true;
+        }
+        if (!openingCardRemaining) {
+          stopOpeningCut();
+          finishedCard.classList.remove('is-showing');
+          if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && (filmEnded || skipUnavailableShot))) showOpeningCard(v);
+          else {
+            delete slides[cur].querySelector('.opening-cards').dataset.meterLevel;
+            if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
+            if (!openingFallback && !v.ended) playChapterVideo(v);
+          }
         }
       }
     } else if (nextCard && (filmEnded || ((!openingFallback || openingFallback.frames) &&
@@ -511,8 +533,11 @@
       // Cover the last stadium frame, then cue the first player frame behind the titles.
       const cue = Number(nextCard.dataset.filmCue);
       if (cue > 0 && !filmEnded) {
-        if (openingFallback) openingFallback.time = cue * 1000;
-        else { v.pause(); v.currentTime = cue; }
+        const frameRate = Number(v.dataset.frameCount) && v.duration ? Number(v.dataset.frameCount) / v.duration : 24;
+        const target = cue + .5 / frameRate;
+        openingResumeCue = cue;
+        if (openingFallback) openingFallback.time = target * 1000;
+        else { v.pause(); v.currentTime = target; }
       }
       showOpeningCard(v);
     }
@@ -592,7 +617,7 @@
     if ((!slides[cur].hasAttribute('data-hold') || v) && (videoIntro > 0 || !waitingForVideoAccept())) requestTick();
   }
 
-  // Tap to pause, swipe up/down to move between slides
+  // Swipe up/down to move between slides. The themed recap uses the dedicated pause control.
   const editingInput = () => slides[cur].querySelector('input:focus') !== null;
   const leaveField = () => slides[cur].querySelector('input:focus')?.blur();   // moving on ends the typing
   let chapterTapPending = false, chapterTapCleanup;
@@ -678,8 +703,8 @@
       leaveField();
     } else if (tap && !control) {
       if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
-      else if (!frame.classList.contains('hold')) setPaused(!paused);
-      else promptSlide('tap');   // a slide that waits for a swipe doesn't pause
+      else if (frame.classList.contains('hold')) promptSlide('tap');
+      else if (!theme) setPaused(!paused);
     }
   });
   frame.addEventListener('click', e => {
@@ -816,8 +841,8 @@
       const g = c.getContext('2d');
       await Promise.all([`${displayStyle} 100px ${fontFamily}`, `800 40px ${fontFamily}`, `700 40px ${fontFamily}`]
         .map(f => document.fonts.load(f).catch(() => {})));
-      const [wordmark, logo] = await Promise.all(theme
-        ? [theme.wordmark, fan?.emblem || theme.emblem].map(src => src && load(src).catch(() => null))
+      const [wordmark, logo, fanIcon] = await Promise.all(theme
+        ? [theme.wordmark, fan?.emblem || theme.emblem, fan?.icon].map(src => src && load(src).catch(() => null))
         : [load('bees-wordmark.png'), load('bees-circle-logo.png')]);
 
       // The season, read off the slides so the image always matches the story
@@ -876,6 +901,24 @@
         titleLines.forEach((line, i) => display(line, W / 2, 814 + 160 * i, 192, CREAM, 880));
         g.fillStyle = GOLD;
         g.fillRect(W / 2 - 90, 1047, 180, 4);
+        let detailY = 1180;
+        if (fanIcon) {
+          const radius = 133, x = W / 2, y = 1240;
+          const medal = g.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
+          medal.addColorStop(0, '#21101a');
+          medal.addColorStop(1, theme.background);
+          g.beginPath();
+          g.arc(x, y, radius, 0, Math.PI * 2);
+          g.fillStyle = medal;
+          g.fill();
+          g.lineWidth = 5;
+          g.strokeStyle = GOLD;
+          g.stroke();
+          const size = 160 / Math.max(fanIcon.width, fanIcon.height);
+          const w = fanIcon.width * size, h = fanIcon.height * size;
+          g.drawImage(fanIcon, x - w / 2, y - h / 2, w, h);
+          detailY = 1470;
+        }
         g.font = `700 42px ${fontFamily}`;
         g.textAlign = 'center';
         g.fillStyle = CREAM;
@@ -885,7 +928,7 @@
           if (line && g.measureText(line + ' ' + word).width > 800) detailLines.push(word);
           else detailLines[detailLines.length - 1] = line ? line + ' ' + word : word;
         }
-        detailLines.forEach((line, i) => g.fillText(line, W / 2, 1180 + 62 * i));
+        detailLines.forEach((line, i) => g.fillText(line, W / 2, detailY + 62 * i));
         display(theme.team.toUpperCase(), W / 2, 1755, 63, CREAM, 820);
         return imageFile(fan.filename);
       }
@@ -954,11 +997,19 @@
     setPaused(true);
     // the link opens the slide being shared; the image (when the device can send one) is for Instagram and co.
     const fan = kind === 'fan' ? theme?.fanShare : null;
-    const title = fan ? `My fan type: ${fan.name}` : theme?.title || 'My Salt Lake Bees Wrapped';
+    const payload = fan ? {
+      title: `My fan type: ${fan.name}`,
+      text: `I got ${fan.name}! What’s your fan type?`,
+    } : {
+      title: theme?.title || 'My Salt Lake Bees Wrapped',
+      text: `Check out my ${theme ? `${theme.team} Football` : 'Salt Lake Bees'} Wrapped!`,
+      url: shareUrl(),
+    };
     const file = shareCard.get(kind);
     try {
-      const payload = fan ? { title, text:fan.detail } : { title, url:shareUrl() };
-      if (file && navigator.canShare?.({ ...payload, files:[file] })) await navigator.share({ ...payload, files:[file] });
+      const filePayload = { ...payload, files:[file] };
+      if (file && navigator.canShare?.(filePayload)) await navigator.share(filePayload);
+      else if (fan && file && navigator.canShare?.({ files:[file] })) await navigator.share({ files:[file] });
       else if (fan && file) {
         const url = URL.createObjectURL(file);
         const download = document.createElement('a');
@@ -967,10 +1018,12 @@
         download.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
         showToast('Fan type image downloaded');
+      } else if (fan) {
+        showToast('Preparing your fan type image. Try again in a moment.');
       } else if (navigator.share) await navigator.share(payload);
       else {
-        await navigator.clipboard.writeText(fan ? `${title}. ${fan.detail}` : payload.url);
-        showToast(fan ? 'Fan type copied' : 'Link copied');
+        await navigator.clipboard.writeText(`${payload.text}\n${payload.url}`);
+        showToast('Share message copied');
       }
     } catch (e) {
       if (e && e.name !== 'AbortError') showToast('Sharing isn’t available here');   // AbortError: they closed the sheet
@@ -1661,8 +1714,8 @@
     if (document.hidden) finishInterruptedClose();
   });
   addEventListener('pagehide', finishInterruptedClose);
-  document.getElementById('close').addEventListener('click', () => {
-    if (closed) return;
+  closeButton.addEventListener('click', () => {
+    if (closed || closeButton.disabled) return;
     if (curtain && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       frame.inert = true;
       curtain.hidden = false;

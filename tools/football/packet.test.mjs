@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict';
+import { cp, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { buildPreview } from './build.mjs';
+import { COLUMNS, compilePacket, FORM } from './packet.mjs';
+
+const data = (tab, entries) => [COLUMNS[tab], ...entries.map(row => COLUMNS[tab].map(key => row[key] ?? ''))];
+const fixture = () => ({
+  version: 1,
+  answers: Object.fromEntries(Object.entries({
+    team: 'North & Summit', shortTeam: 'NS', mascot: 'Foxes', slug: 'north-summit', season: '2028',
+    venue: 'Summit Field', city: 'Summit City', ticketsUrl: 'https://example.com/tickets',
+    primary: '#153C88', accent: '#87BAFF', deep: '#162847', background: '#090F19', paper: '#F7F9FF',
+    approved: 'Yes', workbook: 'https://docs.google.com/spreadsheets/d/workbook-id/edit',
+    mediaFolder: 'https://drive.google.com/drive/folders/assets-id',
+  }).map(([key, value]) => [FORM[key], value])),
+  tables: {
+    Games: data('Games', [
+      { id: 'Game:901', date: '2028-09-02', site: 'Home', opponent: 'South College', completed: 'Yes', points: '31', allowed: '10' },
+      { id: 'game-902', date: '2028-09-08', site: 'Neutral', opponent: 'North College', completed: 'Yes', points: '23', allowed: '20', rivalry: 'Yes' },
+      { id: 'game-903', date: '2028-10-14', site: 'Home', opponent: 'East College', completed: 'No' },
+    ]),
+    Media: data('Media', [
+      { id: 'logo', filename: 'logo.webp', approved: 'Yes' },
+      { id: 'venue', filename: 'venue.webp', approved: 'Yes', alt: 'Summit Field at night', credit: 'School Photography', source: 'https://example.com/media' },
+    ]),
+    Settings: data('Settings', [
+      { key: 'artwork.emblem', value: 'logo' },
+      { key: 'artwork.openingStadium', value: 'venue' },
+      { key: 'finale.nextYear', value: '2030' },
+      { key: 'highlight.id', value: 'game-902' },
+      { key: 'chapters.jersey', value: 'No' },
+    ]),
+  },
+});
+
+test('compiles a separate school game schedule, branded finale and approved media', () => {
+  const packet = fixture();
+  packet.tables.Athletes = data('Athletes', [
+    { id: 's-qb', name: 'Quinn Fox', number: '00', position: 'Quarterback', action: 'venue', stat1Value: '1,500', stat1Label: 'Pass yards', focusX: '0', focusY: '0.5' },
+  ]);
+  packet.tables.Settings.push(['merch.storeUrl', 'https://example.com/shop']);
+  packet.tables.Merch = data('Merch', [{ title: 'Cap', url: 'https://example.com/cap', image: 'https://example.com/cap.png' }]);
+  packet.tables.Settings.push(['championship.record', '11–2']);
+  packet.tables.Honors = data('Honors', [{ type: 'conference', name: 'Summit', title: 'Runners-up', photo: 'venue', source: 'https://example.com/results' }]);
+  packet.tables.Partners = data('Partners', [{ name: 'Summit Partner', logo: 'logo', url: 'https://example.com/partner' }]);
+  packet.tables.Settings.push(['music.track', 'track'], ['music.loopEnd', '20']);
+  packet.tables.Media.push(data('Media', [{ id: 'track', filename: 'soundtrack.mp3', approved: 'Yes' }])[1]);
+  const { season, fan, files } = compilePacket(packet);
+  assert.equal(season.colors.red, '#153C88');
+  assert.deepEqual(season.homeGames.map(game => game.id), ['Game:901', 'game-903']);
+  assert.equal(season.otherGames[0].id, 'game-902');
+  assert.deepEqual(fan.attended, ['Game:901']);
+  assert.equal(season.athletes[0].number, '00');
+  assert.deepEqual(season.athletes[0].focus, [0, .5]);
+  assert.equal(season.merch.items[0].name, 'Cap');
+  assert.deepEqual(season.championship, {
+    record: '11–2',
+    honors: [{ type: 'conference', name: 'Summit', title: 'Runners-up', photo: 'team-media/venue.webp', photoAlt: 'Summit Field at night' }],
+  });
+  assert.equal(season.finalePage, 'finale/index.html');
+  assert.equal(season.finale.stadium, 'team-media/venue.webp');
+  assert.equal(season.finale.stadiumAlt, 'Summit Field at night');
+  assert.equal(season.mediaCredits[0].author, 'School Photography');
+  assert.equal(season.chapters.jersey, false);
+  assert.equal(season.finale.partners[0].logo, 'team-media/logo.webp');
+  assert.deepEqual(season.music, { track: 'team-media/soundtrack.mp3', loopEnd: 20 });
+  assert.deepEqual(files, ['logo.webp', 'soundtrack.mp3', 'venue.webp']);
+});
+
+test('blocks invalid selections, unapproved files and unsafe inputs', () => {
+  const cases = [
+    [p => p.tables.Games[1][1] = '2028-02-30', /date/i],
+    [p => p.tables.Games[2][0] = p.tables.Games[1][0], /unique id/],
+    [p => p.tables.Games[1][5] = '', /points/],
+    [p => p.tables.Settings[4][1] = 'game-903', /completed win/],
+    [p => p.tables.Media[1][2] = 'No', /needs approval/],
+    [p => p.tables.Media[1][1] = '../logo.webp', /plain filename/],
+    [p => p.tables.Settings.push(['__proto__.polluted', 'Yes']), /unknown key/],
+    [p => p.tables.Settings.push(['finale.flagWebm', 'venue']), /extensions/],
+    [p => p.tables.Settings.push(['music.fadeIn', '2']), /music.track/],
+    [p => p.answers[FORM.ticketsUrl] = 'javascript:alert(1)', /public HTTPS/],
+    [p => p.tables.Honors = data('Honors', [{ type: 'regional', name: 'Summit', title: 'Champions' }]), /Honors row 2/],
+  ];
+  for (const [change, expected] of cases) {
+    const packet = fixture();
+    change(packet);
+    assert.throws(() => compilePacket(packet), expected);
+  }
+});
+
+test('builds a separate local or linked preview and leaves the previous build intact on an invalid update', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'wrapped-football-test-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const local = join(temp, 'packet.json');
+  const media = join(temp, 'media');
+  const targetRoot = join(temp, 'previews');
+  await mkdir(media);
+  for (const [name, asset] of [['logo', 'fan-icons/bolt.webp'], ['venue', 'kickoff-night-stadium.webp']]) {
+    await cp(new URL(`../../public/college-football/art/${asset}`, import.meta.url), join(media, name + '.webp'));
+  }
+  const packet = fixture();
+  packet.answers['Approval contact email'] = 'private@example.com';
+  packet.recipient = { name: 'do not publish' };
+  await writeFile(local, JSON.stringify(packet));
+  const { destination } = await buildPreview(local, { targetRoot });
+  const compiled = join(destination, 'college-football');
+  const recap = await readFile(join(compiled, 'index.html'), 'utf8');
+  const finale = await readFile(join(compiled, 'finale', 'index.html'), 'utf8');
+  assert.match(recap, /North &amp; Summit Football Wrapped/);
+  assert.match(recap, /team-media\/logo\.webp/);
+  assert.match(recap, /--loading-accent:#87BAFF/);
+  assert.match(finale, /Back in 2030 \| North &amp; Summit Football/);
+  assert.doesNotMatch(recap + finale, /suu-|southern-utah|tbirdtickets|for-schools|championship-preview/);
+  assert.equal(await readFile(join(destination, 'index.html'), 'utf8'), recap);
+  for (const path of ['southern-utah.js', 'for-schools.html', 'art/suu-opening-film.mp4', 'finale/suu-finale-art.js', 'championship-preview.js', 'art/championship']) {
+    await assert.rejects(lstat(join(compiled, path)), { code: 'ENOENT' });
+  }
+  const configPath = join(compiled, 'campaign.js');
+  const config = await readFile(configPath, 'utf8');
+  const window = {};
+  runInNewContext(config, { window });
+  assert.equal(window.footballFan.name, 'Alex Taylor');
+  assert.doesNotMatch(config, /private@example|do not publish|drive\.google/);
+
+  await writeFile(join(media, 'logo.webp'), 'HTML posing as media');
+  await assert.rejects(buildPreview(local, { targetRoot }), /declared file format/);
+  assert.equal(await readFile(configPath, 'utf8'), config);
+
+  packet.tables.Settings.push(['finale.style', 'standard']);
+  packet.files = { 'logo.webp': { id: 'logo-id' }, 'venue.webp': { id: 'venue-id' } };
+  const drive = {
+    'packet-id': JSON.stringify(packet),
+    'logo-id': await readFile(join(compiled, 'team-media', 'logo.webp')),
+    'venue-id': await readFile(join(compiled, 'team-media', 'venue.webp')),
+  };
+  const ids = [];
+  await buildPreview('https://drive.google.com/file/d/packet-id/view', {
+    targetRoot, token: 'test-token', fetchFile: async (id, token) => {
+      assert.equal(token, 'test-token');
+      ids.push(id);
+      return new Response(drive[id]);
+    },
+  });
+  assert.deepEqual(ids, ['packet-id', 'logo-id', 'venue-id']);
+  const standard = {};
+  runInNewContext(await readFile(configPath, 'utf8'), { window: standard });
+  assert.equal(standard.footballSeason.finalePage, undefined);
+  assert.equal(standard.footballSeason.artwork.stadium, 'team-media/venue.webp');
+  await assert.rejects(lstat(join(compiled, 'finale')), { code: 'ENOENT' });
+});
+
+test('the Google Sheets exporter uses the same Form questions and produces a buildable packet', async () => {
+  const { answers, tables } = fixture();
+  tables.Honors = data('Honors', [{ type: 'rank', name: 'Final poll', title: 'No. 7' }]);
+  const headers = ['Timestamp', ...Object.keys(answers), 'Approval email'];
+  const cells = ['today', ...Object.values(answers), 'operator@example.com'];
+  const writes = [];
+  const sheet = {
+    getActiveRange: () => ({ getNumRows: () => 1, getRow: () => 2 }),
+    getLastColumn: () => headers.length,
+    getMaxColumns: () => headers.length,
+    insertColumnAfter: column => writes.push(column),
+    getRange: (row, column) => ({
+      getDisplayValues: () => [row === 1 ? headers : cells],
+      setValue: value => writes.push([row, column, value]),
+    }),
+  };
+  let emitted;
+  const output = { createFile: (_name, data) => {
+    emitted = JSON.parse(data);
+    return { getUrl: () => 'https://drive.google.com/file/d/packet-id/view' };
+  } };
+  const assets = { getFilesByName: name => {
+    let available = true;
+    return { hasNext: () => available, next: () => {
+      available = false;
+      return { getId: () => name + '-id', getResourceKey: () => '' };
+    } };
+  } };
+  const script = await readFile(new URL('google-sheets.gs', import.meta.url), 'utf8');
+  const context = {
+    SpreadsheetApp: {
+      getActiveSheet: () => sheet,
+      flush: () => {},
+      openById: id => {
+        assert.equal(id, 'workbook-id');
+        return { getSheetByName: name => tables[name] && { getDataRange: () => ({ getDisplayValues: () => tables[name] }) } };
+      },
+    },
+    DriveApp: { getFolderById: id => id === 'assets-id' ? assets : output },
+    LockService: { getDocumentLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'restricted-output-id' }) },
+  };
+  const exporter = runInNewContext(script + '\n({ fields: WRAPPED_FORM_FIELDS, tabs: WRAPPED_TABS, exportFootballResponse, exportFootballOnSubmit })', context);
+  assert.deepEqual([...exporter.fields], Object.values(FORM));
+  assert.deepEqual([...exporter.tabs].sort(), Object.keys(COLUMNS).sort());
+  exporter.exportFootballResponse();
+  assert.equal(compilePacket(emitted).season.team, 'North & Summit');
+  assert.equal(compilePacket(emitted).season.championship.honors[0].title, 'No. 7');
+  assert.equal(emitted.answers['Approval email'], undefined);
+  assert.equal(emitted.files['logo.webp'].id, 'logo.webp-id');
+  assert.deepEqual(writes.at(-1), [2, headers.length + 1, 'https://drive.google.com/file/d/packet-id/view']);
+  cells[headers.indexOf(FORM.approved)] = 'No';
+  emitted = undefined;
+  exporter.exportFootballOnSubmit({ range: { getSheet: () => sheet, getRow: () => 2 } });
+  assert.equal(emitted, undefined);
+});

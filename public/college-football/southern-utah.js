@@ -8,6 +8,10 @@ window.footballSeason = {
   venue: 'Eccles Coliseum',
   city: 'Cedar City, Utah',
   ticketsUrl: 'https://tbirdtickets.com/',
+  merch: {
+    storeUrl: 'https://store.suu.edu/merchandise/bestsellers-6834',
+    catalog: 'art/merch/southern-utah.json',
+  },
   previewSupporterThanks: false,
   introVideo: 'art/suu-opening-film.mp4',
   introMotionImage: 'art/suu-opening-film-motion.webp',

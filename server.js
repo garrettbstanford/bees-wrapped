@@ -13,8 +13,13 @@ const os = require('node:os');
 // --site=byu serves the BYU Football Wrapped prototype from byu/public instead
 const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=wrapped').slice(7);
 const ROOTS = { wrapped: 'public', byu: path.join('byu', 'public') };
-if (!ROOTS[SITE]) { console.error(`Unknown site "${SITE}". Use --site=wrapped or --site=byu.`); process.exit(1); }
-const ROOT = path.join(__dirname, ROOTS[SITE]);
+const campaign = SITE.match(/^football:([a-z0-9]+(?:-[a-z0-9]+)*-\d{4})$/)?.[1];
+const siteRoot = campaign ? path.join('.deploy', 'football', campaign) : ROOTS[SITE];
+if (!siteRoot || !fs.existsSync(path.join(__dirname, siteRoot))) {
+  console.error(campaign ? `Build the football preview "${campaign}" first.` : 'Use --site=wrapped, --site=byu, or --site=football:<school>-<year>.');
+  process.exit(1);
+}
+const ROOT = path.join(__dirname, siteRoot);
 const LAN = process.argv.includes('--lan');
 const HOST = LAN ? '0.0.0.0' : '127.0.0.1';
 const FIRST_PORT = Number(process.env.PORT) || 3000;
@@ -35,7 +40,9 @@ const TYPES = {
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
   '.mp3': 'audio/mpeg',
+  '.vtt': 'text/vtt; charset=utf-8',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
 };
 
 const RELOAD_SNIPPET = '<script>new EventSource("/__reload").onmessage = () => location.reload();</script>';
@@ -152,9 +159,10 @@ server ||= http.createServer(onRequest);
 
 // Reload every open tab shortly after anything in public/ changes
 let reloadTimer;
-fs.watch(ROOT, { recursive: true }, (_, filename) => {
+fs.watch(campaign ? path.dirname(ROOT) : ROOT, { recursive: true }, (_, filename) => {
   // hidden files (.DS_Store, editor swap files, scratch copies) aren't part of the site
-  if (filename && filename.split(path.sep).some(part => part.startsWith('.'))) return;
+  const parts = filename?.split(path.sep) ?? [];
+  if (parts.some(part => part.startsWith('.')) || (campaign && parts.length && parts[0] !== campaign)) return;
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
     for (const c of clients) c.write('data: reload\n\n');
@@ -172,7 +180,7 @@ function listen(port) {
   server.listen(port, HOST, () => {
     server.off('error', onError);
     const scheme = SECURE ? 'https' : 'http';
-    console.log(`\n  ${SITE === 'byu' ? 'BYU Football' : 'Bees'} Wrapped dev server (${ROOTS[SITE]}/)\n\n  Local:   ${scheme}://localhost:${port}`);
+    console.log(`\n  ${campaign ? 'Football' : SITE === 'byu' ? 'BYU Football' : 'Bees'} Wrapped dev server (${siteRoot}/)\n\n  Local:   ${scheme}://localhost:${port}`);
     if (LAN) {
       for (const ip of lanIPs()) console.log(`  Network: ${scheme}://${ip}:${port}   (phone on the same Wi-Fi)`);
       if (SECURE) console.log('\n  The first visit shows a certificate warning (it\'s this machine\'s own certificate):\n' +
@@ -180,7 +188,7 @@ function listen(port) {
     } else {
       console.log('  Phone:   run `npm run dev:lan` to open it from a phone on the same Wi-Fi');
     }
-    console.log(`\n  Saving a file in ${ROOTS[SITE]}/ reloads the page. Ctrl+C to stop.\n`);
+    console.log(`\n  Changes in ${siteRoot}/ reload the page. Ctrl+C to stop.\n`);
   });
 }
 

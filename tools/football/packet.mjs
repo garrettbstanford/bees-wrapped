@@ -1,0 +1,409 @@
+// The Form titles and workbook headers are the intake contract. Keep the Form guide in sync.
+export const FORM = {
+  team: 'School display name',
+  shortTeam: 'Short school name',
+  mascot: 'Mascot or team nickname',
+  slug: 'School slug',
+  season: 'Football season year',
+  venue: 'Home venue name',
+  city: 'Home venue city and state',
+  ticketsUrl: 'Ticket or renewal URL',
+  primary: 'Primary color',
+  accent: 'Accent color',
+  deep: 'Deep color',
+  background: 'Background color',
+  paper: 'Light text color',
+  workbook: 'Campaign workbook link',
+  mediaFolder: 'Approved media folder link',
+  approved: 'Approved to build a preview?',
+};
+
+export const COLUMNS = {
+  Games: ['id', 'date', 'site', 'opponent', 'completed', 'points', 'allowed', 'rivalry', 'bowl', 'majorWin',
+    'title', 'opponentLogo', 'opponentHelmetColor', 'opponentHelmetLogo', 'highlightsUrl', 'highlightsPoster'],
+  Athletes: ['id', 'name', 'number', 'position', 'action', 'portrait', 'stat1Value', 'stat1Label', 'stat2Value',
+    'stat2Label', 'stat3Value', 'stat3Label', 'focusX', 'focusY', 'cardZoom', 'profile', 'actionSource'],
+  Media: ['id', 'filename', 'approved', 'alt', 'credit', 'source', 'license', 'licenseUrl'],
+  Settings: ['key', 'value'],
+  Loadout: ['group', 'label', 'image', 'theme'],
+  Merch: ['title', 'url', 'image'],
+  Honors: ['type', 'name', 'title', 'detail', 'photo', 'source'],
+  Partners: ['name', 'logo', 'url'],
+};
+
+const IMAGE = ['png', 'jpg', 'jpeg', 'webp'];
+const VIDEO = ['mp4', 'webm'];
+export const assetFilename = /^[a-z0-9][a-z0-9_.-]*\.(?:png|jpe?g|webp|mp4|webm|mov|mp3|vtt|ico)$/i;
+
+export const SETTINGS = {
+  'artwork.emblem': 'image',
+  'artwork.openingStadium': 'image',
+  'artwork.openingEmblem': 'image',
+  'artwork.wordmark': 'image',
+  'artwork.favicon': 'icon',
+  'artwork.loadingMark': 'image',
+  'artwork.recapField': 'image',
+  'artwork.stadium': 'image',
+  'artwork.stadiumForeground': 'image',
+  'artwork.football': 'image',
+  'artwork.cardPack': 'image',
+  'artwork.supporterAction': 'image',
+  'artwork.openingSkyline.at': 'percent',
+  'artwork.openingSkyline.tilt': 'number',
+  'colors.redOnDark': 'hex',
+  'colors.fireworks': 'rgb-list',
+  'chapters.jersey': 'boolean',
+  'chapters.featuredWin': 'boolean',
+  'chapters.fanType': 'boolean',
+  'championship.record': 'text',
+  'championship.background': 'image',
+  'championship.photo': 'cutout',
+  'gamedayLoadout.enabled': 'boolean',
+  'gamedayLoadout.fanCaveScreen': 'image',
+  'introVideo': 'video',
+  'introMotionImage': 'image',
+  'introFrames.image': 'image',
+  'introFrames.count': 'positive-integer',
+  'introTitleCue': 'seconds',
+  'introMusicCue': 'seconds',
+  'music.track': 'audio',
+  'music.start': 'seconds',
+  'music.loopStart': 'seconds',
+  'music.loopEnd': 'seconds',
+  'music.fadeIn': 'seconds',
+  'highlight.id': 'text',
+  'highlight.title': 'text',
+  'highlight.detail': 'text',
+  'highlightTransition.video': 'video',
+  'highlightTransition.poster': 'image',
+  'highlightTransition.frames': 'image',
+  'highlightExitTransition.video': 'video',
+  'highlightExitTransition.poster': 'image',
+  'highlightExitTransition.frames': 'image',
+  'helmet.color': 'hex',
+  'helmet.logo': 'image',
+  'jersey.artwork': 'image',
+  'jersey.color': 'hex',
+  'jersey.lettering': 'hex',
+  'jersey.outline': 'hex',
+  'jersey.sleeveStripes': 'hex-list',
+  'jersey.backNeckMark': 'boolean',
+  'jersey.defaultNumber': 'jersey-number',
+  'jersey.nameY': 'fraction',
+  'jersey.numberY': 'fraction',
+  'jersey.preserveArtworkColors': 'boolean',
+  'jersey.verified': 'boolean',
+  'coachMessage.name': 'text',
+  'coachMessage.headshot': 'image',
+  'coachMessage.video': 'video',
+  'coachMessage.poster': 'image',
+  'coachMessage.captions': 'captions',
+  'finale.style': 'finale-style',
+  'finale.nextYear': 'year',
+  'finale.ticketLabel': 'text',
+  'finale.availability': 'text',
+  'finale.stadium': 'image',
+  'finale.stadiumPosition': 'position',
+  'finale.flagStill': 'image',
+  'finale.flagWebm': 'webm',
+  'finale.flagApple': 'apple-video',
+  'finale.flagMotion': 'image',
+  'merch.storeUrl': 'url',
+};
+
+const TYPES = {
+  image: IMAGE, cutout: ['png', 'webp'], icon: [...IMAGE, 'ico'], video: VIDEO, audio: ['mp3'],
+  captions: ['vtt'], webm: ['webm'], 'apple-video': ['mov', 'mp4'],
+};
+const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const gameId = /^[a-z0-9][a-z0-9._:-]{0,127}$/i;
+
+const fail = (label, message) => { throw new Error(`${label}: ${message}`); };
+const text = value => String(value ?? '').trim();
+const hex = (value, label) => /^#[0-9a-f]{6}$/i.test(value) ? value : fail(label, 'use a six-digit hex color such as #2160AB');
+const boolean = (value, label) => {
+  if (/^(yes|true)$/i.test(value)) return true;
+  if (/^(no|false)$/i.test(value)) return false;
+  return fail(label, 'use Yes or No');
+};
+const number = (value, label, min = -Infinity, max = Infinity, integer = false) => {
+  const result = Number(value);
+  if (!value || !Number.isFinite(result) || result < min || result > max || (integer && !Number.isInteger(result))) {
+    return fail(label, `use ${integer ? 'a whole number' : 'a number'}${Number.isFinite(min) ? ` between ${min} and ${max}` : ''}`);
+  }
+  return result;
+};
+const https = (value, label) => {
+  let url;
+  try { url = new URL(value); } catch {}
+  if (url?.protocol !== 'https:' || url.username || url.password) return fail(label, 'use a public HTTPS URL');
+  return url.href;
+};
+
+function table(packet, name, required = false) {
+  const [headers, ...rows] = packet.tables?.[name] ?? [];
+  if (!headers) {
+    if (required) fail(name, 'add this tab to the campaign workbook');
+    return [];
+  }
+  if (!Array.isArray(headers) || !rows.every(Array.isArray)) fail(name, 'expected header and data rows');
+  const columns = headers.map(text);
+  const expected = COLUMNS[name];
+  const requiredColumns = name === 'Honors' ? expected.filter(key => key !== 'source') : expected;
+  if (requiredColumns.some(key => !columns.includes(key)) || new Set(columns.filter(Boolean)).size !== columns.filter(Boolean).length) {
+    fail(name, `use the template headers: ${expected.join(', ')}`);
+  }
+  return rows.flatMap((row, index) => row.some(value => text(value))
+    ? [{ row: index + 2, ...Object.fromEntries(expected.map(key => [key, text(row[columns.indexOf(key)])])) }]
+    : []);
+}
+
+function unique(rows, key, name) {
+  const entries = new Map();
+  for (const row of rows) {
+    const value = row[key];
+    if (!value || entries.has(value)) fail(`${name} row ${row.row}`, `supply a unique ${key}`);
+    entries.set(value, row);
+  }
+  return entries;
+}
+
+function setPath(record, path, value) {
+  const keys = path.split('.');
+  const parent = keys.slice(0, -1).reduce((object, key) => object[key] ??= {}, record);
+  parent[keys.at(-1)] = value;
+}
+
+export function compilePacket(packet) {
+  if (packet?.version !== 1) fail('Packet', 'expected football intake version 1');
+  const requiredAnswer = key => text(packet.answers?.[FORM[key]]) || fail(FORM[key], 'required');
+  if (!boolean(requiredAnswer('approved'), FORM.approved)) fail(FORM.approved, 'review the packet before exporting a preview');
+  const slug = requiredAnswer('slug');
+  if (!identifier.test(slug) || slug.length > 60) fail(FORM.slug, 'use up to 60 lowercase letters, digits, and hyphens');
+  const season = {
+    slug,
+    team: requiredAnswer('team'),
+    shortTeam: requiredAnswer('shortTeam'),
+    mascot: requiredAnswer('mascot'),
+    season: number(requiredAnswer('season'), FORM.season, 2000, 2099, true),
+    venue: requiredAnswer('venue'),
+    city: requiredAnswer('city'),
+    ticketsUrl: https(requiredAnswer('ticketsUrl'), FORM.ticketsUrl),
+    colors: Object.fromEntries(['primary', 'accent', 'deep', 'background', 'paper']
+      .map(key => [key === 'primary' ? 'red' : key, hex(requiredAnswer(key), FORM[key])])),
+    artwork: {},
+  };
+  const media = unique(table(packet, 'Media', true), 'id', 'Media');
+  const files = new Set();
+  function asset(id, extensions, label) {
+    const item = media.get(id);
+    if (!item) return fail(label, `Media has no ID "${id}"`);
+    if (!boolean(item.approved, `Media row ${item.row} approved`)) fail(label, `media "${id}" needs approval`);
+    if (!assetFilename.test(item.filename) || !extensions.includes(item.filename.split('.').at(-1).toLowerCase())) {
+      fail(label, `use a plain filename with one of these extensions: ${extensions.join(', ')}`);
+    }
+    files.add(item.filename);
+    return `team-media/${item.filename}`;
+  }
+
+  function parse(value, type, label) {
+    if (TYPES[type]) return asset(value, TYPES[type], label);
+    switch (type) {
+      case 'text': return value;
+      case 'url': return https(value, label);
+      case 'hex': return hex(value, label);
+      case 'hex-list': return value.split(',').map(color => hex(color.trim(), label));
+      case 'rgb-list': return value.split(';').map(color => {
+        const channels = color.trim().split(',');
+        if (channels.length !== 3) fail(label, 'use R,G,B triplets separated by semicolons');
+        return channels.map(part => number(part.trim(), label, 0, 255, true)).join(',');
+      });
+      case 'boolean': return boolean(value, label);
+      case 'fraction': return number(value, label, 0, 1);
+      case 'percent': return number(value, label, 0, 100);
+      case 'seconds': return number(value, label, 0, 3600);
+      case 'number': return number(value, label, -90, 90);
+      case 'positive-integer': return number(value, label, 1, 1000, true);
+      case 'year': return number(value, label, 2000, 2100, true);
+      case 'jersey-number': return /^\d{1,2}$/.test(value) ? value : fail(label, 'use one or two digits');
+      case 'finale-style': return /^(cinematic|standard)$/.test(value) ? value : fail(label, 'use cinematic or standard');
+      case 'position': return /^\d{1,3}% \d{1,3}%$/.test(value) && value.split(' ').every(p => parseInt(p, 10) <= 100)
+        ? value : fail(label, 'use two percentages between 0% and 100%, for example 50% 75%');
+      default: throw new Error(`Unsupported intake field type: ${type}`);
+    }
+  }
+
+  const settings = unique(table(packet, 'Settings', true), 'key', 'Settings');
+  const honors = table(packet, 'Honors');
+  for (const [key, row] of settings) {
+    if (!Object.hasOwn(SETTINGS, key)) fail(`Settings row ${row.row}`, `unknown key "${key}"`);
+    if (!honors.length && key.startsWith('championship.')) continue;
+    if (row.value) setPath(season, key, parse(row.value, SETTINGS[key], key));
+  }
+  if (honors.length) {
+    season.championship ??= {};
+    const chapterPhoto = settings.get('championship.photo')?.value;
+    if (chapterPhoto) season.championship.photoAlt = media.get(chapterPhoto).alt;
+    season.championship.honors = honors.map(row => {
+      const label = `Honors row ${row.row}`;
+      if (!['rank', 'national', 'conference', 'bowl'].includes(row.type)) {
+        fail(label, 'use rank, national, conference, or bowl');
+      }
+      if (!row.name || !row.title) fail(label, 'supply an honor name and title');
+      if (row.source) https(row.source, `${label} source`);
+      return {
+        type: row.type, name: row.name, title: row.title,
+        ...(row.detail && { detail: row.detail }),
+        ...(row.photo && { photo: asset(row.photo, TYPES.cutout, label), photoAlt: media.get(row.photo).alt }),
+      };
+    });
+  }
+  for (const key of ['artwork.emblem', 'artwork.openingStadium']) {
+    if (!settings.get(key)?.value) fail(key, 'add the approved Media ID in Settings');
+  }
+  if (season.artwork.openingSkyline && season.artwork.openingSkyline.at === undefined) fail('artwork.openingSkyline.at', 'height is required when supplying a tilt');
+  if (season.introFrames && (!season.introFrames.image || !season.introFrames.count)) fail('introFrames', 'supply both image and count');
+  if (!season.introVideo && (season.introFrames || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined)) {
+    fail('introVideo', 'required when supplying a film fallback or cue');
+  }
+  for (const key of ['highlightTransition', 'highlightExitTransition']) {
+    if (season[key] && !season[key].video) fail(`${key}.video`, 'required when supplying a transition poster or frame sheet');
+  }
+  if (season.coachMessage && !(season.coachMessage.name && season.coachMessage.headshot && season.coachMessage.video)) {
+    fail('Coach message', 'supply a name, headshot, and video together');
+  }
+  if (season.music) {
+    if (!season.music.track) fail('music.track', 'supply the approved MP3 when setting music cues');
+    const { start = 0, loopStart = 0, loopEnd } = season.music;
+    if (loopEnd !== undefined && loopEnd <= Math.max(start, loopStart)) fail('music.loopEnd', 'use a time after start and loopStart');
+  }
+
+  const gameRows = unique(table(packet, 'Games', true), 'id', 'Games');
+  const games = [...gameRows.values()].map(row => {
+    const label = `Games row ${row.row}`;
+    if (!gameId.test(row.id)) fail(label, 'use a stable game ID with letters, numbers, periods, underscores, colons, or hyphens');
+    const date = new Date(row.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== row.date) {
+      fail(label, 'format dates as YYYY-MM-DD');
+    }
+    if (!['home', 'away', 'neutral'].includes(row.site.toLowerCase())) fail(label, 'site must be home, away, or neutral');
+    if (!row.opponent) fail(label, 'supply the opponent');
+    const completed = boolean(row.completed, `${label} completed`);
+    const game = { id: row.id, date: row.date, opponent: row.opponent, completed };
+    if (completed) {
+      game.points = number(row.points, `${label} points`, 0, 999, true);
+      game.allowed = number(row.allowed, `${label} allowed`, 0, 999, true);
+    } else if (row.points || row.allowed) fail(label, 'leave scores blank for games without a final result');
+    for (const key of ['rivalry', 'bowl', 'majorWin']) if (row[key]) game[key] = boolean(row[key], `${label} ${key}`);
+    for (const key of ['opponentLogo', 'highlightsPoster']) if (row[key]) game[key] = asset(row[key], IMAGE, `${label} ${key}`);
+    if (row.title) game.title = row.title;
+    if (row.highlightsUrl) {
+      game.highlightsUrl = https(row.highlightsUrl, `${label} highlightsUrl`);
+      const url = new URL(game.highlightsUrl);
+      const id = url.hostname === 'youtu.be' ? url.pathname.slice(1) :
+        ['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname)
+          ? url.searchParams.get('v') ?? url.pathname.match(/^\/(?:embed|shorts)\/([\w-]+)$/)?.[1] : '';
+      if (!/^[\w-]{11}$/.test(id ?? '')) fail(`${label} highlightsUrl`, 'use an embeddable YouTube video link');
+    }
+    if (row.opponentHelmetColor || row.opponentHelmetLogo) {
+      game.opponentHelmet = {};
+      if (row.opponentHelmetColor) game.opponentHelmet.color = hex(row.opponentHelmetColor, `${label} helmet color`);
+      if (row.opponentHelmetLogo) game.opponentHelmet.logo = asset(row.opponentHelmetLogo, IMAGE, `${label} helmet logo`);
+    }
+    return game;
+  });
+  season.homeGames = games.filter(game => gameRows.get(game.id).site.toLowerCase() === 'home');
+  season.otherGames = games.filter(game => !season.homeGames.includes(game));
+  if (!season.homeGames.some(game => game.completed)) fail('Games', 'supply at least one completed home game');
+  if (season.highlight) {
+    const selected = games.find(game => game.id === season.highlight.id);
+    if (!selected?.completed || selected.points <= selected.allowed) fail('highlight.id', 'use the ID of a completed win in Games');
+  }
+
+  season.athletes = [...unique(table(packet, 'Athletes'), 'id', 'Athletes').values()].map(row => {
+    const label = `Athletes row ${row.row}`;
+    for (const name of ['name', 'number', 'position', 'action']) if (!row[name]) fail(label, `supply ${name}`);
+    const athlete = {
+      id: row.id, name: row.name, number: parse(row.number, 'jersey-number', label), position: row.position,
+      action: asset(row.action, IMAGE, `${label} action`),
+      stats: [1, 2, 3].flatMap(i => {
+        const value = row[`stat${i}Value`], name = row[`stat${i}Label`];
+        if (!value && !name) return [];
+        if (!value || !name) fail(label, `supply both value and label for stat ${i}`);
+        return [[value, name]];
+      }),
+    };
+    if (row.portrait) athlete.portrait = asset(row.portrait, IMAGE, `${label} portrait`);
+    if (row.focusX || row.focusY) athlete.focus = [row.focusX, row.focusY].map(value => number(value, `${label} focus`, 0, 1));
+    if (row.cardZoom) athlete.cardZoom = number(row.cardZoom, `${label} cardZoom`, 1, 4);
+    for (const key of ['profile', 'actionSource']) if (row[key]) athlete[key] = https(row[key], `${label} ${key}`);
+    return athlete;
+  });
+
+  const loadoutRows = table(packet, 'Loadout');
+  const loadoutEnabled = season.gamedayLoadout?.enabled !== false;
+  const loadout = season.gamedayLoadout ?? {};
+  delete loadout.enabled;
+  for (const row of loadoutRows) {
+    const label = `Loadout row ${row.row}`;
+    if (!['locations', 'snacks', 'gear'].includes(row.group)) fail(label, 'group must be locations, snacks, or gear');
+    if (!row.label || !row.image) fail(label, 'supply a label and Media ID');
+    if (row.theme && (row.group !== 'gear' || !['foam', 'blanket'].includes(row.theme))) fail(label, 'theme may be foam or blanket for gear only');
+    const entries = loadout[row.group] ??= [];
+    if (entries.length >= 3 || entries.some(option => option.label.toLowerCase() === row.label.toLowerCase())) fail(label, 'use up to three distinct options per group');
+    entries.push({ label: row.label, image: asset(row.image, IMAGE, label), ...(row.theme && { theme: row.theme }) });
+  }
+  season.gamedayLoadout = loadoutEnabled ? loadout : false;
+  season.jersey = { defaultNumber: String(season.season).slice(-2), verified: false, ...season.jersey };
+
+  const merch = table(packet, 'Merch');
+  if (merch.length && !season.merch?.storeUrl) fail('merch.storeUrl', 'required when adding products');
+  if (merch.length > 3) fail('Merch', 'use up to three products');
+  if (merch.length) season.merch.items = merch.map(row => ({
+    name: row.title || fail(`Merch row ${row.row}`, 'supply a product title'),
+    url: https(row.url, `Merch row ${row.row} url`),
+    image: https(row.image, `Merch row ${row.row} image`),
+  }));
+
+  season.finale ??= {};
+  season.finale.style ??= 'cinematic';
+  const partners = table(packet, 'Partners');
+  if (partners.length) {
+    if (season.finale.style !== 'cinematic') fail('Partners', 'choose the cinematic finale to display partner logos');
+    season.finale.partners = [...unique(partners, 'name', 'Partners').values()].map(row => ({
+      name: row.name,
+      logo: asset(row.logo, TYPES.cutout, `Partners row ${row.row} logo`),
+      ...(row.url && { url: https(row.url, `Partners row ${row.row} url`) }),
+    }));
+  }
+  if (season.finale.style === 'cinematic') {
+    season.finalePage = 'finale/index.html';
+    const finalePhoto = settings.get('finale.stadium')?.value || settings.get('artwork.stadium')?.value
+      || settings.get('artwork.openingStadium').value;
+    const record = media.get(finalePhoto);
+    season.finale.stadium ??= season.artwork.stadium || season.artwork.openingStadium;
+    season.finale.stadiumAlt = record.alt || `${season.venue} football stadium`;
+    if ((season.finale.flagWebm || season.finale.flagApple || season.finale.flagMotion) &&
+        !(season.finale.flagStill && season.finale.flagWebm && season.finale.flagApple)) {
+      fail('Finale flag', 'supply a still, WebM, and Apple variant together for motion');
+    }
+  } else {
+    if (season.finale.flagStill || season.finale.flagWebm || season.finale.flagApple || season.finale.flagMotion) {
+      fail('Finale flag', 'choose the cinematic finale to use flag artwork');
+    }
+    season.artwork.stadium ||= season.finale.stadium || season.artwork.openingStadium;
+  }
+  season.mediaCredits = [...media.values()].filter(record => files.has(record.filename) && record.credit)
+    .map(record => ({
+      label: record.alt || record.filename,
+      author: record.credit,
+      source: record.source ? https(record.source, `Media row ${record.row} source`) : '',
+      license: record.license,
+      licenseUrl: record.licenseUrl ? https(record.licenseUrl, `Media row ${record.row} licenseUrl`) : '',
+    }));
+
+  const completed = season.homeGames.filter(game => game.completed).sort((a, b) => a.date.localeCompare(b.date));
+  const attended = completed.filter((_, index) => index % 3 !== 1).map(game => game.id);
+  const fan = { id: 'demo-fan', name: 'Alex Taylor', attended };
+  return { season, fan, files: [...files].sort() };
+}
