@@ -67,9 +67,9 @@ window.footballSeason = {
         "image": "https://www.byustore.com/site/product_images/1416926+Riddell+Royal+Speed+Mini+Helmet+Oval+FA21+805741711+1_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
       },
       {
-        "name": "Oval Y Hat",
-        "url": "https://www.byustore.com/CAPX-WH-OSFM-Adult-Volt-BYU",
-        "image": "https://www.byustore.com/site/product_images/1811566+CAPX+WH+OSFM+Adult+Volt+BYU_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+        "name": "Royal Stretch Y Cap",
+        "url": "https://www.byustore.com/NEW-ERA-930MC-OVERSIZED-28165-BRICOU",
+        "image": "https://www.byustore.com/site/product_images/1849350+NEW+ERA+930MC+OVERSIZED+28165+BRICOU_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
       },
       {
         "name": "Oval Y Blanket",
