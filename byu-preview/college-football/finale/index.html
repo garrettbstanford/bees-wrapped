@@ -211,6 +211,15 @@
     padding: 12px 28px clamp(12px, 5svh, 48px);
     text-align: center;
   }
+  .ticket-action .finale-merch {
+    padding: 6px 10px;
+    background: #07152bba;
+    color: var(--team-paper);
+    border: 1px solid color-mix(in srgb, var(--team-accent) 80%, transparent);
+    border-radius: 4px;
+    font: 800 15px/1.1 Barlow, sans-serif;
+    cursor: pointer;
+  }
   .ticket-availability {
     margin: 0;
     color: #fff4dc;
@@ -465,6 +474,7 @@
         </svg>
       </a>
       <p class="ticket-availability">Available now!</p>
+      <button type="button" class="finale-merch" hidden>See fan gear</button>
     </div>
 
     <footer class="aether-credit">

@@ -26,14 +26,17 @@ window.footballSeason = {
     "openingStadium": "team-media/lavell-edwards-stadium.webp",
     "recapField": "team-media/lavell-edwards-stadium.webp",
     "stadium": "team-media/lavell-edwards-stadium.webp",
-    "favicon": "team-media/byu-stretch-y.png"
+    "favicon": "team-media/byu-stretch-y.png",
+    "openingEmblem": "team-media/byu-stretch-y.png",
+    "loadingMark": "team-media/byu-stretch-y.png"
   },
   "highlight": {
     "id": "byu-2026-notre-dame",
     "title": "A Night to Remember"
   },
   "helmet": {
-    "color": "#F6F8FF"
+    "color": "#F6F8FF",
+    "logo": "team-media/byu-stretch-y.png"
   },
   "jersey": {
     "defaultNumber": "26",
@@ -44,7 +47,8 @@ window.footballSeason = {
     "sleeveStripes": [
       "#FFFFFF",
       "#FFFFFF"
-    ]
+    ],
+    "backNeckMark": true
   },
   "finale": {
     "style": "cinematic",
@@ -55,8 +59,31 @@ window.footballSeason = {
     "stadiumAlt": "LaVell Edwards Stadium on gameday, 2016. Resized and converted to WebP."
   },
   "merch": {
-    "storeUrl": "https://www.byustore.com/"
+    "storeUrl": "https://www.byustore.com/",
+    "items": [
+      {
+        "name": "Royal Mini Helmet",
+        "url": "https://www.byustore.com/Riddell-Royal-Speed-Mini-Helmet-Oval-FA21-8057417",
+        "image": "https://www.byustore.com/site/product_images/1416926+Riddell+Royal+Speed+Mini+Helmet+Oval+FA21+805741711+1_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+      },
+      {
+        "name": "Oval Y Hat",
+        "url": "https://www.byustore.com/CAPX-WH-OSFM-Adult-Volt-BYU",
+        "image": "https://www.byustore.com/site/product_images/1811566+CAPX+WH+OSFM+Adult+Volt+BYU_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+      },
+      {
+        "name": "Oval Y Blanket",
+        "url": "https://www.byustore.com/BSC-WH-Oval-Y-Blanket-FA26",
+        "image": "https://www.byustore.com/site/product_images/1861513+BSC+WH+Oval+Y+Blanket+FA26_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+      }
+    ]
   },
+  "coachMessage": {
+    "preview": "animated",
+    "video": "art/coach-sample.mp4"
+  },
+  "introVideo": "team-media/stadium-opening.mp4",
+  "introMotionImage": "team-media/stadium-opening-motion.webp",
   "championship": {
     "honors": [
       {
@@ -367,13 +394,16 @@ window.footballSeason = {
     ],
     "snacks": [
       {
-        "label": "Cougar Tail"
+        "label": "Cougar Tail",
+        "image": "team-media/cougar-tail.webp"
       },
       {
-        "label": "Cougar Crunch"
+        "label": "Cougar Crunch",
+        "image": "team-media/cougar-crunch.webp"
       },
       {
-        "label": "Cougar Paw"
+        "label": "Cougar Paw",
+        "image": "team-media/cougar-paw.webp"
       }
     ]
   },
@@ -448,6 +478,41 @@ window.footballSeason = {
       "source": "",
       "license": "",
       "licenseUrl": ""
+    },
+    {
+      "label": "Original illustration of a maple-glazed Cougar Tail",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Original illustration of blue and white Cougar Crunch popcorn",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Original illustration of a chocolate Cougar Paw ice cream bar",
+      "author": "Aether",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Animated crop of LaVell Edwards Stadium on gameday, 2016",
+      "author": "Aehlert95",
+      "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    {
+      "label": "Animated crop of LaVell Edwards Stadium on gameday, 2016",
+      "author": "Aehlert95",
+      "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
     }
   ]
 };

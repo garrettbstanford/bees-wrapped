@@ -803,6 +803,14 @@
         tickets.rel = 'noopener';
       }
 
+      const gear = doc.querySelector('.finale-merch');
+      if (gear && storeUrl && merchSlide && !new URLSearchParams(location.search).has('s')) {
+        gear.hidden = false;
+        gear.textContent = `See ${season.shortTeam || season.team} gear`;
+        gear.addEventListener('click', () => frame.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+      }
+
       // Forward chapter navigation across the boundary of the standalone page.
       doc.addEventListener('keydown', event => {
         if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key)) return;
