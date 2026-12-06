@@ -125,17 +125,41 @@
       </div>
     </section>
 
-    <section class="section shell" aria-labelledby="inside-title">
-      <div class="section-heading split-heading" data-reveal>
+    <section class="section shell recap-tour" aria-labelledby="inside-title">
+      <div class="tour-heading" data-reveal>
         <h2 id="inside-title">Inside a fan’s recap</h2>
         <p>Every recap is built from that fan’s attendance, in your colors, and ends with your ticket link.</p>
       </div>
-      <ol class="screens" aria-label="Screens from the Southern Utah demo">
-        <li data-reveal><figure><img src="./assets/attendance.webp" alt="“You were there: 4 of 6 home games,” with the games the fan attended" width="390" height="844" loading="lazy"><figcaption>The games they attended</figcaption></figure></li>
-        <li data-reveal><figure><img src="./assets/scoreboard.webp" alt="A stadium scoreboard showing 140 points the fan saw" width="390" height="844" loading="lazy"><figcaption>The points they saw</figcaption></figure></li>
-        <li data-reveal><figure><img src="./assets/jersey.webp" alt="A Thunderbirds jersey with the fan’s name and number in a display case" width="390" height="844" loading="lazy"><figcaption>A jersey with their name</figcaption></figure></li>
-        <li data-reveal><figure><img src="./assets/loadout.webp" alt="“Your gameday is set,” a shareable card with the fan’s chosen gear and snack" width="390" height="844" loading="lazy"><figcaption>A gameday card to share</figcaption></figure></li>
-        <li data-reveal><figure><img src="./assets/tickets.webp" alt="The finale with an Explore Tickets button for next season" width="390" height="844" loading="lazy"><figcaption>Your link to next season</figcaption></figure></li>
+      <div class="tour" role="region" aria-roledescription="carousel" aria-labelledby="inside-title" data-reveal>
+        <div class="tour-phone">
+          <div class="tour-viewport" role="group" tabindex="0" aria-live="off" aria-label="Recap screens. Swipe, or use the arrow keys.">
+            <figure class="tour-slide" id="tour-slide-1" role="group" aria-roledescription="slide" aria-label="1 of 5"><img src="./assets/attendance.webp" alt="“You were there: 4 of 6 home games,” listing the games the fan attended" width="390" height="844" decoding="async" draggable="false"></figure>
+            <figure class="tour-slide" id="tour-slide-2" role="group" aria-roledescription="slide" aria-label="2 of 5"><img src="./assets/scoreboard.webp" alt="A stadium scoreboard showing the 140 points the fan saw" width="390" height="844" decoding="async" draggable="false"></figure>
+            <figure class="tour-slide" id="tour-slide-3" role="group" aria-roledescription="slide" aria-label="3 of 5"><img src="./assets/jersey.webp" alt="A Thunderbirds jersey with the fan’s name and number in a display case" width="390" height="844" decoding="async" draggable="false"></figure>
+            <figure class="tour-slide" id="tour-slide-4" role="group" aria-roledescription="slide" aria-label="4 of 5"><img src="./assets/loadout.webp" alt="“Your gameday is set,” a card with the fan’s chosen gear and snack, and Save and Share buttons" width="390" height="844" decoding="async" draggable="false"></figure>
+            <figure class="tour-slide" id="tour-slide-5" role="group" aria-roledescription="slide" aria-label="5 of 5"><img src="./assets/tickets.webp" alt="The finale, “Back in 2027,” with an Explore Tickets button" width="390" height="844" decoding="async" draggable="false"></figure>
+          </div>
+        </div>
+        <div class="tour-controls">
+          <div class="tour-progress" role="group" aria-label="Choose a screen">
+            <button class="tour-seg" type="button" aria-controls="tour-slide-1" aria-label="Screen 1: The games they attended"><span class="tour-seg-fill"></span></button>
+            <button class="tour-seg" type="button" aria-controls="tour-slide-2" aria-label="Screen 2: The points they saw"><span class="tour-seg-fill"></span></button>
+            <button class="tour-seg" type="button" aria-controls="tour-slide-3" aria-label="Screen 3: A jersey with their name"><span class="tour-seg-fill"></span></button>
+            <button class="tour-seg" type="button" aria-controls="tour-slide-4" aria-label="Screen 4: A gameday card to share"><span class="tour-seg-fill"></span></button>
+            <button class="tour-seg" type="button" aria-controls="tour-slide-5" aria-label="Screen 5: Your link to next season"><span class="tour-seg-fill"></span></button>
+          </div>
+          <button class="tour-pause" type="button" aria-label="Pause the slideshow">
+            <svg class="tour-icon-pause" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            <svg class="tour-icon-play" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <ol class="tour-chapters" aria-label="Recap chapters">
+        <li data-reveal><button class="tour-chapter" type="button" aria-controls="tour-slide-1"><span class="tour-chapter-number">01</span><span class="tour-chapter-copy"><strong>The games they attended</strong><span>Their home games, checked off from your attendance records.</span></span></button></li>
+        <li data-reveal><button class="tour-chapter" type="button" aria-controls="tour-slide-2"><span class="tour-chapter-number">02</span><span class="tour-chapter-copy"><strong>The points they saw</strong><span>Every point scored in the games they were at, on your scoreboard.</span></span></button></li>
+        <li data-reveal><button class="tour-chapter" type="button" aria-controls="tour-slide-3"><span class="tour-chapter-number">03</span><span class="tour-chapter-copy"><strong>A jersey with their name</strong><span>Their name and number on your uniform, ready to share.</span></span></button></li>
+        <li data-reveal><button class="tour-chapter" type="button" aria-controls="tour-slide-4"><span class="tour-chapter-number">04</span><span class="tour-chapter-copy"><strong>A gameday card to share</strong><span>Fans pick their gear and snack, then save or post the card.</span></span></button></li>
+        <li data-reveal><button class="tour-chapter" type="button" aria-controls="tour-slide-5"><span class="tour-chapter-number">05</span><span class="tour-chapter-copy"><strong>Your link to next season</strong><span>The recap ends on your ticket offer for next season.</span></span></button></li>
       </ol>
       <p class="demo-line" data-reveal><a class="text-link" href="https://suu.builtbyaether.com/">Play the Southern Utah demo <svg class="arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a><span>The demo uses sample fan data.</span></p>
     </section>

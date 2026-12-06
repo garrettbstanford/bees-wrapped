@@ -62,6 +62,138 @@
     update();
   }
 
+  // The recap tour: one phone that moves sideways through the screens and advances on its own.
+  // Each progress pill fills over the slide's time (CSS), and its animationend moves to the next screen.
+  const tour = document.querySelector('.tour');
+  if (tour) {
+    const viewport = tour.querySelector('.tour-viewport');
+    const slides = [...tour.querySelectorAll('.tour-slide')];
+    const segs = [...tour.querySelectorAll('.tour-seg')];
+    const chapters = [...document.querySelectorAll('.tour-chapter')];
+    const pauseButton = tour.querySelector('.tour-pause');
+    const n = slides.length;
+    const half = Math.floor(n / 2);
+    let current = 0;
+    let settleTimer;
+    const hold = { stopped: reducedMotion.matches, hover: false, focus: false, press: false, offscreen: true };
+
+    const offsetOf = i => ((i - current) % n + n + half) % n - half;
+    const render = (previous, direction) => {
+      slides.forEach((slide, i) => {
+        let offset = offsetOf(i);
+        if (i === previous && previous !== current) offset = -direction;
+        slide.style.setProperty('--offset', offset);
+        slide.classList.toggle('is-far', Math.abs(offset) > 1);
+        slide.toggleAttribute('aria-hidden', i !== current);
+      });
+      segs.forEach((seg, i) => {
+        seg.classList.toggle('is-done', i < current);
+        seg.classList.toggle('is-current', i === current);
+        seg.toggleAttribute('aria-current', i === current);
+      });
+      chapters.forEach((chapter, i) => chapter.setAttribute('aria-current', String(i === current)));
+    };
+    const goTo = (target, direction = target > current ? 1 : -1) => {
+      target = (target + n) % n;
+      if (target === current) return;
+      const previous = current;
+      // A screen that isn't next to the current one starts beside it, on the side it comes from.
+      const incoming = slides[target];
+      incoming.style.transition = 'none';
+      incoming.style.setProperty('--offset', direction);
+      incoming.classList.remove('is-far');
+      incoming.offsetWidth;
+      incoming.style.transition = '';
+      current = target;
+      render(previous, direction);
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => render(), 650);
+    };
+    const next = () => goTo(current + 1, 1);
+    const previous = () => goTo(current - 1, -1);
+
+    const syncHold = () => {
+      const held = Object.values(hold).some(Boolean) || document.hidden;
+      tour.classList.toggle('is-held', held);
+      tour.classList.toggle('is-stopped', hold.stopped);
+      pauseButton.setAttribute('aria-label', hold.stopped ? 'Play the slideshow' : 'Pause the slideshow');
+      viewport.setAttribute('aria-live', hold.stopped ? 'polite' : 'off');
+    };
+
+    tour.querySelector('.tour-progress').addEventListener('animationend', event => {
+      if (event.animationName === 'tour-fill') next();
+    });
+    segs.forEach((seg, i) => seg.addEventListener('click', () => goTo(i)));
+    chapters.forEach((chapter, i) => chapter.addEventListener('click', () => goTo(i)));
+    pauseButton.addEventListener('click', () => { hold.stopped = !hold.stopped; syncHold(); });
+    viewport.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight') { event.preventDefault(); next(); }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); previous(); }
+    });
+
+    // Hover and keyboard focus hold the slideshow; a click on a chapter doesn't.
+    tour.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { hold.hover = true; syncHold(); } });
+    tour.addEventListener('pointerleave', () => { hold.hover = false; syncHold(); });
+    for (const area of [tour, ...chapters]) {
+      area.addEventListener('focusin', event => { hold.focus = event.target.matches(':focus-visible'); syncHold(); });
+      area.addEventListener('focusout', () => { hold.focus = false; syncHold(); });
+    }
+
+    // Swipe sideways, as in the recap. A tap on the left third goes back; anywhere else goes forward.
+    let press = null;
+    const setDrag = px => slides.forEach(slide => slide.style.setProperty('--drag', `${px}px`));
+    viewport.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now(), dragging: false };
+      hold.press = true;
+      syncHold();
+    });
+    viewport.addEventListener('pointermove', event => {
+      if (press?.id !== event.pointerId) return;
+      const dx = event.clientX - press.x;
+      const dy = event.clientY - press.y;
+      if (!press.dragging) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { press = null; hold.press = false; syncHold(); return; }
+        if (Math.abs(dx) < 8) return;
+        press.dragging = true;
+        viewport.setPointerCapture(event.pointerId);
+        tour.classList.add('is-dragging');
+      }
+      setDrag(dx);
+    });
+    const release = event => {
+      if (press?.id !== event.pointerId) return;
+      const dx = event.clientX - press.x;
+      const { dragging, time } = press;
+      press = null;
+      hold.press = false;
+      tour.classList.remove('is-dragging');
+      setDrag(0);
+      if (event.type === 'pointerup') {
+        const width = viewport.clientWidth;
+        if (dragging) {
+          const fast = Math.abs(dx) / (performance.now() - time) > .45;
+          if (Math.abs(dx) > width * .2 || (fast && Math.abs(dx) > 24)) dx < 0 ? next() : previous();
+        } else if (Math.abs(dx) < 8) {
+          const x = event.clientX - viewport.getBoundingClientRect().left;
+          x < width / 3 ? previous() : next();
+        }
+      }
+      syncHold();
+    };
+    viewport.addEventListener('pointerup', release);
+    viewport.addEventListener('pointercancel', release);
+
+    if (canObserve) {
+      new IntersectionObserver(([entry]) => { hold.offscreen = !entry.isIntersecting; syncHold(); }, { threshold: .35 }).observe(viewport);
+    } else {
+      hold.offscreen = false;
+    }
+    document.addEventListener('visibilitychange', syncHold);
+    render();
+    syncHold();
+  }
+
   // Play the hand-held recap clips only while the photo is on screen and the page is visible.
   const photo = document.querySelector('.hero-photo');
   if (photo) {
