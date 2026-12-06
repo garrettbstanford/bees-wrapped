@@ -106,7 +106,7 @@ body::before{
    through its slides, with the recap’s progress pills turned on their side. */
 .recap-tour{display:grid;grid-template-areas:"head" "tour" "chapters" "demo";align-items:start}
 .tour-heading{grid-area:head;max-width:560px}
-.tour-heading p{font-size:1.1rem;line-height:1.55;color:var(--text)}
+.tour-heading p{max-width:32em;font-size:clamp(1.1rem,1.35vw,1.2rem);line-height:1.55;color:var(--text)}
 .tour{grid-area:tour;justify-self:center;width:min(78vw,330px);margin-top:32px}
 .tour-phone{padding:9px;border-radius:46px;background:#0b0b0c;box-shadow:0 0 0 1px #ffffff2e,inset 0 0 0 1px #ffffff12,0 30px 70px #000d}
 .tour-viewport{position:relative;aspect-ratio:390/844;overflow:hidden;border-radius:37px;background:#000;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -115,6 +115,8 @@ body::before{
 .tour-slide{position:absolute;inset:0;margin:0;transform:translateX(calc(var(--offset,0) * 100% + var(--drag,0px)));transition:transform .6s cubic-bezier(.65,0,.25,1)}
 .tour-slide.is-far{visibility:hidden;transition:none}
 .tour.is-dragging .tour-slide{transition:none}
+/* After a swipe, carry on at the finger’s speed and settle, rather than starting slowly. */
+.tour.is-released .tour-slide{transition-duration:.45s;transition-timing-function:cubic-bezier(.15,.65,.25,1)}
 .tour-slide img{width:100%;height:100%;object-fit:cover;pointer-events:none}
 .tour-controls{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px}
 .tour-progress{display:flex;align-items:center}
@@ -137,10 +139,10 @@ body::before{
 .tour-icon-play,.tour.is-stopped .tour-icon-pause{display:none}
 .tour.is-stopped .tour-icon-play{display:block}
 .tour-chapters{grid-area:chapters;margin:20px 0 0;padding:0;list-style:none}
-.tour-chapter{display:grid;grid-template-columns:2.5rem minmax(0,1fr);gap:4px;width:100%;padding:14px 0 14px 18px;border:0;border-left:2px solid #ffffff26;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .3s ease}
-.tour-chapter-number{padding-top:3px;color:#ffffff73;font-size:.8rem;font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;transition:color .3s ease}
-.tour-chapter strong{display:block;color:#ffffffb3;font-size:1.15rem;font-weight:700;line-height:1.3;transition:color .3s ease}
-.tour-chapter-copy>span{display:none;padding-top:4px;color:var(--text);font-size:1rem;line-height:1.5}
+.tour-chapter{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:4px;width:100%;padding:18px 0 18px 22px;border:0;border-left:2px solid #ffffff26;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .3s ease}
+.tour-chapter-number{padding-top:.45em;color:#ffffff80;font-size:.9rem;font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;transition:color .3s ease}
+.tour-chapter strong{display:block;color:#ffffffc7;font-size:clamp(1.3rem,1.9vw,1.6rem);font-weight:700;line-height:1.2;letter-spacing:-.01em;text-wrap:balance;transition:color .3s ease}
+.tour-chapter-copy>span{display:none;max-width:32em;padding-top:8px;color:var(--text);font-size:clamp(1.1rem,1.35vw,1.2rem);line-height:1.5;text-wrap:pretty}
 .tour-chapter:hover strong{color:#fff}
 .tour-chapter[aria-current="true"]{border-left-color:var(--school-on-dark)}
 .tour-chapter[aria-current="true"] .tour-chapter-number{color:var(--school-on-dark)}
@@ -153,7 +155,7 @@ body::before{
   .tour-chapters li:not(:has([aria-current="true"])){display:none}
   .tour-chapter{border-left:0;padding:0;cursor:default;text-align:center;grid-template-columns:1fr}
   .tour-chapter-number{display:none}
-  .tour-chapters{justify-self:center;max-width:330px}
+  .tour-chapters{justify-self:center;max-width:26rem}
 }
 .recap-tour .demo-line{grid-area:demo}
 @media(prefers-reduced-motion:reduce){.tour-slide,.tour-seg-fill{transition:none}.tour-chapter-copy>span{animation:none}}
