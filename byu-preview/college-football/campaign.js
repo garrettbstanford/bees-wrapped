@@ -22,11 +22,11 @@ window.footballSeason = {
     ]
   },
   "artwork": {
-    "emblem": "team-media/byu-football-type.png",
+    "emblem": "team-media/byu-stretch-y.png",
     "openingStadium": "team-media/lavell-edwards-stadium.webp",
     "recapField": "team-media/lavell-edwards-stadium.webp",
     "stadium": "team-media/lavell-edwards-stadium.webp",
-    "favicon": "team-media/byu-football-type.png"
+    "favicon": "team-media/byu-stretch-y.png"
   },
   "highlight": {
     "id": "byu-2026-notre-dame",
@@ -380,8 +380,8 @@ window.footballSeason = {
   "finalePage": "finale/index.html",
   "mediaCredits": [
     {
-      "label": "BYU Football preview typography",
-      "author": "Aether",
+      "label": "BYU Stretch Y athletic mark",
+      "author": "BYU Athletics",
       "source": "",
       "license": "",
       "licenseUrl": ""
