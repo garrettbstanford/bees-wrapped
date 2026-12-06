@@ -209,7 +209,7 @@
       const mount = moment.querySelector('.rivalry-player');
       const toggle = moment.querySelector('.rivalry-score-toggle');
       const scorePreview = moment.querySelector('.rivalry-score-preview');
-      const poster = asset(highlight.highlightsPoster);
+      const poster = asset(highlight.highlightsPoster) || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
       if (poster) play.style.setProperty('--highlights-poster', `url("${poster}")`);
       play.hidden = false;
       play.inert = true;
@@ -299,9 +299,10 @@
         if (event.detail !== moment) return;
         reset();
         if (unavailable) return;
-        // The final score holds about three seconds once its card has risen in, then turns over to the highlights.
+        scorePreview.hidden = false;
+        // Let the score settle, with the thumbnail available through the Highlights control meanwhile.
         const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
-        previewTimer = setTimeout(showPreview, 4500 + lead);
+        previewTimer = setTimeout(showPreview, 2800 + lead);
       });
       // A playing video stops at once. Otherwise the card is put back after the screen has left
       // (transitions.css), so it doesn't flip over on its way out.
@@ -421,15 +422,8 @@
     // While the loading screen is up, loading.js downloads the film once and hands this video the
     // local copy. Giving the video the address as well would download the film a second time.
     const filmUrl = asset(season.introVideo);
-    if (document.documentElement.classList.contains('is-loading')) {
-      video.dataset.src = filmUrl;
-      // If the story starts before that copy arrives (slow connection, failed download), stream it.
-      video.addEventListener('play', () => {
-        if (video.paused || video.getAttribute('src')) return;
-        video.src = filmUrl;
-        video.play().catch(() => {});
-      });
-    } else video.src = filmUrl;
+    if (document.documentElement.classList.contains('is-loading')) video.dataset.src = filmUrl;
+    else video.src = filmUrl;
     film.append(video);
     // Cues are in seconds of team footage. A zero cue plays before the first frame.
     const cards = document.createElement('div');
@@ -449,6 +443,7 @@
       // The pass begins as the last of 13 letters finishes its bounce (12 × 30 ms + 260 ms).
       { name: 'numbers', cue: 'next', duration:620, lines: [{ word: 'season' }, { word: 'wrapped' }] },
     ];
+    if (season.introStartsWithFilm) messages.shift();
     const phrases = messages.flatMap(({ lines }) => lines);
     cards.setAttribute('aria-label', phrases.map(({ lead, word }) => lead ? `${lead} ${word}` : word).join(' '));
     const openingWords = [];

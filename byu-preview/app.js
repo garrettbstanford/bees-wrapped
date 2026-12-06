@@ -179,6 +179,7 @@
   }
   function playChapterVideo(video) {
     if (videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);

@@ -30,8 +30,10 @@
   ];
   for (const stage of stages) {
     const custom = settings?.[stage.key] ?? [];
+    const defaults = stage.key === 'locations' && custom.length && settings.replaceStadium
+      ? stage.defaults.slice(1) : stage.defaults;
     const labels = new Set();
-    stage.options = [...custom, ...stage.defaults].flatMap(option => {
+    stage.options = [...custom, ...defaults].flatMap(option => {
       const label = option?.label?.trim();
       const key = label?.toLowerCase();
       if (!key || labels.has(key)) return [];
@@ -57,7 +59,6 @@
   const items = slide.querySelector('.loadout-items');
   const browser = slide.querySelector('.loadout-browser');
   const dots = slide.querySelector('.loadout-dots');
-  const confirm = slide.querySelector('.loadout-confirm');
   const post = slide.querySelector('.loadout-result-post');
   const postTitle = post.querySelector('.loadout-result-title');
   const postVenue = post.querySelector('.loadout-post-venue');
@@ -83,7 +84,7 @@
   let swipeDemoCompleted = false;
   let introSeen = false;
   let press, lastTap, backTimer;
-  let marker, lastQuestionLetter, selectionDemoPending = false;
+  let marker, lastQuestionLetter, questionTimer, selectionDemoPending = false;
   let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
 
   let result;
@@ -115,6 +116,7 @@
   }
 
   function finishQuestionPresentation() {
+    clearTimeout(questionTimer);
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices');
     dots.inert = false;
     if (stages[step]) {
@@ -146,6 +148,7 @@
   }
 
   function presentQuestion() {
+    clearTimeout(questionTimer);
     if (content.inert) return;
     if (!motion.matches) {
       revealPresentedQuestion();
@@ -163,6 +166,12 @@
     }
     dots.inert = true;
     content.classList.add('is-presenting-question');
+    // A missed or cancelled title animation must never leave the items and browse controls hidden.
+    questionTimer = setTimeout(() => {
+      if (!slide.classList.contains('active') || !content.classList.contains('is-presenting-question')) return;
+      if (stages[step]) finishQuestionPresentation();
+      else revealPresentedQuestion();
+    }, 3600);
   }
 
   heading.addEventListener('animationstart', event => {
@@ -534,7 +543,6 @@
     const option = stages[step].options[preview];
     if (!keepName) setAnimatedText(choiceName, option.label);
     hit.setAttribute('aria-label', `Lock in ${option.label}`);
-    confirm.setAttribute('aria-label', `Select ${option.label}`);
     for (const [index, dot] of Array.from(dots.children).entries()) {
       dot.setAttribute('aria-pressed', String(index === preview));
     }
@@ -824,7 +832,6 @@
   hit.addEventListener('click', event => {
     if (event.detail === 0) lockIn();   // keyboard and assistive technology activation
   });
-  confirm.addEventListener('click', () => lockIn());
   hit.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || locationDrag) return;
     if (step === 0) skipLocationDemo();
@@ -1038,6 +1045,7 @@
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
     press = lastTap = null;
+    clearTimeout(questionTimer);
     stopGestureHints();
     cancelAnimationFrame(ringFrame);
     clearTimeout(backTimer);

@@ -1425,10 +1425,15 @@
   pointer-events:none;
   background:
     linear-gradient(transparent 29%,#0a0d1638 48% 66%,transparent 78%),
-    var(--art-recapField,url("art/kickoff-night-stadium.webp")) center/100% 100% no-repeat,
+    var(--art-recapField,url("art/kickoff-night-stadium.webp")) center/cover no-repeat,
     #081510;
 }
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) .shared-field {opacity:1}
+/* Scale past the viewport so the kickoff blur never exposes the photo edges. */
+.football[data-active-slide~="kickoff"] .shared-field {
+  filter:blur(clamp(5px,1.8cqw,9px));
+  transform:scale(1.07);
+}
 .kickoff .bg {
   /* Shade the photographed lamps and sky beneath the football canvas. */
   background:

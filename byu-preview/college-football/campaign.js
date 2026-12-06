@@ -26,7 +26,7 @@ window.footballSeason = {
     "openingStadium": "team-media/lavell-edwards-stadium.webp",
     "recapField": "team-media/lavell-edwards-stadium.webp",
     "stadium": "team-media/lavell-edwards-stadium.webp",
-    "favicon": "team-media/byu-stretch-y.png",
+    "favicon": "team-media/byu-stretch-y-favicon.png",
     "openingEmblem": "team-media/byu-stretch-y.png",
     "loadingMark": "team-media/byu-stretch-y.png"
   },
@@ -80,26 +80,36 @@ window.footballSeason = {
   },
   "coachMessage": {
     "preview": "animated",
+    "name": "Kalani Sitake",
+    "headshot": "team-media/kalani-sitake.webp",
     "video": "art/coach-sample.mp4"
   },
   "introVideo": "team-media/stadium-opening.mp4",
   "introMotionImage": "team-media/stadium-opening-motion.webp",
-  "championship": {
-    "honors": [
+  "gamedayLoadout": {
+    "replaceStadium": true,
+    "locations": [
       {
-        "type": "rank",
-        "name": "No. 8",
-        "title": "College Football Playoff ranking",
-        "detail": "Dec. 1, 2026 · penultimate rankings"
+        "label": "LaVell Edwards Stadium",
+        "image": "team-media/lavell-edwards-stadium.webp"
+      }
+    ],
+    "snacks": [
+      {
+        "label": "Cougar Tail",
+        "image": "team-media/cougar-tail.webp"
       },
       {
-        "type": "conference",
-        "name": "Offensive Freshman of the Year",
-        "title": "Legend Glasker",
-        "detail": "Big 12 Conference"
+        "label": "Cougar Crunch",
+        "image": "team-media/cougar-crunch.webp"
+      },
+      {
+        "label": "Cougar Paw",
+        "image": "team-media/cougar-paw.webp"
       }
     ]
   },
+  "introStartsWithFilm": true,
   "homeGames": [
     {
       "id": "byu-2026-utah-tech",
@@ -107,7 +117,8 @@ window.footballSeason = {
       "opponent": "Utah Tech",
       "completed": true,
       "points": 63,
-      "allowed": 7
+      "allowed": 7,
+      "opponentLogo": "team-media/opponent-utah-tech.png"
     },
     {
       "id": "byu-2026-arizona",
@@ -115,7 +126,8 @@ window.footballSeason = {
       "opponent": "Arizona",
       "completed": true,
       "points": 28,
-      "allowed": 17
+      "allowed": 17,
+      "opponentLogo": "team-media/opponent-arizona.png"
     },
     {
       "id": "byu-2026-iowa-state",
@@ -123,7 +135,8 @@ window.footballSeason = {
       "opponent": "Iowa State",
       "completed": true,
       "points": 24,
-      "allowed": 10
+      "allowed": 10,
+      "opponentLogo": "team-media/opponent-iowa-state.png"
     },
     {
       "id": "byu-2026-notre-dame",
@@ -133,10 +146,13 @@ window.footballSeason = {
       "points": 28,
       "allowed": 24,
       "majorWin": true,
+      "opponentLogo": "team-media/opponent-notre-dame.png",
+      "highlightsPoster": "team-media/notre-dame-highlight.webp",
       "title": "A Night to Remember",
       "highlightsUrl": "https://www.youtube.com/watch?v=sSh5GVfViLo",
       "opponentHelmet": {
-        "color": "#b89d62"
+        "color": "#b89d62",
+        "logo": "team-media/opponent-notre-dame.png"
       }
     },
     {
@@ -145,7 +161,8 @@ window.footballSeason = {
       "opponent": "Arizona State",
       "completed": true,
       "points": 27,
-      "allowed": 20
+      "allowed": 20,
+      "opponentLogo": "team-media/opponent-arizona-state.png"
     },
     {
       "id": "byu-2026-baylor",
@@ -153,7 +170,8 @@ window.footballSeason = {
       "opponent": "Baylor",
       "completed": true,
       "points": 28,
-      "allowed": 7
+      "allowed": 7,
+      "opponentLogo": "team-media/opponent-baylor.png"
     },
     {
       "id": "byu-2026-cincinnati",
@@ -161,7 +179,8 @@ window.footballSeason = {
       "opponent": "Cincinnati",
       "completed": true,
       "points": 42,
-      "allowed": 10
+      "allowed": 10,
+      "opponentLogo": "team-media/opponent-cincinnati.png"
     }
   ],
   "otherGames": [
@@ -385,28 +404,6 @@ window.footballSeason = {
       "profile": "https://byucougars.com/sports/football/roster/player/matthias-dunn"
     }
   ],
-  "gamedayLoadout": {
-    "locations": [
-      {
-        "label": "LaVell Edwards Stadium",
-        "image": "team-media/lavell-edwards-stadium.webp"
-      }
-    ],
-    "snacks": [
-      {
-        "label": "Cougar Tail",
-        "image": "team-media/cougar-tail.webp"
-      },
-      {
-        "label": "Cougar Crunch",
-        "image": "team-media/cougar-crunch.webp"
-      },
-      {
-        "label": "Cougar Paw",
-        "image": "team-media/cougar-paw.webp"
-      }
-    ]
-  },
   "finalePage": "finale/index.html",
   "mediaCredits": [
     {
@@ -513,6 +510,76 @@ window.footballSeason = {
       "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
       "license": "CC BY-SA 4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    {
+      "label": "BYU Stretch Y padded to a square for the tab icon",
+      "author": "BYU Athletics",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Coach Kalani Sitake at the 2024 BYU Alumni Football Game. Resized and converted to WebP.",
+      "author": "Ken Lund",
+      "source": "https://commons.wikimedia.org/wiki/File:Kalani_Sitake.jpg",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
+    },
+    {
+      "label": "Cover of the official BYU vs Notre Dame game highlights",
+      "author": "BYU Athletics",
+      "source": "https://www.youtube.com/watch?v=sSh5GVfViLo",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Utah Tech athletics mark",
+      "author": "Utah Tech",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/3101.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Arizona athletics mark",
+      "author": "Arizona",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/12.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Iowa State athletics mark",
+      "author": "Iowa State",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/66.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Notre Dame athletics mark",
+      "author": "Notre Dame",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/87.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Arizona State athletics mark",
+      "author": "Arizona State",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/9.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Baylor athletics mark",
+      "author": "Baylor",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/239.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Cincinnati athletics mark",
+      "author": "Cincinnati",
+      "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/2132.png",
+      "license": "",
+      "licenseUrl": ""
     }
   ]
 };
