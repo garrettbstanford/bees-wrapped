@@ -97,13 +97,16 @@
       target = (target + n) % n;
       if (target === current) return;
       const previous = current;
-      // A screen that isn't next to the current one starts beside it, on the side it comes from.
-      const incoming = slides[target];
-      incoming.style.transition = 'none';
-      incoming.style.setProperty('--offset', direction);
-      incoming.classList.remove('is-far');
-      incoming.offsetWidth;
-      incoming.style.transition = '';
+      // A screen that isn't already beside the current one starts there, on the side it comes from.
+      // Screens that are already beside it (every swipe) move as they are, so nothing is reset mid-gesture.
+      if (offsetOf(target) !== direction) {
+        const incoming = slides[target];
+        incoming.style.transition = 'none';
+        incoming.style.setProperty('--offset', direction);
+        incoming.classList.remove('is-far');
+        incoming.offsetWidth;
+        incoming.style.transition = '';
+      }
       current = target;
       render(previous, direction);
       clearTimeout(settleTimer);
@@ -141,6 +144,7 @@
 
     // Swipe sideways, as in the recap. A tap on the left third goes back; anywhere else goes forward.
     let press = null;
+    let releaseTimer;
     const setDrag = px => slides.forEach(slide => slide.style.setProperty('--drag', `${px}px`));
     viewport.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
@@ -167,14 +171,21 @@
       const { dragging, time } = press;
       press = null;
       hold.press = false;
-      tour.classList.remove('is-dragging');
-      setDrag(0);
-      if (event.type === 'pointerup') {
+      if (dragging) {
+        // Hand the screens from the finger to the transition in a single style change: the drag offset,
+        // the new positions and the release easing all apply together, with no layout read in between.
         const width = viewport.clientWidth;
-        if (dragging) {
-          const fast = Math.abs(dx) / (performance.now() - time) > .45;
-          if (Math.abs(dx) > width * .2 || (fast && Math.abs(dx) > 24)) dx < 0 ? next() : previous();
-        } else if (Math.abs(dx) < 8) {
+        const fast = Math.abs(dx) / (performance.now() - time) > .45;
+        const advance = event.type === 'pointerup' && (Math.abs(dx) > width * .2 || (fast && Math.abs(dx) > 24));
+        clearTimeout(releaseTimer);
+        tour.classList.add('is-released');
+        tour.classList.remove('is-dragging');
+        setDrag(0);
+        if (advance) dx < 0 ? next() : previous();
+        releaseTimer = setTimeout(() => tour.classList.remove('is-released'), 500);
+      } else if (event.type === 'pointerup') {
+        const width = viewport.clientWidth;
+        if (Math.abs(dx) < 8) {
           const x = event.clientX - viewport.getBoundingClientRect().left;
           x < width / 3 ? previous() : next();
         }
