@@ -12,9 +12,10 @@ window.footballSeason = {
     platform: 'X',
     handle: 'SUUFB_',
     url: 'https://x.com/SUUFB_/status/2106539257301180797',
-    image: 'art/will-burns-social-post.webp',
+    image: 'art/will-burns-social-video-poster.webp',
+    video: 'art/will-burns-social-post.mp4',
     imageAlt: 'Will Burns reaches the Utah Tech end zone as an official signals touchdown.',
-    caption: 'Off to the races!',
+    caption: "Will Burns with the keeper on our first offensive play and we're off to the races! #EarnIt ⚡️ #TBirdNation ⚡️ #RaisetheHammer",
     // X public engagement snapshot, December 7, 2026.
     likes: 30,
     comments: 0,
