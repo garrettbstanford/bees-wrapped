@@ -42,6 +42,7 @@
   const backdrop = node('.event-photos-backdrop');
   const backdropModule = new URL('event-photo-art.js', base);
   backdropModule.search = base.search;
+  const schoolEmblem = season.artwork.emblem || season.artwork.openingEmblem;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let backdropLoad, backdropTimer;
   function advanceBackdrop() {
@@ -58,7 +59,8 @@
   frame.addEventListener('slideenter', ({ detail }) => {
     if (detail !== slide) return;
     backdropLoad ??= import(backdropModule)
-      .then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors))
+      .then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors,
+        schoolEmblem ? new URL(schoolEmblem, base) : null))
       .catch(() => {});
     clearInterval(backdropTimer);
     backdropTimer = setInterval(advanceBackdrop, 4500);

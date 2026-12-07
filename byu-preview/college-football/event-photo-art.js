@@ -27,10 +27,27 @@ const alternatePaths = {
   },
 };
 
+// Each placement is a clear fabric panel at the photographed angle, measured on the 941 × 1672 source.
+const shirtEmblems = {
+  group: [
+    { x:136, y:569, width:147, height:94, angle:-.17, shear:-.16 },
+    { x:501, y:1178, width:177, height:116, angle:-.18, shear:.12 },
+    { x:156, y:1450, width:196, height:130, angle:-.1, shear:-.15 },
+  ],
+  'mom-daughter': [
+    { x:240, y:1162, width:218, height:143, angle:.05, shear:-.12 },
+    { x:728, y:1154, width:239, height:142, angle:.1, shear:.11 },
+  ],
+  friends: [
+    { x:232, y:1135, width:233, height:149, angle:-.12, shear:-.14 },
+    { x:741, y:1388, width:205, height:130, angle:.13, shear:.17 },
+  ],
+};
+
 const clamp = value => Math.max(0, Math.min(1, value));
 const rgb = hex => [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
 
-export function paintGamedaySelfie(canvas, image, colors, variant = 'group') {
+export function paintGamedaySelfie(canvas, image, colors, variant = 'group', emblem = null) {
   const { width, height } = canvas;
   const ctx = canvas.getContext('2d', { willReadFrequently:true });
   ctx.drawImage(image, 0, 0, width, height);
@@ -50,6 +67,7 @@ export function paintGamedaySelfie(canvas, image, colors, variant = 'group') {
   const regions = maskContext.getImageData(0, 0, width, height).data;
   const targets = garments.map(garment => rgb(colors[garment.name]));
   const pixels = imageData.data;
+  const fabric = emblem ? new Uint8Array(width * height) : null;
   for (let offset = 0; offset < pixels.length; offset += 4) {
     if (!regions[offset + 3]) continue;
 
@@ -68,6 +86,7 @@ export function paintGamedaySelfie(canvas, image, colors, variant = 'group') {
       const [low, high] = garment.hue;
       const weight = coverage * clamp((saturation - .13) / .15) * clamp(Math.min(hue - low, high - hue) / 11);
       if (!weight) continue;
+      if (fabric && garment.name !== 'hat') fabric[offset / 4] = Math.round(weight * 255);
 
       // Match the team hex at the fabric's midtone. Retain the original seams, highlights and mesh shadows.
       const midtone = garment.midtone;
@@ -82,20 +101,63 @@ export function paintGamedaySelfie(canvas, image, colors, variant = 'group') {
       break;
     }
   }
+  if (fabric && shirtEmblems[variant]) printShirtEmblems(imageData, fabric, emblem, shirtEmblems[variant]);
   ctx.putImageData(imageData, 0, 0);
 }
 
-export async function mountGamedayBackdrops(backdrop, { red, paper }) {
+function printShirtEmblems(imageData, fabric, emblem, placements) {
+  const { width, height, data } = imageData;
+  const overlay = document.createElement('canvas');
+  overlay.width = width;
+  overlay.height = height;
+  const ctx = overlay.getContext('2d', { willReadFrequently:true });
+  ctx.scale(width / 941, height / 1672);
+  ctx.imageSmoothingQuality = 'high';
+
+  for (const placement of placements) {
+    const scale = Math.min(placement.width / emblem.naturalWidth, placement.height / emblem.naturalHeight);
+    const w = emblem.naturalWidth * scale, h = emblem.naturalHeight * scale;
+    ctx.save();
+    ctx.translate(placement.x, placement.y);
+    ctx.rotate(placement.angle);
+    ctx.transform(1, 0, placement.shear, 1, 0, 0);
+    ctx.drawImage(emblem, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  const ink = ctx.getImageData(0, 0, width, height).data;
+  for (let i = 0; i < fabric.length; i++) {
+    const offset = i * 4;
+    const alpha = ink[offset + 3] * fabric[i] / (255 * 255);
+    if (!alpha) continue;
+    // Let shadow and mesh holes affect the print without flattening the approved emblem colors.
+    const light = Math.max(data[offset], data[offset + 1], data[offset + 2]) / 255;
+    const shade = .62 + .37 * light;
+    for (let channel = 0; channel < 3; channel++) {
+      const index = offset + channel;
+      data[index] += (ink[index] * shade - data[index]) * alpha;
+    }
+  }
+}
+
+export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl) {
+  let emblemReady = Promise.resolve(null);
+  if (emblemUrl) {
+    const emblem = new Image();
+    if (emblemUrl.origin !== location.origin) emblem.crossOrigin = 'anonymous';
+    emblem.src = emblemUrl.href;
+    emblemReady = emblem.decode().then(() => emblem, () => null);
+  }
   for (const variant of ['group', 'mom-daughter', 'friends']) {
     const file = variant === 'group' ? '' : `-${variant}`;
     const image = new Image();
     image.src = new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url);
     try {
-      await image.decode();
+      const [, emblem] = await Promise.all([image.decode(), emblemReady]);
       const canvas = document.createElement('canvas');
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
-      paintGamedaySelfie(canvas, image, { jersey:red, shirt:paper, hat:red }, variant);
+      paintGamedaySelfie(canvas, image, { jersey:red, shirt:paper, hat:red }, variant, emblem);
       canvas.dataset.photo = variant;
       canvas.classList.toggle('is-current', !backdrop.firstElementChild);
       backdrop.append(canvas);

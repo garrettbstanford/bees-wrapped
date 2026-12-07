@@ -19,7 +19,7 @@
   object-fit:cover;
   object-position:center 38%;
   transform:scale(1.08);
-  filter:blur(clamp(7px,2.3cqw,13px));
+  filter:blur(clamp(5px,1.65cqw,9px));
   visibility:hidden;
 }
 .event-photos-backdrop :is(.is-previous,.is-current) {visibility:visible}
