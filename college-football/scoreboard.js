@@ -35,12 +35,12 @@
     let base = null, litLines = [];
     // After the lighting: the finished board as projected, and the layer the sweep is drawn on
     let still = null, glare = null, glaring = false;
-    let raf = 0, clock = 0, previous = 0, active = false, end = 0;
+    let raf = 0, clock = 0, previous = 0, active = false, firstLight = 0, end = 0;
     // Going on, the board loses its picture as it leaves (glitch): offClock counts from the moment it's left. It's
     // drawn from finished projections, so a frame costs a few image copies and the screen's travel stays smooth: the
     // board with no picture at all (blank, made in setup), and the board as it was left, split into its red and its
     // green and blue (torn) so the two can slip apart. The unlit board (dark) still carries the emblem and name.
-    let leaving = false, offClock = 0, dark = null, blank = null, torn = null, tearing = 0, glitchFrame = -1, board = null;
+    let leaving = false, offClock = 0, dark = null, displayedDark = null, blank = null, torn = null, tearing = 0, glitchFrame = -1, board = null;
 
     // A glyph lights in a flicker, in milliseconds from its start: on and hot, a dip, then on for good
     // while the flash settles. Once the board is lit, a brighter sweep crosses it every few seconds,
@@ -175,21 +175,27 @@
     // gradient, football.css) lets through. Added to the material, it puts each shell's color on the steel. The
     // same metal, by how near it is to the screen, takes the board's own warm glow (spill).
     const photo = new Image();
-    let metalwork = null, steel = null, steelFor = '';   // the steel is read once for each size of the board
+    let metalwork = null, steelMap = null;   // the steel is read once for each size of the board
     const photoUrl = getComputedStyle(rig).backgroundImage.match(/url\(["']?([^"')]*scoreboard[^"')]*)["']?\)/)?.[1];
     if (photoUrl) {
       photo.src = photoUrl;
       photo.decode().then(buildMetal, () => {});
     }
-    function buildMetal() {
-      if (!metalwork || !photo.naturalWidth) return;
-      const { project, rw, rh } = metalwork;
+    async function buildMetal() {
+      const target = metalwork;
+      if (!target || target.hasSteel || !photo.naturalWidth) return;
+      const { project, rw, rh } = target;
       const w = trim.width, h = trim.height;
       // The screen's outline: its corners clockwise on screen, and each edge as a start and a step
       const quad = [[0,0],[1,0],[1,1],[0,1]].map(([u,v]) => project(u,v)).map(([x,y]) => [x*w/rw, y*h/rh]);
       const size = [w, h, ...quad.flat().map(v => v.toFixed(1))].join();
-      if (size !== steelFor) readSteel(quad, w, h);
-      steelFor = size;
+      if (size !== steelMap?.size) {
+        const map = steelMap = {size};
+        map.ready = readSteel(quad, w, h, map);
+      }
+      const steel = await steelMap.ready;
+      if (!steel || metalwork !== target || target.hasSteel) return;
+      target.hasSteel = true;
       material.save();
       material.setTransform(1,0,0,1,0,0);
       material.globalCompositeOperation = 'lighter';
@@ -197,13 +203,13 @@
       material.restore();
       lastLightFrame = -1;
     }
-    function readSteel(quad, w, h) {
-      steel = document.createElement('canvas');
-      steel.width = spill.width = w;
-      steel.height = spill.height = h;
-      const read = steel.getContext('2d', { willReadFrequently:true }), glow = spill.getContext('2d');
+    async function readSteel(quad, w, h, map) {
+      const steel = document.createElement('canvas');
+      steel.width = w;
+      steel.height = h;
+      const read = steel.getContext('2d', { willReadFrequently:true });
       read.drawImage(photo, 0, 0, w, h);   // as the rig shows it: center/100% 100%
-      const pixels = read.getImageData(0, 0, w, h), warm = glow.createImageData(w, h);
+      const pixels = read.getImageData(0, 0, w, h), warm = read.createImageData(w, h);
       const edges = quad.map(([ax,ay],i) => {
         const [bx,by] = quad[(i+1)%4], dx = bx-ax, dy = by-ay;
         return { ax, ay, dx, dy, length:dx*dx+dy*dy };
@@ -211,25 +217,41 @@
       const shadow = v => v < .76 ? 0 : v < .79 ? .45*(v-.76)/.03 : v < .86 ? .45+.35*(v-.79)/.07 : .8+.12*(v-.86)/.14;
       const near = .018*w, far = .06*w, soft = .008*w;
       const data = pixels.data, heat = warm.data;
+      let deadline = performance.now() + 3;
       for (let y = 0; y < h; y++) {
+        // A cold visit or a rotation can land here during the first shell. Yield between strips,
+        // then publish both finished maps together if this is still the current layout.
+        if (y % 8 === 0 && performance.now() >= deadline) {
+          await new Promise(done => setTimeout(done, 0));
+          if (map !== steelMap) return null;
+          deadline = performance.now() + 3;
+        }
         const lit = 1-shadow(y/h), py = y+.5;
+        let left = Infinity, right = -Infinity;
+        for (const {ax,ay,dx,dy} of edges) {
+          if (!dy) continue;
+          const t = (py-ay)/dy;
+          if (t < 0 || t > 1) continue;
+          const cross = ax+t*dx;
+          left = Math.min(left,cross);
+          right = Math.max(right,cross);
+        }
         for (let x = 0; x < w; x++) {
           const i = 4*(y*w+x), px = x+.5;
-          let inside = true, d = Infinity;
+          const r = data[i], g = data[i+1], b = data[i+2];
+          data[i+3] = 0;
+          if (px >= left && px <= right) continue;
+          const top = Math.max(r,g,b), grey = top ? 1-Math.min(1, Math.max(0, ((top-Math.min(r,g,b))/top-.2)/.3)) : 0;
+          let metal = Math.min(1, Math.max(0, ((.2126*r+.7152*g+.0722*b)/255-.06)/.28))*grey*lit;
+          if (!metal) continue;
+          let d = Infinity;
           for (const {ax,ay,dx,dy,length} of edges) {
-            if (dx*(py-ay)-dy*(px-ax) < 0) inside = false;
             const t = Math.max(0, Math.min(1, ((px-ax)*dx+(py-ay)*dy)/length));
             const ex = px-ax-t*dx, ey = py-ay-t*dy;
             d = Math.min(d, ex*ex+ey*ey);
           }
-          let metal = 0;
           d = Math.sqrt(d);
-          if (!inside) {
-            const r = data[i], g = data[i+1], b = data[i+2];
-            const top = Math.max(r,g,b), grey = top ? 1-Math.min(1, Math.max(0, ((top-Math.min(r,g,b))/top-.2)/.3)) : 0;
-            metal = Math.min(1, Math.max(0, ((.2126*r+.7152*g+.0722*b)/255-.06)/.28))*grey*lit;   // the photo's steel is dark
-            metal *= Math.min(1, d/soft);   // coming in from the screen's edge over a few pixels, as soft as the photo
-          }
+          metal *= Math.min(1, d/soft);   // coming in from the screen's edge over a few pixels, as soft as the photo
           data[i] = data[i+1] = data[i+2] = 255;
           data[i+3] = Math.round(255*.75*metal);
           heat[i] = 255; heat[i+1] = 178; heat[i+2] = 104;
@@ -237,7 +259,10 @@
         }
       }
       read.putImageData(pixels, 0, 0);
-      glow.putImageData(warm, 0, 0);
+      spill.width = w;
+      spill.height = h;
+      spill.getContext('2d').putImageData(warm, 0, 0);
+      return steel;
     }
 
     // The sky supplies its own shell sprites and clock. Blend overlapping bursts before
@@ -305,7 +330,9 @@
           return glyph;
         });
       });
-      end = Math.max(...lines.flat().map(glyph=>glyph.start))+FLASH;
+      const starts = lines.flat().map(glyph=>glyph.start);
+      firstLight = Math.min(...starts);
+      end = Math.max(...starts)+FLASH;
       if (reduced.matches) clock = end;
 
       const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = corners.map(([x,y])=>[x*rw/941,y*rh/1672]);
@@ -324,7 +351,10 @@
       mesh = [];
       for(let row=0;row<rows;row++) for(let col=0;col<cols;col++) {
         const x=col/cols, y=row/rows, x2=(col+1)/cols, y2=(row+1)/rows;
-        mesh.push({x:x*fv,y:y*fh,w:fv/cols,h:fh/rows,tl:project(x,y),tr:project(x2,y),bl:project(x,y2),br:project(x2,y2)});
+        const tile = {x:x*fv, y:y*fh, w:fv/cols, h:fh/rows};
+        const tl=project(x,y), tr=project(x2,y), bl=project(x,y2), br=project(x2,y2);
+        tile.triangles = [mappedTriangle(tile,tl,tr,bl,false), mappedTriangle(tile,br,bl,tr,true)];
+        mesh.push(tile);
       }
       draw.static = {logo,brand};
       base = null;
@@ -340,21 +370,31 @@
     // One half of a mesh tile: the plate (or another plate-sized layer) mapped onto the board's quad, on the screen
     // or another screen-sized canvas. Each half is drawn a little oversize, so neighbours overlap and no antialias
     // seam shows between them; an added layer is drawn true to size instead, so the overlaps don't add up twice.
-    function triangle(tile, origin, horizontal, vertical, reverse, source = plate, grow = 1.018, to = output) {
+    function mappedTriangle(tile, origin, horizontal, vertical, reverse) {
       const {x,y,w,h} = tile;
       const sign = reverse?-1:1;
       const a=(horizontal[0]-origin[0])/w*sign, b=(horizontal[1]-origin[1])/w*sign;
       const c=(vertical[0]-origin[0])/h*sign, d=(vertical[1]-origin[1])/h*sign;
       const sourceX=x+(reverse?w:0), sourceY=y+(reverse?h:0);
       const mx=(origin[0]+horizontal[0]+vertical[0])/3, my=(origin[1]+horizontal[1]+vertical[1])/3;
-      to.save();
-      to.beginPath();
-      for(const [u,v] of [origin,horizontal,vertical]) to.lineTo(mx+(u-mx)*grow,my+(v-my)*grow);
-      to.closePath();
-      to.clip();
-      to.transform(a,b,c,d,origin[0]-a*sourceX-c*sourceY,origin[1]-b*sourceX-d*sourceY);
-      to.drawImage(source,0,0,plate.width/scale,plate.height/scale);
-      to.restore();
+      const clip = grow => {
+        const path = new Path2D();
+        for(const [u,v] of [origin,horizontal,vertical]) path.lineTo(mx+(u-mx)*grow,my+(v-my)*grow);
+        path.closePath();
+        return path;
+      };
+      return {a,b,c,d,tx:origin[0]-a*sourceX-c*sourceY,ty:origin[1]-b*sourceX-d*sourceY,
+        baseClip:clip(1.018), lightClip:clip(1)};
+    }
+
+    function drawTile(tile, source, target, additive = false) {
+      for (const part of tile.triangles) {
+        target.save();
+        target.clip(additive ? part.lightClip : part.baseClip);
+        target.transform(part.a,part.b,part.c,part.d,part.tx,part.ty);
+        target.drawImage(source,0,0,plate.width/scale,plate.height/scale);
+        target.restore();
+      }
     }
 
     // A plate-sized layer projected whole onto a screen-sized canvas of its own
@@ -365,8 +405,7 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(scale,0,0,scale,0,0);
       for(const tile of mesh) {
-        triangle(tile,tile.tl,tile.tr,tile.bl,false,source,undefined,ctx);
-        triangle(tile,tile.br,tile.bl,tile.tr,true,source,undefined,ctx);
+        drawTile(tile,source,ctx);
       }
       return canvas;
     }
@@ -610,8 +649,7 @@
       output.globalCompositeOperation='lighter';
       for(const tile of mesh) {
         if (tile.x>x1 || tile.x+tile.w<x0 || tile.y>y1 || tile.y+tile.h<y0) continue;
-        triangle(tile,tile.tl,tile.tr,tile.bl,false,canvas,1);
-        triangle(tile,tile.br,tile.bl,tile.tr,true,canvas,1);
+        drawTile(tile,canvas,output,true);
       }
       output.globalCompositeOperation='source-over';
     }
@@ -678,6 +716,15 @@
 
     function draw() {
       if (!mesh) return;
+      if (!leaving && clock <= firstLight && dark) {
+        if (displayedDark !== dark) {
+          output.clearRect(0,0,screen.width/scale,screen.height/scale);
+          output.drawImage(dark,0,0,screen.width/scale,screen.height/scale);
+          displayedDark = dark;
+        }
+        return;
+      }
+      displayedDark = null;
       if (leaving) { powerDown(); return; }
       if (clock>=end && still) { idle(); return; }
       const pw=plate.width/scale, ph=plate.height/scale;
@@ -700,8 +747,7 @@
       if (hot.length) paintHot(ink,hot);
 
       for(const tile of mesh) {
-        triangle(tile,tile.tl,tile.tr,tile.bl,false);
-        triangle(tile,tile.br,tile.bl,tile.tr,true);
+        drawTile(tile,plate,output);
       }
       soften(output);
       if (clock>=end) {   // lit and settled: keep the board as it stands for the sweep
@@ -834,8 +880,8 @@
     ctx.fill();
     return { canvas, x:-w/2-pad, y:-h/2-pad };
   }
-  // The tumble swings back and forth through the same poses, so each pose is drawn once per piece
-  // onto a strip of 1x tiles and reused. Neighbouring poses differ by under half a pixel.
+  // Pieces share their tumble strip by color and size. The final transform preserves each
+  // piece's actual dimensions; two source sizes keep the perspective close for small paper.
   const TILE = 24, POSES = 96;   // room for the largest piece at its widest pose
   function confettiPose(piece, pose) {
     const strip = piece.strip ||= Object.assign(document.createElement('canvas'),{ width:TILE*POSES, height:TILE }).getContext('2d');
@@ -889,11 +935,13 @@
       const spin = piece.spin*at(3)*RAD, sinSpin = Math.sin(spin), cosSpin = Math.cos(spin);
       const turns = time/piece.tumble, turn = Math.floor(turns), part = turns-turn;
       const pose = Math.round(easeInOut(turn % 2 ? 1-part : part)*(POSES-1));
-      if (!piece.posed?.[pose]) confettiPose(piece,pose);
+      const art = piece.art;
+      if (!art.posed?.[pose]) confettiPose(art,pose);
       // Two steps, as the browser composited them: the tumble on a 1x tile, then the tile spun and moved into place.
-      ctx.setTransform(scale*cosSpin,scale*sinSpin,-scale*sinSpin,scale*cosSpin,scale*cx,scale*cy);
+      const size = scale*piece.size/art.size;
+      ctx.setTransform(size*cosSpin,size*sinSpin,-size*sinSpin,size*cosSpin,scale*cx,scale*cy);
       ctx.globalAlpha = opacity;
-      ctx.drawImage(piece.strip.canvas,pose*TILE,0,TILE,TILE,-TILE/2,-TILE/2,TILE,TILE);
+      ctx.drawImage(art.strip.canvas,pose*TILE,0,TILE,TILE,-TILE/2,-TILE/2,TILE,TILE);
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(scale,0,0,scale,0,0);
@@ -918,20 +966,29 @@
         spin: +(side * random(155, 370)).toFixed(0),
       };
     });
-    let width = 0, height = 0, dpr = 1, colored = false;
+    let width = 0, height = 0, cqw = 0, cqh = 0, dpr = 1, colored = false;
 
     function paint(clock) {
       if (!colored) {   // the team colours are set on the frame by season.js
         const styles = getComputedStyle(frame);
-        for (const piece of pieces) if (piece.color.startsWith('--')) piece.color = styles.getPropertyValue(piece.color).trim() || '#d7dce7';
+        const strips = new Map();
+        for (const piece of pieces) {
+          const color = piece.color.startsWith('--') ? styles.getPropertyValue(piece.color).trim() || '#d7dce7' : piece.color;
+          const size = piece.size < 10 ? 8 : 12;
+          const key = color + '/' + size;
+          if (!strips.has(key)) strips.set(key,{color,size});
+          piece.art = strips.get(key);
+        }
         colored = true;
       }
       paper.clearRect(0, 0, width, height);
-      paintConfetti(paper, pieces, clock, width, frame.clientWidth/100, frame.clientHeight/100, dpr);
+      paintConfetti(paper, pieces, clock, width, cqw, cqh, dpr);
     }
     function resize() {
       width = sheet.clientWidth;
       height = sheet.clientHeight;
+      cqw = frame.clientWidth/100;
+      cqh = frame.clientHeight/100;
       // The pieces are drawn from 1x tiles, so past 2x the full-screen sheet only adds pixels to clear and send every frame
       dpr = Math.min(devicePixelRatio || 1, 2);
       sheet.width = Math.round(width * dpr);

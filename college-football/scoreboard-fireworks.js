@@ -107,12 +107,20 @@
       maps.clear();
       lastFrame = -1;
     }
-    Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
-      ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
-      [photo,...masks] = images;
-      fit();
-    });
-    new ResizeObserver(fit).observe(scene);
+    // The field's pixel map is only used in the rivalry chapter. Preparing it while the
+    // scoreboard opens competes with the first shells, especially on a direct chapter link.
+    const chapter = scene.closest('.slide'), frame = chapter.closest('.frame');
+    function prepare({detail}) {
+      if (detail !== chapter && detail !== chapter.previousElementSibling) return;
+      frame.removeEventListener('slideenter', prepare);
+      Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
+        ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
+        [photo,...masks] = images;
+        new ResizeObserver(fit).observe(scene);
+      });
+    }
+    frame.addEventListener('slideenter', prepare);
+    prepare({detail:frame.querySelector('.slide.active')});
 
     function bake(burst, glow) {
       const w=canvas.width, h=canvas.height, map=layer();

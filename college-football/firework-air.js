@@ -31,7 +31,7 @@
     const air = buffer.getContext('2d');
     const puffByBurst = new WeakMap();
     let nextPuff = 0;
-    let lastFrame = -1;
+    let lastFrame = -1, usedRows = 0;
     function drawAir(ctx, clock, width, height, skyHeight, bursts, opacity = 1) {
       if (!air || !vapor.complete || !vapor.naturalWidth || !width || !skyHeight) return;
       const w = Math.min(384, Math.ceil(width));
@@ -42,16 +42,18 @@
         buffer.width = w;
         buffer.height = h;
         lastFrame = -1;
+        usedRows = 0;
       }
       if (frame !== lastFrame) {
         lastFrame = frame;
         air.setTransform(scale, 0, 0, scale, 0, 0);
-        air.clearRect(0, 0, width, h / scale);
+        air.clearRect(0, 0, width, usedRows / scale);
         air.globalCompositeOperation = 'source-over';
         air.globalAlpha = .62;
         air.drawImage(vapor, width * (-.23 + .12 * Math.sin(clock / 30)), height * (cloudTop + .019), width * .91, height * .125);
         air.globalAlpha = .45;
         air.drawImage(vapor, width * (.51 + .09 * Math.sin(clock / 45)), height * (cloudTop + .094), width * .73, height * .104);
+        let bottom = height * (cloudTop + .094 + .104);
         for (const burst of bursts) {
           const age = burst.t;
           if (age < 0 || age >= burst.gone) continue;
@@ -69,11 +71,14 @@
           }
           const puffHeight = span * puff.naturalHeight / puff.naturalWidth;
           air.drawImage(puff, x - span * .31, y - puffHeight * .5, span, puffHeight);
+          bottom = Math.max(bottom, y + puffHeight * .5);
         }
+        // Light is masked to the vapor. Rows below its lowest photograph stay transparent.
+        usedRows = Math.min(h, Math.max(1, Math.ceil(bottom * scale) + 2));
         air.globalCompositeOperation = 'source-atop';
         air.globalAlpha = .84;
         air.fillStyle = '#0c1524';
-        air.fillRect(0, 0, width, skyHeight);
+        air.fillRect(0, 0, width, Math.min(skyHeight, usedRows / scale));
         for (const burst of bursts) {
           const age = burst.t;
           if (age < 0 || age >= burst.life) continue;
@@ -88,7 +93,7 @@
         }
       }
       ctx.globalAlpha = opacity;
-      ctx.drawImage(buffer, 0, 0, width, skyHeight);
+      ctx.drawImage(buffer, 0, 0, w, usedRows, 0, 0, width, skyHeight * usedRows / h);
       ctx.globalAlpha = 1;
     }
     drawAir.ready = ready;
