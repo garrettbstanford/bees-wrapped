@@ -79,6 +79,356 @@
     "aiden-hall": {
       "name": "Aiden Hall",
       "portrait": "art/cards/aiden-hall-roster.webp"
+    },
+    "amarion-york": {
+      "name": "Amarion York",
+      "portrait": "art/suu-heroes/amarion-york.webp"
+    },
+    "sean-mays": {
+      "name": "Sean Mays",
+      "portrait": "art/suu-heroes/sean-mays.webp"
+    },
+    "ran-sawyer": {
+      "name": "Ran Sawyer",
+      "portrait": "art/suu-heroes/ran-sawyer.webp"
+    },
+    "devin-downing": {
+      "name": "Devin Downing",
+      "portrait": "art/suu-heroes/devin-downing.webp"
+    },
+    "khaleb-hampton-purifoy": {
+      "name": "Khaleb Hampton-Purifoy",
+      "portrait": "art/suu-heroes/khaleb-hampton-purifoy.webp"
+    },
+    "noah-lugo": {
+      "name": "Noah Lugo",
+      "portrait": "art/suu-heroes/noah-lugo.webp"
+    },
+    "anson-kraut": {
+      "name": "Anson Kraut",
+      "portrait": "art/suu-heroes/anson-kraut.webp"
+    },
+    "kasahn-johnson": {
+      "name": "Kasahn Johnson",
+      "portrait": "art/suu-heroes/kasahn-johnson.webp"
+    },
+    "lee-norman-lester": {
+      "name": "Lee Norman-Lester",
+      "portrait": "art/suu-heroes/lee-norman-lester.webp"
+    },
+    "jakobi-spence": {
+      "name": "Jakobi Spence",
+      "portrait": "art/suu-heroes/jakobi-spence.webp"
+    },
+    "jack-fairchild": {
+      "name": "Jack Fairchild",
+      "portrait": "art/suu-heroes/jack-fairchild.webp"
+    },
+    "tim-malo": {
+      "name": "Tim Malo",
+      "portrait": "art/suu-heroes/tim-malo.webp"
+    },
+    "izzy-foza": {
+      "name": "Izzy Foza",
+      "portrait": "art/suu-heroes/izzy-foza.webp"
+    },
+    "jackson-rasmussen": {
+      "name": "Jackson Rasmussen",
+      "portrait": "art/suu-heroes/jackson-rasmussen.webp"
+    },
+    "zachary-dodson-greene": {
+      "name": "Zachary Dodson-Greene",
+      "portrait": "art/suu-heroes/zachary-dodson-greene.webp"
+    },
+    "hubert-thomas": {
+      "name": "Hubert Thomas",
+      "portrait": "art/suu-heroes/hubert-thomas.webp"
+    },
+    "jackson-stevens": {
+      "name": "Jackson Stevens",
+      "portrait": "art/suu-heroes/jackson-stevens.webp"
+    },
+    "deon-jackson-ii": {
+      "name": "Deon Jackson II",
+      "portrait": "art/suu-heroes/deon-jackson-ii.webp"
+    },
+    "camury-reid": {
+      "name": "Camury Reid",
+      "portrait": "art/suu-heroes/camury-reid.webp"
+    },
+    "niko-alailefaleula": {
+      "name": "Niko Alailefaleula",
+      "portrait": "art/suu-heroes/niko-alailefaleula.webp"
+    },
+    "tylik-burton": {
+      "name": "Tylik Burton",
+      "portrait": "art/suu-heroes/tylik-burton.webp"
+    },
+    "kaden-williams": {
+      "name": "Kaden Williams",
+      "portrait": "art/suu-heroes/kaden-williams.webp"
+    },
+    "talmage-brown": {
+      "name": "Talmage Brown",
+      "portrait": "art/suu-heroes/talmage-brown.webp"
+    },
+    "isaiah-hemmings": {
+      "name": "Isaiah Hemmings",
+      "portrait": "art/suu-heroes/isaiah-hemmings.webp"
+    },
+    "latrell-cannon": {
+      "name": "Latrell Cannon",
+      "portrait": "art/suu-heroes/latrell-cannon.webp"
+    },
+    "kj-jones": {
+      "name": "KJ Jones",
+      "portrait": "art/suu-heroes/kj-jones.webp"
+    },
+    "markhi-mckinnon": {
+      "name": "Markhi McKinnon",
+      "portrait": "art/suu-heroes/markhi-mckinnon.webp"
+    },
+    "jonathan-landry": {
+      "name": "Jonathan Landry",
+      "portrait": "art/suu-heroes/jonathan-landry.webp"
+    },
+    "romin-gates": {
+      "name": "Romin Gates",
+      "portrait": "art/suu-heroes/romin-gates.webp"
+    },
+    "cooper-cowan": {
+      "name": "Cooper Cowan",
+      "portrait": "art/suu-heroes/cooper-cowan.webp"
+    },
+    "tj-hudson": {
+      "name": "TJ Hudson",
+      "portrait": "art/suu-heroes/tj-hudson.webp"
+    },
+    "wyatt-humphrey": {
+      "name": "Wyatt Humphrey",
+      "portrait": "art/suu-heroes/wyatt-humphrey.webp"
+    },
+    "koy-mortensen": {
+      "name": "Koy Mortensen",
+      "portrait": "art/suu-heroes/koy-mortensen.webp"
+    },
+    "ty-pringle": {
+      "name": "Ty Pringle",
+      "portrait": "art/suu-heroes/ty-pringle.webp"
+    },
+    "danny-valencia": {
+      "name": "Danny Valencia",
+      "portrait": "art/suu-heroes/danny-valencia.webp"
+    },
+    "tavian-edwards": {
+      "name": "Tavian Edwards",
+      "portrait": "art/suu-heroes/tavian-edwards.webp"
+    },
+    "colin-hague": {
+      "name": "Colin Hague",
+      "portrait": "art/suu-heroes/colin-hague.webp"
+    },
+    "jaishon-bledsoe": {
+      "name": "Jaishon Bledsoe"
+    },
+    "keenan-eck": {
+      "name": "Keenan Eck",
+      "portrait": "art/suu-heroes/keenan-eck.webp"
+    },
+    "manasa-pela": {
+      "name": "Manasa Pela",
+      "portrait": "art/suu-heroes/manasa-pela.webp"
+    },
+    "joey-garza": {
+      "name": "Joey Garza",
+      "portrait": "art/suu-heroes/joey-garza.webp"
+    },
+    "logalima-lesa": {
+      "name": "Logalima Lesa",
+      "portrait": "art/suu-heroes/logalima-lesa.webp"
+    },
+    "jesse-garza": {
+      "name": "Jesse Garza",
+      "portrait": "art/suu-heroes/jesse-garza.webp"
+    },
+    "kealamaikahiki-loo": {
+      "name": "Kealamaikahiki Loo",
+      "portrait": "art/suu-heroes/kealamaikahiki-loo.webp"
+    },
+    "bryson-bennett": {
+      "name": "Bryson Bennett",
+      "portrait": "art/suu-heroes/bryson-bennett.webp"
+    },
+    "ashton-wysokinski": {
+      "name": "Ashton Wysokinski",
+      "portrait": "art/suu-heroes/ashton-wysokinski.webp"
+    },
+    "santiago-amezcua": {
+      "name": "Santiago Amezcua",
+      "portrait": "art/suu-heroes/santiago-amezcua.webp"
+    },
+    "rocky-shields": {
+      "name": "Rocky Shields",
+      "portrait": "art/suu-heroes/rocky-shields.webp"
+    },
+    "gabe-ofisa": {
+      "name": "Gabe Ofisa",
+      "portrait": "art/suu-heroes/gabe-ofisa.webp"
+    },
+    "matthew-villa-rowe": {
+      "name": "Matthew Villa-Rowe",
+      "portrait": "art/suu-heroes/matthew-villa-rowe.webp"
+    },
+    "jake-alles": {
+      "name": "Jake Alles",
+      "portrait": "art/suu-heroes/jake-alles.webp"
+    },
+    "parker-andrus": {
+      "name": "Parker Andrus",
+      "portrait": "art/suu-heroes/parker-andrus.webp"
+    },
+    "seni-tuiaki": {
+      "name": "Seni Tuiaki",
+      "portrait": "art/suu-heroes/seni-tuiaki.webp"
+    },
+    "sal-avila": {
+      "name": "Sal Avila",
+      "portrait": "art/suu-heroes/sal-avila.webp"
+    },
+    "colin-raibert": {
+      "name": "Colin Raibert",
+      "portrait": "art/suu-heroes/colin-raibert.webp"
+    },
+    "adam-stephens": {
+      "name": "Adam Stephens",
+      "portrait": "art/suu-heroes/adam-stephens.webp"
+    },
+    "jace-little": {
+      "name": "Jace Little",
+      "portrait": "art/suu-heroes/jace-little.webp"
+    },
+    "mene-vaaalii": {
+      "name": "Mene Vaaalii",
+      "portrait": "art/suu-heroes/mene-vaaalii.webp"
+    },
+    "sirri-kandiyeli": {
+      "name": "Sirri Kandiyeli",
+      "portrait": "art/suu-heroes/sirri-kandiyeli.webp"
+    },
+    "boston-willden": {
+      "name": "Boston Willden",
+      "portrait": "art/suu-heroes/boston-willden.webp"
+    },
+    "jack-beardall": {
+      "name": "Jack Beardall",
+      "portrait": "art/suu-heroes/jack-beardall.webp"
+    },
+    "krush-sowers": {
+      "name": "Krush Sowers",
+      "portrait": "art/suu-heroes/krush-sowers.webp"
+    },
+    "nesta-crowell": {
+      "name": "Nesta Crowell",
+      "portrait": "art/suu-heroes/nesta-crowell.webp"
+    },
+    "aj-dutchover": {
+      "name": "AJ Dutchover",
+      "portrait": "art/suu-heroes/aj-dutchover.webp"
+    },
+    "siale-uluave": {
+      "name": "Siale Uluave",
+      "portrait": "art/suu-heroes/siale-uluave.webp"
+    },
+    "tanner-emery": {
+      "name": "Tanner Emery",
+      "portrait": "art/suu-heroes/tanner-emery.webp"
+    },
+    "elijah-harvey": {
+      "name": "Elijah Harvey",
+      "portrait": "art/suu-heroes/elijah-harvey.webp"
+    },
+    "ethan-wagner": {
+      "name": "Ethan Wagner",
+      "portrait": "art/suu-heroes/ethan-wagner.webp"
+    },
+    "brigham-rasmussen": {
+      "name": "Brigham Rasmussen",
+      "portrait": "art/suu-heroes/brigham-rasmussen.webp"
+    },
+    "jalani-liva": {
+      "name": "Jalani Liva",
+      "portrait": "art/suu-heroes/jalani-liva.webp"
+    },
+    "josh-morin": {
+      "name": "Josh Morin",
+      "portrait": "art/suu-heroes/josh-morin.webp"
+    },
+    "antonio-walton": {
+      "name": "Antonio Walton",
+      "portrait": "art/suu-heroes/antonio-walton.webp"
+    },
+    "exavier-williams": {
+      "name": "Exavier Williams",
+      "portrait": "art/suu-heroes/exavier-williams.webp"
+    },
+    "logan-dunfield": {
+      "name": "Logan Dunfield",
+      "portrait": "art/suu-heroes/logan-dunfield.webp"
+    },
+    "jace-doman": {
+      "name": "Jace Doman"
+    },
+    "bryson-waterman": {
+      "name": "Bryson Waterman",
+      "portrait": "art/suu-heroes/bryson-waterman.webp"
+    },
+    "caden-lettis": {
+      "name": "Caden Lettis",
+      "portrait": "art/suu-heroes/caden-lettis.webp"
+    },
+    "gabe-ashworth": {
+      "name": "Gabe Ashworth",
+      "portrait": "art/suu-heroes/gabe-ashworth.webp"
+    },
+    "chance-arbon": {
+      "name": "Chance Arbon",
+      "portrait": "art/suu-heroes/chance-arbon.webp"
+    },
+    "hayden-george": {
+      "name": "Hayden George",
+      "portrait": "art/suu-heroes/hayden-george.webp"
+    },
+    "connor-may": {
+      "name": "Connor May",
+      "portrait": "art/suu-heroes/connor-may.webp"
+    },
+    "zevon-shipman": {
+      "name": "Zevon Shipman",
+      "portrait": "art/suu-heroes/zevon-shipman.webp"
+    },
+    "breck-mullins": {
+      "name": "Breck Mullins",
+      "portrait": "art/suu-heroes/breck-mullins.webp"
+    },
+    "isaiah-blinkinsop": {
+      "name": "Isaiah Blinkinsop",
+      "portrait": "art/suu-heroes/isaiah-blinkinsop.webp"
+    },
+    "spies-tia": {
+      "name": "Spies Tia",
+      "portrait": "art/suu-heroes/spies-tia.webp"
+    },
+    "parker-kucifer": {
+      "name": "Parker Kucifer",
+      "portrait": "art/suu-heroes/parker-kucifer.webp"
+    },
+    "colten-swanson": {
+      "name": "Colten Swanson",
+      "portrait": "art/suu-heroes/colten-swanson.webp"
+    },
+    "jayden-wells": {
+      "name": "Jayden Wells",
+      "portrait": "art/suu-heroes/jayden-wells.webp"
     }
   } };
   const games = new Set(season.homeGames.map(game => game.date));

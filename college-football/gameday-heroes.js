@@ -68,12 +68,23 @@
     const name = athlete.name.toLowerCase();
     if (!roster.has(name)) roster.set(name, athlete);
   }
-  const shown = [...roster.values()].slice(0, 12);
-  beat.opening.querySelectorAll('.heroes-track').forEach((track, row) => {
-    // Each track contains two identical halves so it can wrap without a jump.
-    for (let i = 0; i < 12; i++) {
-      const athlete = shown[(row + (i % 6) * 2) % shown.length];
-      track.append(portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action));
+  const openingRoster = [...roster.values()];
+  const tracksPerBank = Math.min(3, Math.ceil(openingRoster.length / 24));
+  const trackCount = Math.min(openingRoster.length, tracksPerBank * 2);
+  const openingDuration = openingRoster.length > 12 ? 5 : 2.24;
+  beat.opening.style.setProperty('--heroes-opening-duration', openingDuration + 's');
+  beat.opening.style.setProperty('--heroes-scroll-duration', openingDuration * .7 + 's');
+  beat.opening.style.setProperty('--heroes-portrait-height', 23 / tracksPerBank + 'cqh');
+  beat.opening.querySelectorAll('.heroes-carousel').forEach((carousel, bank) => {
+    for (let row = bank; row < trackCount; row += 2) {
+      const track = element('div', 'heroes-track');
+      const rowAthletes = openingRoster.filter((_, index) => index % trackCount === row);
+      // Repeat short tracks to cover the frame, then duplicate the full strip for the loop.
+      const strip = Array.from({ length: Math.ceil(6 / rowAthletes.length) }, () => rowAthletes).flat();
+      for (const athlete of [...strip, ...strip]) {
+        track.append(portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action));
+      }
+      carousel.append(track);
     }
   });
 
@@ -139,6 +150,7 @@
   const lineup = find('.heroes-lineup');
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
   let phase, heroIndex = 0, timer, shareFile;
+  let countFrame = 0, counters = [];
 
   function statPairs(hero) {
     const t = hero.totals;
@@ -158,6 +170,56 @@
       .filter(([value]) => value).slice(0, 3);
   }
 
+  function renderPerformance(list, note, hero, animate = false) {
+    const animated = [];
+    list.replaceChildren(...statPairs(hero).map(([value, label]) => {
+      const group = element('div');
+      const amount = element('dd', '', number.format(value));
+      if (animate) {
+        const visual = element('span', '', '0');
+        visual.setAttribute('aria-hidden', 'true');
+        amount.replaceChildren(element('span', 'wheel-sr', number.format(value)), visual);
+        animated.push({ visual, value });
+      }
+      group.append(element('dt', '', label), amount);
+      return group;
+    }));
+    const play = hero.highlight;
+    note.hidden = !play;
+    note.textContent = !play ? '' : play.type === 'return-touchdown'
+      ? `A ${play.yards}-yard return touchdown against ${play.opponent}.`
+      : `A ${play.yards}-yard go-ahead field goal against ${play.opponent}.`;
+    return animated;
+  }
+
+  function finishCount() {
+    cancelAnimationFrame(countFrame);
+    for (const { visual, value } of counters) visual.textContent = number.format(value);
+    counters = [];
+  }
+
+  stats.parentElement.addEventListener('animationstart', event => {
+    if (event.target !== stats.parentElement || event.animationName !== 'heroes-details-in' || !counters.length) return;
+    let elapsed = 0, last;
+    function tick(now) {
+      if (last !== undefined && !frame.classList.contains('paused')) elapsed += now - last;
+      last = now;
+      const progress = Math.min(elapsed / 750, 1);
+      if (progress === 1 || reduce.matches) {
+        finishCount();
+        return;
+      }
+      const fraction = 1 - (1 - progress) ** 3;
+      for (const { visual, value } of counters) {
+        const precision = Number.isInteger(value) ? 1 : 10;
+        visual.textContent = number.format(Math.trunc(value * fraction * precision) / precision);
+      }
+      countFrame = requestAnimationFrame(tick);
+    }
+    countFrame = requestAnimationFrame(tick);
+  });
+  reduce.addEventListener('change', () => { if (reduce.matches) finishCount(); });
+
   function renderPlayer() {
     const hero = heroes[heroIndex];
     const cutout = hero.art?.cutout;
@@ -172,16 +234,7 @@
     find('.heroes-unit').textContent = hero.label;
     find('.heroes-name').textContent = hero.name;
     next.setAttribute('aria-label', heroIndex + 1 < heroes.length ? 'Tap to continue to ' + heroes[heroIndex + 1].label : 'Tap to continue to your heroes summary');
-    stats.replaceChildren(...statPairs(hero).map(([value, label]) => {
-      const group = element('div');
-      group.append(element('dt', '', label), element('dd', '', number.format(value)));
-      return group;
-    }));
-    const play = hero.highlight;
-    highlight.hidden = !play;
-    highlight.textContent = !play ? '' : play.type === 'return-touchdown'
-      ? `A ${play.yards}-yard return touchdown against ${play.opponent}.`
-      : `A ${play.yards}-yard go-ahead field goal against ${play.opponent}.`;
+    counters = renderPerformance(stats, highlight, hero, !reduce.matches);
   }
 
   function renderSummary() {
@@ -190,7 +243,17 @@
       const art = hero.art?.portrait || hero.art?.cutout || players.get(hero.name.toLowerCase())?.portrait;
       const label = element('span');
       label.append(element('small', '', hero.label), element('strong', '', hero.name));
-      row.append(portrait(hero.name, art), label);
+      const details = element('details');
+      details.setAttribute('name', 'gameday-heroes');
+      const summary = element('summary');
+      summary.append(portrait(hero.name, art), label);
+      const performance = element('div', 'heroes-summary-performance');
+      const list = element('dl', 'heroes-stats');
+      const note = element('p', 'heroes-highlight');
+      renderPerformance(list, note, hero);
+      performance.append(list, note);
+      details.append(summary, performance);
+      row.append(details);
       return row;
     }));
     if (!shareFile) prepareShare();
@@ -198,6 +261,8 @@
 
   function show(name) {
     clearTimeout(timer);
+    finishCount();
+    slide.removeAttribute('data-resumed');
     for (const node of Object.values(beat)) node.hidden = true;
     phase = name;
     slide.dataset.phase = name;
@@ -228,18 +293,16 @@
   next.addEventListener('click', advance);
 
   slide.addEventListener('storymove', event => {
-    if (!phase || (phase === 'summary' && event.detail > 0) || (phase === 'opening' && event.detail < 0)) return;
+    if (!phase || phase === 'summary' || (event.detail < 0 && (phase !== 'player' || !heroIndex))) return;
     event.preventDefault();
     if (event.detail > 0) advance();
-    else if (phase === 'summary') { heroIndex = heroes.length - 1; show('player'); }
-    else if (phase === 'player' && heroIndex > 0) { heroIndex--; show('player'); }
-    else { heroIndex = 0; show('opening'); }
+    else { heroIndex--; show('player'); }
   });
 
   function start() {
-    if (root.classList.contains('is-loading') || !slide.classList.contains('active') || phase) return;
-    heroIndex = 0;
-    show('opening');
+    if (root.classList.contains('is-loading') || !slide.classList.contains('active')) return;
+    if (!phase) show('opening');
+    else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('player');
   }
   const loading = new MutationObserver(() => {
     if (root.classList.contains('is-loading')) return;
@@ -251,9 +314,8 @@
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== slide) return;
     clearTimeout(timer);
-    phase = undefined;
-    for (const node of Object.values(beat)) node.hidden = true;
-    delete slide.dataset.phase;
+    finishCount();
+    if (phase) slide.setAttribute('data-resumed', '');
   });
   start();
 

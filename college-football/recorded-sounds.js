@@ -31,7 +31,7 @@ window.wrappedRecordedSounds = {
   },
   animations: {
     'supporter-psst': ['pop'],
-    'club-card-flip': ['card'],
+    'supporter-card-in': ['card'],
     'locker-gift-in': ['pop', '.locker-gift.is-main'],
     'numbers-pass-clock': ['cloth'],
     'numbers-break-open': ['stadiumBoom'],

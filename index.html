@@ -619,9 +619,9 @@
     </div>
     <div class="heroes-fog" aria-hidden="true"></div>
     <div class="heroes-beat heroes-opening" data-heroes="opening" hidden>
-      <div class="heroes-carousel heroes-carousel-top" aria-hidden="true"><div class="heroes-track"></div></div>
+      <div class="heroes-carousel heroes-carousel-top" aria-hidden="true"></div>
       <h2>Your Game Day<br>Heroes</h2>
-      <div class="heroes-carousel heroes-carousel-bottom" aria-hidden="true"><div class="heroes-track"></div></div>
+      <div class="heroes-carousel heroes-carousel-bottom" aria-hidden="true"></div>
     </div>
     <div class="heroes-beat heroes-games" data-heroes="games" hidden>
       <div class="heroes-game-marks" aria-hidden="true"></div>
@@ -635,7 +635,12 @@
         <dl class="heroes-stats"></dl>
         <p class="heroes-highlight" hidden></p>
       </div>
-      <button class="heroes-advance recap-action" type="button"><span class="recap-action-face" aria-hidden="true"></span>Tap to continue</button>
+      <button class="heroes-advance" type="button">
+        <span class="pack-tap-hint" aria-hidden="true">
+          <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+        </span>
+        <span>Tap to continue</span>
+      </button>
     </div>
     <div class="heroes-beat heroes-summary" data-heroes="summary" hidden>
       <h2>Your Game Day<br>Heroes</h2>
@@ -772,36 +777,26 @@
   <!-- Donor series (donor-club.js): plays for a recipient with a club membership, after the coach message -->
   <section class="slide story s-thanks supporter-note" aria-label="A thank-you for your support">
     <div class="supporter-beat supporter-psst" data-duration="1700"><h2>Psst!</h2></div>
-    <div class="supporter-beat supporter-know" data-duration="3800">
-      <h2 data-words>We know you’ve been giving us <em>extra support</em> this season.</h2>
+    <div class="supporter-beat supporter-yours" data-duration="2900"><h2 data-words>This part’s just for you.</h2></div>
+    <div class="supporter-beat supporter-thanks" data-duration="3400" data-card>
+      <h2 data-words>Thanks for backing <span data-copy="shortTeam"></span> Football.</h2>
     </div>
-    <div class="supporter-beat supporter-means" data-duration="2800"><h2 data-words>It means more than you think.</h2></div>
-    <div class="supporter-beat supporter-thanks" data-duration="3600">
-      <h2 data-words>Thank you.</h2>
-      <p data-words>From all of us at <strong><span data-copy="team"></span> Football</strong></p>
-    </div>
-  </section>
-  <section class="slide story s-club" data-hold data-next-cue="2.6" aria-label="Your member card">
-    <div class="club-content">
-      <div class="club-card-stage">
+    <div class="supporter-beat supporter-saved" data-duration="4600"><h2 data-words>What’s next is members only.</h2></div>
+    <!-- The member card (donor-club.js prints both sides) slides up with "Thanks for backing…" and stays: a tap turns
+         it over, as the trading cards do -->
+    <div class="supporter-card">
+      <div class="club-card-mount">
         <div class="club-card">
-          <div class="club-card-face club-card-back" aria-hidden="true"><i class="club-card-mark"></i></div>
-          <div class="club-card-face club-card-front">
-            <div class="club-card-top">
-              <i class="club-card-logo" aria-hidden="true"></i>
-              <span class="club-card-tag">Member</span>
-            </div>
-            <strong class="club-card-name" data-club="name"></strong>
-            <dl class="club-card-details">
-              <div class="club-card-holder"><dt>Member</dt><dd data-club="member"></dd></div>
-              <div><dt>Level</dt><dd data-club="level"></dd></div>
-              <div><dt>Since</dt><dd data-club="since"></dd></div>
-            </dl>
-          </div>
+          <div class="club-card-face club-card-back" aria-hidden="true"><canvas class="club-card-reverse" width="864" height="1200"></canvas></div>
+          <div class="club-card-face club-card-front"><canvas class="club-card-print" width="864" height="1200"></canvas></div>
         </div>
       </div>
-      <p class="club-caption">Members only. Come on in.</p>
+      <button class="supporter-card-turn" type="button" aria-label="Turn your member card over to see your stats"></button>
+      <span class="pack-tap-hint supporter-card-hint" aria-hidden="true">
+        <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+      </span>
     </div>
+    <p class="supporter-card-label" aria-hidden="true">Tap the card for your stats</p>
   </section>
   <section class="slide story s-locker" data-hold data-next-cue="8" aria-label="The members-only locker room">
     <div class="locker-view">
