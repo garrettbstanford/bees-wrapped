@@ -4,4 +4,5 @@ node_modules/
 .deploy/
 .intro-media/
 .football-intake/
+.wrapped-workspace/
 tote/dist/

@@ -22,7 +22,7 @@ const athleteStoryColumns = ['walkoutSong', 'walkoutReason', 'numberReason'];
 
 export const COLUMNS = {
   Games: ['id', 'date', 'site', 'opponent', 'completed', 'points', 'allowed', 'rivalry', 'bowl', 'majorWin',
-    'title', 'opponentLogo', 'opponentHelmetColor', 'opponentHelmetLogo', 'highlightsUrl', 'highlightsPoster'],
+    'title', 'opponentLogo', 'opponentHelmetColor', 'opponentHelmetLogo', 'highlightsUrl', 'highlightsPoster', 'kickoffAt', 'endedAt'],
   Athletes: ['id', 'name', 'number', 'position', 'action', 'portrait', 'stat1Value', 'stat1Label', 'stat2Value',
     'stat2Label', 'stat3Value', 'stat3Label', 'focusX', 'focusY', 'cardZoom', 'profile', 'actionSource', ...athleteStoryColumns],
   Media: ['id', 'filename', 'approved', 'alt', 'credit', 'source', 'license', 'licenseUrl'],
@@ -57,16 +57,28 @@ export const SETTINGS = {
   'chapters.jersey': 'boolean',
   'chapters.featuredWin': 'boolean',
   'chapters.fanType': 'boolean',
+  'chapters.eventPhotos': 'boolean',
+  'socialPost.platform': 'social-platform',
+  'socialPost.handle': 'text',
+  'socialPost.url': 'url',
+  'socialPost.caption': 'text',
+  'socialPost.image': 'image',
+  'socialPost.video': 'video',
+  'socialPost.likes': 'whole-number',
+  'socialPost.comments': 'whole-number',
   'championship.record': 'text',
   'championship.background': 'image',
   'championship.photo': 'cutout',
   'gamedayLoadout.enabled': 'boolean',
   'gamedayLoadout.tailgatePlateText': 'text',
   'gamedayLoadout.stadiumLightMap': 'cutout',
+  'gamedayLoadout.replaceStadium': 'boolean',
   'gamedayLoadout.fanCaveScreen': 'image',
   'gamedayLoadout.fanCaveVideo': 'video',
   'gamedayLoadout.fanCaveMascotPlush': 'cutout',
   'introVideo': 'video',
+  'introStartsWithFilm': 'boolean',
+  'introTextOnly': 'boolean',
   'introMotionImage': 'image',
   'introFrames.image': 'image',
   'introFrames.count': 'positive-integer',
@@ -100,6 +112,7 @@ export const SETTINGS = {
   'jersey.preserveArtworkColors': 'boolean',
   'jersey.verified': 'boolean',
   'coachMessage.name': 'text',
+  'coachMessage.preview': 'coach-preview',
   'coachMessage.headshot': 'image',
   'coachMessage.video': 'video',
   'coachMessage.poster': 'image',
@@ -123,6 +136,10 @@ const TYPES = {
 };
 const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const gameId = /^[a-z0-9][a-z0-9._:-]{0,127}$/i;
+const socialDomains = {
+  Instagram: ['instagram.com'], Facebook: ['facebook.com', 'fb.watch'],
+  X: ['x.com', 'twitter.com'], TikTok: ['tiktok.com'],
+};
 
 const fail = (label, message) => { throw new Error(`${label}: ${message}`); };
 const text = value => String(value ?? '').trim();
@@ -155,7 +172,7 @@ function table(packet, name, required = false) {
   if (!Array.isArray(headers) || !rows.every(Array.isArray)) fail(name, 'expected header and data rows');
   const columns = headers.map(text);
   const expected = COLUMNS[name];
-  const optionalHeaders = { Honors: ['source'], Athletes: athleteStoryColumns };
+  const optionalHeaders = { Honors: ['source'], Athletes: athleteStoryColumns, Games: ['kickoffAt', 'endedAt'] };
   const requiredColumns = expected.filter(key => !optionalHeaders[name]?.includes(key));
   if (requiredColumns.some(key => !columns.includes(key)) || new Set(columns.filter(Boolean)).size !== columns.filter(Boolean).length) {
     fail(name, `use the template headers: ${expected.join(', ')}`);
@@ -230,9 +247,13 @@ export function compilePacket(packet) {
       case 'percent': return number(value, label, 0, 100);
       case 'seconds': return number(value, label, 0, 3600);
       case 'number': return number(value, label, -90, 90);
+      case 'whole-number': return number(value, label, 0, Number.MAX_SAFE_INTEGER, true);
+      case 'social-platform': return Object.hasOwn(socialDomains, value)
+        ? value : fail(label, 'choose Instagram, Facebook, X, or TikTok');
       case 'positive-integer': return number(value, label, 1, 1000, true);
       case 'year': return number(value, label, 2000, 2100, true);
       case 'jersey-number': return /^\d{1,2}$/.test(value) ? value : fail(label, 'use one or two digits');
+      case 'coach-preview': return value === 'animated' ? value : fail(label, 'use animated for a sample coach call');
       case 'finale-style': return /^(cinematic|standard)$/.test(value) ? value : fail(label, 'use cinematic or standard');
       case 'position': return /^\d{1,3}% \d{1,3}%$/.test(value) && value.split(' ').every(p => parseInt(p, 10) <= 100)
         ? value : fail(label, 'use two percentages between 0% and 100%, for example 50% 75%');
@@ -246,6 +267,21 @@ export function compilePacket(packet) {
     if (!Object.hasOwn(SETTINGS, key)) fail(`Settings row ${row.row}`, `unknown key "${key}"`);
     if (!honors.length && key.startsWith('championship.')) continue;
     if (row.value) setPath(season, key, parse(row.value, SETTINGS[key], key));
+  }
+  if (season.socialPost) {
+    const post = season.socialPost;
+    for (const field of ['platform', 'handle', 'url', 'image', 'likes', 'comments']) {
+      if (post[field] === undefined) fail('Post of the Season', `supply socialPost.${field}`);
+    }
+    const handle = post.handle.replace(/^@/, '');
+    if (!/^[\w.-]{1,80}$/.test(handle)) fail('socialPost.handle', 'use the official account handle');
+    post.handle = handle;
+    const link = new URL(post.url);
+    if (link.pathname === '/' || !socialDomains[post.platform].some(domain =>
+      link.hostname === domain || link.hostname.endsWith('.' + domain))) {
+      fail('socialPost.url', 'use a direct link on the selected platform');
+    }
+    post.imageAlt = media.get(settings.get('socialPost.image').value).alt || season.team + ' social post artwork';
   }
   if (honors.length) {
     season.championship ??= {};
@@ -270,14 +306,21 @@ export function compilePacket(packet) {
   }
   if (season.artwork.openingSkyline && season.artwork.openingSkyline.at === undefined) fail('artwork.openingSkyline.at', 'height is required when supplying a tilt');
   if (season.introFrames && (!season.introFrames.image || !season.introFrames.count)) fail('introFrames', 'supply both image and count');
-  if (!season.introVideo && (season.introFrames || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined)) {
+  if (!season.introVideo && (season.introFrames || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined || season.introStartsWithFilm)) {
     fail('introVideo', 'required when supplying a film fallback or cue');
   }
   for (const key of ['highlightTransition', 'highlightExitTransition']) {
     if (season[key] && !season[key].video) fail(`${key}.video`, 'required when supplying a transition poster or frame sheet');
   }
-  if (season.coachMessage && !(season.coachMessage.name && season.coachMessage.headshot && season.coachMessage.video)) {
-    fail('Coach message', 'supply a name, headshot, and video together');
+  if (season.coachMessage?.video) {
+    if (!season.coachMessage.name) fail('Coach message', 'supply the speaker name with the recording');
+    delete season.coachMessage.preview;
+  } else if (season.coachMessage?.preview === 'animated') {
+    season.coachMessage = { ...season.coachMessage, preview: 'animated', video: 'art/coach-sample.mp4' };
+  } else if (season.coachMessage && (season.coachMessage.poster || season.coachMessage.captions)) {
+    fail('Coach message', 'supply the recording with the poster or captions');
+  } else {
+    delete season.coachMessage;
   }
   if (season.music) {
     if (!season.music.track) fail('music.track', 'supply the approved MP3 when setting music cues');
@@ -297,6 +340,19 @@ export function compilePacket(packet) {
     if (!row.opponent) fail(label, 'supply the opponent');
     const completed = boolean(row.completed, `${label} completed`);
     const game = { id: row.id, date: row.date, opponent: row.opponent, completed };
+    for (const key of ['kickoffAt', 'endedAt']) {
+      if (!row[key]) continue;
+      const timestamp = row[key];
+      if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?[+-]\d{2}:[0-5]\d$/.test(timestamp) ||
+          !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp.slice(0, 10)).toISOString().slice(0, 10) !== timestamp.slice(0, 10)) {
+        fail(`${label} ${key}`, 'use a local timestamp with its UTC offset, such as 2026-10-17T17:30-06:00');
+      }
+      game[key] = timestamp;
+    }
+    if (game.kickoffAt && !game.kickoffAt.startsWith(row.date)) fail(`${label} kickoffAt`, 'use the local game date');
+    if (game.endedAt && (!game.kickoffAt || Date.parse(game.endedAt) <= Date.parse(game.kickoffAt))) {
+      fail(`${label} endedAt`, 'supply a timestamp after kickoff');
+    }
     if (completed) {
       game.points = number(row.points, `${label} points`, 0, 999, true);
       game.allowed = number(row.allowed, `${label} allowed`, 0, 999, true);
@@ -356,12 +412,12 @@ export function compilePacket(packet) {
     const label = `Loadout row ${row.row}`;
     if (!['locations', 'snacks', 'gear'].includes(row.group)) fail(label, 'group must be locations, snacks, or gear');
     const sharedRoom = row.group === 'locations' && row.label.toLowerCase() === 'fan cave';
-    if (!row.label || (!sharedRoom && !row.image)) fail(label, 'supply a label and Media ID');
+    if (!row.label || (!row.image && row.group === 'locations' && !sharedRoom)) fail(label, 'supply a label and a Media ID for locations');
     if (row.theme && (row.group !== 'gear' || !['foam', 'blanket'].includes(row.theme))) fail(label, 'theme may be foam or blanket for gear only');
     const entries = loadout[row.group] ??= [];
     if (entries.length >= 3 || entries.some(option => option.label.toLowerCase() === row.label.toLowerCase())) fail(label, 'use up to three distinct options per group');
     const option = { label: row.label };
-    if (!sharedRoom) option.image = asset(row.image, IMAGE, label);
+    if (row.image && !sharedRoom) option.image = asset(row.image, IMAGE, label);
     if (row.theme) option.theme = row.theme;
     entries.push(option);
   }

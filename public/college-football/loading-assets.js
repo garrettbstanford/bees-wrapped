@@ -19,6 +19,7 @@
     start: {
       images: images(artwork.openingStadium || artwork.stadium,
         artwork.loadingMark || artwork.openingEmblem || artwork.emblem,
+        moment && (season.helmet?.logo || artwork.emblem || artwork.openingEmblem),
         artwork.recapField || 'art/kickoff-night-stadium.webp'),
       videos: images(season.introVideo),
     },

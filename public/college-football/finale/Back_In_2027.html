@@ -41,6 +41,7 @@
     position: relative;
     isolation: isolate;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr auto auto;
     width: min(100%, 486px);
     min-height: 100svh;
@@ -161,7 +162,7 @@
     justify-items: center;
     margin: 0;
     padding: 0 .12em .13em 0;
-    font: italic 900 45cqw/.72 Barlow, sans-serif;
+    font: italic 900 42cqw/.78 Barlow, sans-serif;
     letter-spacing: -.045em;
     transform: rotate(-5deg);
     text-shadow: .012em .025em color-mix(in srgb, var(--team-primary) 73%, #000), .03em .055em color-mix(in srgb, var(--team-primary) 28%, #000), 0 .1em .5em #14000585;
@@ -210,6 +211,15 @@
     padding: 12px 28px clamp(12px, 5svh, 48px);
     text-align: center;
   }
+  .ticket-action .finale-merch {
+    padding: 6px 10px;
+    background: #07152bba;
+    color: var(--team-paper);
+    border: 1px solid color-mix(in srgb, var(--team-accent) 80%, transparent);
+    border-radius: 4px;
+    font: 800 15px/1.1 Barlow, sans-serif;
+    cursor: pointer;
+  }
   .ticket-availability {
     margin: 0;
     color: #fff4dc;
@@ -230,7 +240,7 @@
     width: min(100%, 286px);
     min-height: 53px;
     padding: 11px 42px 11px 16px;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .finale-control {
@@ -367,7 +377,7 @@
 
   @media (max-height: 650px) {
     .lockup { margin-top: max(36px, calc(env(safe-area-inset-top) + 16px)); }
-    h1 { font-size: min(46cqw, 23svh); }
+    h1 { font-size: min(42cqw, 23svh); }
     .ticket-action { gap: 8px; padding-bottom: 12px; }
   }
 
@@ -464,6 +474,7 @@
         </svg>
       </a>
       <p class="ticket-availability">Available now!</p>
+      <button type="button" class="finale-merch" hidden>See fan gear</button>
     </div>
 
     <footer class="aether-credit">

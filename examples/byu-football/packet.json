@@ -1,0 +1,999 @@
+{
+  "version": 1,
+  "answers": {
+    "School display name": "BYU",
+    "Short school name": "BYU",
+    "Mascot or team nickname": "Cougars",
+    "School slug": "byu",
+    "Football season year": "2026",
+    "Home venue name": "LaVell Edwards Stadium",
+    "Home venue city and state": "Provo, Utah",
+    "Ticket or renewal URL": "https://app.byutickets.com/ticketinterests",
+    "Primary color": "#003DA5",
+    "Accent color": "#90BCFF",
+    "Deep color": "#002E5D",
+    "Background color": "#06142E",
+    "Light text color": "#F4F8FF",
+    "Approved to build a preview?": "Yes"
+  },
+  "tables": {
+    "Games": [
+      [
+        "id",
+        "date",
+        "site",
+        "opponent",
+        "completed",
+        "points",
+        "allowed",
+        "rivalry",
+        "bowl",
+        "majorWin",
+        "title",
+        "opponentLogo",
+        "opponentHelmetColor",
+        "opponentHelmetLogo",
+        "highlightsUrl",
+        "highlightsPoster",
+        "kickoffAt",
+        "endedAt"
+      ],
+      [
+        "byu-2026-utah-tech",
+        "2026-09-05",
+        "Home",
+        "Utah Tech",
+        "Yes",
+        63,
+        7,
+        "",
+        "",
+        "",
+        "",
+        "opponent-utah-tech",
+        "",
+        "",
+        "",
+        "",
+        "2026-09-05T18:00-06:00",
+        ""
+      ],
+      [
+        "byu-2026-arizona",
+        "2026-09-12",
+        "Home",
+        "Arizona",
+        "Yes",
+        28,
+        17,
+        "",
+        "",
+        "",
+        "",
+        "opponent-arizona",
+        "",
+        "",
+        "",
+        "",
+        "2026-09-12T13:30-06:00",
+        ""
+      ],
+      [
+        "byu-2026-colorado-state",
+        "2026-09-19",
+        "Away",
+        "Colorado State",
+        "Yes",
+        41,
+        23,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "byu-2026-tcu",
+        "2026-10-03",
+        "Away",
+        "TCU",
+        "Yes",
+        17,
+        10,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "byu-2026-iowa-state",
+        "2026-10-09",
+        "Home",
+        "Iowa State",
+        "Yes",
+        24,
+        10,
+        "",
+        "",
+        "",
+        "",
+        "opponent-iowa-state",
+        "",
+        "",
+        "",
+        "",
+        "2026-10-09T20:15-06:00",
+        ""
+      ],
+      [
+        "byu-2026-notre-dame",
+        "2026-10-17",
+        "Home",
+        "Notre Dame",
+        "Yes",
+        28,
+        24,
+        "",
+        "",
+        "Yes",
+        "A Night to Remember",
+        "opponent-notre-dame",
+        "#b89d62",
+        "opponent-notre-dame",
+        "https://www.youtube.com/watch?v=sSh5GVfViLo",
+        "notre-dame-highlight",
+        "2026-10-17T17:30-06:00",
+        ""
+      ],
+      [
+        "byu-2026-ucf",
+        "2026-10-24",
+        "Away",
+        "UCF",
+        "Yes",
+        31,
+        39,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "byu-2026-arizona-state",
+        "2026-10-31",
+        "Home",
+        "Arizona State",
+        "Yes",
+        27,
+        20,
+        "",
+        "",
+        "",
+        "",
+        "opponent-arizona-state",
+        "",
+        "",
+        "",
+        "",
+        "2026-10-31T13:30-06:00",
+        ""
+      ],
+      [
+        "byu-2026-utah",
+        "2026-11-07",
+        "Away",
+        "Utah",
+        "Yes",
+        20,
+        28,
+        "Yes",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "byu-2026-baylor",
+        "2026-11-14",
+        "Home",
+        "Baylor",
+        "Yes",
+        28,
+        7,
+        "",
+        "",
+        "",
+        "",
+        "opponent-baylor",
+        "",
+        "",
+        "",
+        "",
+        "2026-11-14T17:00-07:00",
+        ""
+      ],
+      [
+        "byu-2026-kansas",
+        "2026-11-21",
+        "Away",
+        "Kansas",
+        "Yes",
+        31,
+        29,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "byu-2026-cincinnati",
+        "2026-11-28",
+        "Home",
+        "Cincinnati",
+        "Yes",
+        42,
+        10,
+        "",
+        "",
+        "",
+        "",
+        "opponent-cincinnati",
+        "",
+        "",
+        "",
+        "",
+        "2026-11-28T13:30-07:00",
+        ""
+      ]
+    ],
+    "Athletes": [
+      [
+        "id",
+        "name",
+        "number",
+        "position",
+        "action",
+        "portrait",
+        "stat1Value",
+        "stat1Label",
+        "stat2Value",
+        "stat2Label",
+        "stat3Value",
+        "stat3Label",
+        "focusX",
+        "focusY",
+        "cardZoom",
+        "profile",
+        "actionSource"
+      ],
+      [
+        "bear-bachmeier",
+        "Bear Bachmeier",
+        47,
+        "QB",
+        "bear-bachmeier-feature",
+        "bear-bachmeier-portrait",
+        "2,631",
+        "Passing yards",
+        "17",
+        "Passing TDs",
+        "13",
+        "Rushing TDs",
+        "",
+        "",
+        "",
+        "https://byucougars.com/sports/football/roster/player/bear-bachmeier",
+        "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
+      ],
+      [
+        "legend-glasker",
+        "Legend Glasker",
+        1,
+        "WR",
+        "legend-glasker-feature",
+        "legend-glasker-portrait",
+        "55",
+        "Receptions",
+        "896",
+        "Receiving yards",
+        "7",
+        "Receiving TDs",
+        "",
+        "",
+        "",
+        "https://byucougars.com/sports/football/roster/player/legend-glasker",
+        "https://byucougars.com/sports/football/roster/player/legend-glasker"
+      ],
+      [
+        "lj-martin",
+        "LJ Martin",
+        4,
+        "RB",
+        "lj-martin-feature",
+        "lj-martin-portrait",
+        "655",
+        "Rushing yards",
+        "6",
+        "Rushing TDs",
+        "6.6",
+        "Yards per carry",
+        "",
+        "",
+        "",
+        "https://byucougars.com/sports/football/roster/player/lj-martin",
+        "https://byucougars.com/sports/football/roster/player/lj-martin"
+      ],
+      [
+        "kyler-kasper",
+        "Kyler Kasper",
+        3,
+        "WR",
+        "kyler-kasper-feature",
+        "",
+        "42",
+        "Receptions",
+        "621",
+        "Receiving yards",
+        "5",
+        "Receiving TDs",
+        0.5,
+        0.35,
+        1,
+        "https://byucougars.com/sports/football/roster/player/kyler-kasper",
+        "https://byucougars.com/sports/football/roster/player/kyler-kasper"
+      ],
+      [
+        "walker-lyons",
+        "Walker Lyons",
+        7,
+        "TE",
+        "walker-lyons-feature",
+        "walker-lyons-portrait",
+        "43",
+        "Receptions",
+        "526",
+        "Receiving yards",
+        "2",
+        "Receiving TDs",
+        "",
+        "",
+        "",
+        "https://byucougars.com/sports/football/roster/player/walker-lyons",
+        "https://byucougars.com/sports/football/roster/player/walker-lyons"
+      ],
+      [
+        "cade-uluave",
+        "Cade Uluave",
+        4,
+        "LB",
+        "cade-uluave-game-action",
+        "cade-uluave-portrait",
+        "76",
+        "Tackles",
+        "6.5",
+        "Tackles for loss",
+        "2.5",
+        "Sacks",
+        0.37,
+        0.5,
+        1,
+        "https://byucougars.com/sports/football/roster/player/cade-uluave",
+        "https://www.deseret.com/sports/2026/11/25/byu-football-cade-uluave-decision-nil-fifth-year-senior-cal-transfer/"
+      ],
+      [
+        "faletau-satuala",
+        "Faletau Satuala",
+        11,
+        "S",
+        "faletau-satuala-feature",
+        "faletau-satuala-portrait",
+        "61",
+        "Tackles",
+        "5",
+        "Tackles for loss",
+        "1",
+        "Interception",
+        "",
+        "",
+        "",
+        "https://byucougars.com/sports/football/roster/player/faletau-satuala",
+        "https://byucougars.com/sports/football/roster/player/faletau-satuala"
+      ],
+      [
+        "matthias-dunn",
+        "Matthias Dunn",
+        97,
+        "K",
+        "matthias-dunn-game-action",
+        "matthias-dunn-portrait",
+        "12/15",
+        "Field goals",
+        "45/45",
+        "Extra points",
+        "81",
+        "Points",
+        0.65,
+        0.5,
+        1,
+        "https://byucougars.com/sports/football/roster/player/matthias-dunn",
+        "https://sports.yahoo.com/articles/watch-game-changing-moments-utah-173000420.html"
+      ]
+    ],
+    "Settings": [
+      [
+        "key",
+        "value"
+      ],
+      [
+        "artwork.emblem",
+        "byu-stretch-y"
+      ],
+      [
+        "artwork.openingStadium",
+        "les"
+      ],
+      [
+        "artwork.recapField",
+        "les"
+      ],
+      [
+        "artwork.stadium",
+        "les"
+      ],
+      [
+        "artwork.favicon",
+        "byu-stretch-y-favicon"
+      ],
+      [
+        "colors.redOnDark",
+        "#9BC4FF"
+      ],
+      [
+        "colors.fireworks",
+        "44,103,232;135,180,255;244,248,255"
+      ],
+      [
+        "highlight.id",
+        "byu-2026-notre-dame"
+      ],
+      [
+        "highlight.title",
+        "A Night to Remember"
+      ],
+      [
+        "helmet.color",
+        "#F6F8FF"
+      ],
+      [
+        "jersey.color",
+        "#003DA5"
+      ],
+      [
+        "jersey.lettering",
+        "#FFFFFF"
+      ],
+      [
+        "jersey.outline",
+        "#E4EEFF"
+      ],
+      [
+        "jersey.sleeveStripes",
+        "#FFFFFF,#FFFFFF"
+      ],
+      [
+        "jersey.defaultNumber",
+        "26"
+      ],
+      [
+        "finale.style",
+        "cinematic"
+      ],
+      [
+        "finale.nextYear",
+        "2027"
+      ],
+      [
+        "finale.stadiumPosition",
+        "50% 62%"
+      ],
+      [
+        "finale.ticketLabel",
+        "Get BYU Ticket Updates"
+      ],
+      [
+        "merch.storeUrl",
+        "https://www.byustore.com/"
+      ],
+      [
+        "artwork.openingEmblem",
+        "byu-stretch-y"
+      ],
+      [
+        "artwork.loadingMark",
+        "byu-stretch-y"
+      ],
+      [
+        "helmet.logo",
+        "byu-stretch-y"
+      ],
+      [
+        "jersey.backNeckMark",
+        "Yes"
+      ],
+      [
+        "coachMessage.preview",
+        "animated"
+      ],
+      [
+        "gamedayLoadout.replaceStadium",
+        "Yes"
+      ],
+      [
+        "coachMessage.name",
+        "Kalani Sitake"
+      ],
+      [
+        "coachMessage.headshot",
+        "kalani-sitake"
+      ],
+      [
+        "introTextOnly",
+        "Yes"
+      ],
+      [
+        "chapters.eventPhotos",
+        "No"
+      ],
+      [
+        "socialPost.platform",
+        "X"
+      ],
+      [
+        "socialPost.handle",
+        "BYUfootball"
+      ],
+      [
+        "socialPost.url",
+        "https://x.com/BYUfootball/status/2111658717683093914"
+      ],
+      [
+        "socialPost.caption",
+        "Do we have your attention now?"
+      ],
+      [
+        "socialPost.image",
+        "notre-dame-social-post"
+      ],
+      [
+        "socialPost.likes",
+        "6827"
+      ],
+      [
+        "socialPost.comments",
+        "203"
+      ]
+    ],
+    "Media": [
+      [
+        "id",
+        "filename",
+        "approved",
+        "alt",
+        "credit",
+        "source",
+        "license",
+        "licenseUrl"
+      ],
+      [
+        "byu-stretch-y",
+        "byu-stretch-y.png",
+        "Yes",
+        "BYU Stretch Y athletic mark",
+        "BYU Athletics"
+      ],
+      [
+        "les",
+        "lavell-edwards-stadium.webp",
+        "Yes",
+        "LaVell Edwards Stadium on gameday, 2016. Resized and converted to WebP.",
+        "Aehlert95",
+        "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
+        "CC BY-SA 4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      [
+        "card-qb-47",
+        "card-qb-47.webp",
+        "Yes",
+        "Bear Bachmeier jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-wr-1",
+        "card-wr-1.webp",
+        "Yes",
+        "Legend Glasker jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-rb-4",
+        "card-rb-4.webp",
+        "Yes",
+        "LJ Martin jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-wr-3",
+        "card-wr-3.webp",
+        "Yes",
+        "Kyler Kasper jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-te-7",
+        "card-te-7.webp",
+        "Yes",
+        "Walker Lyons jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-lb-4",
+        "card-lb-4.webp",
+        "Yes",
+        "Cade Uluave jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-s-11",
+        "card-s-11.webp",
+        "Yes",
+        "Faletau Satuala jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "card-k-97",
+        "card-k-97.webp",
+        "Yes",
+        "Matthias Dunn jersey-number illustration",
+        "Aether"
+      ],
+      [
+        "cougar-tail",
+        "cougar-tail.webp",
+        "Yes",
+        "Original illustration of a maple-glazed Cougar Tail",
+        "Aether"
+      ],
+      [
+        "cougar-crunch",
+        "cougar-crunch.webp",
+        "Yes",
+        "Original illustration of blue and white Cougar Crunch popcorn",
+        "Aether"
+      ],
+      [
+        "cougar-paw",
+        "cougar-paw.webp",
+        "Yes",
+        "Original illustration of a chocolate Cougar Paw ice cream bar",
+        "Aether"
+      ],
+      [
+        "stadium-opening",
+        "stadium-opening.mp4",
+        "Yes",
+        "Animated crop of LaVell Edwards Stadium on gameday, 2016",
+        "Aehlert95",
+        "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
+        "CC BY-SA 4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      [
+        "stadium-opening-motion",
+        "stadium-opening-motion.webp",
+        "Yes",
+        "Animated crop of LaVell Edwards Stadium on gameday, 2016",
+        "Aehlert95",
+        "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
+        "CC BY-SA 4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      [
+        "byu-stretch-y-favicon",
+        "byu-stretch-y-favicon.png",
+        "Yes",
+        "BYU Stretch Y padded to a square for the tab icon",
+        "BYU Athletics"
+      ],
+      [
+        "kalani-sitake",
+        "kalani-sitake.webp",
+        "Yes",
+        "Coach Kalani Sitake at the 2024 BYU Alumni Football Game. Resized and converted to WebP.",
+        "Ken Lund",
+        "https://commons.wikimedia.org/wiki/File:Kalani_Sitake.jpg",
+        "CC BY-SA 2.0",
+        "https://creativecommons.org/licenses/by-sa/2.0/"
+      ],
+      [
+        "notre-dame-highlight",
+        "notre-dame-highlight.webp",
+        "Yes",
+        "Cover of the official BYU vs Notre Dame game highlights",
+        "BYU Athletics",
+        "https://www.youtube.com/watch?v=sSh5GVfViLo"
+      ],
+      [
+        "opponent-utah-tech",
+        "opponent-utah-tech.png",
+        "Yes",
+        "Utah Tech athletics mark",
+        "Utah Tech",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/3101.png"
+      ],
+      [
+        "opponent-arizona",
+        "opponent-arizona.png",
+        "Yes",
+        "Arizona athletics mark",
+        "Arizona",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/12.png"
+      ],
+      [
+        "opponent-iowa-state",
+        "opponent-iowa-state.png",
+        "Yes",
+        "Iowa State athletics mark",
+        "Iowa State",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/66.png"
+      ],
+      [
+        "opponent-notre-dame",
+        "opponent-notre-dame.png",
+        "Yes",
+        "Notre Dame athletics mark",
+        "Notre Dame",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/87.png"
+      ],
+      [
+        "opponent-arizona-state",
+        "opponent-arizona-state.png",
+        "Yes",
+        "Arizona State athletics mark",
+        "Arizona State",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/9.png"
+      ],
+      [
+        "opponent-baylor",
+        "opponent-baylor.png",
+        "Yes",
+        "Baylor athletics mark",
+        "Baylor",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/239.png"
+      ],
+      [
+        "opponent-cincinnati",
+        "opponent-cincinnati.png",
+        "Yes",
+        "Cincinnati athletics mark",
+        "Cincinnati",
+        "https://a.espncdn.com/i/teamlogos/ncaa/500/2132.png"
+      ],
+      [
+        "bear-bachmeier-feature",
+        "bear-bachmeier-feature.jpg",
+        "Yes",
+        "Bear Bachmeier on-field photo",
+        "BYU Athletics",
+        "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
+      ],
+      [
+        "bear-bachmeier-portrait",
+        "bear-bachmeier-portrait.jpg",
+        "Yes",
+        "Bear Bachmeier roster portrait",
+        "Olivia Taylor/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
+      ],
+      [
+        "legend-glasker-feature",
+        "legend-glasker-feature.jpg",
+        "Yes",
+        "Legend Glasker on-field photo",
+        "BYU Athletics",
+        "https://byucougars.com/sports/football/roster/player/legend-glasker"
+      ],
+      [
+        "legend-glasker-portrait",
+        "legend-glasker-portrait.jpg",
+        "Yes",
+        "Legend Glasker roster portrait",
+        "Ellie Alder/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/legend-glasker"
+      ],
+      [
+        "lj-martin-feature",
+        "lj-martin-feature.jpg",
+        "Yes",
+        "LJ Martin on-field photo",
+        "BYU Athletics",
+        "https://byucougars.com/sports/football/roster/player/lj-martin"
+      ],
+      [
+        "lj-martin-portrait",
+        "lj-martin-portrait.jpg",
+        "Yes",
+        "LJ Martin roster portrait",
+        "Ellie Alder/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/lj-martin"
+      ],
+      [
+        "kyler-kasper-feature",
+        "kyler-kasper-feature.jpg",
+        "Yes",
+        "Kyler Kasper roster portrait",
+        "Ellie Alder/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/kyler-kasper"
+      ],
+      [
+        "walker-lyons-feature",
+        "walker-lyons-feature.jpg",
+        "Yes",
+        "Walker Lyons on-field photo",
+        "BYU Athletics",
+        "https://byucougars.com/sports/football/roster/player/walker-lyons"
+      ],
+      [
+        "walker-lyons-portrait",
+        "walker-lyons-portrait.jpg",
+        "Yes",
+        "Walker Lyons roster portrait",
+        "Ellie Alder/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/walker-lyons"
+      ],
+      [
+        "cade-uluave-portrait",
+        "cade-uluave-portrait.jpg",
+        "Yes",
+        "Cade Uluave roster portrait",
+        "Ellie Alder/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/cade-uluave"
+      ],
+      [
+        "faletau-satuala-feature",
+        "faletau-satuala-feature.jpg",
+        "Yes",
+        "Faletau Satuala on-field photo",
+        "BYU Athletics",
+        "https://byucougars.com/sports/football/roster/player/faletau-satuala"
+      ],
+      [
+        "faletau-satuala-portrait",
+        "faletau-satuala-portrait.jpg",
+        "Yes",
+        "Faletau Satuala roster portrait",
+        "Ellie Alder/BYU Photo",
+        "https://byucougars.com/sports/football/roster/player/faletau-satuala"
+      ],
+      [
+        "matthias-dunn-portrait",
+        "matthias-dunn-portrait.jpg",
+        "Yes",
+        "Matthias Dunn roster portrait",
+        "Christi Norris/BYU",
+        "https://byucougars.com/sports/football/roster/player/matthias-dunn"
+      ],
+      [
+        "matthias-dunn-game-action",
+        "matthias-dunn-game-action.jpg",
+        "Yes",
+        "Matthias Dunn attempting a field goal against Utah",
+        "Erin Hooley, Deseret News",
+        "https://sports.yahoo.com/articles/watch-game-changing-moments-utah-173000420.html"
+      ],
+      [
+        "cade-uluave-game-action",
+        "cade-uluave-game-action.jpg",
+        "Yes",
+        "Cade Uluave reaching for Arizona State running back Cardae Mack",
+        "Lukas Katilius, Deseret News",
+        "https://www.deseret.com/sports/2026/11/25/byu-football-cade-uluave-decision-nil-fifth-year-senior-cal-transfer/"
+      ],
+      [
+        "notre-dame-social-post",
+        "notre-dame-social-post.webp",
+        "Yes",
+        "Two BYU football players celebrate above the final score, BYU 28, Notre Dame 24",
+        "BYU Football",
+        "https://x.com/BYUfootball/status/2111658717683093914"
+      ]
+    ],
+    "Loadout": [
+      [
+        "group",
+        "label",
+        "image",
+        "theme"
+      ],
+      [
+        "locations",
+        "LaVell Edwards Stadium",
+        "les",
+        ""
+      ],
+      [
+        "snacks",
+        "Cougar Tail",
+        "cougar-tail",
+        ""
+      ],
+      [
+        "snacks",
+        "Cougar Crunch",
+        "cougar-crunch",
+        ""
+      ],
+      [
+        "snacks",
+        "Cougar Paw",
+        "cougar-paw",
+        ""
+      ]
+    ],
+    "Merch": [
+      [
+        "title",
+        "url",
+        "image"
+      ],
+      [
+        "Royal Mini Helmet",
+        "https://www.byustore.com/Riddell-Royal-Speed-Mini-Helmet-Oval-FA21-8057417",
+        "https://www.byustore.com/site/product_images/1416926+Riddell+Royal+Speed+Mini+Helmet+Oval+FA21+805741711+1_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+      ],
+      [
+        "Royal Stretch Y Cap",
+        "https://www.byustore.com/NEW-ERA-930MC-OVERSIZED-28165-BRICOU",
+        "https://www.byustore.com/site/product_images/1849350+NEW+ERA+930MC+OVERSIZED+28165+BRICOU_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+      ],
+      [
+        "Oval Y Blanket",
+        "https://www.byustore.com/BSC-WH-Oval-Y-Blanket-FA26",
+        "https://www.byustore.com/site/product_images/1861513+BSC+WH+Oval+Y+Blanket+FA26_main-1.jpg?resizeid=2&resizeh=1200&resizew=1200"
+      ]
+    ]
+  }
+}

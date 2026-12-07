@@ -13,8 +13,15 @@
   background:var(--shadow);
   overflow:clip;
   isolation:isolate;
+  touch-action:pinch-zoom;
 }
-@media (max-width:560px) { .football {height:100dvh} }
+.frame.football {
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  container-name:recap;
+}
+@media (orientation:landscape) and (min-width:561px) and (max-height:540px) {
+  .frame.football {width:min(100%,clamp(350px,88dvh,420px));border-radius:0}
+}
 .football .story,.football .finale-bg {
   --cream:var(--team-paper);
   --paper:var(--team-paper);
@@ -489,9 +496,7 @@
   animation:none;
 }
 .football .choice svg {position:absolute;right:20px;width:24px;height:24px}
-/* No focus ring, for anyone: the page focuses this button itself when the opening shows, and the ring read as a
-   stray outline. Enter still starts the story. */
-.football .choice:focus {outline:none}
+.football .choice:focus-visible {outline:2px solid var(--team-paper);outline-offset:4px}
 .football .legal {
   justify-self:center;
   max-width:43ch;
@@ -513,6 +518,13 @@
   text-decoration:underline;
   text-underline-offset:3px;
   cursor:pointer;
+}
+@container (max-height:460px) {
+  .football .picker {padding-top:max(57px,14cqh);padding-bottom:6px}
+  .football .opening-title {font-size:min(17cqw,10.2cqh)}
+  .football .choices {margin-bottom:8px}
+  .football .choice {min-height:48px;padding-block:4px}
+  .football .bottom {padding-block:7px}
 }
 .media-credits {
   width:min(27rem,calc(100% - 32px));
@@ -776,10 +788,46 @@
 @keyframes title-intro-in {from {opacity:0;visibility:hidden}}
 @keyframes title-intro-rise {from {opacity:0;visibility:hidden;transform:translateY(12px)}}
 
-.football .progress {right:clamp(10px,3.3cqw,16px);gap:11px}
-.football .seg {--seg-size:6px;overflow:visible}
-.football .seg::before {inset:-5px -10px}
+.football .progress {right:clamp(2px,1.55cqw,8px);gap:0}
+.football .seg {
+  --seg-size:6px;
+  flex:none;
+  width:24px;
+  height:24px;
+  background:none;
+  overflow:visible;
+}
+.football .seg::before,.football .seg .fill {
+  inset:50% auto auto 50%;
+  width:var(--seg-size);
+  height:var(--seg-size);
+  translate:-50% -50%;
+  border-radius:6px;
+  pointer-events:none;
+}
+.football .seg::before {background:var(--dim)}
+.football.light .seg::before {background:#0005}
+.football .seg.done::before {background:var(--white)}
+.football.light .seg.done::before {background:var(--black)}
 .football .seg.current {height:35px}
+.football .seg:not(.current,.is-finishing) .fill {display:none}
+.football .seg.current::before,.football .seg.current .fill {height:100%}
+.frame.football.light .seg {background:none}
+@media (forced-colors:active) {
+  .football .seg::before {background:GrayText}
+  .football .seg.current::before {background:Highlight}
+  .football :is(button,a,input):focus-visible {outline:2px solid Highlight;outline-offset:2px}
+}
+@container (max-height:520px) {
+  .football .progress {
+    max-height:calc(100% - 106px);
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:none;
+    touch-action:pan-y;
+  }
+  .football .seg:focus-visible {outline-offset:-2px}
+}
 /* The chapter dots stay off the opening screen, the opening film and the kickoff until the viewer first moves on
    from it (.awaiting-swipe, kickoff.js), then fade in. On every later slide `animation` keeps the same value, so
    moving through the story doesn't replay it. */
@@ -806,7 +854,10 @@
   visibility:hidden;pointer-events:none;
 }
 .sound-char {display:inline-block}   /* app.js splits the label into letters */
-.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .bottom > :not(#mute) {visibility:hidden}
+.football:is(.is-picking,[data-active-slide~="opening-chapter"]) .bottom > :not(#mute),
+.football.awaiting-swipe .bottom > :not(#mute,.chapter-next) {visibility:hidden}
+.football.shared .bottom > #pause {display:grid}
+.story-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
 @media (prefers-reduced-motion:no-preference) {
   /* The skip button pops in like the sound button (sound-button-in), once the film has faded up, and shrinks away.
@@ -1259,7 +1310,7 @@
 .shared-field {
   background:
     linear-gradient(transparent 29%,#0a0d1638 48% 66%,transparent 78%),
-    var(--art-recapField,url("art/kickoff-night-stadium.webp")) center/100% 100% no-repeat,
+    var(--art-recapField,url("art/kickoff-night-stadium.webp")) center/cover no-repeat,
     #081510;
 }
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) :is(.shared-field,.field-air,.field-flare) {opacity:1}
@@ -1345,6 +1396,13 @@
 @keyframes mote-sway {from {transform:translateX(calc(var(--reach,1) * -5cqw))} to {transform:translateX(calc(var(--reach,1) * 5cqw))}}
 @keyframes mote-rise {from {transform:translateY(calc(var(--reach,1) * 7cqh))} to {transform:translateY(calc(var(--reach,1) * -7cqh))}}
 @keyframes mote-glint {from {opacity:.55}}
+/* Scale past the viewport so the kickoff blur never exposes the photo edges. */
+.football[data-active-slide~="kickoff"] :is(.shared-field,.field-air,.field-flare) {
+  transform:scale(1.07);
+}
+.football[data-active-slide~="kickoff"] .shared-field {
+  filter:blur(clamp(5px,1.8cqw,9px));
+}
 .kickoff .bg {
   /* Shade the photographed lamps and sky beneath the football canvas. */
   background:
@@ -1509,7 +1567,7 @@
 .attendance-heading {
   /* The three lines' sizes, shared so the gap under the intro can match the gap under the total */
   --intro-size:min(6.4cqw,4.1cqh);
-  --total-size:min(44cqw,21cqh);
+  --total-size:min(41cqw,21cqh);
   --label-size:min(8cqw,4.2cqh);
   margin:0;
   color:var(--team-paper);
@@ -1774,6 +1832,7 @@
 }
 .double-digit-schedule .attendance-heading {--total-size:min(32cqw,18cqh)}
 .attendance-total .wheel-digit {padding-inline:.045em}
+.attendance-total > [data-copy="homeGameCount"] {padding-inline:.04em .1em}
 .attendance-of {
   position:relative;
   font-size:.39em;
@@ -2273,6 +2332,7 @@
   translate:-50% -50%;
   opacity:.91;
   filter:brightness(.89) contrast(.94);
+  background:var(--decal-image) center / 94% auto no-repeat;
 }
 .rivalry-decal.rivalry-away {left:87.7%;width:21.5%}
 /* Reflected light stays registered to the field photograph as it moves. */

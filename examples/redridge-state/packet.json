@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "answers": {
+    "School display name": "Redridge State",
+    "Short school name": "RSU",
+    "Mascot or team nickname": "Copperheads",
+    "School slug": "redridge-state",
+    "Football season year": "2026",
+    "Home venue name": "Copperhead Field",
+    "Home venue city and state": "Redridge",
+    "Ticket or renewal URL": "https://example.com/",
+    "Primary color": "#A51E37",
+    "Accent color": "#E64D4F",
+    "Deep color": "#440E23",
+    "Background color": "#150D18",
+    "Light text color": "#FFF1DE",
+    "Approved to build a preview?": "Yes"
+  },
+  "tables": {
+    "Games": [
+      [
+        "id",
+        "date",
+        "site",
+        "opponent",
+        "completed",
+        "points",
+        "allowed",
+        "rivalry",
+        "bowl",
+        "majorWin",
+        "title",
+        "opponentLogo",
+        "opponentHelmetColor",
+        "opponentHelmetLogo",
+        "highlightsUrl",
+        "highlightsPoster"
+      ],
+      [
+        "rsu-home-1",
+        "2026-09-05",
+        "Home",
+        "Rivermere Tech",
+        "Yes",
+        38,
+        17,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "rsu-home-2",
+        "2026-09-19",
+        "Home",
+        "Juniper Valley",
+        "Yes",
+        34,
+        24,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "rsu-home-3",
+        "2026-10-03",
+        "Home",
+        "Ashford Plains",
+        "Yes",
+        42,
+        14,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "rsu-home-4",
+        "2026-10-17",
+        "Home",
+        "East Quarry",
+        "Yes",
+        33,
+        38,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "rsu-home-5",
+        "2026-11-07",
+        "Home",
+        "Granite Basin",
+        "Yes",
+        45,
+        28,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "rsu-home-6",
+        "2026-11-21",
+        "Home",
+        "Canyon Vista",
+        "Yes",
+        27,
+        20,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    ],
+    "Media": [
+      [
+        "id",
+        "filename",
+        "approved",
+        "alt",
+        "credit",
+        "source",
+        "license",
+        "licenseUrl"
+      ],
+      [
+        "copperheads-mark",
+        "copperheads-mark.webp",
+        "Yes",
+        "Red copperhead snake mascot emblem",
+        "Season Wrapped fictional artwork",
+        "",
+        "",
+        ""
+      ],
+      [
+        "copperheads-lockup",
+        "copperheads-lockup.webp",
+        "Yes",
+        "Redridge State Copperheads athletics logo and wordmark",
+        "Season Wrapped fictional artwork",
+        "",
+        "",
+        ""
+      ],
+      [
+        "copperhead-field",
+        "copperhead-field.webp",
+        "Yes",
+        "Copperhead Field at night",
+        "Season Wrapped fictional artwork",
+        "",
+        "",
+        ""
+      ]
+    ],
+    "Settings": [
+      [
+        "key",
+        "value"
+      ],
+      [
+        "artwork.emblem",
+        "copperheads-mark"
+      ],
+      [
+        "artwork.openingEmblem",
+        "copperheads-mark"
+      ],
+      [
+        "artwork.loadingMark",
+        "copperheads-mark"
+      ],
+      [
+        "artwork.wordmark",
+        "copperheads-lockup"
+      ],
+      [
+        "artwork.openingStadium",
+        "copperhead-field"
+      ],
+      [
+        "artwork.recapField",
+        "copperhead-field"
+      ],
+      [
+        "artwork.stadium",
+        "copperhead-field"
+      ],
+      [
+        "colors.redOnDark",
+        "#FF9898"
+      ],
+      [
+        "colors.fireworks",
+        "230,77,79;255,241,222;255,152,152;165,30,55"
+      ],
+      [
+        "jersey.color",
+        "#A51E37"
+      ],
+      [
+        "jersey.lettering",
+        "#FFF1DE"
+      ],
+      [
+        "jersey.outline",
+        "#440E23"
+      ],
+      [
+        "jersey.sleeveStripes",
+        "#FFF1DE,#440E23,#FFF1DE"
+      ],
+      [
+        "jersey.backNeckMark",
+        "Yes"
+      ],
+      [
+        "helmet.color",
+        "#A51E37"
+      ],
+      [
+        "helmet.logo",
+        "copperheads-mark"
+      ],
+      [
+        "finale.stadium",
+        "copperhead-field"
+      ],
+      [
+        "finale.availability",
+        "Sample ticket screen"
+      ],
+      [
+        "chapters.featuredWin",
+        "No"
+      ]
+    ],
+    "Loadout": [
+      [
+        "group",
+        "label",
+        "image",
+        "theme"
+      ],
+      [
+        "locations",
+        "Copperhead Field",
+        "copperhead-field",
+        ""
+      ]
+    ]
+  }
+}

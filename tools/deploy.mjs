@@ -1,4 +1,4 @@
-// Publish only public/, minus the staff implementation notes; local certificates, source artwork and dev tooling stay local.
+// Publish the selected public site. Staff notes and local files stay out of S3.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildHosting } from './build-hosting.mjs';
@@ -6,7 +6,10 @@ import { buildHosting } from './build-hosting.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = process.env.AWS_PROFILE || 'aether-prod';
 const region = 'us-east-1'; // CloudFront requires the ACM certificate in this region.
-const stack = 'bees-wrapped';
+const landing = process.argv.includes('--season-wrapped');
+const stack = landing ? 'season-wrapped-site' : 'bees-wrapped';
+const hostname = landing ? 'seasonwrapped.builtbyaether.com' : 'bees.builtbyaether.com';
+const source = landing ? 'public/season-wrapped/' : 'public/';
 const account = '200159632733';
 
 function aws(args, capture = false) {
@@ -22,14 +25,14 @@ function aws(args, capture = false) {
 }
 
 try {
-  const template = buildHosting();
+  const template = buildHosting(landing ? 'season-wrapped' : 'wrapped');
   const identity = aws(['sts', 'get-caller-identity', '--output', 'json'], true);
   if (identity.Account !== account) throw new Error(`Expected Aether production account ${account}; signed into ${identity.Account}.`);
 
-  console.log('Provisioning HTTPS hosting for bees.builtbyaether.com…');
+  console.log(`Provisioning HTTPS hosting for ${hostname}…`);
   aws(['cloudformation', 'deploy', '--stack-name', stack,
     '--template-file', template, '--no-fail-on-empty-changeset',
-    '--tags', 'Project=bees-wrapped', 'ManagedBy=CloudFormation']);
+    '--tags', `Project=${stack}`, 'ManagedBy=CloudFormation']);
 
   const result = aws(['cloudformation', 'describe-stacks', '--stack-name', stack, '--output', 'json'], true);
   const outputs = Object.fromEntries(result.Stacks[0].Outputs.map(o => [o.OutputKey, o.OutputValue]));
@@ -38,7 +41,7 @@ try {
   }
 
   console.log('Uploading site files…');
-  aws(['s3', 'cp', 'public/', `s3://${outputs.BucketName}/`, '--recursive',
+  aws(['s3', 'cp', source, `s3://${outputs.BucketName}/`, '--recursive',
     '--exclude', '.*', '--exclude', '*/.*', '--exclude', 'implementation.html',
     '--cache-control', 'public,max-age=0,s-maxage=300,must-revalidate', '--only-show-errors']);
 

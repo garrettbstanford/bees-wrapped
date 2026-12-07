@@ -105,7 +105,7 @@ function localAccess(input) {
   };
 }
 
-async function validateMedia(path, warnings) {
+export async function validateMedia(path, warnings = []) {
   const filename = basename(path);
   const file = await open(path);
   const bytes = Buffer.alloc(32);
@@ -176,11 +176,16 @@ async function replacePreview(next, destination, staging) {
 }
 
 export async function buildPreview(input, {
-  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile,
+  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName,
 } = {}) {
   const source = driveAccess(input, token, fetchFile) || localAccess(input);
   const packet = await source.packet();
+  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName });
+}
+
+export async function buildCampaign(packet, copyMedia, targetRoot, { demoName } = {}) {
   const { season, fan, files } = compilePacket(packet);
+  if (demoName?.trim()) fan.name = demoName.trim();
   const name = `${season.slug}-${season.season}`;
   await mkdir(targetRoot, { recursive: true });
   const staging = await mkdtemp(join(targetRoot, '.building-'));
@@ -195,7 +200,7 @@ export async function buildPreview(input, {
     for (const filename of files) {
       if (!assetFilename.test(filename)) throw new Error(`Invalid asset name: ${filename}`);
       const path = join(mediaDir, filename);
-      await source.copy(filename, packet, path);
+      await copyMedia(filename, path);
       await validateMedia(path, warnings);
     }
     const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
@@ -233,12 +238,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (args[0] === '--template' && args.length === 2) {
       await writeWorkbookTemplate(resolve(args[1]));
       console.log(`Workbook tab templates written to ${args[1]}`);
-    } else if (args.length === 1) {
-      const { destination, name, warnings } = await buildPreview(args[0]);
+    } else if (args.length === 1 || (args.length === 3 && args[1] === '--demo-name' && args[2].trim())) {
+      const { destination, name, warnings } = await buildPreview(args[0], { demoName: args[2] });
       console.log(`Built ${destination}\nPreview with npm run dev -- --site=football:${name}`);
       for (const warning of warnings) console.warn(warning);
     } else {
-      throw new Error('Usage: npm run football:build -- <packet.json or Google Drive file link>\n       npm run football:build -- --template <new directory>');
+      throw new Error('Usage: npm run football:build -- <packet.json or Google Drive file link> [--demo-name "Fictional Name"]\n       npm run football:build -- --template <new directory>');
     }
   } catch (error) {
     console.error(error.message);

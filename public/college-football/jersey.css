@@ -593,3 +593,20 @@
   .jersey-swatches::after,.jersey-swatches button::before {transition:none}
   .s-jersey *,.jersey-social::after,.jersey-edit-hint::before {animation:none!important;transition:none!important}
 }
+@container recap (max-height:460px) {
+  .is-jersey-preview .jersey-content {
+    --jersey-center:39%;
+    --jersey-story-width:min(50cqw,48cqh);
+  }
+  .jersey-actions {gap:3px;--jersey-social-size:30px}
+  .jersey-footer {z-index:2}
+}
+@container recap (max-height:460px) and (min-width:330px) {
+  .is-jersey-preview .jersey-content {
+    --jersey-center:56%;
+    --jersey-story-width:min(37cqw,51cqh);
+  }
+  .is-jersey-preview .jersey-stage {width:49%}
+  .is-jersey-preview .jersey-footer {inset:30% 6% auto 49%}
+  .is-jersey-preview .jersey-share {padding-inline:10px;--action-size:.9rem;text-wrap:balance}
+}
