@@ -29,6 +29,7 @@ const fieldTitles = {
   'socialPost.caption':'Full approved post caption', 'socialPost.image':'Approved post image or video still',
   'socialPost.video':'Approved autoplay video (optional)',
   'socialPost.likes':'Likes or reactions', 'socialPost.comments':'Comments or replies',
+  'gamedayHeroes.fog':'Optional fog texture', cutout:'Transparent studio cutout', playerId:'Roster ID matched to game stats',
   'highlight.id':'Featured game', 'coachMessage.name':'Coach name', 'coachMessage.video':'Coach video',
   'coachMessage.preview':'Sample coach call',
   'coachMessage.headshot':'Coach headshot', 'coachMessage.poster':'Coach video poster', 'coachMessage.captions':'Captions (WebVTT)',
@@ -39,7 +40,7 @@ const fieldTitles = {
 const assetTypes = new Set(['image','cutout','icon','video','audio','captions','webm','apple-video']);
 const assetColumns = {
   Games:['opponentLogo','opponentHelmetLogo','highlightsPoster'], Athletes:['action','portrait'],
-  Loadout:['image'], Honors:['photo'], Partners:['logo'],
+  Loadout:['image'], Honors:['photo'], Partners:['logo'], HeroMedia:['portrait','cutout'],
 };
 const selects = { site:['Home','Away','Neutral'], completed:['Yes','No'], rivalry:['Yes','No'], bowl:['Yes','No'],
   majorWin:['Yes','No'], group:['locations','snacks','gear'], theme:['foam','blanket'],
@@ -49,6 +50,7 @@ const chapterGroups = [
   ['Athlete cards','Aether prepares the player cards from the official roster and photo library. Add corrections here if needed.','Athletes'],
   ['Season honors','Add rankings, titles, and celebration photos.','Honors','championship.'],
   ['Featured win','Choose a completed win, with optional highlight and transition media.',null,'highlight','chapters.featuredWin'],
+  ['Gameday Heroes','Supply approved studio cutouts or roster headshots. Aether matches portraits to the same player IDs used in your game stats.','HeroMedia','gamedayHeroes.','chapters.gamedayHeroes'],
   ['Jersey','Use the shared uniform, or provide your team’s cutout.',null,'jersey.','chapters.jersey'],
   ['Gameday Loadout','Aether researches the venue, concession favorites, and fan gear. Add local favorites or corrections if you have them.','Loadout','gamedayLoadout.','gamedayLoadout.enabled'],
   ['Coach message','Upload a vertical video from the coach. Aether can prepare the poster and captions. A labeled sample call is available for review.',null,'coachMessage.'],

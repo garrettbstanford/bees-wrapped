@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { COLUMNS, FORM, compilePacket } from '../football/packet.mjs';
+import { COLUMNS, FORM, compilePacket, optionalStatTables } from '../football/packet.mjs';
 
 export const dataRoot = resolve(process.env.WRAPPED_DATA_DIR || fileURLToPath(new URL('../../.wrapped-workspace',import.meta.url)));
 export const OPERATIONS = {
@@ -117,7 +117,7 @@ export function openStore(root = dataRoot) {
       .get(id, hash(token), Date.now());
   }
 
-  function normalize(row, input) {
+  function normalize(row, input, operator) {
     if (!input || input.version !== 1 || !input.answers || !input.tables) throw fail(400, 'Invalid campaign packet.');
     const answers = {};
     for (const title of [...Object.values(FORM),...Object.values(OPERATIONS)]) {
@@ -126,9 +126,14 @@ export function openStore(root = dataRoot) {
     answers[FORM.slug] = row.slug;
     answers[FORM.season] = String(row.year);
     const tables = {};
+    const savedTables = JSON.parse(row.packet).tables;
     for (const [tab, header] of Object.entries(COLUMNS)) {
-      const incoming = tab === 'Athletes' ? withAthleteStories(input.tables[tab]) : input.tables[tab];
-      if (!Array.isArray(incoming) || incoming.length > 401 || JSON.stringify(incoming[0]) !== JSON.stringify(header)) {
+      let incoming = input.tables[tab];
+      if (optionalStatTables.has(tab)) incoming = (operator ? incoming : savedTables[tab]) ?? [header];
+      if (tab === 'HeroMedia') incoming ??= savedTables[tab] ?? [header];
+      if (tab === 'Athletes') incoming = withAthleteStories(incoming);
+      const limit = tab === 'GameStats' ? 3001 : 401;
+      if (!Array.isArray(incoming) || incoming.length > limit || JSON.stringify(incoming[0]) !== JSON.stringify(header)) {
         throw fail(400, `Invalid ${tab} table.`);
       }
       tables[tab] = [header, ...incoming.slice(1).map(values => {
@@ -146,7 +151,7 @@ export function openStore(root = dataRoot) {
   function save(row, revision, packet, submit, { operator = false } = {}) {
     const inReview = operator && row.status === 'submitted';
     if (row.status !== 'draft' && !inReview) throw fail(409, 'This campaign is in review. Ask Aether to reopen it for changes.');
-    const next = normalize(row, packet);
+    const next = normalize(row, packet, operator);
     const status = submit || inReview ? 'submitted' : 'draft';
     if (inReview) next.answers[FORM.approved] = JSON.parse(row.packet).answers[FORM.approved];
     if (status === 'submitted') {

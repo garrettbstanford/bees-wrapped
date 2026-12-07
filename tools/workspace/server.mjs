@@ -3,7 +3,8 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLUMNS, FORM, SETTINGS } from '../football/packet.mjs';
+import { COLUMNS, FORM, SETTINGS, optionalStatTables } from '../football/packet.mjs';
+import { gamedayHeroes } from '../football/gameday-heroes.mjs';
 import { dataRoot, openStore, fail, campaignPattern, OPERATIONS, withAthleteStories } from './store.mjs';
 import { mediaStore } from './media.mjs';
 import { renderCampaign } from './campaign.mjs';
@@ -72,6 +73,8 @@ async function staticFile(req, res, path, transform) {
 function responseModel(store, row) {
   const packet = JSON.parse(row.packet);
   packet.tables.Athletes = withAthleteStories(packet.tables.Athletes);
+  for (const tab of optionalStatTables) delete packet.tables[tab];
+  packet.tables.HeroMedia ??= [COLUMNS.HeroMedia];
   return {
     id: row.id, revision: row.revision, updated: row.updated, status: row.status,
     packet, assets: store.files(row.id), preview: Boolean(row.preview),
@@ -182,7 +185,14 @@ export function makeServer({ root = dataRoot, origin = process.env.WRAPPED_ORIGI
       if (!relative.split('/').every(part => /^[a-z0-9][a-z0-9_.-]*$/i.test(part))) throw fail(404, 'Not found.');
       if (role === 'fan' && relative === 'college-football/campaign.js') {
         const season = await readFile(join(build,'.season.json'),'utf8');
-        return send(res,200,method === 'HEAD' ? undefined : `window.footballSeason = ${season};\nwindow.footballFan = ${permission.payload};\n`,mime['.js']);
+        const lines = await readFile(join(build,'.hero-stats.json'),'utf8').catch(error => {
+          if (isMissing(error)) return '[]';
+          throw error;
+        });
+        const fan = JSON.parse(permission.payload);
+        const heroes = gamedayHeroes(JSON.parse(lines), fan.attended);
+        if (heroes) fan.gamedayHeroes = heroes;
+        return send(res,200,method === 'HEAD' ? undefined : `window.footballSeason = ${season};\nwindow.footballFan = ${JSON.stringify(fan)};\n`,mime['.js']);
       }
       res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'none'");
       const transform = ['.html','.css','.js'].includes(extname(relative)) ? value => rewriteRecap(value,prefix) : null;
