@@ -68,13 +68,13 @@
     const name = athlete.name.toLowerCase();
     if (!roster.has(name)) roster.set(name, athlete);
   }
-  const openingRoster = [...roster.values()];
+  const openingRoster = [...roster.values()].slice(0, 12);
   beat.opening.querySelectorAll('.heroes-carousel').forEach((carousel, row) => {
     const track = element('div', 'heroes-track');
     const rowAthletes = openingRoster.length === 1 ? openingRoster :
       openingRoster.filter((_, index) => index % 2 === row);
-    // Repeat short tracks to cover the frame, then duplicate the full strip for the loop.
-    const strip = Array.from({ length: Math.ceil(6 / rowAthletes.length) }, () => rowAthletes).flat();
+    // Six cards per strip keep the scroll speed steady even when portraits are scarce.
+    const strip = Array.from({ length:6 }, (_, index) => rowAthletes[index % rowAthletes.length]);
     for (const athlete of [...strip, ...strip]) {
       track.append(portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action));
     }

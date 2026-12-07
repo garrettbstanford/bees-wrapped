@@ -113,7 +113,6 @@
   display:grid;
   place-items:center;
 }
-.heroes-opening {--heroes-opening-duration:5s}
 .heroes-opening h2,.heroes-games h2 {
   z-index:2;
   position:relative;
@@ -403,11 +402,10 @@
   .s-heroes.active .heroes-fog::before {animation:heroes-fog 10s -2s ease-in-out infinite alternate}
   .s-heroes.active .heroes-fog::after {animation:heroes-fog 13s -5s ease-in-out infinite alternate}
   .s-heroes.active .heroes-opening:not([hidden]) {
-    animation:heroes-intro-clock var(--heroes-opening-duration) linear both;
+    animation:heroes-intro-clock 2.24s linear both;
   }
-  /* Run one full pass during the fully visible part of the opener. */
   .heroes-opening:not([hidden]) .heroes-track {
-    animation:heroes-scroll calc(var(--heroes-opening-duration) * .7) linear infinite;
+    animation:heroes-scroll 5.8s linear infinite;
   }
   .heroes-opening:not([hidden]) .heroes-carousel-bottom .heroes-track {animation-direction:reverse}
   .heroes-opening:not([hidden]) h2 {
