@@ -97,10 +97,14 @@
 }
 
 @media (prefers-reduced-motion:no-preference) {
+  .football.merch-handoff .s-merch:not(.active) {
+    z-index:1;
+    transition:opacity .34s ease-out,visibility 0s .34s;
+  }
   .s-merch.active .merch-heading > span > span {
     animation:title-letter-in .3s cubic-bezier(.2,.7,.3,1) calc(.2s + var(--letter-index) * 31ms) both;
   }
-  .s-merch.active .merch-heading > span:last-child {transform:skewX(-3deg)}
+  .s-merch .merch-heading > span:last-child {transform:skewX(-3deg)}
   .s-merch.active .merch-products li {
     animation:merch-pop .62s calc(.38s + var(--merch-index) * .12s) ease-out both;
   }

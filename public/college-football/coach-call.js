@@ -32,6 +32,7 @@
 
   function waitForIdle() {
     clearTimeout(idleTimer);
+    if (!slide.classList.contains('active')) return;
     hint.hidden = true;
     if (drag || !slide.matches('.active.is-call-ready') || frame.matches('.paused,.is-picking') || document.hidden) return;
     idleTimer = setTimeout(() => { hint.hidden = false; }, 3000);
@@ -84,7 +85,7 @@
     event.preventDefault();
     if (!event.repeat) button.click();
   });
-  frame.addEventListener('slideleave', event => {
+  frame.addEventListener('slidehidden', event => {
     if (event.detail === slide) reset();
   });
 })();

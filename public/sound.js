@@ -26,6 +26,7 @@ window.sound = (() => {
     : null;
   const musicLevel = recordings?.musicLevel ?? LEVEL.music;
   const sampleLoads = new Map(), samples = new Map(), lastSample = new Map();
+  const nextTake = new Map();
   const frame = document.getElementById('frame');
   const finaleBg = frame.querySelector('.finale-bg');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;   // no effects: everything spawns at once
@@ -34,6 +35,7 @@ window.sound = (() => {
   let pageGain = null, pageAway = false, disposeAudio = false, pageAudioTimer = 0;
   let track = null, music = null, begun = false, paused = false, muted = false, suspendTimer = 0, soft = 0, lastTick = 0;
   let musicCueVideo = null, musicFadeIn = MUSIC.fadeIn;
+  let highlightPlaying = false, musicTarget = musicLevel;
 
   // The music loads and decodes behind the start screen, so it can start the moment the story does.
   // Decoding needs a context, and an offline one is allowed before any tap.
@@ -55,7 +57,7 @@ window.sound = (() => {
 
   function loadSamples(decoder) {
     if (!recordings || sampleLoads.size) return;
-    const files = new Set(Object.values(recordings.effects).map(([file]) => file));
+    const files = new Set(Object.values(recordings.effects).flatMap(([files]) => files));
     for (const file of files) {
       sampleLoads.set(file, filmFirst
         .then(() => fetch(new URL(`${file}.mp3`, recordings.base)))
@@ -66,10 +68,24 @@ window.sound = (() => {
     }
   }
 
-  function playRecording(name, context, output, time, { pan = 0, strength = 1, duration = Infinity } = {}) {
+  function waitForRecording(name) {
+    const files = recordings.effects[name]?.[0];
+    return Array.isArray(files) ? Promise.all(files.map(file => sampleLoads.get(file))) : sampleLoads.get(files);
+  }
+
+  function playRecording(name, context, output, time, { pan = 0, strength = 1, duration = Infinity } = {}, owner) {
     const spec = recordings.effects[name];
-    const buffer = spec && samples.get(spec[0]);
-    if (!buffer) return;
+    if (!spec) return false;
+    let file = spec[0];
+    if (Array.isArray(file)) {
+      const ready = file.filter(take => samples.has(take));
+      if (!ready.length) return false;
+      const index = (nextTake.get(name) ?? 0) % ready.length;
+      file = ready[index];
+      nextTake.set(name, index + 1);
+    }
+    const buffer = samples.get(file);
+    if (!buffer) return false;
     const source = context.createBufferSource();
     const gain = context.createGain();
     const position = pan && context.createStereoPanner ? context.createStereoPanner() : null;
@@ -80,18 +96,23 @@ window.sound = (() => {
       position.pan.value = Math.max(-1, Math.min(1, pan));
       gain.connect(position).connect(output);
     } else gain.connect(output);
+    owner?.voices.set(source, time);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
       position?.disconnect();
+      if (owner) {
+        owner.voices.delete(source);
+        if (!owner.voices.size && fadingGroups.delete(owner)) owner.level.disconnect();
+      }
     };
-    source.start(time);
+    source.start(time, 0, Math.min(duration, buffer.duration));
     if (duration < buffer.duration) {
       // Damp the drum head before the next stroke so the low hits stay distinct at speed.
       gain.gain.setValueAtTime(spec[1] * strength, time + duration * .55);
       gain.gain.linearRampToValueAtTime(0, time + duration);
-      source.stop(time + duration);
     }
+    return true;
   }
 
   // ---------- Building blocks ----------
@@ -467,14 +488,14 @@ window.sound = (() => {
     if (!recordings) kit = makeKit(ctx, fxBus);
   }
 
-  // Effects play through a group per slide, so leaving a slide cuts off whatever it still had coming
-  // (a stamp due to land, a ringing bell). The fireworks' group can also be muffled for the last page.
+  // A fresh group on each visit keeps outgoing sounds independent of the new scene.
   const groups = new Map();
+  const fadingGroups = new Set();
   function group(key) {
     let g = groups.get(key);
     if (g) return g;
     const level = ctx.createGain();
-    g = { level };
+    g = { level, voices: recordings ? new Map() : null };
     if (key === finaleBg) {
       g.filter = ctx.createBiquadFilter();
       g.filter.type = 'lowpass';
@@ -484,10 +505,22 @@ window.sound = (() => {
     if (g.filter) applySoft();
     return g;
   }
-  function release(key) {
+  function fadeRecordings(g, seconds) {
+    if (!g.voices.size) { g.level.disconnect(); return; }
+    fadingGroups.add(g);
+    const now = ctx.currentTime;
+    const gain = g.level.gain;
+    if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+    else { const level = gain.value; gain.cancelScheduledValues(now); gain.setValueAtTime(level, now); }
+    gain.linearRampToValueAtTime(0, now + seconds);
+    // Let struck notes and the crowd decay beneath the cut. Cancel beats that haven't sounded.
+    for (const [source, start] of g.voices) source.stop(start > now ? now : now + seconds);
+  }
+  function release(key, seconds = 1.25) {
     const g = groups.get(key);
     if (!g || !ctx) return;
     groups.delete(key);
+    if (recordings) { fadeRecordings(g, seconds); return; }
     g.level.gain.setTargetAtTime(0, ctx.currentTime, .04);
     setTimeout(() => g.level.disconnect(), 500);
   }
@@ -499,16 +532,17 @@ window.sound = (() => {
     g.level.gain.setTargetAtTime(1 - .45 * soft, ctx.currentTime, .1);
   }
 
-  const live = () => ctx && begun && !muted && !paused && !pageAway && !document.hidden && !reduceMotion && ctx.state === 'running';
+  const live = () => ctx && begun && !muted && !paused && !highlightPlaying && !pageAway && !document.hidden && !reduceMotion && ctx.state === 'running';
   function play(name, key, opts = {}) {
     if (!live()) return;
     if (recordings) {
       const spec = recordings.effects[name];
       const now = ctx.currentTime;
-      if (!spec || !samples.has(spec[0]) || now - (lastSample.get(name) ?? -Infinity) < (spec[2] ?? 0)) return;
+      if (!spec || now - (lastSample.get(name) ?? -Infinity) < (spec[2] ?? 0)) return;
+      const g = group(key);
+      if (!playRecording(name, ctx, g.level, now + .005, opts, g)) return;
       lastSample.set(name, now);
       if (api.log) console.log('sound:', name, opts);
-      playRecording(name, ctx, group(key).level, now + .005, opts);
       return;
     }
     if (api.log) console.log('sound:', name, opts);
@@ -553,12 +587,20 @@ window.sound = (() => {
   // A story slide's video plays its sound through the graph too, so mute and pause cover it. Each one is
   // only open while its slide is up, and the music ducks under it.
   const videos = new Map();   // video → its gain
+  let shownVideo = null, filmLevel = 1;
   function attach(v) {
     if (videos.has(v)) return;
     const g = ctx.createGain();
     g.gain.value = 0;
     try { ctx.createMediaElementSource(v).connect(g).connect(bus); } catch (_) { return; }
     videos.set(v, g);
+    if (recordings) {
+      // The opening holds and resumes the same film between titles. Ease its location audio back in on playback.
+      v.addEventListener('pause', () => { if (v.paused) g.gain.setTargetAtTime(0, ctx.currentTime, .025); });
+      v.addEventListener('playing', () => {
+        if (v === shownVideo && !v.paused) g.gain.setTargetAtTime(filmLevel, ctx.currentTime, .065);
+      });
+    }
   }
   // iPhone only plays a video with sound if it was first started from a tap. On the tap that starts the
   // story, each one starts (silently, since its sound isn't open) and stops again at once.
@@ -641,7 +683,6 @@ window.sound = (() => {
     });
   }
 
-  // Leaving a slide cuts off whatever it had left to play
   frame.addEventListener('slideleave', e => release(e.detail));
   new MutationObserver(() => { if (!frame.classList.contains('finale')) release(finaleBg); })
     .observe(frame, { attributes: true, attributeFilter: ['class'] });
@@ -708,11 +749,13 @@ window.sound = (() => {
     cueOpeningMusic,
     // Back to the start screen: the music fades out and everything stops
     end() {
+      highlightPlaying = false;
       if (!ctx) return;
       begun = false;
       musicCueVideo = null;
       stopMusic(paused ? 0 : .6);
-      for (const key of [...groups.keys()]) release(key);
+      for (const g of fadingGroups) fadeRecordings(g, .045);
+      for (const key of [...groups.keys()]) release(key, .045);
     },
     // Paused with the story: a quick fade, then the whole graph stops, so the music and any effect
     // in flight pick up exactly where they were
@@ -733,10 +776,23 @@ window.sound = (() => {
       }
       const t = ctx.currentTime, on = v && videos.has(v) && !v.error;
       const openingMix = !reduceMotion && frame.matches('[data-active-slide~="intro-film"]') ? recordings?.openingMix : null;
-      for (const [el, g] of videos) g.gain.setTargetAtTime(el === v ? (openingMix?.film ?? 1) : 0, t, .05);
+      shownVideo = v;
+      filmLevel = openingMix?.film ?? 1;
+      for (const [el, g] of videos) {
+        const audible = el === v && (!recordings || !el.paused);
+        g.gain.setTargetAtTime(audible ? filmLevel : 0, t, .05);
+      }
       const duck = v?.hasAttribute('data-music-cue') ? .25 : LEVEL.duck;
-      const musicGain = musicLevel * (openingMix?.music ?? (on ? duck : musicScale));
-      musicBus.gain.setTargetAtTime(musicGain, t, on ? .25 : .5);
+      musicTarget = musicLevel * (openingMix?.music ?? (on ? duck : musicScale));
+      musicBus.gain.setTargetAtTime(highlightPlaying ? 0 : musicTarget, t, on ? .25 : .5);
+    },
+    // The embedded player has its own audio. Fade the recap underneath it while existing effects ring out.
+    highlight(slide, playing) {
+      if (highlightPlaying === playing) return;
+      highlightPlaying = playing;
+      if (!ctx) return;
+      if (playing) release(slide);
+      musicBus.gain.setTargetAtTime(playing ? 0 : musicTarget, ctx.currentTime, playing ? .17 : .32);
     },
     mute(m) {
       muted = m;
@@ -762,10 +818,11 @@ window.sound = (() => {
       while (next < now + .08) {
         const beat = (g.strokeIndex ?? 0) % 4;
         const accent = [1, .75, .88, .78][beat];
-        playRecording('openingSnare', ctx, g.level, next, { pan: beat % 2 ? .12 : -.12, strength: accent * (.74 + .26 * progress) });
-        const duration = Math.min(interval * .90, cardSecondsLeft - (next - now));
-        if (bassSound && next >= bassAfter && duration > .035) {
-          playRecording(bassSound, ctx, g.level, next, { strength: .74 * accent, duration });
+        playRecording('openingSnare', ctx, g.level, next, { strength: accent * (.58 + .42 * progress) }, g);
+        if (bassSound && next >= bassAfter && next - now < cardSecondsLeft) {
+          // The card owns the attack. The drum head can still resonate into the next shot.
+          const duration = Math.max(.18, interval * 1.5);
+          playRecording(bassSound, ctx, g.level, next, { strength: .52 * accent, duration }, g);
         }
         g.strokeIndex = beat + 1;
         next += interval;
@@ -781,7 +838,7 @@ window.sound = (() => {
       if (!ctx) return;
       await ctx.resume();
       if (recordings) {
-        await sampleLoads.get(recordings.effects[name]?.[0]);
+        await waitForRecording(name);
         playRecording(name, ctx, fxBus, ctx.currentTime + .05, opts);
       } else FX[name](kit, fxBus, ctx.currentTime + .05, opts);
     },
@@ -792,7 +849,7 @@ window.sound = (() => {
       out.connect(c.destination);
       if (recordings) {
         loadSamples(c);
-        await sampleLoads.get(recordings.effects[name]?.[0]);
+        await waitForRecording(name);
         playRecording(name, c, out, 0, opts);
       } else FX[name](makeKit(c, out), out, 0, opts);
       return c.startRendering();

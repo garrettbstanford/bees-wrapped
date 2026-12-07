@@ -33,6 +33,7 @@
   let raf = 0, previous = null, elapsed = 0, playing = false;
   let lastPeg = -1, lastTickAt = -1000, nextDrum = drumStart;
   let titleMove;
+  let onFanChapter = false;
 
   if (rimCtx) {
     const brass = rimCtx.createLinearGradient(0, 0, 0, rim.height);
@@ -121,13 +122,16 @@
     ctx.restore();
   }
 
-  function revealResult() {
-    const from = slide.dataset.fanPhase === 'landed' && !reduced.matches ? title.getBoundingClientRect() : null;
+  function revealResult(returning = false) {
+    const from = !returning && slide.dataset.fanPhase === 'landed' && !reduced.matches ? title.getBoundingClientRect() : null;
     playing = false;
+    slide.classList.toggle('is-fan-returning', returning);
     slide.dataset.fanPhase = 'result';
     stage.setAttribute('aria-hidden', 'true');
     result.hidden = false;
-    if (from) {
+    if (returning) {
+      titleMove?.cancel();
+    } else if (from) {
       const to = title.getBoundingClientRect();
       const dx = (from.left + from.right - to.left - to.right) / 2;
       const dy = (from.top + from.bottom - to.top - to.bottom) / 2;
@@ -216,7 +220,6 @@
     drawWheel();
   }
   window.storyTheme.watchSceneVisibility(slide, visible => {
-    if (visible && !shown && slide.dataset.fanPhase !== 'result') startSpin();
     if (!visible && shown) {
       titleMove?.cancel();
       playing = false;
@@ -224,9 +227,26 @@
     shown = visible;
     sync();
   });
-  frame.addEventListener('slideenter', event => {
-    if (event.detail === slide && slide.dataset.fanPhase === 'result') slide.classList.add('is-fan-returning');
+  frame.addEventListener('slideenter', ({ detail }) => {
+    const arriving = detail === slide && !onFanChapter;
+    onFanChapter = detail === slide;
+    if (!arriving) return;
+    // The winning name first appears at 'landed'. Until then a new visit gets
+    // a full spin, even if the outgoing slide was still visible when it reversed.
+    if (slide.dataset.fanPhase === 'landed' || slide.dataset.fanPhase === 'result') revealResult(true);
+    else startSpin();
+    sync();
   });
+  new MutationObserver(() => {
+    if (!frame.classList.contains('is-picking') || !slide.dataset.fanPhase) return;
+    onFanChapter = playing = false;
+    titleMove?.cancel();
+    delete slide.dataset.fanPhase;
+    slide.classList.remove('is-fan-returning');
+    stage.removeAttribute('aria-hidden');
+    result.hidden = true;
+    announcement.textContent = '';
+  }).observe(frame, { attributeFilter:['class'] });
   document.addEventListener('visibilitychange', sync);
   reduced.addEventListener('change', () => {
     if (playing && reduced.matches && visible()) revealResult();

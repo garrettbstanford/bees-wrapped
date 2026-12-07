@@ -8,6 +8,7 @@
   const seed = `${season.slug}|${season.season}|${fan.id ?? fan.name ?? 'guest'}`;
   let hash = 2166136261;
   for (const character of seed) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  const setNumbers = new Map(pool.map((athlete, index) => [athlete.id, index + 1]));
   const cards = [];
   const assigned = pool.findIndex(player => player.id === fan.cardId);
   while (cards.length < 3 && pool.length) {
@@ -20,8 +21,10 @@
   const stage = slide.querySelector('.pack-stage');
   const flight = slide.querySelector('.pack-card-flight');
   const firstMount = flight.querySelector('.pack-card-mount');
+  const cardTemplate = firstMount.cloneNode(true);
   const turn = slide.querySelector('.pack-card-turn');
   const heading = slide.querySelector('.pack-heading');
+  const exposure = slide.querySelector('.pack-exposure');
   const instruction = slide.querySelector('.pack-instruction');
   {
     // "Tap to open" lights up a letter at a time with each tap of the hand (transitions.css): read whole, shown as letters
@@ -58,21 +61,56 @@
   const scriptUrl = document.currentScript.src;
   const { red, paper } = season.colors;
   const deck = cards.map((athlete, index) => {
-    const mount = index ? firstMount.cloneNode(true) : firstMount;
+    const mount = index ? cardTemplate.cloneNode(true) : firstMount;
     const canvas = mount.querySelector('.pack-card-front');
     const back = mount.querySelector('.pack-card-back');
     const stats = athlete.stats.slice(0, 3);
-    const summary = `${athlete.name}, number ${athlete.number}, ${athlete.position}. ${stats.map(([value, label]) => `${value} ${label}`).join(', ')}.`;
+    const summary = `${athlete.name}, number ${athlete.number}, ${athlete.position}.`;
+    const statSummary = stats.map(([value, label]) => `${value} ${label}`).join(', ');
+    const samples = season.cardAnswerSamples;
+    const hasPlayerCopy = athlete.walkoutSong || athlete.walkoutReason || athlete.numberReason;
+    const sample = !hasPlayerCopy && samples?.length ? samples[(setNumbers.get(athlete.id)-1) % samples.length] : null;
+    const { walkoutSong, walkoutReason, numberReason } = sample || athlete;
+    const walkout = back.querySelector('.pack-walkout');
+    const toggle = walkout.querySelector('.pack-song-toggle');
+    const note = walkout.querySelector('.pack-song-note');
+    walkout.hidden = !walkoutSong && !walkoutReason;
+    if (!walkout.hidden) {
+      const credits = walkoutSong?.match(/^(.+)\s+—\s+(.+)$/) || walkoutSong?.match(/^(.+)\s+[-–]\s+(.+)$/);
+      const title = credits?.[1] || walkoutSong;
+      walkout.querySelector('.pack-song-title').textContent = title || 'Why I chose it';
+      walkout.querySelector('.pack-song-artist').textContent = credits?.[2] || '';
+      toggle.hidden = !walkoutReason;
+      if (!walkoutReason) toggle.before(toggle.querySelector('.pack-song-strip'));
+      toggle.setAttribute('aria-label', `Why ${athlete.name} chose ${title || 'this walkout song'}`);
+      note.id = `pack-song-note-${index}`;
+      toggle.setAttribute('aria-controls', note.id);
+      note.querySelector('.pack-song-answer').textContent = walkoutReason || '';
+      note.querySelector('small').hidden = !sample;
+      note.addEventListener('wheel', event => event.stopPropagation());
+      toggle.addEventListener('keydown', event => {
+        if (toggle.getAttribute('aria-expanded') !== 'true' || note.scrollHeight <= note.clientHeight) return;
+        const distance = { ArrowUp:-32, ArrowDown:32, PageUp:-note.clientHeight, PageDown:note.clientHeight,
+          Home:-note.scrollHeight, End:note.scrollHeight }[event.key];
+        if (distance === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        note.scrollTop += distance;
+      });
+    }
     mount.style.setProperty('--card-index', index);
     mount.style.setProperty('--fan-direction', index === 1 ? -1 : 1);
     mount.setAttribute('aria-hidden', 'true');
     back.setAttribute('aria-hidden', 'true');
+    back.setAttribute('role', 'group');
+    back.setAttribute('aria-label', [summary, `Collector number ${setNumbers.get(athlete.id)}.`, statSummary].filter(Boolean).join(' '));
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', summary);
     if (index) flight.insertBefore(mount, turn);
-    return { athlete, mount, canvas, back, stats, summary, file:null, angle:180, spread:1 };
+    return { athlete, mount, canvas, back, stats, numberReason, walkout, toggle, note, file:null, angle:180, spread:1 };
   });
   slide.classList.toggle('has-card-deck', deck.length > 1);
+  if (deck.length === 1) pagination.dataset.hint = 'details';
   let activeCard = 0;
 
   function loadImage(source) {
@@ -87,12 +125,52 @@
     });
   }
 
-  function renderCard({ athlete, canvas, stats }, action, portrait, logo) {
+  // Both faces use the same 864 × 1200 trim. The download is the same canvas as the front.
+  const graphite = '#121419';
+  const silver = '#c3c7ca';
+  const lightInk = isLight(paper) ? paper : '#f8f6ef';
+  const jerseyInk = isLight(red) ? '#191a18' : '#fffaf2';
+
+  function isLight(hex) {
+    const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
+      const v = parseInt(pair, 16) / 255;
+      return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+    });
+    return .2126*r + .7152*g + .0722*b > .18;
+  }
+
+  function printFace(canvas) {
     const ctx = canvas.getContext('2d');
-    const width = canvas.width, height = canvas.height;
-    function rounded(x, y, w, h, radius) {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, radius);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
+    ctx.clip();
+    function block(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    }
+    block(0, 0, canvas.width, canvas.height, graphite);
+
+    // Fit the point size so a long surname keeps its natural letter shapes.
+    function type(value, x, baseline, size, width, { weight = '700', color = lightInk, align = 'left', spacing = 0 } = {}) {
+      const text = String(value);
+      ctx.font = `${weight} ${size}px Barlow, sans-serif`;
+      ctx.letterSpacing = `${spacing}px`;
+      const scale = Math.min(1, width / (ctx.measureText(text).width || 1));
+      ctx.font = `${weight} ${size * scale}px Barlow, sans-serif`;
+      ctx.letterSpacing = `${spacing * scale}px`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(text, x, baseline);
+      ctx.letterSpacing = '0px';
+      return size * scale;
+    }
+    function playerName(name, x, baseline, width, size) {
+      const parts = name.trim().split(/\s+/);
+      const suffix = parts.length > 2 && /^(?:Jr\.?|Sr\.?|II|III|IV|V)$/i.test(parts.at(-1)) ? ' ' + parts.pop() : '';
+      const last = parts.pop() + suffix;
+      const fitted = type(last.toUpperCase(), x, baseline, size, width, { weight:'900' });
+      type(parts.join(' ').toUpperCase(), x+3, baseline-fitted*.74-size*.10, size*.32, width-3, { spacing:2 });
     }
     function cover(image, x, y, w, h, focus = [.5, .43], zoom = 1) {
       const scale = Math.max(w/image.naturalWidth, h/image.naturalHeight) * zoom;
@@ -101,113 +179,194 @@
       const sy = Math.max(0, Math.min(image.naturalHeight - sh, image.naturalHeight*focus[1] - sh/2));
       ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
     }
-    function type(text, x, y, size, color, maxWidth, display = false) {
-      ctx.font = display ? `italic 900 ${size}px Barlow, sans-serif` : `800 ${size}px Barlow, sans-serif`;
-      ctx.fillStyle = color;
-      ctx.fillText(String(text), x, y, maxWidth);
+    function mark(logo, x, y, w, h) {
+      if (!logo) {
+        type(season.shortTeam.toUpperCase(), x+w/2, y+h*.70, h*.64, w, { weight:'900', align:'center' });
+        return;
+      }
+      const scale = Math.min(w/logo.naturalWidth, h/logo.naturalHeight);
+      const dw = logo.naturalWidth*scale, dh = logo.naturalHeight*scale;
+      ctx.drawImage(logo, x+(w-dw)/2, y+(h-dh)/2, dw, dh);
     }
+    const foil = ctx.createLinearGradient(0, 0, canvas.width, canvas.height*.55);
+    foil.addColorStop(0, '#9a9ea2');
+    foil.addColorStop(.19, '#eceae4');
+    foil.addColorStop(.43, '#767c83');
+    foil.addColorStop(.72, '#d6d7d4');
+    foil.addColorStop(1, '#777e85');
+    return { ctx, block, type, playerName, cover, mark, foil };
+  }
 
-    ctx.clearRect(0, 0, width, height);
+  function renderFront({ athlete, canvas }, action, portrait, logo) {
+    const { ctx, block, type, playerName, cover, mark, foil } = printFace(canvas);
+    // The top shoulder holds the team mark outside the photo. The matching lower step seats the portrait.
+    const windowPath = new Path2D('M32 110 H230 L311 29 H812 L834 51 V1029 L805 1058 H641 L610 1089 H53 L32 1068 Z');
+    // A narrow strip of diagonal twill ties the shoulder to the spine of the card.
+    const spine = ctx.createLinearGradient(0, 0, 172, 0);
+    spine.addColorStop(0, '#262a2d');
+    spine.addColorStop(.1, graphite);
+    spine.addColorStop(.22, '#35393c');
+    spine.addColorStop(1, graphite);
+    block(0, 0, 154, canvas.height, spine);
     ctx.save();
-    rounded(0, 0, width, height, 31);
+    ctx.beginPath();
+    ctx.rect(0, 0, 154, canvas.height);
     ctx.clip();
-    ctx.fillStyle = '#20191d';
-    ctx.fillRect(0, 0, width, height);
-    rounded(19, 19, width-38, height-38, 18);
-    ctx.fillStyle = '#29151d';
-    ctx.fill();
-    ctx.save();
-    rounded(36, 112, 792, 708, 10);
-    ctx.clip();
-    if (action || portrait) cover(action ?? portrait, 36, 112, 792, 708,
-      action ? athlete.focus : [.5,.38], action ? athlete.cardZoom ?? 1.25 : 1);
-    const shade = ctx.createLinearGradient(0, 114, 0, 820);
-    shade.addColorStop(0, '#120c15ae');
-    shade.addColorStop(.19, '#0a07181c');
-    shade.addColorStop(.62, '#0a071800');
-    shade.addColorStop(1, '#100b18f5');
-    ctx.fillStyle = shade;
-    ctx.fillRect(36, 112, 792, 708);
-    ctx.restore();
-
-    ctx.strokeStyle = '#fff4e359';
-    ctx.lineWidth = 1.5;
-    rounded(29, 29, width-58, height-58, 13);
+    ctx.beginPath();
+    for (let y = 0; y < canvas.height+154; y += 9) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(154, y-154);
+    }
+    ctx.strokeStyle = '#ffffff15';
+    ctx.lineWidth = 2;
     ctx.stroke();
-    rounded(48, 126, 216, 113, 12);
-    ctx.fillStyle = '#0b0d17e9';
-    ctx.fill();
+    ctx.restore();
+    const numberTab = new Path2D('M169 0 H339 L229 110 H131 Z');
+    const bottomTrim = new Path2D('M0 1190 H633 L641 1182 H864 V1200 H0 Z');
     ctx.fillStyle = red;
-    ctx.fillRect(49, 138, 6, 90);
-    type('#', 65, 202, 48, '#f3c7ba', 38, true);
-    type(athlete.number, 101, 218, 104, paper, 147, true);
-    type(`${season.season}   /   ${season.team.toUpperCase()}`, 55, 80, 32, paper, 610);
-    if (logo) {
-      const logoWidth = 99, logoHeight = logoWidth*logo.naturalHeight/logo.naturalWidth;
-      ctx.drawImage(logo, 699, 64-logoHeight/2, logoWidth, logoHeight);
-    } else {
-      ctx.textAlign = 'right';
-      type(season.shortTeam, 803, 80, 31, paper, 100, true);
-      ctx.textAlign = 'left';
-    }
+    ctx.fill(numberTab);
+    ctx.fill(bottomTrim);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = foil;
+    ctx.lineWidth = 13;
+    ctx.stroke(windowPath);
 
-    const split = athlete.name.lastIndexOf(' ');
+    ctx.save();
+    ctx.clip(windowPath);
+    const photo = action || portrait;
+    if (photo) {
+      cover(photo, 32, 29, 802, 1060, action ? athlete.focus : [.5,.35], action ? athlete.cardZoom ?? 1 : 1);
+    } else {
+      block(32, 29, 802, 1060, red);
+      type(athlete.number, 432, 740, 390, 680, { color:jerseyInk, align:'center', weight:'900' });
+    }
+    // Keep the mid-frame play in daylight. Only the name at the foot needs a dark print underlay.
+    const underlay = ctx.createLinearGradient(0, 729, 0, 1089);
+    underlay.addColorStop(0, 'rgba(9,11,15,0)');
+    underlay.addColorStop(.55, 'rgba(9,11,15,.54)');
+    underlay.addColorStop(1, 'rgba(9,11,15,.96)');
+    block(32, 729, 802, 360, underlay);
+    ctx.restore();
+    ctx.strokeStyle = '#202227';
+    ctx.lineWidth = 3;
+    ctx.stroke(windowPath);
+
+    mark(logo, 26, 21, 106, 71);
+    type(`#${athlete.number}`, 201, 78, 57, 91, { color:jerseyInk, weight:'800', align:'center' });
     const hasInset = action && portrait;
-    type(athlete.position.toUpperCase(), 57, 729, 44, '#ffe1cf', hasInset ? 482 : 740);
-    type((split < 0 ? '' : athlete.name.slice(0,split)).toUpperCase(), 54, 808, 82, paper, hasInset ? 486 : 740, true);
-    type(athlete.name.slice(split+1).toUpperCase(), 49, 920, 140, paper, 752, true);
+    playerName(athlete.name, 56, 1042, hasInset ? 554 : 744, 130);
     if (hasInset) {
-      const x = 689, y = 672, radius = 129;
+      const x = 728, y = 968, radius = 95;
+      ctx.beginPath();
+      ctx.arc(x, y, radius+7, 0, Math.PI*2);
+      ctx.fillStyle = foil;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, radius+2, 0, Math.PI*2);
+      ctx.fillStyle = graphite;
+      ctx.fill();
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI*2);
-      ctx.fillStyle = '#171520';
-      ctx.fill();
       ctx.clip();
-      cover(portrait, x-radius, y-radius, radius*2, radius*2, [.5,.35]);
+      cover(portrait, x-radius, y-radius, radius*2, radius*2, [.5,.33], 1.16);
       ctx.restore();
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI*2);
-      ctx.strokeStyle = '#eddfc3';
-      ctx.lineWidth = 5;
-      ctx.stroke();
     }
+    const positionInset = 53;
+    type(athlete.position.toUpperCase(), positionInset, 1157, 40, canvas.width - 2 * positionInset, { spacing:2.2 });
+    ctx.restore();
+  }
 
-    ctx.fillStyle = red;
-    ctx.fillRect(53, 934, 758, 4);
-    const statWidth = 758 / Math.max(stats.length,1);
-    stats.forEach(([value, label], i) => {
-      const x = 53 + i*statWidth;
-      ctx.fillStyle = '#07080e55';
-      ctx.fillRect(x+2, 952, statWidth-4, 140);
-      ctx.textAlign = 'center';
-      type(value, x + statWidth/2, 1019, 70, paper, statWidth - 19, true);
-      const words = label.toUpperCase().split(' ');
-      const lines = [''];
-      ctx.font = '800 30px Barlow, sans-serif';
-      for (const word of words) {
-        const candidate = `${lines.at(-1)} ${word}`.trim();
-        if (lines.length === 1 && lines[0] && ctx.measureText(candidate).width > statWidth-22) lines.push(word);
-        else lines[lines.length - 1] = candidate;
+  // Keep the former number story's footprint so hiding it doesn't move the portrait or stats.
+  function numberStorySpace(ctx, answer, width, maxHeight) {
+    if (!answer) return 0;
+    let size = 40;
+    while (true) {
+      ctx.font = `600 ${size}px Barlow, sans-serif`;
+      let line = '', lineCount = 1;
+      for (const word of answer.trim().split(/\s+/)) {
+        const joined = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(joined).width > width) {
+          lineCount++;
+          line = word;
+        } else line = joined;
       }
-      lines.forEach((line, j) => type(line, x + statWidth/2, 1054 + j*28, 30, '#fff3e8', statWidth - 16));
-    });
-    ctx.textAlign = 'right';
-    type(season.mascot.toUpperCase(), 810, 1129, 22, '#efdfd9', 385);
-    ctx.textAlign = 'left';
+      const height = 40 + lineCount * (size * 1.12);
+      if (height <= maxHeight) return height;
+      size *= .9;
+    }
+  }
+
+  function renderReverse({ athlete, back, stats, numberReason, walkout }, action, portrait, logo) {
+    const canvas = back.querySelector('canvas');
+    const { ctx, type, playerName, cover, block, mark, foil } = printFace(canvas);
+    const edge = 44, right = canvas.width-edge, span = right-edge;
+    const cardNumber = String(setNumbers.get(athlete.id)).padStart(3,'0');
+    ctx.fillStyle = red;
+    ctx.fill(new Path2D('M0 0 H320 L304 16 H0 Z'));
+    mark(logo, edge, 28, 103, 72);
+    type(season.team.toUpperCase(), 171, 54, 25, right-171, { color:silver, spacing:2 });
+    type(season.mascot.toUpperCase(), 168, 101, 47, right-168, { weight:'900' });
+    block(edge, 123, span, 3, foil);
+
+    const photo = portrait || action;
+    // Reserve the live strip's space in the printed layout, using the same trim coordinates as the stats.
+    const footerTop = 1088;
+    const stripHeight = 180;
+    const stripBottom = footerTop - 18;
+    if (!walkout.hidden) {
+      walkout.style.bottom = `${100 * (canvas.height - stripBottom) / canvas.height}%`;
+      walkout.style.setProperty('--song-block-height', `${100 * stripHeight / span}cqw`);
+    }
+    const storyBottom = walkout.hidden ? footerTop : stripBottom - stripHeight - 20;
+    const hasDetails = !!numberReason || !walkout.hidden;
+    const reservedSpace = numberStorySpace(ctx, numberReason, span-4, storyBottom - 653 + (3-stats.length)*66);
+    const widePhoto = !hasDetails && action && portrait && stats.length > 0;
+    const statsBottom = hasDetails ? storyBottom - reservedSpace - 32 : widePhoto ? 720 : 1024;
+    const rowHeight = hasDetails ? 66 : 80;
+    const statsTop = statsBottom - stats.length*rowHeight;
+    const photoTop = 153;
+    const photoHeight = (stats.length ? statsTop-90 : hasDetails ? statsBottom : 1004) - photoTop;
+    const photoWidth = Math.min(369, Math.round(photoHeight*.78));
+    const infoX = photo ? edge+photoWidth+30 : edge;
+    const infoWidth = right-infoX;
+    if (photo) {
+      block(edge, photoTop, photoWidth, photoHeight, foil);
+      cover(photo, edge+3, photoTop+3, photoWidth-6, photoHeight-6, portrait ? [.5,.33] : athlete.focus);
+    }
+    const middle = photoTop+photoHeight/2;
+    playerName(athlete.name, infoX, middle+24, infoWidth, 96);
+    type(`#${athlete.number}  /  ${athlete.position}`, infoX+2, middle+83, 39, infoWidth-2, { weight:'600', color:silver });
+
+    if (stats.length) {
+      block(edge, statsTop-62, 8, 38, red);
+      type('SEASON STATS', edge+23, statsTop-28, 39, span-23, { weight:'800', spacing:1.6 });
+      block(edge, statsTop, span, 3, foil);
+      stats.forEach(([value, label], i) => {
+        const bottom = statsTop + rowHeight*(i+1);
+        const baseline = bottom - (hasDetails ? 15 : 22);
+        type(label, edge+4, baseline, 44, span*.63, { weight:'600' });
+        type(value, right-4, baseline, 55, span*.32, { align:'right', weight:'800' });
+        block(edge, bottom, span, 2, '#62666a');
+      });
+    }
+    if (widePhoto) cover(action, edge, statsBottom+32, span, 1088-statsBottom-32, athlete.focus);
+    block(edge, footerTop, span, 4, red);
+    type(`${season.season}  /  FOOTBALL`, edge, 1153, 31, span*.65, { color:silver, spacing:2 });
+    type(`NO. ${cardNumber}`, right, 1153, 31, 200, { align:'right', color:silver, spacing:2 });
     ctx.restore();
   }
 
   const cardArtwork = Promise.all([
     loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
-    document.fonts.load('italic 900 90px Barlow').catch(() => []),
-    document.fonts.load('800 30px Barlow').catch(() => []),
+    ...['600', '700', '800', '900', 'italic 900'].map(weight => document.fonts.load(`${weight} 32px Barlow`).catch(() => [])),
   ]);
   for (const card of deck) {
     const { athlete, canvas } = card;
     Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
       .then(([action, portrait, [logo]]) => {
-        renderCard(card, action, portrait, logo);
+        renderFront(card, action, portrait, logo);
+        renderReverse(card, action, portrait, logo);
         canvas.toBlob(blob => {
           if (!blob) return;
           card.file = new File([blob], `${season.slug}-${athlete.id}-${season.season}.png`, { type:'image/png' });
@@ -275,6 +434,29 @@
     [227, 110, 366, 126],
     [307, 110, 376, 177],
   ];
+  // The grey screened over the back art to match the film's card, which is lit brighter as the pack opens, by frame
+  const cardLift = { 27:55, 28:55, 29:51, 30:43, 31:25, 32:15, 33:2 };
+  // Down each column of the crop, the card shows from its top to the foil's edge. Sampled every 3 units from right to
+  // left, the outline's lowest point traces that edge across the card and out over its rim. Where the card shows to
+  // its bottom (or its rounded lower corners), the edge passes below its rim.
+  function foilEdge(left, top, right, bottom, points) {
+    const steps = Math.ceil((right - left) / 3), edge = [];
+    for (let step = 0; step <= steps; step++) {
+      const x = right - (right - left) * step / steps;
+      let low = -Infinity;
+      for (let i = 0; i < points.length; i += 2) {
+        const ax = points[i], ay = points[i + 1], bx = points[(i + 2) % points.length], by = points[(i + 3) % points.length];
+        if ((ax < x) !== (bx < x)) low = Math.max(low, ay + (x - ax) / (bx - ax) * (by - ay));
+      }
+      edge.push([x, low]);
+    }
+    const first = edge.findIndex(([, y]) => y > -Infinity), last = edge.findLastIndex(([, y]) => y > -Infinity);
+    return edge.map(([x, y], i) => {
+      const low = y > -Infinity ? y : edge[i < first ? first : last][1];   // the rim beyond the outline takes the nearest column
+      const corner = Math.min(x - left, right - x) < 22;
+      return [x, low > bottom - (corner ? 22 : 4) ? bottom + 3 : Math.max(top - 3, low)];
+    });
+  }
   function paintFilm(index) {
     if (index === lastFilmFrame) return;
     lastFilmFrame = index;
@@ -291,14 +473,38 @@
     }
     const buckle = limit((index - 25) / 11, 1);
     filmPrint.style.setProperty('--print-bend', Math.max(0, buckle));
+    // The wrapper starts to drop on frame 25 and reaches the crop's bottom edge by 30: the film's bottom fades in that time
+    const drop = Math.min(1, Math.max(0, (index - 25) / 5));
+    filmMatte.style.setProperty('--film-fade', drop * drop * (3 - 2 * drop));
+    // From frame 27 the wrapper falls farther than the film shows. The film sinks under the live card, which holds
+    // still, so the pack slides away from the card as it falls.
+    const fall = Math.min(1, Math.max(0, (index - 27) / 10));
+    const sink = .22 * fall * fall * 630;   // in the crop's units
+    filmLayer.style.translate = sink ? `0 ${sink / 6.3}%` : '';
+    slide.classList.toggle('is-film-sinking', sink > 0);
+    const lift = cardLift[index] ?? 0;
+    stage.style.setProperty('--film-card-lift', `rgb(${lift} ${lift} ${lift})`);
     const track = cardTrack[index - firstTrackedFrame];
     slide.classList.toggle('has-film-card', Boolean(track));
     if (!track) return;
     const [left, top, right, bottom, ...points] = track;
     const width = right - left, height = bottom - top;
-    const path = [];
-    for (let i = 0; i < points.length; i += 2) {
-      path.push(`${percent(points[i] - left, width)} ${percent(points[i + 1] - top, height)}`);
+    const path = [], card = (x, y) => `${((x - left) / width * 100).toFixed(2)}% ${((y - top) / height * 100).toFixed(2)}%`;
+    if (sink) {
+      // The film's own card, rim and all, is cut out of the sinking film, and the live card carries the card's back
+      // in its place, down to the sunken foil's edge
+      const hole = [], crop = (x, y) => `${(x / 4.2).toFixed(2)}% ${(y / 6.3).toFixed(2)}%`;
+      const edge = foilEdge(left, top, right, bottom, points);
+      for (const [x, y] of [[left - 3, top - 3], [right + 3, top - 3], [right + 3, edge[0][1]], ...edge, [left - 3, edge.at(-1)[1]]]) {
+        const foil = y > top;   // on the foil's edge, below the card's top
+        hole.push(crop(x, foil ? y - 1.5 : y));   // the film's card reaches just under the live card's edge
+        path.push(card(x, foil ? y + sink : y));
+      }
+      // Closed on its first point, the hole's outline joins the frame's there and back, covering nothing
+      film.style.clipPath = `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${hole.join(',')},${hole[0]})`;
+    } else {
+      film.style.clipPath = '';
+      for (let i = 0; i < points.length; i += 2) path.push(card(points[i], points[i + 1]));
     }
     stage.style.setProperty('--film-card-x', (left + right) / 840 - .5);
     stage.style.setProperty('--film-card-y', (top + bottom) / 1260 - .5);
@@ -328,7 +534,7 @@
   }
 
   function revealFilmDeck() {
-    if (!slide.classList.contains('is-filming')) return;
+    if (!slide.matches('.active.is-filming')) return;
     stopFilm();
     paintFilm(lastTrackedFrame);
     flight.style.clipPath = '';
@@ -338,6 +544,7 @@
   }
 
   function filmFailed() {
+    if (phase === 'opening' && !slide.classList.contains('active')) return;
     stopFilm();
     slide.classList.remove('has-pack-film', 'has-film-card', 'is-filming');
     flight.style.clipPath = '';
@@ -348,7 +555,7 @@
   film.addEventListener('playing', () => clearTimeout(filmGuard));
   const syncFilmPlayback = () => {
     if (!slide.classList.contains('is-filming')) return;
-    if (document.hidden || frame.classList.contains('paused')) film.pause();
+    if (!slide.classList.contains('active') || document.hidden || frame.classList.contains('paused')) film.pause();
     else if (film.paused && !film.ended) film.play().catch(filmFailed);
   };
   new MutationObserver(syncFilmPlayback).observe(frame, { attributeFilter:['class'] });
@@ -369,26 +576,50 @@
     save.disabled = share.disabled = !deck[activeCard].file;
   }
 
+  function setSongOpen(card, open) {
+    card.note.setAttribute('aria-hidden', String(!open));
+    card.toggle.setAttribute('aria-expanded', String(open));
+    if (open) card.toggle.setAttribute('aria-describedby', card.note.id);
+    else {
+      card.toggle.removeAttribute('aria-describedby');
+      card.note.scrollTop = 0;
+    }
+  }
+
   function describeCard() {
     const { angle, back, canvas } = deck[activeCard];
     const front = Math.abs(angle / 180) % 2 === 1;
     turn.setAttribute('aria-label', front ? 'Turn card to the back' : 'Turn card to the front');
     canvas.setAttribute('aria-hidden', String(!front));
     back.setAttribute('aria-hidden', String(front));
+    back.inert = front;
+    if (phase === 'revealed') {
+      const description = (front ? canvas : back).getAttribute('aria-label');
+      announcement.textContent = `Card ${activeCard + 1} of ${deck.length}. ${description}`;
+    }
   }
 
   function showCard(index) {
     if (index < 0 || index >= deck.length) return;
     const changed = activeCard !== index;
+    if (changed) {
+      if (pagination.dataset.hint === 'swipe') pagination.dataset.hint = 'details';
+      flight.classList.remove('is-card-press');
+      const old = deck[activeCard];
+      if (old.mount.contains(document.activeElement)) turn.focus({ preventScroll:true });
+      setSongOpen(old, false);
+    }
     activeCard = index;
     flight.style.setProperty('--deck-position', index);
-    deck.forEach(({ mount }, position) => mount.setAttribute('aria-hidden', String(position !== index)));
+    deck.forEach(({ mount }, position) => {
+      mount.inert = position !== index;
+      mount.setAttribute('aria-hidden', String(position !== index));
+    });
     previous.setAttribute('aria-disabled', String(index === 0));
     next.setAttribute('aria-disabled', String(index === deck.length - 1));
     describeCard();
     syncCardActions();
     if (changed) window.sound?.effect('card', turn);
-    if (phase === 'revealed') announcement.textContent = `Card ${index + 1} of ${deck.length}. ${deck[index].summary}`;
   }
   showCard(0);
 
@@ -490,12 +721,25 @@
     settleSwipe(1);
   }
 
+  const pullTitle = 'Legendary Pull!';
+  let settleTitle;
+
+  function revealTitle() {
+    if (phase !== 'opening' || slide.classList.contains('is-pull-title')) return;
+    if (reduce.matches || !window.storyTheme?.buildChapterTitle) { finish(); return; }
+    slide.classList.add('is-pull-title');
+    heading.textContent = pullTitle;
+    settleTitle = window.storyTheme.buildChapterTitle(slide, heading);
+  }
+
   function finish({ leaving = false } = {}) {
     if (phase !== 'opening') return;
     phase = 'revealed';
+    settleTitle?.();
+    settleTitle = null;
     stopFilm();
     flight.style.clipPath = '';
-    slide.classList.remove('is-filming', 'is-film-fanning', 'is-film-flipping');
+    slide.classList.remove('is-filming', 'is-film-fanning', 'is-film-flipping', 'is-pull-lit', 'is-pull-title');
     if (slide.classList.contains('has-pack-film')) slide.classList.add('has-finished-pack-film');
     slide.classList.replace('is-opening', 'is-revealed');
     wrapper.hidden = true;
@@ -503,11 +747,15 @@
     // Leaving during the opening finishes the deck for the next visit.
     // Keep the buttons hidden until that visit so they never flash on the outgoing slide.
     actions.hidden = leaving;
-    pagination.hidden = deck.length < 2;
+    pagination.hidden = false;
     turn.hidden = false;
     flight.removeAttribute('aria-hidden');
-    heading.removeAttribute('aria-label');
-    heading.textContent = 'Legendary Pull!';
+    heading.classList.remove('chapter-intro-heading');
+    // An interrupted or reduced-motion opening can skip the title build entirely.
+    if (heading.textContent !== pullTitle) {
+      heading.textContent = pullTitle;
+      heading.removeAttribute('aria-label');
+    }
     if (!leaving && !reduce.matches && slide.classList.contains('active')) {
       deck.slice(1).forEach(card => setSpread(card, 0));
       peekDeck(335);
@@ -527,10 +775,12 @@
     focusReveal = fromKeyboard;
     stage.style.setProperty('--tear', 1);
     wrapper.setAttribute('aria-disabled','true');
-    if (!reduce.matches && slide.classList.contains('has-pack-film')) {
-      const { translate, rotate } = getComputedStyle(filmLayer);
-      slide.classList.add('is-filming');
-      filmLayer.animate([{ translate, rotate }, { translate:'none', rotate:'none' }], { duration:150, easing:'ease-out' });
+    if (!reduce.matches) {
+      const filmed = slide.classList.contains('has-pack-film');
+      const pack = filmed ? filmLayer : wrapper;
+      const { translate, rotate } = getComputedStyle(pack);
+      if (filmed) slide.classList.add('is-filming');
+      pack.animate([{ translate, rotate }, { translate:'none', rotate:'none' }], { duration:150, easing:'ease-out' });
     }
     slide.classList.add('is-opening');
     if (reduce.matches) { finish(); return; }
@@ -549,12 +799,15 @@
   const PRESS_HOLD = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--press-in')) * 1000 || 200;
   let pressedAt = -Infinity, pendingOpen = 0;
   const unpress = () => { if (!pendingOpen) slide.classList.remove('is-pack-pressed'); };
+  function setPressPoint(target, event, box) {
+    const across = (value, start, size) => limit((value - start) / size * 2 - 1, 1).toFixed(3);
+    target.style.setProperty('--press-x', across(event.clientX, box.left, box.width));
+    target.style.setProperty('--press-y', across(event.clientY, box.top, box.height));
+  }
   wrapper.addEventListener('pointerdown', event => {
     if (phase !== 'sealed' || !slide.classList.contains('active') || event.button > 0 || reduce.matches) return;
     const box = (slide.classList.contains('has-pack-film') ? wrapper : wrapper.querySelector('.pack-sleeve')).getBoundingClientRect();
-    const across = (value, start, size) => Math.max(-1, Math.min(1, (value - start) / size * 2 - 1)).toFixed(3);
-    stage.style.setProperty('--press-x', across(event.clientX, box.left, box.width));
-    stage.style.setProperty('--press-y', across(event.clientY, box.top, box.height));
+    setPressPoint(stage, event, box);
     pressedAt = performance.now();
     slide.classList.add('is-pack-pressed');
   });
@@ -569,14 +822,32 @@
     if (wait <= 0) { open(fromKeyboard); return; }
     pendingOpen = setTimeout(() => { pendingOpen = 0; open(); }, wait);
   });
+  flight.addEventListener('animationstart', event => {
+    if (!slide.classList.contains('active')) return;
+    if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target) && phase === 'opening' && !reduce.matches) {
+      slide.classList.add('is-pull-lit');
+    }
+  });
   flight.addEventListener('animationend', event => {
+    if (!slide.classList.contains('active')) return;
     if (event.animationName === 'pack-card-fan') slide.classList.replace('is-film-fanning', 'is-film-flipping');
-    if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) finish();
+    if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) revealTitle();
+  });
+  exposure.addEventListener('animationend', event => {
+    if (!slide.classList.contains('active')) return;
+    if (event.animationName === 'pack-light-white') revealTitle();
+    else if (event.animationName === 'pack-light-clear') finish();
   });
   previous.addEventListener('click', () => browseCard(-1));
   next.addEventListener('click', () => browseCard(1));
   slide.addEventListener('keydown', event => {
     if (phase !== 'revealed' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const card = deck[activeCard];
+    if (event.key === 'Escape' && card.toggle.getAttribute('aria-expanded') === 'true') {
+      setSongOpen(card, false);
+      card.toggle.focus({ preventScroll:true });
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     if (!event.repeat) browseCard(event.key === 'ArrowRight' ? 1 : -1);
@@ -602,16 +873,21 @@
     }
   }, { passive:false });
 
-  turn.addEventListener('pointerdown', event => {
+  flight.addEventListener('pointerdown', event => {
+    const control = event.target.closest('button');
+    if (control !== turn && control !== deck[activeCard].toggle) return;
     if (phase !== 'revealed' || event.button !== 0 || !event.isPrimary) return;
     const settling = deckMotion?.destination === 1;
     if (!settling) cancelAnimationFrame(motionFrame);
     flight.classList.remove('is-deck-rebounding');
     const cardBox = turn.getBoundingClientRect();
     skipTurnClick = Boolean(deckMotion) || event.clientX < cardBox.left || event.clientX > cardBox.right;
+    const pressCard = control === turn && !skipTurnClick && !reduce.matches;
+    flight.classList.toggle('is-card-press', pressCard);
+    if (pressCard) setPressPoint(flight, event, cardBox);
     const offset = deckMotion && !settling ? deckMotion.progress * deckMotion.span * deckMotion.direction : 0;
     cardDrag = { id:event.pointerId, x:event.clientX, y:event.clientY, offset, axis:null, settling };
-    turn.setPointerCapture(event.pointerId);
+    control.setPointerCapture(event.pointerId);
   });
   function trackDrag(event) {
     if (cardDrag?.id !== event.pointerId) return;
@@ -621,6 +897,8 @@
       if (Math.abs(dx) >= Math.abs(dy)) cardDrag.axis = 'x';
       else if (Math.abs(dy) > Math.abs(dx) * 1.3) cardDrag.axis = 'y';
       skipTurnClick = true;
+      deck[activeCard].toggle.classList.remove('is-pressed');
+      flight.classList.remove('is-card-press');
     }
     if (cardDrag.axis !== 'x' || deck.length < 2) return;
     event.preventDefault(); // Keep a sideways swipe in the deck even if the finger later drifts vertically.
@@ -636,8 +914,8 @@
     if (!deckMotion) startSwipe(target);
     paintSwipe(clamp(Math.abs(offset) / deckMotion.span));
   }
-  turn.addEventListener('pointermove', trackDrag);
-  turn.addEventListener('pointerup', event => {
+  flight.addEventListener('pointermove', trackDrag);
+  flight.addEventListener('pointerup', event => {
     if (cardDrag?.id !== event.pointerId) return;
     trackDrag(event);
     const dx = event.clientX - cardDrag.x;
@@ -661,18 +939,31 @@
     flight.classList.add('is-deck-rebounding');
     flight.style.removeProperty('--deck-edge');
   }
-  turn.addEventListener('lostpointercapture', () => {
+  flight.addEventListener('lostpointercapture', () => {
     if (!cardDrag) return;
     cardDrag = null;
+    deck[activeCard].toggle.classList.remove('is-pressed');
+    flight.classList.remove('is-card-press');
     if (!deckMotion?.destination) settleSwipe(0);
     releaseEdge();
   });
-  turn.addEventListener('click', event => {
-    if (deckMotion || (skipTurnClick && event.detail !== 0)) return;
+  flight.addEventListener('click', event => {
+    if (phase !== 'revealed' || deckMotion || (skipTurnClick && event.detail !== 0)) return;
     const card = deck[activeCard];
+    const control = event.target.closest('button');
+    if (control === card.toggle) {
+      control.classList.remove('is-pressed');
+      setSongOpen(card, card.toggle.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    if (control !== turn) return;
+    pagination.dataset.hint = 'done';
+    setSongOpen(card, false);
+    card.mount.classList.add('has-player-back');
     card.angle += 180;
     card.mount.style.setProperty('--card-turn', `${card.angle}deg`);
     describeCard();
+    if (!event.detail && !card.back.inert && !card.toggle.hidden) card.toggle.focus({ preventScroll:true });
   });
 
   function resetDeckMotion() {
@@ -683,7 +974,7 @@
     clearSwipe();
     cancelAnimationFrame(peekFrame);
     deck.forEach(card => setSpread(card, 1));
-    flight.classList.remove('is-deck-rebounding');
+    flight.classList.remove('is-deck-rebounding', 'is-card-press');
     flight.style.removeProperty('--deck-edge');
     if (destination !== activeCard) showCard(destination);
   }
@@ -692,6 +983,25 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
+    clearTimeout(pendingOpen);
+    pendingOpen = 0;
+    cancelAnimationFrame(motionFrame);
+    cancelAnimationFrame(peekFrame);
+    if (phase === 'opening') stopFilm();
+    if (slide.classList.contains('is-pull-lit') && !reduce.matches) {
+      // The reveal also lights up the player controls, which live outside the slide.
+      for (const bar of frame.querySelectorAll(':scope > :is(.top,.bottom,.progress)')) {
+        const opacity = getComputedStyle(bar).opacity;
+        queueMicrotask(() => {
+          if (!slide.classList.contains('active')) bar.animate([{opacity}, {}], {duration:240, easing:'ease-out'});
+        });
+      }
+    }
+  });
+  frame.addEventListener('slidehidden', event => {
+    if (event.detail !== slide) return;
+    slide.classList.remove('is-pack-pressed', 'is-hinting');
+    setSongOpen(deck[activeCard], false);
     releaseAction();
     resetDeckMotion();
     finish({ leaving:true });
@@ -706,7 +1016,10 @@
     if (now === waiting) return;
     waiting = now;
     clearTimeout(hintTimer);
-    if (!waiting) { slide.classList.remove('is-hinting'); return; }
+    if (!waiting) {
+      if (slide.classList.contains('active')) slide.classList.remove('is-hinting');
+      return;
+    }
     hintTimer = setTimeout(function show() {
       if (document.hidden) hintTimer = setTimeout(show, 1000);
       else slide.classList.add('is-hinting');

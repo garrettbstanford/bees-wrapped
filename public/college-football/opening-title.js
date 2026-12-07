@@ -101,8 +101,7 @@
 
 // Leaving. Start fades the opening out (football.css), and
 // whatever was moving on it carries on as it fades, rather than stopping short: .opening-leaving keeps the opening's
-// animations in football.css on from the moment the frame stops picking until the fade has finished. Its observer is
-// set up here, ahead of the scripts after this one, so the class is on before anything they do can restyle the page.
+// animations in football.css on from the moment startStory swaps the two classes until the fade has finished.
 // The exception is the team tag's swap of its words for the football (football.css, --strike): one already under way
 // plays out, but one that hasn't begun doesn't start on the way out. Its parts are held on their clock instead,
 // which between swaps shows the tag at rest, as it was.
@@ -118,7 +117,6 @@
     picking = !picking;
     const run = ++leaving;
     if (picking) return frame.classList.remove('opening-leaving');
-    frame.classList.add('opening-leaving');
     // The picker's own transitions; reading them brings the styles up to date, with the class already on
     const fades = picker.getAnimations().filter(fade => 'transitionProperty' in fade).map(fade => fade.finished.catch(() => {}));
     const swap = tag ? tag.getAnimations({ subtree: true }).filter(part => SWAP.test(part.animationName)) : [];

@@ -18,11 +18,13 @@ export const FORM = {
   approved: 'Approved to build a preview?',
 };
 
+const athleteStoryColumns = ['walkoutSong', 'walkoutReason', 'numberReason'];
+
 export const COLUMNS = {
   Games: ['id', 'date', 'site', 'opponent', 'completed', 'points', 'allowed', 'rivalry', 'bowl', 'majorWin',
     'title', 'opponentLogo', 'opponentHelmetColor', 'opponentHelmetLogo', 'highlightsUrl', 'highlightsPoster'],
   Athletes: ['id', 'name', 'number', 'position', 'action', 'portrait', 'stat1Value', 'stat1Label', 'stat2Value',
-    'stat2Label', 'stat3Value', 'stat3Label', 'focusX', 'focusY', 'cardZoom', 'profile', 'actionSource'],
+    'stat2Label', 'stat3Value', 'stat3Label', 'focusX', 'focusY', 'cardZoom', 'profile', 'actionSource', ...athleteStoryColumns],
   Media: ['id', 'filename', 'approved', 'alt', 'credit', 'source', 'license', 'licenseUrl'],
   Settings: ['key', 'value'],
   Loadout: ['group', 'label', 'image', 'theme'],
@@ -59,7 +61,11 @@ export const SETTINGS = {
   'championship.background': 'image',
   'championship.photo': 'cutout',
   'gamedayLoadout.enabled': 'boolean',
+  'gamedayLoadout.tailgatePlateText': 'text',
+  'gamedayLoadout.stadiumLightMap': 'cutout',
   'gamedayLoadout.fanCaveScreen': 'image',
+  'gamedayLoadout.fanCaveVideo': 'video',
+  'gamedayLoadout.fanCaveMascotPlush': 'cutout',
   'introVideo': 'video',
   'introMotionImage': 'image',
   'introFrames.image': 'image',
@@ -149,7 +155,8 @@ function table(packet, name, required = false) {
   if (!Array.isArray(headers) || !rows.every(Array.isArray)) fail(name, 'expected header and data rows');
   const columns = headers.map(text);
   const expected = COLUMNS[name];
-  const requiredColumns = name === 'Honors' ? expected.filter(key => key !== 'source') : expected;
+  const optionalHeaders = { Honors: ['source'], Athletes: athleteStoryColumns };
+  const requiredColumns = expected.filter(key => !optionalHeaders[name]?.includes(key));
   if (requiredColumns.some(key => !columns.includes(key)) || new Set(columns.filter(Boolean)).size !== columns.filter(Boolean).length) {
     fail(name, `use the template headers: ${expected.join(', ')}`);
   }
@@ -337,6 +344,7 @@ export function compilePacket(packet) {
     if (row.focusX || row.focusY) athlete.focus = [row.focusX, row.focusY].map(value => number(value, `${label} focus`, 0, 1));
     if (row.cardZoom) athlete.cardZoom = number(row.cardZoom, `${label} cardZoom`, 1, 4);
     for (const key of ['profile', 'actionSource']) if (row[key]) athlete[key] = https(row[key], `${label} ${key}`);
+    for (const key of athleteStoryColumns) if (row[key]) athlete[key] = row[key];
     return athlete;
   });
 
@@ -347,11 +355,15 @@ export function compilePacket(packet) {
   for (const row of loadoutRows) {
     const label = `Loadout row ${row.row}`;
     if (!['locations', 'snacks', 'gear'].includes(row.group)) fail(label, 'group must be locations, snacks, or gear');
-    if (!row.label || !row.image) fail(label, 'supply a label and Media ID');
+    const sharedRoom = row.group === 'locations' && row.label.toLowerCase() === 'fan cave';
+    if (!row.label || (!sharedRoom && !row.image)) fail(label, 'supply a label and Media ID');
     if (row.theme && (row.group !== 'gear' || !['foam', 'blanket'].includes(row.theme))) fail(label, 'theme may be foam or blanket for gear only');
     const entries = loadout[row.group] ??= [];
     if (entries.length >= 3 || entries.some(option => option.label.toLowerCase() === row.label.toLowerCase())) fail(label, 'use up to three distinct options per group');
-    entries.push({ label: row.label, image: asset(row.image, IMAGE, label), ...(row.theme && { theme: row.theme }) });
+    const option = { label: row.label };
+    if (!sharedRoom) option.image = asset(row.image, IMAGE, label);
+    if (row.theme) option.theme = row.theme;
+    entries.push(option);
   }
   season.gamedayLoadout = loadoutEnabled ? loadout : false;
   season.jersey = { defaultNumber: String(season.season).slice(-2), verified: false, ...season.jersey };

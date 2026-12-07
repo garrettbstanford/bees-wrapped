@@ -1,4 +1,6 @@
-function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5) {
+import { drawStadiumAir } from './loadout-stadium.js';
+
+function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5, alignY = .5) {
   const sourceWidth = image?.naturalWidth ?? image?.width;
   const sourceHeight = image?.naturalHeight ?? image?.height;
   if (!sourceWidth || !sourceHeight) return false;
@@ -9,8 +11,29 @@ function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5) 
   const scale = (cover ? Math.max : Math.min)(width / sourceWidth, height / sourceHeight);
   const drawnWidth = sourceWidth * scale;
   const drawnHeight = sourceHeight * scale;
-  ink.drawImage(image, x + (width - drawnWidth) * alignX, y + (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+  ink.drawImage(image, x + (width - drawnWidth) * alignX, y + (height - drawnHeight) * alignY, drawnWidth, drawnHeight);
   return true;
+}
+
+async function softenVenueEdges(ink) {
+  // Rasterize the picker’s filter on the cropped venue before adding the fan,
+  // gear and type. Embedding the crop keeps the SVG self-contained for export.
+  const filter = document.getElementById('loadout-edge-focus');
+  if (!filter) return;
+  const {width, height} = ink.canvas;
+  const svg = new Blob([
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>`,
+    filter.outerHTML, '</defs>',
+    `<image width="${width}" height="${height}" filter="url(#loadout-edge-focus)" href="`,
+    ink.canvas.toDataURL('image/png'), '"/></svg>',
+  ], {type:'image/svg+xml'});
+  const url = URL.createObjectURL(svg);
+  try {
+    const venue = await loadArt(url);
+    if (venue) ink.drawImage(venue, 0, 0);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 async function loadArt(path) {
@@ -225,7 +248,7 @@ function setupPostReactions(slide) {
   });
 }
 
-export function setupGamedayResult(slide, season) {
+export function setupGamedayResult(slide, season, venueReady) {
   const art = slide.querySelector('.loadout-post-art');
   const cheer = art.querySelector('.loadout-post-cheer');
   cheer.textContent = `Go ${season.mascot || season.shortTeam || season.team}!`;
@@ -250,7 +273,7 @@ export function setupGamedayResult(slide, season) {
   async function makeFile() {
     const hasPhoto = !photo.hidden;
     const figure = hasPhoto ? body : avatar;
-    await (hasPhoto ? fanBody : fanAvatar);
+    const [, lighting] = await Promise.all([hasPhoto ? fanBody : fanAvatar, venueReady()]);
     const background = art.querySelector('.loadout-post-venue:not([hidden])');
     const props = ['gear', 'snacks'].map(kind => art.querySelector(`[data-kind="${kind}"]`));
     const propArt = props.map(prop => prop?.querySelector('img, canvas:not([hidden])'));
@@ -268,16 +291,25 @@ export function setupGamedayResult(slide, season) {
     const {width, height} = canvas;
     ink.fillStyle = season.colors.background;
     ink.fillRect(0, 0, width, height);
-    drawImage(ink, background, 0, 0, width, height, true, art.classList.contains('is-fan-cave') ? .71 : .5);
+    const stadium = art.classList.contains('is-stadium');
+    if (background && !(stadium && lighting)) {
+      const [x, y] = getComputedStyle(background).objectPosition.split(' ').map(value => parseFloat(value) / 100);
+      const view = getComputedStyle(background.parentElement);
+      const zoom = Number(view.getPropertyValue('--venue-zoom')) || 1;
+      const anchor = Number(view.getPropertyValue('--venue-anchor-x')) || 0;
+      drawImage(ink, background, width * (1 - zoom) * anchor, 0, width * zoom, height * zoom, true, x, y);
+    }
+    if (stadium) drawStadiumAir(ink, width, height, 0, season.colors, lighting);
+    if (background || stadium) await softenVenueEdges(ink);
+    const css = getComputedStyle(slide);
     const shade = ink.createLinearGradient(0, 0, 0, height);
-    shade.addColorStop(0, '#09070be0');
+    shade.addColorStop(0, css.getPropertyValue('--loadout-post-shade-top').trim() || '#09070be0');
     shade.addColorStop(.45, '#09070b25');
     shade.addColorStop(1, '#09070bd9');
     ink.fillStyle = shade;
     ink.fillRect(0, 0, width, height);
 
     ink.fillStyle = season.colors.paper;
-    const css = getComputedStyle(slide);
     const fraction = name => parseFloat(css.getPropertyValue(name)) / 100;
     const titleSize = width * .113;
     const titleY = height * fraction('--loadout-post-title-y');

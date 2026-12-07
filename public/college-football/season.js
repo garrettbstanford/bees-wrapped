@@ -228,7 +228,7 @@
 
       function showScore() {
         clearTimeout(previewTimer);
-        const wasWatching = !mount.hidden;
+        const wasWatching = moment.hasAttribute('data-watching-highlights');
         session++;
         clearTimeout(timeout);
         player?.destroy();
@@ -242,7 +242,7 @@
         scorePreview.hidden = unavailable;
         scorePreview.classList.add('is-showing-score');
         toggle.textContent = 'Highlights';
-        if (wasWatching) window.sound?.pause(frame.classList.contains('paused'));
+        if (wasWatching) window.sound?.highlight(moment, false);
       }
 
       play.addEventListener('click', () => {
@@ -259,7 +259,7 @@
         mount.hidden = false;
         play.inert = true;
         moment.setAttribute('data-watching-highlights', '');
-        window.sound?.pause(true);
+        window.sound?.highlight(moment, true);
         const fallback = () => {
           if (session !== current) return;
           unavailable = true;
@@ -289,9 +289,7 @@
         if (moment.classList.contains('shows-highlights')) showScore();
         else showPreview();
       });
-      let resetTimer;
       const reset = () => {
-        clearTimeout(resetTimer);
         showScore();
         scorePreview.hidden = true;
       };
@@ -303,16 +301,22 @@
         const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
         previewTimer = setTimeout(showPreview, 4500 + lead);
       });
-      // A playing video stops at once. Otherwise the card is put back after the screen has left
-      // (transitions.css), so it doesn't flip over on its way out.
       frame.addEventListener('slideleave', event => {
         if (event.detail !== moment) return;
         clearTimeout(previewTimer);
-        if (!mount.hidden) reset();
-        else resetTimer = setTimeout(reset, 700);
+        if (mount.hidden) return;
+        session++;
+        clearTimeout(timeout);
+        pauseYouTube(mount.querySelector('iframe'));
+        moment.removeAttribute('data-watching-highlights');
+        window.sound?.highlight(moment, false);
       });
+      moment.addEventListener('slidehidden', reset);
       frame.querySelector('#close').addEventListener('click', reset);
     }
+  }
+  function pauseYouTube(iframe) {
+    iframe?.contentWindow?.postMessage(JSON.stringify({event:'command', func:'pauseVideo', args:[]}), 'https://www.youtube-nocookie.com');
   }
   function appendCutMedia(cut, previous, clip) {
     const video = document.createElement('video');
@@ -347,59 +351,6 @@
     addMomentCut(moment, 'pack', season.highlightTransition);
     addMomentCut(frame.querySelector('.fan-card'), 'moment', season.highlightExitTransition);
   }
-
-  const supporterNote = frame.querySelector('.supporter-note');
-  const supporterCanvas = supporterNote.querySelector('.supporter-reel canvas');
-  const supporterFrames = season.previewSupporterThanks && asset(season.highlightTransition?.frames);
-  const supporterMotion = matchMedia('(prefers-reduced-motion: no-preference)');
-  let supporterSheet, supporterFrame = -1;
-  let supporterDuration = 0, currentSupporterBeat = null;
-  const supporterBeats = [...supporterNote.querySelectorAll('.supporter-beat')].map(element => {
-    const startsAt = supporterDuration;
-    supporterDuration += Number(element.dataset.duration);
-    return { element, startsAt, endsAt:supporterDuration };
-  });
-  supporterNote.dataset.duration = supporterDuration;
-  function paintSupporterNote(elapsed) {
-    const beat = supporterBeats.find(item => elapsed < item.endsAt) ?? supporterBeats.at(-1);
-    if (elapsed > 0 && supporterFrames && supporterMotion.matches) {
-      if (!supporterSheet) {
-        supporterSheet = new Image();
-        supporterSheet.src = supporterFrames;
-      }
-      // The 31-frame sideline insert settles on its final frame like a printed photograph.
-      if (beat.element.classList.contains('supporter-with') && supporterSheet.naturalWidth && supporterSheet.complete) {
-        const index = Math.min(30, Math.floor((elapsed - beat.startsAt) * .019));
-        if (index !== supporterFrame) {
-          const { width, height } = supporterCanvas;
-          supporterCanvas.getContext('2d')?.drawImage(supporterSheet, index % 8 * width, Math.floor(index / 8) * height,
-            width, height, 0, 0, width, height);
-          supporterFrame = index;
-        }
-      }
-    }
-    supporterNote.classList.toggle('is-finishing', elapsed >= supporterDuration - 420);
-    if (beat === currentSupporterBeat) return;
-    for (const item of supporterBeats) {
-      // Keep the outgoing camera and type at their current pose during the dissolve.
-      item.element.classList.toggle('is-leaving', item === currentSupporterBeat);
-      item.element.classList.toggle('is-showing', item === beat);
-      item.element.setAttribute('aria-hidden', String(item !== beat));
-    }
-    currentSupporterBeat = beat;
-  }
-  if (season.previewSupporterThanks) {
-    frame.addEventListener('slideenter', ({ detail }) => {
-      if (detail === supporterNote) {
-        // Replay the first entrance even after closing the preview on its first beat.
-        currentSupporterBeat?.element.classList.remove('is-showing');
-        currentSupporterBeat = null;
-        supporterFrame = -1;
-        void supporterNote.offsetWidth;
-        paintSupporterNote(0);
-      }
-    });
-  } else supporterNote.remove();
 
   if (season.introVideo) {
     const film = document.createElement('section');
@@ -652,7 +603,7 @@
       if (shown && !reduce.matches) draw(clock, clock);
     }
     function sync() {
-      if (!shown || document.hidden || reduce.matches || frame.classList.contains('paused')) {
+      if (!shown || !slide.classList.contains('active') || document.hidden || reduce.matches || frame.classList.contains('paused')) {
         cancelAnimationFrame(raf);
         raf = 0;
       } else if (!raf && clock < end) {
@@ -755,7 +706,7 @@
       // Built ahead of its slide, the page stays paused at its first frame until the slide is up.
       const merch = showingMerch();
       root.classList.toggle('merch-view', merch);
-      const paused = frame.classList.contains('paused') || !visible || merch;
+      const paused = frame.classList.contains('paused') || !visible || !slide.classList.contains('active');
       if (root.classList.contains('story-paused') !== paused) {
         root.classList.toggle('story-paused', paused);
         doc.dispatchEvent(new finale.contentWindow.Event('storyplayback'));
@@ -886,6 +837,16 @@
 
   const schedule = frame.querySelector('.match-grid');
   const gamesSlide = schedule.closest('.slide');
+  // Keep the row and checkmark clocks through a quick reversal. A fresh visit
+  // starts their stagger again once the previous schedule actually left the frame.
+  frame.addEventListener('slideenter', ({ detail }) => {
+    if (detail !== gamesSlide || gamesSlide.classList.contains('is-showing-schedule')) return;
+    schedule.style.setProperty('--match-from', frame.classList.contains('story-back') ? -1 : 1);
+    gamesSlide.classList.add('is-showing-schedule');
+  });
+  gamesSlide.addEventListener('slidehidden', () => {
+    if (getComputedStyle(gamesSlide).visibility === 'hidden') gamesSlide.classList.remove('is-showing-schedule');
+  });
   const columns = homeGames.length > 10 ? 2 : 1;
   gamesSlide.style.setProperty('--game-rows', Math.ceil(homeGames.length / columns));
   gamesSlide.classList.toggle('wide-schedule', columns === 2);
@@ -899,10 +860,10 @@
     const date = document.createElement('time');
     const opponent = document.createElement('strong');
     const status = document.createElement('span');
-    tile.className = 'match-row fx';
+    tile.className = 'match-row';
     const entrance = 1.60 + Math.min(i, 15) * .12;   // once the intro has settled (football.css)
     tile.style.setProperty('--d', `${entrance.toFixed(2)}s`);
-    tile.style.setProperty('--o', `${(.05 + Math.min(i, 11) * .026).toFixed(3)}s`);   // leaving: top row first
+    tile.style.setProperty('--o', `${(Math.min(i, 11) * .014).toFixed(3)}s`);   // every row clears before the chapter hides
     const wasThere = attendedGame(game);
     tile.classList.toggle('attended', wasThere);
     if (wasThere) {
@@ -979,12 +940,7 @@
   }
   prepareTitleIntro(gamesSlide, [...gamesSlide.querySelectorAll('.attendance-intro-part')], [.412, .54]);
 
-  // Animate on first visit; keep the same letter boxes for the settled title and subsequent swipes.
-  const seenTitles = new WeakSet();
-  frame.addEventListener('slideenter', ({ detail: slide }) => {
-    const heading = slide.querySelector('.chapter-intro-heading');
-    if (!heading || seenTitles.has(heading) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    seenTitles.add(heading);
+  function buildChapterTitle(slide, heading) {
     const label = heading.textContent;
     const line = document.createElement('span');
     line.className = 'chapter-intro-word is-building-title';
@@ -996,9 +952,26 @@
     function finishBuild() {
       resize.disconnect();
       heading.removeEventListener('animationend', settled);
+      heading.removeEventListener('chaptertitlehurry', hurry);
       frame.removeEventListener('slideenter', returned);
       line.classList.remove('is-building-title');
     }
+    // The chapter moved on before its title had built (the jersey's story preview, jersey.js): from wherever its
+    // letters, their tint, the word and its halo are, straight to the settled heading.
+    function hurry() {
+      const pose = (element, pseudo, keys) => {
+        const style = getComputedStyle(element, pseudo);
+        return [element, pseudo, Object.fromEntries(keys.map(key => [key, style[key]]))];
+      };
+      const poses = [pose(line, null, ['transform']), pose(line, '::before', ['opacity']),
+        ...[...line.querySelectorAll('.attendance-intro-letter')].flatMap(letter =>
+          [pose(letter, null, ['opacity', 'transform']), pose(letter, '::after', ['opacity'])])];
+      finishBuild();
+      for (const [element, pseudoElement, from] of poses) {
+        element.animate([from, {}], { pseudoElement, duration:440, easing:'cubic-bezier(.2,.75,.25,1)' });
+      }
+    }
+    heading.addEventListener('chaptertitlehurry', hurry);
     function settled(event) {
       if (event.target === line && event.animationName === 'attendance-intro-settle') finishBuild();
     }
@@ -1007,6 +980,16 @@
     }
     heading.addEventListener('animationend', settled);
     frame.addEventListener('slideenter', returned);
+    return finishBuild;
+  }
+
+  // Animate on first visit; keep the same letter boxes for the settled title and subsequent swipes.
+  const seenTitles = new WeakSet();
+  frame.addEventListener('slideenter', ({ detail: slide }) => {
+    const heading = slide.querySelector('.chapter-intro-heading');
+    if (!heading || seenTitles.has(heading) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    seenTitles.add(heading);
+    buildChapterTitle(slide, heading);
   });
 
   const { accent, red, deep, background, paper, fireworks } = season.colors;
@@ -1071,7 +1054,7 @@
   if (season.artwork.stadium) frame.classList.add('has-stadium');
 
   window.storyTheme = {
-    animateScene, watchSceneVisibility, paintSupporterNote,
+    animateScene, watchSceneVisibility, buildChapterTitle, pauseYouTube,
     fontFamily: 'Barlow',
     accent, paper, background, fireworks,
     team: season.team,

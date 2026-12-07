@@ -16,10 +16,10 @@
 
    Exits. Each screen's pieces leave when it stops being .active. They're written against
    :not(.active), not .is-exiting, so a piece that has left stays gone if the viewer moves on again
-   mid-travel. slides.js starts each exit from wherever the piece had got to, so leaving a screen
-   halfway through its entrance is smooth too. Two rules that follow from how it does that:
-   - a piece that has an entrance animation needs an exit animation (not a transition), or it is
-     held as it was until the screen comes back;
+   mid-travel. slides.js samples each piece before its chapter leaves. A settled piece takes its
+   usual exit. A visible piece still entering goes straight from its current pose to its exit
+   destination. A delayed or fully clipped piece stays out of view throughout the exit.
+   - a piece without an exit holds its entrance pose as its screen travels away;
    - .fx pieces take theirs from --despawn, --od (how long) and --o (how late), as in slides.css.
    --away is which way a leaving piece heads (-1 up, 1 down) and --from which side an arriving one
    comes from (1 below, going on; -1 above, coming back), so pieces move with the travel. Exits last
@@ -49,10 +49,6 @@
   .football.snap .slide {transition:none}
 
   /* ---------- Handoffs ---------- */
-  .football .supporter-note.before,.football .supporter-note.before + .intro-film.active {
-    transform:none;transition:opacity .45s ease,visibility 0s .45s;
-  }
-  .football .supporter-note.before + .intro-film.active {transition-delay:0s}
   .football.film-handoff .intro-film:not(.active) {
     transform:none;
     transition:opacity .34s ease,visibility 0s .34s;
@@ -141,10 +137,16 @@
     from {opacity:1;visibility:visible}
     to {opacity:0;visibility:hidden}
   }
-  .football.attendance-handoff .s-games.active {
-    animation:attendance-field-in .64s .08s ease-in-out both;
+  /* Only the heading is on screen during this fade. Keeping it off the chapter
+     means that releasing the kickoff handoff cannot blank the outgoing rows. */
+  .football.attendance-handoff .s-games.active .attendance-heading {
+    animation:attendance-field-in .64s .08s ease-in-out backwards;
   }
   @keyframes attendance-field-in {from {opacity:0;transform:translateY(3cqh)}}
+  /* Back from games, the kickoff is up at once, so its shading over the lamps (football.css, .kickoff .bg) would
+     dim them in a frame while the field is still blurred. It comes back with the blur's .8s instead. */
+  .football.field-handoff.story-back .kickoff.active .bg {animation:kickoff-shade-in .8s ease both}
+  @keyframes kickoff-shade-in {from {opacity:0}}
 
   /* ---------- Exits ---------- */
   @keyframes story-lift {to {opacity:0;translate:0 calc(var(--away) * 7cqh)}}
@@ -188,19 +190,40 @@
   .s-games .attendance-intro-word {--despawn:story-lift;--od:.24s}
   .s-games :is(.attendance-total > .fx,.attendance-label,.attendance-empty) {--despawn:story-lift;--od:.26s}
   .s-games .attendance-total > .wheel {--despawn:none}
-  .s-games .match-row {--despawn:match-row-out;--od:.32s;--row-side:-1}
+  /* Let the rows clear even if a second gesture takes the next chapter past the shared field. */
+  .football .s-games.is-showing-schedule {z-index:1;transform:none}
+  .s-games .match-row {--row-side:-1}
   .s-games .match-row:nth-child(even) {--row-side:1}
-  @keyframes match-row-out {to {opacity:0;translate:calc(var(--row-side) * 38cqw) 0}}
-  /* On the way to the scoreboard the camera pushes on through it */
-  .football.field-handoff[data-active-slide~="scoreboard"] .s-games:not(.active) .body {
-    animation:games-push-through .5s cubic-bezier(.4,0,.75,.6) both;
+  /* Keep the entrance on translate/scale/opacity. Horizontal travel has its own
+     transform, so it can reverse while an unfinished entrance resumes in place. */
+  .s-games.is-showing-schedule .match-row {
+    animation:match-entry .39s var(--ease) var(--d) backwards;
+    animation-play-state:var(--match-play,running);
+    transition:transform .38s cubic-bezier(.3,.1,.55,1);
   }
-  @keyframes games-push-through {to {scale:1.14}}
+  .s-games:not(.active) .match-grid {--match-play:paused}
+  .s-games.is-showing-schedule:not(.active) .match-row {
+    transform:translateX(calc(var(--row-side) * 104cqw));
+    transition-delay:var(--o);
+  }
+  /* On the way to the scoreboard the camera pushes on through it */
+  .football.field-handoff .s-games .body {transition:scale .5s cubic-bezier(.4,0,.75,.6)}
+  .football.field-handoff[data-active-slide~="scoreboard"] .s-games:not(.active) .body {scale:1.14}
 
-  /* Scoreboard: going on, the board's bulbs go out a word at a time (scoreboard.js) while the board
-     itself leaves with the screen. Going back the camera pulls away from a board that stays lit: a
-     power-down flickering under that pull reads as a glitch. */
+  /* Scoreboard: going on, the board's picture breaks up like a lost signal and goes dark (scoreboard.js) while
+     the board itself leaves with the screen, its glow on the frame flickering out with it. Going back the camera
+     pulls away from a board that stays lit. */
   .scoreboard:not(.active) :is(.stadium-optics,.scoreboard-confetti) {animation:story-fade-out .24s ease-in both}
+  .football:not(.story-back) .scoreboard:not(.active) .scoreboard-spill {animation:scoreboard-spill-glitch .27s step-end both}
+  @keyframes scoreboard-spill-glitch {   /* in the glitch's 45ms frames */
+    0% {opacity:.7}
+    17% {opacity:.35}
+    33% {opacity:.8}
+    50% {opacity:.25}
+    67% {opacity:.5}
+    83% {opacity:.12}
+    to {opacity:0}
+  }
   .football.field-handoff .scoreboard:not(.active) .scoreboard-rig {
     animation:scoreboard-pull-away .46s cubic-bezier(.4,0,.6,1) both;
   }
@@ -215,7 +238,12 @@
   .s-pack:not(.active) .pack-studio {animation:story-fade-out .18s ease-in both}
   /* "Tap to open" lifts away the way the story goes, like the cue to move on at kickoff */
   .s-pack:not(.active) .pack-instruction {animation:story-lift .3s ease-in both}
-  .s-pack:not(.active) :is(.pack-film,.pack-wrapper) {animation:pack-toss .4s linear both}
+  .s-pack:not(.active) .pack-tap-hint {animation:story-fade-out .18s ease-out both}
+  .s-pack:not(.active,.is-opening) :is(.pack-film,.pack-wrapper) {animation:pack-toss .4s linear both}
+  .s-pack:not(.active,.is-opening,.has-pack-film) .pack-guide {animation:pack-toss .4s linear both}
+  /* During the tear, the tracked live card and the foil in the film leave together. */
+  .s-pack.is-opening:not(.active) .pack-stage {animation:story-lift .34s ease-in both}
+  .s-pack:not(.active) .pack-heading {animation:story-fade-out .26s ease-in both}
   @keyframes pack-toss {
     0% {animation-timing-function:cubic-bezier(.3,0,.45,1)}
     18% {translate:0 calc(var(--away) * -1.2cqh);rotate:calc(var(--away) * .8deg);animation-timing-function:cubic-bezier(.5,0,.85,.35)}
@@ -232,16 +260,18 @@
   .s-pack:not(.active) .pack-pagination {animation:story-lift-t .24s var(--exit) both}
   .s-pack.is-revealed:not(.active) .pack-cta {animation:story-lift .24s var(--exit) both}
 
-  /* Jersey: the spotlights swing off, the lamp's glare goes with them, and the case drops back into the dark */
-  .s-jersey:not(.active) .jersey-spotlights i {animation:jersey-light-out .3s var(--exit) both}
-  .s-jersey:not(.active) .jersey-spotlights i + i {animation-delay:.05s}
-  @keyframes jersey-light-out {to {opacity:0;transform:rotate(-13deg)}}
-  .s-jersey:not(.active) .jersey-glare {animation:story-fade-out .3s var(--exit) both}
-  .s-jersey:not(.active) .jersey-spotlights::after {animation:story-fade-out .2s ease-in .08s both}
+  /* Both rays sweep past the case and narrow as the lamp goes dark. jersey.js
+     blends the whole light to these values from the instant the viewer scrolls. */
+  .s-jersey:not(.active) .jersey-spotlights i {opacity:0;transform:rotate(12deg);--beam-spread:12deg}
+  .s-jersey:not(.active) .jersey-spotlights::before {opacity:1}
+  .s-jersey:not(.active) .jersey-spotlights::after,.s-jersey:not(.active) .jersey-glare {opacity:0}
+  .s-jersey:not(.active) .jersey-glare::before {scale:.1}
+  .s-jersey:not(.active) .jersey-glare::after {scale:.1 1}
   .s-jersey:not(.active) .jersey-tap {animation:story-fade-out .16s ease-in both}
   .s-jersey:not(.active) .jersey-case {animation:jersey-case-out .32s var(--exit) .04s both}
   @keyframes jersey-case-out {to {opacity:0;transform:translateY(calc(var(--away) * 4cqh)) scale(.9)}}
   .s-jersey:not(.active) .jersey-story {animation:story-shrink .3s var(--exit) both}
+  .s-jersey:not(.active) .jersey-reactions {animation:story-shrink .3s var(--exit) both}
   .s-jersey:not(.active) .jersey-footer {animation:story-lift-t .22s var(--exit) both}
 
   /* The featured game: the title lifts, the score card tips away and the team names part */
@@ -276,6 +306,7 @@
   @keyframes coach-photo-out {to {opacity:0;scale:.86;transform:translateY(calc(var(--away) * 4cqh))}}
   .s-coach:not(.active) h2 {animation:story-fade-out .18s ease-in both}
   .s-coach:not(.active) .coach-call {
+    opacity:0;
     translate:0 calc(var(--away) * 3cqh);
     transition:opacity .22s ease,translate .3s var(--exit),visibility 0s .3s;
   }
@@ -343,13 +374,14 @@
   @keyframes pack-instruction-float {50% {translate:0 -1.1cqh}}
   /* Pressing on the sealed pack (a finger or the mouse: .is-pack-pressed, athlete-pack.js) pushes it in: it shrinks hard
      and tilts away from the press, the side pressed going back (--press-x and --press-y, -1 to 1 across the pack), and
-     leans. Let go and it springs back, a little past and home, as it opens. The pack's look, inside whatever carries
-     its bob and rattle: the filmed matte, or the drawn sleeve (beside the hand, which stays put). */
-  .football .s-pack .pack-film-matte,.football .s-pack .pack-sleeve {
+     leans. The foil and its torn seal spring back together even as their opening animations start. */
+  .football .s-pack .pack-film-matte,.football .s-pack .pack-foil-press,
+  .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-mount {
     transition:transform .4s cubic-bezier(.34,1.45,.6,1);
   }
   .football .s-pack.is-pack-pressed.has-pack-film:not(.is-opening,.is-revealed) .pack-film-matte,
-  .football .s-pack.is-pack-pressed:not(.has-pack-film,.is-opening,.is-revealed) .pack-sleeve {
+  .football .s-pack.is-pack-pressed:not(.has-pack-film,.is-opening,.is-revealed) .pack-foil-press,
+  .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-mount[aria-hidden="false"] {
     transform:perspective(700px) scale(.8) rotateY(calc(var(--press-x,0) * 26deg))
               rotateX(calc(var(--press-y,0) * -22deg)) rotateZ(calc(var(--press-x,0) * -5deg));
     transition:transform var(--press-in) var(--press-in-ease);
@@ -363,7 +395,7 @@
               pack-bob 3.6s ease-in-out calc(var(--pack-in) + .62s) infinite,
               pack-film-rattle 6.4s ease-in-out calc(var(--pack-in) + .62s) infinite;
   }
-  .football .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) .pack-wrapper {
+  .football .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) :is(.pack-wrapper,.pack-guide) {
     animation:pack-arrive .62s linear var(--pack-in) backwards,
               pack-bob 3.6s ease-in-out calc(var(--pack-in) + .62s) infinite,
               pack-rattle 6.5s ease-in-out calc(var(--pack-in) + .62s) infinite;
@@ -399,8 +431,8 @@
      the right, and swings across the camera: as it turns into the lens its cone opens wide and the glare swells to
      white out the screen. It carries on down onto the case, the glare falling back to a hot spot at the lamp and the
      beam closing to its cone, just past and back, at full strength before it eases down to its glow. The room comes
-     up out of the dark as the glare clears, a pool of light swells on the case, and the heading builds (later than
-     on the other chapters, out of the glare) with the case and the jersey coming in under the light (jersey.css). */
+     up out of the dark as the glare clears and a pool of light swells where the case will stand. As the glare fades
+     the heading builds, and as it settles the jersey fades in in its case (jersey.css). */
   .football .s-jersey.is-first-visit {--intro-start:.9s}
   /* Once the light is up (--idle-at) it never quite holds still. The main beam sways slowly about the lamp and the
      fainter ray on its own, out of step; each breathes in strength and width, and the glare at the lamp breathes

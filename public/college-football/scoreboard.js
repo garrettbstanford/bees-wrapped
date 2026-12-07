@@ -21,7 +21,11 @@
     reflections.setAttribute('aria-hidden','true');
     const trim = document.createElement('canvas');
     const material = trim.getContext('2d'), light = reflections.getContext('2d');
-    face.after(screen, reflections);
+    // The board's own glow on its frame, drawn once; football.css brings it up as the score lights
+    const spill = document.createElement('canvas');
+    spill.className = 'scoreboard-spill';
+    spill.setAttribute('aria-hidden','true');
+    face.after(screen, spill, reflections);
     face.classList.add('is-projected');
 
     const art = window.footballSeason.artwork;
@@ -32,11 +36,11 @@
     // After the lighting: the finished board as projected, and the layer the sweep is drawn on
     let still = null, glare = null, glaring = false;
     let raf = 0, clock = 0, previous = 0, active = false, end = 0;
-    // Going on, the board powers down (leaving): offClock counts from the moment it's left. It's drawn from two
-    // finished projections, so a frame costs a few image copies and the screen's travel stays smooth: the board
-    // with every bulb off (dark, made in setup) and the board as it was left (from). Each word's lit bulbs are
-    // laid over the dark board through its outline on the screen (regions), as brightly as they still burn.
-    let leaving = false, offClock = 0, offEnd = 0, dark = null, from = null, regions = [];
+    // Going on, the board loses its picture as it leaves (glitch): offClock counts from the moment it's left. It's
+    // drawn from finished projections, so a frame costs a few image copies and the screen's travel stays smooth: the
+    // board with no picture at all (blank, made in setup), and the board as it was left, split into its red and its
+    // green and blue (torn) so the two can slip apart. The unlit board (dark) still carries the emblem and name.
+    let leaving = false, offClock = 0, dark = null, blank = null, torn = null, tearing = 0, glitchFrame = -1, board = null;
 
     // A glyph lights in a flicker, in milliseconds from its start: on and hot, a dip, then on for good
     // while the flash settles. Once the board is lit, a brighter sweep crosses it every few seconds,
@@ -45,10 +49,11 @@
     const shine = age => age <= 0 ? 0 : age < 60 || age >= LIT ? 1 : .4;
     const flash = age => age <= 0 ? 0 : age < 60 ? 1 : age < LIT ? .25 : .85*Math.max(0,1-(age-LIT)/(FLASH-LIT))**2;
     const SWEEP = { wait:300, every:2600, across:1100, rise:80, fall:420, peak:.55 };
-    // Powering down, a word at a time in reading order, OFF.every ms apart: each word's bulbs dip, catch, and die
-    // away. The board itself stays as it is and leaves with the screen.
-    const OFF = { every:26, last:150 };
-    const dying = age => age <= 0 ? 1 : age < 35 ? .3 : age < 70 ? .9 : Math.max(0,.9*(1-(age-70)/(OFF.last-70)));
+    // Going on, the picture breaks up like a lost signal: a new frame every GLITCH.step ms, each tearing the board
+    // into bands along its rows that slip sideways, part into red and cyan, flare and drop out, more of them each
+    // frame, until it goes dark. The board itself stays as it is and leaves with the screen.
+    const GLITCH = { step:45, frames:6 };
+    const offEnd = GLITCH.step*GLITCH.frames;
     function sweep(t, glyph) {
       if (t < SWEEP.wait) return 0;
       const since = (t-SWEEP.wait)%SWEEP.every - glyph.order*SWEEP.across;
@@ -158,7 +163,81 @@
       };
       rail(0,0,fv,fh,true);
       for (const {xy:[x,y],w,h} of panels) rail(x,y,w,h,false);
+      soften(material, haloOf(trim, 8*trim.width/rw));   // soft at the screen's edge, as the board is
+      metalwork = { project, rw, rh };
+      buildMetal();
       lastLightFrame = -1;
+    }
+
+    // The photo's metal (the truss, the frame, the legs and the tower) catches the light too: how much each spot
+    // catches is read off the photo itself, from how bright and how grey it is, so the dark sky and the blue
+    // haze round the floodlight take none, and the bottom of the rig as much as its shadow (the rig's
+    // gradient, football.css) lets through. Added to the material, it puts each shell's color on the steel. The
+    // same metal, by how near it is to the screen, takes the board's own warm glow (spill).
+    const photo = new Image();
+    let metalwork = null, steel = null, steelFor = '';   // the steel is read once for each size of the board
+    const photoUrl = getComputedStyle(rig).backgroundImage.match(/url\(["']?([^"')]*scoreboard[^"')]*)["']?\)/)?.[1];
+    if (photoUrl) {
+      photo.src = photoUrl;
+      photo.decode().then(buildMetal, () => {});
+    }
+    function buildMetal() {
+      if (!metalwork || !photo.naturalWidth) return;
+      const { project, rw, rh } = metalwork;
+      const w = trim.width, h = trim.height;
+      // The screen's outline: its corners clockwise on screen, and each edge as a start and a step
+      const quad = [[0,0],[1,0],[1,1],[0,1]].map(([u,v]) => project(u,v)).map(([x,y]) => [x*w/rw, y*h/rh]);
+      const size = [w, h, ...quad.flat().map(v => v.toFixed(1))].join();
+      if (size !== steelFor) readSteel(quad, w, h);
+      steelFor = size;
+      material.save();
+      material.setTransform(1,0,0,1,0,0);
+      material.globalCompositeOperation = 'lighter';
+      material.drawImage(steel, 0, 0);
+      material.restore();
+      lastLightFrame = -1;
+    }
+    function readSteel(quad, w, h) {
+      steel = document.createElement('canvas');
+      steel.width = spill.width = w;
+      steel.height = spill.height = h;
+      const read = steel.getContext('2d', { willReadFrequently:true }), glow = spill.getContext('2d');
+      read.drawImage(photo, 0, 0, w, h);   // as the rig shows it: center/100% 100%
+      const pixels = read.getImageData(0, 0, w, h), warm = glow.createImageData(w, h);
+      const edges = quad.map(([ax,ay],i) => {
+        const [bx,by] = quad[(i+1)%4], dx = bx-ax, dy = by-ay;
+        return { ax, ay, dx, dy, length:dx*dx+dy*dy };
+      });
+      const shadow = v => v < .76 ? 0 : v < .79 ? .45*(v-.76)/.03 : v < .86 ? .45+.35*(v-.79)/.07 : .8+.12*(v-.86)/.14;
+      const near = .018*w, far = .06*w, soft = .008*w;
+      const data = pixels.data, heat = warm.data;
+      for (let y = 0; y < h; y++) {
+        const lit = 1-shadow(y/h), py = y+.5;
+        for (let x = 0; x < w; x++) {
+          const i = 4*(y*w+x), px = x+.5;
+          let inside = true, d = Infinity;
+          for (const {ax,ay,dx,dy,length} of edges) {
+            if (dx*(py-ay)-dy*(px-ax) < 0) inside = false;
+            const t = Math.max(0, Math.min(1, ((px-ax)*dx+(py-ay)*dy)/length));
+            const ex = px-ax-t*dx, ey = py-ay-t*dy;
+            d = Math.min(d, ex*ex+ey*ey);
+          }
+          let metal = 0;
+          d = Math.sqrt(d);
+          if (!inside) {
+            const r = data[i], g = data[i+1], b = data[i+2];
+            const top = Math.max(r,g,b), grey = top ? 1-Math.min(1, Math.max(0, ((top-Math.min(r,g,b))/top-.2)/.3)) : 0;
+            metal = Math.min(1, Math.max(0, ((.2126*r+.7152*g+.0722*b)/255-.06)/.28))*grey*lit;   // the photo's steel is dark
+            metal *= Math.min(1, d/soft);   // coming in from the screen's edge over a few pixels, as soft as the photo
+          }
+          data[i] = data[i+1] = data[i+2] = 255;
+          data[i+3] = Math.round(255*.75*metal);
+          heat[i] = 255; heat[i+1] = 178; heat[i+2] = 104;
+          heat[i+3] = Math.round(255*metal*Math.min(1, .38*Math.exp(-d/near)+.05*Math.exp(-d/far)));   // a rim, not a wash
+        }
+      }
+      read.putImageData(pixels, 0, 0);
+      glow.putImageData(warm, 0, 0);
     }
 
     // The sky supplies its own shell sprites and clock. Blend overlapping bursts before
@@ -179,7 +258,8 @@
         // A narrow specular footprint follows the shell across the glass; its spill reaches the rails below.
         const spread = .54*w + .42*reach;
         const x = w*burst.x-spread, y = h*burst.y-radius;
-        light.globalAlpha = .95*(1-age/burst.kind.life)**2;
+        // The steel flares as the shell breaks and is dark again within a second, well before the next one
+        light.globalAlpha = .95*Math.exp(-2.6*age)*(1-age/burst.kind.life)**2;
         light.drawImage(burst.light,x,y,2*spread,2*radius);
         light.globalAlpha = .9*Math.exp(-age*9);
         light.drawImage(whiteGlow,x,y,2*spread,2*radius);
@@ -210,15 +290,12 @@
       const [logoX,logoY] = position(mark);
       const logo = { x:logoX, y:logoY, w:mark.offsetWidth, h:mark.offsetHeight };
       const brand = [...face.querySelectorAll('.scoreboard-team strong,.scoreboard-team span')].map(el=>word(el,el.textContent.trim().toUpperCase()));
-      const words = [...face.querySelectorAll('.scoreboard-word')];
-      offEnd = Math.max(0,words.length-1)*OFF.every+OFF.last;
       lines = [...face.querySelectorAll('.scoreboard-led')].map((line,index)=>{
         const style = getComputedStyle(line);
         const delay = parseFloat(style.getPropertyValue('--line-start'))*1000;
         const step = parseFloat(style.getPropertyValue('--glyph-step'))*1000;
         return [...line.querySelectorAll('.scoreboard-glyph')].map((el,i)=>{
           const glyph = word(el,el.textContent,delay+i*step);
-          glyph.off = Math.max(0,words.indexOf(el.closest('.scoreboard-word')))*OFF.every;   // when its word goes out
           glyph.box = measure(glyph);
           glyph.order = (glyph.box[0]+glyph.box[2])/2/fv;   // where the sweep finds it, 0 to 1
           if (index===0) glyph.bulbs = bulbs(glyph,largeDots.pitch);
@@ -236,8 +313,9 @@
         const w = 1+px*x+py*y;
         return [(x0+(x1-x0+px*x1)*x+(x3-x0+py*x3)*y)/w,(y0+(y1-y0+px*y1)*x+(y3-y0+py*y3)*y)/w];
       }
+      edge = softEdge(project,fv,fh);
       buildReflectors(project,rw,rh,fv,fh);
-      regions = outline(project,fv,fh);
+      board = { project, fv, fh };
       const cols = 5, rows = 7;
       mesh = [];
       for(let row=0;row<rows;row++) for(let col=0;col<cols;col++) {
@@ -248,36 +326,11 @@
       base = null;
       litLines = [];
       still = null;
+      torn = null;
       glare = layer();
-      dark = projected(unlit());
+      dark = darkBoard();
+      blank = blankBoard();
       draw();
-    }
-
-    // Each word's outline on the screen, as a path through its corners (the projection keeps lines straight). Its
-    // glyphs' ink, with room for their glow, out to halfway to the next word along the line and to the next line
-    // over or under it, so that no two outlines overlap and every lit bulb lies in one.
-    function outline(project,fv,fh) {
-      const span = boxes => boxes.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
-      const rows = lines.map(glyphs=>span(glyphs.map(glyph=>glyph.box)));
-      return lines.flatMap((glyphs,index)=>{
-        const glow = index===0?12:6, row = rows[index];
-        let above = row[1]-glow, below = row[3]+glow;
-        rows.forEach((other,i)=>{
-          if (i===index || other[2]<=row[0] || other[0]>=row[2]) return;
-          if (other[3]<=row[1]) above = Math.max(above,(other[3]+row[1])/2);
-          else if (other[1]>=row[3]) below = Math.min(below,(row[3]+other[1])/2);
-        });
-        const words = [...new Set(glyphs.map(glyph=>glyph.off))].map(off=>({ off, box:span(glyphs.filter(glyph=>glyph.off===off).map(glyph=>glyph.box)) }));
-        words.sort((a,b)=>a.box[0]-b.box[0]);
-        return words.map(({off,box},i)=>{
-          const left = i ? (words[i-1].box[2]+box[0])/2 : box[0]-glow;
-          const right = i<words.length-1 ? (box[2]+words[i+1].box[0])/2 : box[2]+glow;
-          const path = new Path2D();
-          [[left,above],[right,above],[right,below],[left,below]].forEach(([x,y])=>path.lineTo(...project(x/fv,y/fh)));
-          path.closePath();
-          return { off, path };
-        });
-      });
     }
 
     // One half of a mesh tile: the plate (or another plate-sized layer) mapped onto the board's quad, on the screen
@@ -314,6 +367,100 @@
       return canvas;
     }
 
+    // The screen's outer edge is as soft as the blurred photo round it, so the sharp board never cuts off hard
+    // against the frame: over its last few pixels the board gives way to a blurred copy of itself (the halo),
+    // which carries on a little past the edge. Sizes are CSS pixels on the screen. edge.mask is how much of the
+    // sharp board shows; the halo is cut away further in (edge.cut), so the gaps between the panels still show
+    // the photo. Made with each layout from the outline of the panels as projected, not the face, whose
+    // margin round them is empty.
+    const EDGE = { inset:5, sigma:2.5, halo:20 };
+    let edge = null;
+    function softEdge(project, fv, fh) {
+      const left = Math.min(...panels.map(p=>p.xy[0])), top = Math.min(...panels.map(p=>p.xy[1]));
+      const right = Math.max(...panels.map(p=>p.xy[0]+p.w)), bottom = Math.max(...panels.map(p=>p.xy[1]+p.h));
+      const outline = [[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>project(x/fv,y/fh).map(v=>v*scale));
+      // The outline moved in by `by` along each edge's inward normal (it runs clockwise on screen), filled as
+      // a blur of its own shape: drawn off the canvas, so only its shadow lands
+      const mask = by => {
+        const canvas = document.createElement('canvas');
+        canvas.width = screen.width;
+        canvas.height = screen.height;
+        const ctx = canvas.getContext('2d');
+        const lines = outline.map(([x,y],i) => {
+          const [nx,ny] = outline[(i+1)%4], dx = nx-x, dy = ny-y, length = Math.hypot(dx,dy);
+          return { x:x-dy/length*by*scale, y:y+dx/length*by*scale, dx, dy };
+        });
+        const away = canvas.width+canvas.height;
+        ctx.shadowColor = '#fff';
+        ctx.shadowBlur = 2*EDGE.sigma*scale;
+        ctx.shadowOffsetX = away;
+        ctx.beginPath();
+        lines.forEach((b,i) => {
+          const a = lines[(i+3)%4], t = ((b.x-a.x)*b.dy-(b.y-a.y)*b.dx)/(a.dx*b.dy-a.dy*b.dx);
+          ctx.lineTo(a.x+t*a.dx-away, a.y+t*a.dy);
+        });
+        ctx.fill();
+        return canvas;
+      };
+      return { mask:mask(EDGE.inset), cut:mask(EDGE.halo), halo:null };
+    }
+
+    // A blur by scaling down and back up (a canvas filter isn't there in every Safari): halved until each pixel
+    // holds `across` of the source's (about 8 CSS pixels' worth), exactly, then stretched back over the source.
+    function blurred(source, across) {
+      let small = source, factor = 1;
+      while (factor < across) {
+        const half = document.createElement('canvas');
+        half.width = Math.ceil(small.width/2);
+        half.height = Math.ceil(small.height/2);
+        half.getContext('2d').drawImage(small,0,0,small.width/2,small.height/2);
+        small = half;
+        factor *= 2;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = source.width;
+      canvas.height = source.height;
+      canvas.getContext('2d').drawImage(small,0,0,small.width*factor,small.height*factor);
+      return canvas;
+    }
+
+    // A layer's halo: its blur, kept only round the outline
+    function haloOf(canvas, across) {
+      const halo = blurred(canvas, across), ctx = halo.getContext('2d');
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(edge.cut,0,0,halo.width,halo.height);
+      return halo;
+    }
+
+    // A sharp layer the shape of the screen (any size), cut back to the mask with its halo laid under it
+    function soften(ctx, halo = edge?.halo) {
+      if (!halo) return;
+      const w = ctx.canvas.width, h = ctx.canvas.height;
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(edge.mask,0,0,w,h);
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.drawImage(halo,0,0,w,h);
+      ctx.restore();
+    }
+
+    // The unlit board as projected, with its edge softened; its blur is the halo for every frame
+    function darkBoard() {
+      const board = projected(unlit());
+      edge.halo = haloOf(board, 8*scale);
+      soften(board.getContext('2d'));
+      return board;
+    }
+    // The board with no picture at all: only its panels, without the emblem and name it shows when it's on
+    function blankBoard() {
+      const [canvas,ctx] = layer();
+      paintBase(ctx,false);
+      const board = projected(canvas);
+      soften(board.getContext('2d'));
+      return board;
+    }
+
     function layer() {
       const canvas = document.createElement('canvas');
       canvas.width = plate.width;
@@ -343,7 +490,7 @@
     }
 
     // The unlit board: panels, emblem and team name.
-    function paintBase(ink) {
+    function paintBase(ink, branded = true) {
       const border = getComputedStyle(rig).getPropertyValue('--board-rail');
       for(const [index,{xy:[x,y],w,h}] of panels.entries()) {
         ink.fillStyle = index===0?'#101621':grain;
@@ -358,6 +505,7 @@
         ink.lineWidth=.75;
         ink.strokeRect(x+.5,y+.5,w-1,h-1);
       }
+      if (!branded) return;
 
       const {logo,brand}=draw.static;
       if(emblem.naturalWidth) {
@@ -464,20 +612,64 @@
       output.globalCompositeOperation='source-over';
     }
 
-    // Going out: the dark board, and over it each word's bulbs from the board as it was left, while they burn
+    // Going out: the blank board, and over it the board as it was left, torn into bands along its rows. Each band
+    // is its red, with its green and blue added, so where they line up it is the board as it was; slipped apart,
+    // they fringe red and cyan, and black comes in at the side.
     function powerDown() {
+      const index=Math.floor(offClock/GLITCH.step);
+      if (index===glitchFrame) return;   // each frame of the glitch holds for its step
+      glitchFrame=index;
       const w=screen.width/scale, h=screen.height/scale;
       output.clearRect(0,0,w,h);
-      output.drawImage(dark,0,0,w,h);
-      for(const {off,path} of regions) {
-        const lit=dying(offClock-off);
-        if (!lit) continue;
-        output.save();
-        output.clip(path);
-        output.globalAlpha=lit;
-        output.drawImage(from,0,0,w,h);
-        output.restore();
+      output.drawImage(blank,0,0,w,h);
+      if (index>=GLITCH.frames || !torn) return;
+      const {project}=board, t=index/(GLITCH.frames-1), last=index===GLITCH.frames-1;
+      const [lx,ly]=project(0,.5), [rx,ry]=project(1,.5), reach=Math.hypot(rx-lx,ry-ly);   // the board's width
+      output.save();
+      for (let top=0; top<1;) {
+        const bottom=Math.min(1,top+(last ? .015+.035*Math.random() : .03+.11*Math.random()));
+        if (Math.random() >= (last ? .8 : .08+.55*t*t)) {   // this band still has a picture
+          const [ax,ay]=project(0,(top+bottom)/2), [bx,by]=project(1,(top+bottom)/2), length=Math.hypot(bx-ax,by-ay);
+          const ux=(bx-ax)/length, uy=(by-ay)/length;   // along the board's rows, on the screen
+          const slip=(Math.random()<.45 ? 0 : (Math.random()*2-1)*(.025+.14*t))*reach;
+          const part=(1.5+5*Math.random()*(.5+t))*reach/350;
+          const band=new Path2D();
+          for (const [u,v] of [[0,top],[1,top],[1,bottom],[0,bottom]]) band.lineTo(...project(u,v));
+          output.save();
+          output.clip(band);
+          output.globalAlpha=last ? 1 : .55+.45*Math.random();
+          output.globalCompositeOperation='source-over';
+          output.drawImage(torn.red,(slip+part)*ux,(slip+part)*uy,w,h);
+          output.globalCompositeOperation='lighter';
+          output.drawImage(torn.rest,(slip-part)*ux,(slip-part)*uy,w,h);
+          if (Math.random()<.18+.3*t) {   // and it flares
+            output.globalAlpha=.6;
+            output.drawImage(torn.red,slip*ux,slip*uy,w,h);
+            output.drawImage(torn.rest,slip*ux,slip*uy,w,h);
+          }
+          output.restore();
+        }
+        top=bottom;
       }
+      output.restore();
+    }
+    // The board as it was left, once in red and once in green and blue
+    function tear(from) {
+      const part = color => {
+        const canvas=document.createElement('canvas');
+        canvas.width=from.width;
+        canvas.height=from.height;
+        const ctx=canvas.getContext('2d');
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(from,0,0);
+        ctx.globalCompositeOperation='multiply';
+        ctx.fillStyle=color;
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.globalCompositeOperation='destination-in';   // only where the board was: the frame round it shows through
+        ctx.drawImage(from,0,0);
+        return canvas;
+      };
+      return { red:part('#f00'), rest:part('#0ff') };
     }
 
     function draw() {
@@ -507,12 +699,16 @@
         triangle(tile,tile.tl,tile.tr,tile.bl,false);
         triangle(tile,tile.br,tile.bl,tile.tr,true);
       }
+      soften(output);
       if (clock>=end) {   // lit and settled: keep the board as it stands for the sweep
         still??=document.createElement('canvas');
         still.width=screen.width;
         still.height=screen.height;
         still.getContext('2d').drawImage(screen,0,0);
         glaring=false;
+        // Ready for leaving while the board is looked at, so going on costs the screen's travel nothing
+        clearTimeout(tearing);
+        tearing=setTimeout(()=>{ if (active && still && blank) torn={ ...tear(still), from:still }; },300);
       }
     }
 
@@ -532,26 +728,30 @@
       previous=time;
       draw();
       if(offClock<offEnd) raf=requestAnimationFrame(fade);
+      else torn=null;   // dark now, and the parts aren't needed again
     }
 
     function sync() {
       if(!slide.classList.contains('active')) {
-        if(active && !frame.classList.contains('story-back') && !reduced.matches) {   // going on: power down
+        if(active && !frame.classList.contains('story-back') && !reduced.matches) {   // going on: the picture breaks up
           leaving=true;
           offClock=0;
           previous=0;
-          from=still;   // as it was left: lit and settled, or else as last drawn
+          glitchFrame=-1;
+          let from=still;   // as it was left: lit and settled, or else as last drawn
           if (!from) {
             from=document.createElement('canvas');
             from.width=screen.width;
             from.height=screen.height;
             from.getContext('2d').drawImage(screen,0,0);
           }
+          if (torn?.from!==from) torn=blank?tear(from):null;
           cancelAnimationFrame(raf);
           raf=requestAnimationFrame(fade);
         } else if(!leaving) {   // going back, the board stays lit as the camera pulls away
           cancelAnimationFrame(raf);
           raf=0;
+          torn=null;
         }
         active=false;
         return;
@@ -559,7 +759,7 @@
       if(!active) {
         active=true;
         leaving=false;
-        from=null;
+        torn=null;
         cancelAnimationFrame(raf);   // a power-down cut short by coming straight back
         raf=0;
         clock=reduced.matches?end:0;
@@ -578,7 +778,7 @@
     for(const element of [slide,frame]) updates.observe(element,{attributeFilter:['class']});
     document.addEventListener('visibilitychange',sync);
     document.fonts.ready.then(setup);
-    emblem.addEventListener('load',()=>{ base=null; still=null; if (mesh) dark=projected(unlit()); draw(); });
+    emblem.addEventListener('load',()=>{ base=null; still=null; if (mesh) dark=darkBoard(); draw(); });
     if(art.openingEmblem||art.emblem) emblem.src=new URL(art.openingEmblem||art.emblem,document.currentScript.src).href;
     setup();
     sync();
@@ -602,8 +802,9 @@
     }
     return 3*(1-t)*t*t + t*t*t;
   }
-  // linear-gradient(135deg,#fffc,color 32% 78%,#0008) inside the clipped corner shape. CSS blends
-  // colours with their transparency multiplied in, so the two fades are built from short steps.
+  // linear-gradient(135deg,#fffc,color 32% 82%,#0005) inside the clipped corner shape, the colour
+  // lifted a little toward white so the pieces read bright against the night. CSS blends colours
+  // with their transparency multiplied in, so the two fades are built from short steps.
   function confettiSprite(piece) {
     const w = piece.size, h = piece.size*.68, pad = 2;
     const canvas = document.createElement('canvas');
@@ -611,7 +812,7 @@
     canvas.height = Math.ceil(h) + pad*2;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = piece.color;
-    const [r,g,b] = ctx.fillStyle.match(/[\da-f]{2}/gi).map(part => parseInt(part,16));
+    const [r,g,b] = ctx.fillStyle.match(/[\da-f]{2}/gi).map(part => { const value = parseInt(part,16); return Math.round(value + (255-value)*.14); });
     const reach = (w+h)/4;
     const paint = ctx.createLinearGradient(pad+w/2-reach,pad+h/2-reach,pad+w/2+reach,pad+h/2+reach);
     const fade = (from, to, end, endAlpha) => {
@@ -622,7 +823,7 @@
       }
     };
     fade(0,.32,255,.8);
-    fade(.78,1,0,8/15);
+    fade(.82,1,0,1/3);
     ctx.fillStyle = paint;
     ctx.beginPath();
     for (const [x,y] of [[0,.11],[.95,0],[1,.95],[.09,1]]) ctx.lineTo(pad+x*w,pad+y*h);
@@ -631,8 +832,8 @@
     return { canvas, x:-w/2-pad, y:-h/2-pad };
   }
   // The tumble swings back and forth through the same poses, so each pose is drawn once per piece
-  // onto a strip of 1x tiles and reused. Neighbouring poses differ by under a fifth of a pixel.
-  const TILE = 18, POSES = 96;
+  // onto a strip of 1x tiles and reused. Neighbouring poses differ by under half a pixel.
+  const TILE = 24, POSES = 96;   // room for the largest piece at its widest pose
   function confettiPose(piece, pose) {
     const strip = piece.strip ||= Object.assign(document.createElement('canvas'),{ width:TILE*POSES, height:TILE }).getContext('2d');
     const eased = pose/(POSES-1);
@@ -706,7 +907,7 @@
       return {
         left: +random(0, 100).toFixed(1) / 100,
         color: palette[i % palette.length],
-        size: +random(4, 9).toFixed(1),
+        size: +random(6, 13.5).toFixed(1),
         delay: .42 + +(i * .064 + random(0, .17)).toFixed(2),   // falling as the board arrives
         fall: +random(4.4, 6.4).toFixed(2),
         tumble: +random(.63, 1.57).toFixed(2),

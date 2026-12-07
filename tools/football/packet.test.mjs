@@ -71,6 +71,78 @@ test('compiles a separate school game schedule, branded finale and approved medi
   assert.deepEqual(files, ['logo.webp', 'soundtrack.mp3', 'venue.webp']);
 });
 
+test('athlete card stories are optional in both new and existing workbooks', () => {
+  const packet = fixture();
+  const player = { id: 's-qb', name: 'Quinn Fox', number: '00', position: 'Quarterback', action: 'venue' };
+  const stories = {
+    walkoutSong: 'Title — Artist', walkoutReason: 'I love the drum intro.', numberReason: 'I wore it in my first game.',
+  };
+  packet.tables.Athletes = data('Athletes', [
+    { ...player, ...stories }, { ...player, id: 's-wr', numberReason: 'My dad wore it.' },
+  ]);
+  const [first, second] = compilePacket(packet).season.athletes;
+  for (const [key, value] of Object.entries(stories)) assert.equal(first[key], value);
+  assert.equal(second.numberReason, 'My dad wore it.');
+  assert.equal(second.walkoutSong, undefined);
+  assert.equal(second.walkoutReason, undefined);
+
+  const oldHeaders = COLUMNS.Athletes.filter(key => !Object.hasOwn(stories, key));
+  packet.tables.Athletes = [oldHeaders, oldHeaders.map(key => player[key] ?? '')];
+  const [legacy] = compilePacket(packet).season.athletes;
+  assert.equal(legacy.number, '00');
+  for (const key of Object.keys(stories)) assert.equal(legacy[key], undefined);
+});
+
+test('Fan Cave rows use the shared room with a school TV still and optional video', () => {
+  const packet = fixture();
+  packet.tables.Settings.push(['gamedayLoadout.fanCaveScreen', 'venue']);
+  for (const image of ['', 'retired-room-photo']) {
+    packet.tables.Loadout = data('Loadout', [
+      { group: 'locations', label: 'Fan Cave', image },
+      { group: 'locations', label: 'Stadium', image: 'venue' },
+    ]);
+    assert.deepEqual(compilePacket(packet).season.gamedayLoadout, {
+      fanCaveScreen: 'team-media/venue.webp',
+      locations: [{ label: 'Fan Cave' }, { label: 'Stadium', image: 'team-media/venue.webp' }],
+    });
+  }
+  packet.tables.Media.push(data('Media', [{ id:'game-clip', filename:'replay.mp4', approved:'Yes' }])[1]);
+  packet.tables.Settings.push(['gamedayLoadout.fanCaveVideo', 'game-clip']);
+  const {gamedayLoadout} = compilePacket(packet).season;
+  assert.equal(gamedayLoadout.fanCaveVideo, 'team-media/replay.mp4');
+  assert.equal(gamedayLoadout.fanCaveScreen, 'team-media/venue.webp');
+  packet.tables.Settings.at(-1)[1] = 'venue';
+  assert.throws(() => compilePacket(packet), /extensions/);
+});
+
+test('Stadium lighting can use an approved photo-specific map or the automatic turf response', () => {
+  const packet = fixture();
+  assert.equal(compilePacket(packet).season.gamedayLoadout?.stadiumLightMap, undefined);
+  packet.tables.Settings.push(['gamedayLoadout.stadiumLightMap', 'night-map']);
+  const row = data('Media', [{id:'night-map', filename:'night-map.png', approved:'Yes'}])[1];
+  packet.tables.Media.push(row);
+  const {season, files} = compilePacket(packet);
+  assert.equal(season.gamedayLoadout.stadiumLightMap, 'team-media/night-map.png');
+  assert.ok(files.includes('night-map.png'));
+  row[COLUMNS.Media.indexOf('filename')] = 'night-map.jpg';
+  assert.throws(() => compilePacket(packet), /extensions/);
+});
+
+test('Fan Cave accepts an optional school mascot cutout from the approved media', () => {
+  const packet = fixture();
+  const key = 'gamedayLoadout.fanCaveMascotPlush';
+  packet.tables.Settings.push([key, '']);
+  assert.equal(compilePacket(packet).season.gamedayLoadout?.fanCaveMascotPlush, undefined);
+  packet.tables.Settings.at(-1)[1] = 'mascot-plush';
+  const plush = data('Media', [{ id: 'mascot-plush', filename: 'fox.webp', approved: 'Yes' }])[1];
+  packet.tables.Media.push(plush);
+  const { season, files } = compilePacket(packet);
+  assert.equal(season.gamedayLoadout.fanCaveMascotPlush, 'team-media/fox.webp');
+  assert.ok(files.includes('fox.webp'));
+  plush[COLUMNS.Media.indexOf('filename')] = 'fox.jpg';
+  assert.throws(() => compilePacket(packet), /extensions/);
+});
+
 test('blocks invalid selections, unapproved files and unsafe inputs', () => {
   const cases = [
     [p => p.tables.Games[1][1] = '2028-02-30', /date/i],

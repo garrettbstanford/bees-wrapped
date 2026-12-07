@@ -10,10 +10,15 @@
 
   const base = document.currentScript.src;
   const shared = (label, filename) => ({ label, image: 'art/loadout/' + filename + '.webp' });
+  const fanCave = shared('Fan Cave', 'fan-cave');
+  const tailgate = shared('Tailgate', 'tailgate');
   const stages = [
     {
       key: 'locations', heading: 'Where are you watching\nthe big game?',
-      defaults: [shared('Stadium', 'stadium'), shared('Fan Cave', 'fan-cave'), shared('Tailgate', 'tailgate')],
+      defaults: [
+        { label: 'Stadium', image: season.artwork?.openingStadium || season.artwork?.stadium },
+        fanCave, tailgate,
+      ],
     },
     {
       key: 'snacks', heading: 'What are you snacking on?',
@@ -36,7 +41,8 @@
       const key = label?.toLowerCase();
       if (!key || labels.has(key)) return [];
       labels.add(key);
-      return [{label, image:option.image ? new URL(option.image, base).href : '', theme:option.theme, uniform:option.uniform}];
+      const art = stage.key === 'locations' && key === 'fan cave' ? fanCave : option;
+      return [{label, image:art.image ? new URL(art.image, base).href : '', theme:art.theme, uniform:art.uniform}];
     }).slice(0, 3);
   }
 
@@ -52,8 +58,8 @@
   const scene = slide.querySelector('.loadout-scene');
   let currentCard = scene.querySelector('.loadout-current-card');
   let underCard = scene.querySelector('.loadout-under-card');
-  let location = currentCard.firstElementChild;
-  let underLocation = underCard.firstElementChild;
+  let location = currentCard.querySelector('img');
+  let underLocation = underCard.querySelector('img');
   const items = slide.querySelector('.loadout-items');
   const browser = slide.querySelector('.loadout-browser');
   const dots = slide.querySelector('.loadout-dots');
@@ -74,7 +80,6 @@
   const choices = [0, 0, 0];
   let step = 0;
   let preview = 0;
-  let locationMotion;
   let locationDrag;
   let locationSettle = [];
   let ringPosition = 0, ringTarget = 0, ringFrame;
@@ -85,10 +90,19 @@
   let marker, lastQuestionLetter, selectionDemoPending = false;
   let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
 
-  let result;
+  const roomUrl = new URL(fanCave.image, base).href;
+  const sharedRoom = stages[0].options.find(option => option.image === roomUrl);
+  const tailgateUrl = new URL(tailgate.image, base).href;
+  const sharedTailgate = stages[0].options.find(option => option.image === tailgateUrl);
+  const stadium = stages[0].options.find(option => option.label.toLowerCase() === 'stadium');
+  let roomReady, tailgateReady, stadiumReady, result;
   function loadResult() {
     return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
-      setupGamedayResult(slide, season));
+      setupGamedayResult(slide, season, () => {
+        if (postVenue.closest('.is-stadium')) return stadiumReady;
+        if (postVenue.closest('.is-shared-fan-cave')) return roomReady;
+        if (postVenue.closest('.is-shared-tailgate')) return tailgateReady;
+      }));
   }
 
   const markerReady = import(new URL('animated-marker.js', base)).then(({createAnimatedMarker}) => {
@@ -151,8 +165,7 @@
       return;
     }
     if (stages[step]) {
-      const dockGrowth = Number(getComputedStyle(heading).getPropertyValue('--loadout-question-dock-growth'));
-      const scale = Math.min(1.95 / dockGrowth, (content.clientWidth - 32) / heading.offsetWidth);
+      const scale = Math.min(1.8, (content.clientWidth - 24) / heading.offsetWidth);
       heading.style.setProperty('--loadout-question-scale', scale);
     } else {
       const title = postTitle.getBoundingClientRect();
@@ -208,7 +221,7 @@
   for (const word of intro.querySelectorAll('.loadout-time-words > span,.loadout-intro-kicker > span,.loadout-title-word')) {
     word.replaceChildren(...buildTitleLetters(word.textContent));
   }
-  for (const cue of [introContinue.firstElementChild, locationDemo.querySelector('.loadout-demo-swipe-copy')]) {
+  for (const cue of [introContinue.querySelector('.pack-instruction'), ...locationDemo.querySelectorAll('.loadout-demo-cue')]) {
     cue.replaceChildren(...buildTitleLetters(cue.textContent, 0, 'pack-char'));
   }
   function setGestureHint(visible) {
@@ -258,90 +271,56 @@
     return blob ? URL.createObjectURL(blob) : null;
   }
 
-  async function decorateFanCave() {
-    const roomUrl = new URL('art/loadout/fan-cave.webp', base).href;
-    const option = stages[0].options.find(option => option.image === roomUrl);
-    if (!option) return;
-    const mark = season.artwork.emblem || season.artwork.openingEmblem;
-    const [room, helmet, pennantMark, screen] = await Promise.all([
-      loadArt(roomUrl), loadArt('art/loadout/fan-cave-helmet.webp'), loadArt(mark), loadArt(settings?.fanCaveScreen),
-    ]);
-    if (!room) return;
-    const result = document.createElement('canvas');
-    result.width = 720;
-    result.height = 1080;
-    const ink = result.getContext('2d');
-    ink.drawImage(room, 0, 0, result.width, result.height);
-
-    // The props and screen are registered to the shared room's 720 × 1080 artwork.
-    if (screen) {
-      const scale = Math.max(316 / screen.width, 186 / screen.height);
-      const width = 316 / scale, height = 186 / scale;
-      ink.drawImage(screen, (screen.width - width) / 2, (screen.height - height) / 2, width, height, 228, 225, 316, 186);
-    }
-
-    ink.save();
-    ink.translate(603, 231);
-    ink.shadowColor = '#130b07b0';
-    ink.shadowBlur = 5;
-    ink.shadowOffsetY = 3;
-    ink.fillStyle = season.colors.red;
-    ink.beginPath();
-    ink.moveTo(-40, 0);
-    ink.lineTo(40, 0);
-    ink.lineTo(0, 115);
-    ink.fill();
-    ink.shadowColor = 'transparent';
-    ink.fillStyle = season.colors.paper;
-    ink.fillRect(-44, -4, 88, 5);
-    if (pennantMark) {
-      const scale = Math.min(47 / pennantMark.width, 33 / pennantMark.height);
-      const width = pennantMark.width * scale, height = pennantMark.height * scale;
-      ink.drawImage(pennantMark, -width / 2, 32 - height / 2, width, height);
-    }
-    ink.font = '800 17px Barlow, sans-serif';
-    ink.textBaseline = 'middle';
-    ink.textAlign = 'center';
-    ink.fillText(season.shortTeam, 0, pennantMark ? 65 : 39, pennantMark ? 32 : 52);
-    ink.restore();
-
-    if (helmet) {
-      const shell = document.createElement('canvas');
-      shell.width = helmet.width;
-      shell.height = helmet.height;
-      const paint = shell.getContext('2d', { willReadFrequently:true });
-      paint.fillStyle = season.helmet?.color || season.colors.red;
-      paint.fillRect(0, 0, 1, 1);
-      const color = paint.getImageData(0, 0, 1, 1).data;
-      paint.clearRect(0, 0, 1, 1);
-      paint.drawImage(helmet, 0, 0);
-      const pixels = paint.getImageData(0, 0, shell.width, shell.height);
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        const red = pixels.data[i], green = pixels.data[i + 1], blue = pixels.data[i + 2];
-        // The green mask limits the tint to the shell and preserves the faceguard and lighting.
-        const coverage = Math.min(1, Math.max(0, (green - Math.max(red, blue) - 8) / 36));
-        const light = (red * .21 + green * .72 + blue * .07) / 128;
-        for (let channel = 0; channel < 3; channel++) {
-          const tinted = color[channel] * (.22 + light * .78) + Math.max(0, light - 1) * 50;
-          pixels.data[i + channel] += (tinted - pixels.data[i + channel]) * coverage;
-        }
-      }
-      paint.putImageData(pixels, 0, 0);
-      const height = 105 * shell.height / shell.width;
-      ink.save();
-      ink.shadowColor = '#140d08d0';
-      ink.shadowBlur = 6;
-      ink.shadowOffsetY = 3;
-      ink.drawImage(shell, 551, 454 - height, 105, height);
-      ink.restore();
-    }
-
-    const decorated = await encodeArt(result, .87);
+  async function installVenue(venue, sceneArt) {
+    const decorated = sceneArt && await encodeArt(sceneArt.canvas, .9);
     if (!decorated) return;
-    option.image = decorated;
-    if (location.src === roomUrl) location.src = option.image;
-    if (underLocation.src === roomUrl) underLocation.src = option.image;
-    if (postVenue.src === roomUrl) postVenue.src = option.image;
+    const original = venue.image;
+    venue.image = decorated;
+    for (const image of [location, underLocation, postVenue]) {
+      if (image.src === original) image.src = decorated;
+    }
+    if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
+  }
+
+  function playVenue(venue, {canvas, drawFrame, syncVideo}) {
+    // The image behind this canvas is also the still used by the PNG exporter.
+    canvas.className = 'loadout-venue-motion ' + (venue === sharedRoom ? 'loadout-room-motion' : 'loadout-tailgate-motion');
+    canvas.setAttribute('aria-hidden', 'true');
+    let request = 0, last = null, elapsed = 0;
+    function tick(now) {
+      if (last === null || now - last >= 32) {
+        elapsed += last === null ? 0 : Math.min(now - last, 100) / 1000;
+        drawFrame(elapsed);
+        last = now;
+      }
+      request = requestAnimationFrame(tick);
+    }
+    function sync() {
+      let target = step === stages.length ? postVenue : location;
+      if (step === 0 && target.src !== venue.image && !underCard.hidden) target = underLocation;
+      const visible = target.src === venue.image && motion.matches && !content.inert && slide.classList.contains('active');
+      if (visible && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
+      if (!visible) canvas.remove();
+      const playing = visible && !document.hidden && !frame.matches('.paused,.is-picking');
+      syncVideo?.(visible ? target : null, playing);
+      if (playing && drawFrame) {
+        if (!request) request = requestAnimationFrame(tick);
+      } else {
+        cancelAnimationFrame(request);
+        request = 0;
+        last = null;
+      }
+    }
+    const observer = new MutationObserver(sync);
+    for (const target of [slide, frame, content, currentCard, underCard]) {
+      observer.observe(target, {attributes:true, attributeFilter:['class','hidden','inert']});
+    }
+    for (const image of [location, underLocation, postVenue]) {
+      observer.observe(image, {attributes:true, attributeFilter:['src']});
+    }
+    motion.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    sync();
   }
 
   const gearArt = new Map();
@@ -417,25 +396,36 @@
     canvas.hidden = false;
   }
 
+  // The chosen-item shine needs the uniform as an image URL to mask its light to the garment.
+  let uniformMask;
+  function uniformMaskUrl(canvas) {
+    return uniformMask ??= new Promise(resolve => canvas.toBlob(resolve))
+      .then(blob => blob && URL.createObjectURL(blob));
+  }
+
   uniformSource?.addEventListener('jerseyrendered', () => {
+    uniformMask?.then(url => url && URL.revokeObjectURL(url));
+    uniformMask = null;
     for (const canvas of slide.querySelectorAll('.loadout-prop canvas')) copyUniform(canvas);
     if (step === stages.length) loadResult().then(view => view.refresh());
   });
 
   function setVenue(image, venue) {
-    image.parentElement.classList.toggle('is-fan-cave', venue.label.toLowerCase() === 'fan cave');
+    const surface = image.closest('.loadout-location-card,.loadout-post-art');
+    surface.classList.toggle('is-shared-fan-cave', venue === sharedRoom);
+    surface.classList.toggle('is-shared-tailgate', venue === sharedTailgate);
+    surface.classList.toggle('is-stadium', venue.label.toLowerCase() === 'stadium');
     if (!venue.image) {
       image.hidden = true;
       image.removeAttribute('src');
-      return false;
+      return;
     }
     if (image.src === venue.image) {
       image.hidden = image.complete && !image.naturalWidth;
-      return false;
+      return;
     }
     image.hidden = false;
     image.src = venue.image;
-    return true;
   }
 
   function createProp(option, kind) {
@@ -504,14 +494,9 @@
     settleItemRing();
   }
 
-  function showScene(direction = 0) {
+  function showScene() {
     const venue = stages[0].options[step === 0 ? preview : choices[0]];
-    if (setVenue(location, venue)) {
-      locationMotion?.cancel();
-      if (motion.matches) locationMotion = location.animate([
-        { opacity:.5, transform:`translateX(${direction * 4}%) scale(1.085)` }, { opacity:1, transform:'none' },
-      ], { duration:340, easing:'ease-out' });
-    }
+    setVenue(location, venue);
     const sameStage = scene.dataset.stage === String(step);
     scene.dataset.stage = step;
     if (step > 0 && step < stages.length) {
@@ -529,14 +514,14 @@
     }
   }
 
-  function showChoice(direction = 0, { keepName = false } = {}) {
+  function showChoice({ keepName = false } = {}) {
     const option = stages[step].options[preview];
     if (!keepName) setAnimatedText(choiceName, option.label);
     hit.setAttribute('aria-label', `Lock in ${option.label}`);
     for (const [index, dot] of Array.from(dots.children).entries()) {
       dot.setAttribute('aria-pressed', String(index === preview));
     }
-    showScene(direction);
+    showScene();
   }
 
   function browse(index, direction) {
@@ -544,8 +529,13 @@
     resetGestureHint();
     if (step === 0) skipLocationDemo();
     lastTap = null;
-    preview = index;
-    showChoice(direction);
+    if (step === 0 && motion.matches) {
+      dragLocation(-direction, {index, fadeLabel:false});
+      finishLocationDrag(true, false);
+    } else {
+      preview = index;
+      showChoice();
+    }
   }
 
   function swipe(direction) {
@@ -572,24 +562,22 @@
     return `translateX(${offset}px) rotate(${tilt}deg) scale(${scale})`;
   }
 
-  function dragLocation(distance, { fadeLabel = true } = {}) {
+  function dragLocation(distance, { index, fadeLabel = true } = {}) {
     const width = scene.clientWidth;
     const offset = Math.max(-width, Math.min(width, distance));
     const venues = stages[0].options;
-    const index = (preview + (offset < 0 ? 1 : -1) + venues.length) % venues.length;
+    index ??= (preview + (offset < 0 ? 1 : -1) + venues.length) % venues.length;
     if (locationDrag?.index !== index) {
-      locationMotion?.cancel();
       setVenue(underLocation, venues[index]);
       underCard.hidden = false;
       scene.classList.add('is-location-dragging');
     }
     const progress = Math.abs(offset) / width;
     const lift = motion.matches ? Math.min(1, progress / .42) : 0;
-    const held = motion.matches && scene.classList.contains('is-location-pressed');
-    const scale = (held ? .97 : 1) - (held ? .08 : .11) * lift;
+    const scale = 1 - .11 * lift;
     locationDrag = { offset, index, width, scale };
     currentCard.style.transform = locationCardTransform(offset, width, scale);
-    currentCard.style.borderRadius = `${(held ? 12 : 0) + (held ? 18 : 30) * lift}px`;
+    currentCard.style.borderRadius = `${30 * lift}px`;
     if (fadeLabel) choiceName.style.opacity = Math.max(0, 1 - Math.abs(offset) / Math.min(84, width * .23));
     const dotProgress = Math.min(1, progress / .7);
     for (const [dotIndex, dot] of Array.from(dots.children).entries()) {
@@ -697,7 +685,7 @@
     event.stopPropagation();
   }, { capture:true, passive:false });
 
-  function finishLocationDrag(commit) {
+  function finishLocationDrag(commit, showHint = true) {
     const drag = locationDrag;
     if (!drag) return;
     lastTap = null;
@@ -720,8 +708,8 @@
       }
       resetLocationDrag();
       if (commit) {
-        showChoice(0, { keepName:true });
-        showSelectionDemo();
+        showChoice({ keepName:true });
+        if (showHint) showSelectionDemo();
       }
     }
     if (!motion.matches) {
@@ -799,11 +787,32 @@
     if (focusHeading) (stage ? heading : postTitle).focus({ preventScroll:true });
   }
 
+  // A double-tapped snack or piece of gear squeezes, pulses back and catches the light while the heart pops
+  // (gameday-loadout.css). The sweep is masked to the item's outline, so it waits for the art's URL.
+  function celebrateChoice() {
+    const prop = items.children[preview];
+    if (!prop || !motion.matches) return;
+    prop.classList.add('is-chosen');
+    const glints = document.createElement('div');
+    glints.className = 'loadout-prop-glints';
+    prop.append(glints);
+    const art = prop.querySelector(':is(img,canvas):not([hidden])');
+    if (!art) return;
+    Promise.resolve(art.tagName === 'CANVAS' ? uniformMaskUrl(art) : art.currentSrc || art.src).then(url => {
+      if (!url || !prop.isConnected) return;
+      const shine = document.createElement('div');
+      shine.className = 'loadout-prop-shine';
+      shine.style.setProperty('--loadout-prop-mask', `url(${JSON.stringify(url)})`);
+      prop.append(shine);
+    }, () => {});
+  }
+
   function lockIn({ showHeart = false } = {}) {
     if (hit.hidden || content.inert || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
     if (step === 0) skipLocationDemo();
     lastTap = null;
     if (showHeart) {
+      if (step > 0) celebrateChoice();
       locationDemo.classList.add('is-confirming');
       locationDemo.hidden = false;
       return;
@@ -825,7 +834,6 @@
     if (step === 0) skipLocationDemo();
     press = { id:event.pointerId, x:event.clientX, y:event.clientY, time:event.timeStamp };
     hit.setPointerCapture(event.pointerId);
-    if (step === 0) scene.classList.add('is-location-pressed');
   });
   hit.addEventListener('pointermove', event => {
     if (press?.id !== event.pointerId) return;
@@ -850,7 +858,6 @@
     if (press?.id !== event.pointerId) return;
     if (press.ringStart !== undefined) settleItemRing();
     press = lastTap = null;
-    scene.classList.remove('is-location-pressed');
     finishLocationDrag(false);
   }
   hit.addEventListener('pointercancel', cancelPress);
@@ -867,11 +874,9 @@
     if (locationDrag) {
       event.preventDefault();
       dragLocation(dx);
-      scene.classList.remove('is-location-pressed');
       finishLocationDrag(pickerSwipe);
       return;
     }
-    scene.classList.remove('is-location-pressed');
     if (pickerSwipe) {
       event.preventDefault();
       if (step === 0) {
@@ -929,13 +934,14 @@
     if (event.animationName === 'chapter-arrow-bounce') back.classList.remove('is-tapping');
   });
   function finishIntro() {
+    if (!slide.classList.contains('active')) return;
     intro.hidden = true;
     content.inert = false;
     heading.focus({ preventScroll:true });
     presentQuestion();
   }
   intro.addEventListener('animationend', event => {
-    if (event.target !== intro) return;
+    if (event.target !== intro || !slide.classList.contains('active')) return;
     if (event.animationName === 'loadout-intro-backdrop') introContinue.hidden = false;
     else if (event.animationName === 'loadout-intro-fade') finishIntro();
   });
@@ -956,14 +962,14 @@
     stopwatch.src = new URL(appleVideo ? 'art/loadout/stopwatch-apple.mp4' : 'art/loadout/stopwatch.webm', base).href;
   }
   function showStopwatchStill() {
-    if (intro.hidden || introSeen) return;
+    if (intro.hidden || introSeen || !slide.classList.contains('active')) return;
     clearTimeout(watchTimeout);
     stopwatch.pause();
     intro.classList.add('is-watch-still');
     intro.classList.remove('is-watch-waiting');
   }
   function syncStopwatch() {
-    if (intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
+    if (!slide.classList.contains('active') || intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
       document.documentElement.classList.contains('is-loading')) {
       clearTimeout(watchTimeout);
       stopwatch.pause();
@@ -977,6 +983,7 @@
     });
   }
   stopwatch.addEventListener('playing', () => {
+    if (!slide.classList.contains('active')) return;
     clearTimeout(watchTimeout);
     intro.classList.remove('is-watch-waiting');
   });
@@ -1008,7 +1015,23 @@
     if (!introSeen && (event.detail === slide || event.detail === slide.previousElementSibling)) preloadStopwatch();
     if (!warmed && (event.detail === slide || event.detail === slide.previousElementSibling)) {
       warmed = true;
-      decorateFanCave();
+      if (stadium) {
+        stadiumReady = import(new URL('loadout-stadium.js', base)).then(async ({prepareStadiumLighting, setupStadiumAir}) => {
+          const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadArt).catch(() => null);
+          setupStadiumAir(slide, season.colors, lighting);
+          return lighting;
+        });
+      }
+      if (sharedRoom) {
+        roomReady = import(new URL('fan-cave.js', base))
+          .then(({renderFanCave}) => renderFanCave(season, roomUrl, stadium?.image, loadArt))
+          .then(art => installVenue(sharedRoom, art)).catch(() => {});
+      }
+      if (sharedTailgate) {
+        tailgateReady = import(new URL('loadout-tailgate.js', base))
+          .then(({renderTailgate}) => renderTailgate(season, tailgateUrl, loadArt))
+          .then(art => installVenue(sharedTailgate, art)).catch(() => {});
+      }
       for (const {options} of stages) {
         for (const option of options) {
           if (option.theme) getTeamGearArt(option);
@@ -1033,16 +1056,26 @@
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
     press = lastTap = null;
-    stopGestureHints();
+    hintsStarted = false;
+    clearTimeout(hintTimer);
+    clearTimeout(hintHideTimer);
+    clearTimeout(locationHintTimer);
+    clearTimeout(demoTimer);
+    cancelAnimationFrame(demoFrame);
     cancelAnimationFrame(ringFrame);
     clearTimeout(backTimer);
     backTimer = null;
+    clearTimeout(watchTimeout);
+    stopwatch.pause();
+    marker?.stop();
+  });
+  frame.addEventListener('slidehidden', event => {
+    if (event.detail !== slide) return;
+    stopGestureHints();
     back.classList.remove('is-nudging', 'is-tapping');
-    scene.classList.remove('is-location-pressed');
     stopLocationDemo();
     resetLocationDrag();
     intro.hidden = true;
-    syncStopwatch();
     marker?.reset();
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
   });
