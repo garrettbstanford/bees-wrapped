@@ -10,40 +10,29 @@
 .football .donor-preview:is(:active,.is-pressed) {transform:scale(.95);opacity:.7}
 
 /* ---------- The thank-you ---------- */
-.football .supporter-note {background:var(--team-background);color:var(--paper)}
-.football .supporter-note::before {
-  content:"";position:absolute;inset:-25%;pointer-events:none;
-  background:radial-gradient(closest-side at 50% 52%,color-mix(in srgb,var(--team-red) 30%,transparent),transparent);
-}
+/* Plain words on black, every line in the one face: the "Psst!" italic caps. */
+.football .supporter-note {background:#000;color:var(--paper)}
 .supporter-beat {
   position:absolute;inset:0;isolation:isolate;overflow:hidden;
-  display:grid;align-content:center;padding:0 9cqw;
+  display:grid;place-content:center;padding:0 9cqw;text-align:center;
   opacity:0;visibility:hidden;pointer-events:none;
 }
 .supporter-beat.is-showing {opacity:1;visibility:visible;z-index:1}
 .supporter-beat h2 {
-  margin:0;font:800 min(11.2cqw,6.4cqh)/1.06 Barlow,sans-serif;letter-spacing:-.022em;text-wrap:balance;
+  margin:0;font:italic 900 min(11cqw,6.2cqh)/.92 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.03em;
+  text-wrap:balance;
 }
-.supporter-beat em {font-style:normal;color:var(--hint-ink)}
-/* A small word, dead center on black */
-.supporter-psst {place-items:center;place-content:center;padding:0;background:#000;text-align:center}
-.supporter-psst h2 {
-  font:italic 900 min(11cqw,6.2cqh)/.8 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.03em;text-shadow:none;
+.supporter-beat em {font-style:inherit}
+.supporter-psst h2 {line-height:.8}
+.supporter-thanks p {
+  margin:1.1em 0 0;font:italic 900 min(5.2cqw,3cqh)/1.05 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.01em;
+  color:color-mix(in srgb,var(--paper) 72%,transparent);text-wrap:balance;
 }
-.supporter-thanks {align-content:end;padding-bottom:min(21cqh,40cqw)}
-.supporter-thanks::before,.supporter-thanks::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
-.supporter-thanks::before {
-  background:var(--art-supporterAction,var(--art-openingStadium,none)) center 28%/cover no-repeat;
-  filter:grayscale(1) contrast(1.08);opacity:.34;
-}
-.supporter-thanks::after {
-  background:linear-gradient(180deg,transparent 18%,color-mix(in srgb,var(--team-background) 78%,transparent) 52%,var(--team-background) 86%);
-}
-.supporter-thanks h2 {
-  font:italic 900 min(27cqw,15.5cqh)/.82 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.04em;
-}
-.supporter-thanks p {margin:.95em 0 0;font:500 min(4.8cqw,2.9cqh)/1.35 Barlow,sans-serif;color:color-mix(in srgb,var(--paper) 82%,transparent)}
-.supporter-thanks p strong {display:block;font-weight:750;color:var(--paper)}
+.supporter-thanks p strong {font-weight:inherit;color:var(--paper)}
+/* Each word holds together on its line; its letters scrawl in (donor-club.js) */
+.supporter-word {display:inline-block;white-space:nowrap}
+.supporter-char {display:inline-block}
+.supporter-said {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 @media (prefers-reduced-motion:no-preference) {
   .supporter-beat {transition:opacity .28s ease,visibility 0s .28s}
@@ -53,16 +42,10 @@
     animation:supporter-psst .7s cubic-bezier(.2,.9,.25,1.2) .1s both,
       supporter-whisper 2.2s ease-in-out .3s infinite;
   }
-  .supporter-note.active .supporter-beat:is(.is-showing,.is-leaving) .supporter-word {
-    display:inline-block;animation:supporter-word .55s cubic-bezier(.2,.8,.2,1) calc(.12s + var(--i) * 70ms) both;
+  /* A letter rises in lit in the accent, with a glow, and settles to the line's own color */
+  .supporter-note.active .supporter-beat:is(.is-showing,.is-leaving) .supporter-char {
+    animation:supporter-scrawl .5s ease-out calc(.12s + var(--at)) both;
   }
-  .supporter-note.active .supporter-know:is(.is-showing,.is-leaving) em {
-    background:linear-gradient(var(--team-red),var(--team-red)) 0 92% / 0 .12em no-repeat;
-    animation:supporter-mark .5s ease-out 1.05s forwards;
-  }
-  .supporter-note.active .supporter-thanks:is(.is-showing,.is-leaving)::before {animation:supporter-drift 4s ease-out both}
-  .supporter-note.active .supporter-thanks:is(.is-showing,.is-leaving) h2 {animation:supporter-word .7s cubic-bezier(.2,.8,.2,1) .15s both}
-  .supporter-note.active .supporter-thanks:is(.is-showing,.is-leaving) p {animation:supporter-word .6s cubic-bezier(.2,.8,.2,1) .55s both}
   @keyframes supporter-psst {
     0% {opacity:0;transform:scale(.55) rotate(-7deg)}
     55% {opacity:1;transform:scale(1.07) rotate(2deg)}
@@ -75,12 +58,10 @@
     16% {translate:.2em 0}
     24% {translate:-.1em 0}
   }
-  @keyframes supporter-word {from {opacity:0;translate:0 .45em}}
-  @keyframes supporter-mark {to {background-size:100% .12em}}
-  @keyframes supporter-drift {from {transform:scale(1.12)} to {transform:scale(1.02)}}
-}
-@media (prefers-reduced-motion:reduce) {
-  .supporter-know em {background:linear-gradient(var(--team-red),var(--team-red)) 0 92% / 100% .12em no-repeat}
+  @keyframes supporter-scrawl {
+    0% {opacity:0;transform:translateY(.16em);color:var(--team-accent);text-shadow:0 0 .2em var(--team-red)}
+    35% {opacity:1;transform:none;color:var(--team-accent);text-shadow:0 0 .22em var(--team-accent)}
+  }
 }
 
 /* ---------- The club card ---------- */

@@ -111,7 +111,6 @@ window.footballSeason = {
   },
   // Opening art is independent so the rest of the story can use different crops.
   artwork: {
-    supporterAction: 'art/cards/floyd-chalk-action.webp',
     openingStadium: 'art/eccles-opener.webp',
     openingEmblem: 'art/suu-thunderbird.png',
     stadium: '',

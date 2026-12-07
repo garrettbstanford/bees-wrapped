@@ -14,7 +14,7 @@
 window.sound = (() => {
   const schoolMusic = window.footballSeason?.music;
   const MUSIC = schoolMusic?.track ? {
-    src: new URL(`/college-football/${schoolMusic.track}`, document.currentScript.src),
+    src: new URL(schoolMusic.track, new URL('/college-football/', document.currentScript.src)),
     start: schoolMusic.start ?? 0,
     loopStart: schoolMusic.loopStart ?? 0,
     loopEnd: schoolMusic.loopEnd,

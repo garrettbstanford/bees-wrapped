@@ -28,25 +28,43 @@
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
   // ---------- The thank-you ----------
-  // The longer lines rise in a word at a time.
-  for (const line of note.querySelectorAll('[data-words]')) {
-    let index = 0;
-    (function split(node) {
-      for (const child of [...node.childNodes]) {
-        if (child.nodeType !== Node.TEXT_NODE) { split(child); continue; }
-        const words = document.createDocumentFragment();
-        for (const part of child.textContent.split(/(\s+)/)) {
-          if (!part) continue;
-          if (/^\s+$/.test(part)) { words.append(part); continue; }
-          const word = document.createElement('span');
-          word.className = 'supporter-word';
-          word.style.setProperty('--i', index++);
-          word.textContent = part;
-          words.append(word);
+  // Past the "Psst!", the lines scrawl in a word at a time, each word's letters rising in one after another, lit in
+  // the team accent, and settling (donor-club.css). A card's lines share one clock, so its second line follows the
+  // first. A screen reader reads each line whole, from a hidden copy.
+  const LETTER = 22, WORD = 55, LINE = 180;   // ms from one letter, word or line to the next
+  for (const beat of note.querySelectorAll('.supporter-beat')) {
+    let at = 0;
+    for (const line of beat.querySelectorAll('[data-words]')) {
+      const said = document.createElement('span');
+      said.className = 'supporter-said';
+      said.textContent = line.textContent.replace(/\s+/g, ' ').trim();
+      (function split(node) {
+        for (const child of [...node.childNodes]) {
+          if (child.nodeType !== Node.TEXT_NODE) { split(child); continue; }
+          const words = document.createDocumentFragment();
+          for (const part of child.textContent.split(/(\s+)/)) {
+            if (!part) continue;
+            if (/^\s+$/.test(part)) { words.append(' '); continue; }
+            const word = document.createElement('span');
+            word.className = 'supporter-word';
+            word.setAttribute('aria-hidden', 'true');
+            for (const character of part) {
+              const letter = document.createElement('span');
+              letter.className = 'supporter-char';
+              letter.style.setProperty('--at', `${at}ms`);
+              letter.textContent = character;
+              word.append(letter);
+              at += LETTER;
+            }
+            at += WORD;
+            words.append(word);
+          }
+          child.replaceWith(words);
         }
-        child.replaceWith(words);
-      }
-    })(line);
+      })(line);
+      line.prepend(said);
+      at += LINE;
+    }
   }
   let noteLength = 0, currentBeat = null;
   const beats = [...note.querySelectorAll('.supporter-beat')].map(element => {

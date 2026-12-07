@@ -395,7 +395,10 @@ html.is-loading .loadout-intro::before,
   object-position:center bottom;
   filter:drop-shadow(0 9px 9px #0009);
 }
-.loadout-prop:has(:is(img,canvas):not([hidden])) > span {display:none}
+.loadout-prop > :is(img,canvas,span) {grid-area:1 / 1}
+.loadout-prop > span {align-self:center}
+.loadout-prop:has(.is-art-ready) > span {opacity:0}
+.loadout-prop img:not(.is-art-ready) {opacity:0}
 .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
   z-index:3;
   display:block;
@@ -812,10 +815,12 @@ html.is-loading .loadout-intro::before,
 }
 .loadout-browser {text-align:center;text-shadow:0 2px 12px #000}
 .loadout-choice-name {
+  display:grid;
   margin:0;
   font-size:clamp(2.2rem,13cqw,4.6rem);
   line-height:.96;
 }
+.loadout-choice-label {grid-area:1 / 1}
 .loadout-dots {display:flex;justify-content:center}
 .loadout-choice-controls {position:relative;width:max-content;margin-inline:auto}
 .loadout-dots button {
@@ -981,7 +986,7 @@ html.is-loading .loadout-intro::before,
       loadout-title-bob 3.2s calc(var(--bubble-delay) + .78s) ease-in-out infinite;
   }
   .loadout-intro .opening-letter,
-  .s-loadout.active .loadout-content:not([inert]) .opening-letter {
+  .s-loadout .loadout-content:not([inert]) .opening-letter {
     --letter-delay:calc(var(--word-at) + var(--i) * var(--letter-step,30ms));
     animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
@@ -1015,7 +1020,7 @@ html.is-loading .loadout-intro::before,
     animation:loadout-assemble .47s cubic-bezier(.2,.78,.25,1) both;
   }
   .is-presenting-question:not(.is-revealing-choices) :is(.loadout-choice-name,.loadout-dots) {visibility:hidden}
-  .s-loadout.active .loadout-content.is-presenting-question:not(.is-revealing-choices) .loadout-choice-name .opening-letter {
+  .s-loadout .loadout-content.is-presenting-question:not(.is-revealing-choices) .loadout-choice-name .opening-letter {
     animation:none;
   }
   .is-revealing-choices .loadout-choice-name {animation:loadout-name-reveal .25s ease-out backwards}
@@ -1128,4 +1133,37 @@ html.is-loading .loadout-intro::before,
     justify-content:center;
   }
   .loadout-result-actions .pack-cta {width:100%;height:44px;font-size:1rem}
+}
+
+/* Keep the chapter's own reveals separate from its reversible exit. */
+.loadout-presentation {position:absolute;inset:0}
+:is(.s-loadout.is-loadout-paused,.loadout-content.is-changing-step) *,
+:is(.s-loadout.is-loadout-paused,.loadout-content.is-changing-step) *::before,
+:is(.s-loadout.is-loadout-paused,.loadout-content.is-changing-step) *::after {
+  animation-play-state:paused!important;
+}
+@property --loadout-step-opacity {syntax:"<number>";inherits:true;initial-value:1}
+@media (prefers-reduced-motion:no-preference) {
+  .loadout-presentation {transition:opacity .3s ease-out}
+  .s-loadout:not(.active) .loadout-presentation {opacity:0}
+  .loadout-stopwatch :is(img,video) {transition:opacity .16s ease-out}
+  .loadout-stopwatch img,.loadout-intro.is-watch-still .loadout-stopwatch video {opacity:0;visibility:visible}
+  .loadout-intro.is-watch-still .loadout-stopwatch img {opacity:1}
+  .loadout-previous-art {z-index:2;pointer-events:none;animation:loadout-art-out .32s ease-out both}
+  .loadout-stadium-air,.loadout-venue-motion,.loadout-prop .is-art-ready {animation:loadout-result-fade .24s ease-out both}
+  .fan-cave-tv,.loadout-prop > span {transition:opacity .24s ease-out}
+  .loadout-post-card {transition:box-shadow .58s ease-out}
+  .loadout-post-art {transition:background-color .58s ease-out}
+  .loadout-choice-label.is-leaving {animation:loadout-label-out .16s ease-in both}
+  .loadout-choice-label.is-leaving .opening-letter {animation-play-state:paused!important}
+  .loadout-content.is-changing-step {animation:loadout-step-out .16s ease-in both}
+  .loadout-content.is-arriving-step {animation:loadout-step-in .2s ease-out both}
+  .loadout-content:is(.is-changing-step,.is-arriving-step)
+    :is(.loadout-question,.loadout-items,.loadout-details,.loadout-back,.loadout-result-post,.loadout-result-actions) {
+    filter:opacity(var(--loadout-step-opacity));
+  }
+  @keyframes loadout-label-out {from {opacity:var(--label-opacity,1)} to {opacity:0}}
+  @keyframes loadout-art-out {from {opacity:1} to {opacity:0}}
+  @keyframes loadout-step-out {from {--loadout-step-opacity:var(--loadout-leave-opacity,1)} to {--loadout-step-opacity:0}}
+  @keyframes loadout-step-in {from {--loadout-step-opacity:0} to {--loadout-step-opacity:1}}
 }

@@ -22,13 +22,13 @@ window.footballSeason = {
     ]
   },
   "artwork": {
-    "emblem": "team-media/byu-stretch-y.png",
-    "openingStadium": "team-media/lavell-edwards-stadium.webp",
-    "recapField": "team-media/lavell-edwards-stadium.webp",
-    "stadium": "team-media/lavell-edwards-stadium.webp",
-    "favicon": "team-media/byu-stretch-y-favicon.png",
-    "openingEmblem": "team-media/byu-stretch-y.png",
-    "loadingMark": "team-media/byu-stretch-y.png"
+    "emblem": "/byu-preview/college-football/team-media/byu-stretch-y.png",
+    "openingStadium": "/byu-preview/college-football/team-media/lavell-edwards-stadium.webp",
+    "recapField": "/byu-preview/college-football/team-media/lavell-edwards-stadium.webp",
+    "stadium": "/byu-preview/college-football/team-media/lavell-edwards-stadium.webp",
+    "favicon": "/byu-preview/college-football/team-media/byu-stretch-y-favicon.png",
+    "openingEmblem": "/byu-preview/college-football/team-media/byu-stretch-y.png",
+    "loadingMark": "/byu-preview/college-football/team-media/byu-stretch-y.png"
   },
   "highlight": {
     "id": "byu-2026-notre-dame",
@@ -36,7 +36,7 @@ window.footballSeason = {
   },
   "helmet": {
     "color": "#F6F8FF",
-    "logo": "team-media/byu-stretch-y.png"
+    "logo": "/byu-preview/college-football/team-media/byu-stretch-y.png"
   },
   "jersey": {
     "defaultNumber": "26",
@@ -55,7 +55,7 @@ window.footballSeason = {
     "nextYear": 2027,
     "stadiumPosition": "50% 62%",
     "ticketLabel": "Get BYU Ticket Updates",
-    "stadium": "team-media/lavell-edwards-stadium.webp",
+    "stadium": "/byu-preview/college-football/team-media/lavell-edwards-stadium.webp",
     "stadiumAlt": "LaVell Edwards Stadium on gameday, 2016. Resized and converted to WebP."
   },
   "merch": {
@@ -81,7 +81,7 @@ window.footballSeason = {
   "coachMessage": {
     "preview": "animated",
     "name": "Kalani Sitake",
-    "headshot": "team-media/kalani-sitake.webp",
+    "headshot": "/byu-preview/college-football/team-media/kalani-sitake.webp",
     "video": "art/coach-sample.mp4"
   },
   "gamedayLoadout": {
@@ -89,21 +89,21 @@ window.footballSeason = {
     "locations": [
       {
         "label": "LaVell Edwards Stadium",
-        "image": "team-media/lavell-edwards-stadium.webp"
+        "image": "/byu-preview/college-football/team-media/lavell-edwards-stadium.webp"
       }
     ],
     "snacks": [
       {
         "label": "Cougar Tail",
-        "image": "team-media/cougar-tail.webp"
+        "image": "/byu-preview/college-football/team-media/cougar-tail.webp"
       },
       {
         "label": "Cougar Crunch",
-        "image": "team-media/cougar-crunch.webp"
+        "image": "/byu-preview/college-football/team-media/cougar-crunch.webp"
       },
       {
         "label": "Cougar Paw",
-        "image": "team-media/cougar-paw.webp"
+        "image": "/byu-preview/college-football/team-media/cougar-paw.webp"
       }
     ]
   },
@@ -116,7 +116,7 @@ window.footballSeason = {
     "handle": "BYUfootball",
     "url": "https://x.com/BYUfootball/status/2111658717683093914",
     "caption": "Do we have your attention now?",
-    "image": "team-media/notre-dame-social-post.webp",
+    "image": "/byu-preview/college-football/team-media/notre-dame-social-post.webp",
     "likes": 6827,
     "comments": 203,
     "imageAlt": "Two BYU football players celebrate above the final score, BYU 28, Notre Dame 24"
@@ -130,7 +130,7 @@ window.footballSeason = {
       "kickoffAt": "2026-09-05T18:00-06:00",
       "points": 63,
       "allowed": 7,
-      "opponentLogo": "team-media/opponent-utah-tech.png"
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-utah-tech.png"
     },
     {
       "id": "byu-2026-arizona",
@@ -140,7 +140,7 @@ window.footballSeason = {
       "kickoffAt": "2026-09-12T13:30-06:00",
       "points": 28,
       "allowed": 17,
-      "opponentLogo": "team-media/opponent-arizona.png"
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-arizona.png"
     },
     {
       "id": "byu-2026-iowa-state",
@@ -150,7 +150,7 @@ window.footballSeason = {
       "kickoffAt": "2026-10-09T20:15-06:00",
       "points": 24,
       "allowed": 10,
-      "opponentLogo": "team-media/opponent-iowa-state.png"
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-iowa-state.png"
     },
     {
       "id": "byu-2026-notre-dame",
@@ -161,13 +161,13 @@ window.footballSeason = {
       "points": 28,
       "allowed": 24,
       "majorWin": true,
-      "opponentLogo": "team-media/opponent-notre-dame.png",
-      "highlightsPoster": "team-media/notre-dame-highlight.webp",
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-notre-dame.png",
+      "highlightsPoster": "/byu-preview/college-football/team-media/notre-dame-highlight.webp",
       "title": "A Night to Remember",
       "highlightsUrl": "https://www.youtube.com/watch?v=sSh5GVfViLo",
       "opponentHelmet": {
         "color": "#b89d62",
-        "logo": "team-media/opponent-notre-dame.png"
+        "logo": "/byu-preview/college-football/team-media/opponent-notre-dame.png"
       }
     },
     {
@@ -178,7 +178,7 @@ window.footballSeason = {
       "kickoffAt": "2026-10-31T13:30-06:00",
       "points": 27,
       "allowed": 20,
-      "opponentLogo": "team-media/opponent-arizona-state.png"
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-arizona-state.png"
     },
     {
       "id": "byu-2026-baylor",
@@ -188,7 +188,7 @@ window.footballSeason = {
       "kickoffAt": "2026-11-14T17:00-07:00",
       "points": 28,
       "allowed": 7,
-      "opponentLogo": "team-media/opponent-baylor.png"
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-baylor.png"
     },
     {
       "id": "byu-2026-cincinnati",
@@ -198,7 +198,7 @@ window.footballSeason = {
       "kickoffAt": "2026-11-28T13:30-07:00",
       "points": 42,
       "allowed": 10,
-      "opponentLogo": "team-media/opponent-cincinnati.png"
+      "opponentLogo": "/byu-preview/college-football/team-media/opponent-cincinnati.png"
     }
   ],
   "otherGames": [
@@ -250,7 +250,7 @@ window.footballSeason = {
       "name": "Bear Bachmeier",
       "number": "47",
       "position": "QB",
-      "action": "team-media/bear-bachmeier-feature.jpg",
+      "action": "/byu-preview/college-football/team-media/bear-bachmeier-feature.jpg",
       "stats": [
         [
           "2,631",
@@ -265,7 +265,7 @@ window.footballSeason = {
           "Rushing TDs"
         ]
       ],
-      "portrait": "team-media/bear-bachmeier-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/bear-bachmeier-portrait.jpg",
       "profile": "https://byucougars.com/sports/football/roster/player/bear-bachmeier",
       "actionSource": "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
     },
@@ -274,7 +274,7 @@ window.footballSeason = {
       "name": "Legend Glasker",
       "number": "1",
       "position": "WR",
-      "action": "team-media/legend-glasker-feature.jpg",
+      "action": "/byu-preview/college-football/team-media/legend-glasker-feature.jpg",
       "stats": [
         [
           "55",
@@ -289,7 +289,7 @@ window.footballSeason = {
           "Receiving TDs"
         ]
       ],
-      "portrait": "team-media/legend-glasker-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/legend-glasker-portrait.jpg",
       "profile": "https://byucougars.com/sports/football/roster/player/legend-glasker",
       "actionSource": "https://byucougars.com/sports/football/roster/player/legend-glasker"
     },
@@ -298,7 +298,7 @@ window.footballSeason = {
       "name": "LJ Martin",
       "number": "4",
       "position": "RB",
-      "action": "team-media/lj-martin-feature.jpg",
+      "action": "/byu-preview/college-football/team-media/lj-martin-feature.jpg",
       "stats": [
         [
           "655",
@@ -313,7 +313,7 @@ window.footballSeason = {
           "Yards per carry"
         ]
       ],
-      "portrait": "team-media/lj-martin-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/lj-martin-portrait.jpg",
       "profile": "https://byucougars.com/sports/football/roster/player/lj-martin",
       "actionSource": "https://byucougars.com/sports/football/roster/player/lj-martin"
     },
@@ -322,7 +322,7 @@ window.footballSeason = {
       "name": "Kyler Kasper",
       "number": "3",
       "position": "WR",
-      "action": "team-media/kyler-kasper-feature.jpg",
+      "action": "/byu-preview/college-football/team-media/kyler-kasper-feature.jpg",
       "stats": [
         [
           "42",
@@ -350,7 +350,7 @@ window.footballSeason = {
       "name": "Walker Lyons",
       "number": "7",
       "position": "TE",
-      "action": "team-media/walker-lyons-feature.jpg",
+      "action": "/byu-preview/college-football/team-media/walker-lyons-feature.jpg",
       "stats": [
         [
           "43",
@@ -365,7 +365,7 @@ window.footballSeason = {
           "Receiving TDs"
         ]
       ],
-      "portrait": "team-media/walker-lyons-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/walker-lyons-portrait.jpg",
       "profile": "https://byucougars.com/sports/football/roster/player/walker-lyons",
       "actionSource": "https://byucougars.com/sports/football/roster/player/walker-lyons"
     },
@@ -374,7 +374,7 @@ window.footballSeason = {
       "name": "Cade Uluave",
       "number": "4",
       "position": "LB",
-      "action": "team-media/cade-uluave-game-action.jpg",
+      "action": "/byu-preview/college-football/team-media/cade-uluave-game-action.jpg",
       "stats": [
         [
           "76",
@@ -389,7 +389,7 @@ window.footballSeason = {
           "Sacks"
         ]
       ],
-      "portrait": "team-media/cade-uluave-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/cade-uluave-portrait.jpg",
       "focus": [
         0.37,
         0.5
@@ -403,7 +403,7 @@ window.footballSeason = {
       "name": "Faletau Satuala",
       "number": "11",
       "position": "S",
-      "action": "team-media/faletau-satuala-feature.jpg",
+      "action": "/byu-preview/college-football/team-media/faletau-satuala-feature.jpg",
       "stats": [
         [
           "61",
@@ -418,7 +418,7 @@ window.footballSeason = {
           "Interception"
         ]
       ],
-      "portrait": "team-media/faletau-satuala-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/faletau-satuala-portrait.jpg",
       "profile": "https://byucougars.com/sports/football/roster/player/faletau-satuala",
       "actionSource": "https://byucougars.com/sports/football/roster/player/faletau-satuala"
     },
@@ -427,7 +427,7 @@ window.footballSeason = {
       "name": "Matthias Dunn",
       "number": "97",
       "position": "K",
-      "action": "team-media/matthias-dunn-game-action.jpg",
+      "action": "/byu-preview/college-football/team-media/matthias-dunn-game-action.jpg",
       "stats": [
         [
           "12/15",
@@ -442,7 +442,7 @@ window.footballSeason = {
           "Points"
         ]
       ],
-      "portrait": "team-media/matthias-dunn-portrait.jpg",
+      "portrait": "/byu-preview/college-football/team-media/matthias-dunn-portrait.jpg",
       "focus": [
         0.65,
         0.5
@@ -452,7 +452,267 @@ window.footballSeason = {
       "actionSource": "https://sports.yahoo.com/articles/watch-game-changing-moments-utah-173000420.html"
     }
   ],
-  "finalePage": "finale/index.html",
+  "gamedayHeroes": {
+    "media": {
+      "official:905ac6127fc15b349b936b8d": {
+        "name": "Ace Kaufusi",
+        "portrait": "/byu-preview/college-football/team-media/hero-ace-kaufusi.webp"
+      },
+      "official:38153f0c03150de8a04be183": {
+        "name": "Anisi Purcell",
+        "portrait": "/byu-preview/college-football/team-media/hero-anisi-purcell.webp"
+      },
+      "official:050b5fcce580b4dd30aa25cd": {
+        "name": "Bear Bachmeier",
+        "portrait": "/byu-preview/college-football/team-media/bear-bachmeier-portrait.jpg"
+      },
+      "official:e57643f930423b866399f8a2": {
+        "name": "Blake Lowe",
+        "portrait": "/byu-preview/college-football/team-media/hero-blake-lowe.webp"
+      },
+      "official:6fd3c4d7b29e06d1799700f7": {
+        "name": "Bodie Schoonover",
+        "portrait": "/byu-preview/college-football/team-media/hero-bodie-schoonover.webp"
+      },
+      "official:ffc858b17f27c569adf4460c": {
+        "name": "Braxton Lindsey",
+        "portrait": "/byu-preview/college-football/team-media/hero-braxton-lindsey.webp"
+      },
+      "official:4d52433760835fc478476ac9": {
+        "name": "Brody Laga",
+        "portrait": "/byu-preview/college-football/team-media/hero-brody-laga.webp"
+      },
+      "official:34daeb57d0dc0312e779d770": {
+        "name": "Cade Uluave",
+        "portrait": "/byu-preview/college-football/team-media/cade-uluave-portrait.jpg"
+      },
+      "official:7722d77aa5fb7e895730b4ba": {
+        "name": "Cannon DeVries",
+        "portrait": "/byu-preview/college-football/team-media/hero-cannon-devries.webp"
+      },
+      "official:68d815d7018d62ce56f34626": {
+        "name": "Charles Miska",
+        "portrait": "/byu-preview/college-football/team-media/hero-charlie-miska.webp"
+      },
+      "official:f25a2cfbfa56c7c4a529ea61": {
+        "name": "Daniel Taumoepeau",
+        "portrait": "/byu-preview/college-football/team-media/hero-daniel-taumoepeau.webp"
+      },
+      "official:23b18e2b13ef89c74abde624": {
+        "name": "Devaughn Eka",
+        "portrait": "/byu-preview/college-football/team-media/hero-devaughn-eka.webp"
+      },
+      "official:be876ec0cd87c213f4992450": {
+        "name": "Evan Johnson",
+        "portrait": "/byu-preview/college-football/team-media/hero-evan-johnson.webp"
+      },
+      "official:e01c3a677f43da1b7d6c49c8": {
+        "name": "Faletau Satuala",
+        "portrait": "/byu-preview/college-football/team-media/faletau-satuala-portrait.jpg"
+      },
+      "official:bff50d3969edcc26214f6597": {
+        "name": "Fuller Shurtz",
+        "portrait": "/byu-preview/college-football/team-media/hero-fuller-shurtz.webp"
+      },
+      "official:9c946716be3b26c60941ee97": {
+        "name": "Gage Tanner",
+        "portrait": "/byu-preview/college-football/team-media/hero-gage-tanner.webp"
+      },
+      "official:7ba5c2d78224d9a90dc50e7a": {
+        "name": "Hunter Clegg",
+        "portrait": "/byu-preview/college-football/team-media/hero-hunter-clegg.webp"
+      },
+      "official:ca2da7ced9752e2f69ce045f": {
+        "name": "Isaiah Glasker",
+        "portrait": "/byu-preview/college-football/team-media/hero-isaiah-glasker.webp"
+      },
+      "official:3ccd0f65fab87f721cfa8880": {
+        "name": "Jake Clifton",
+        "portrait": "/byu-preview/college-football/team-media/hero-jake-clifton.webp"
+      },
+      "official:6e4932e1a541597811d81aae": {
+        "name": "Jared Esplin",
+        "portrait": "/byu-preview/college-football/team-media/hero-jared-esplin.webp"
+      },
+      "official:c73c9f38346471e8b260e6c3": {
+        "name": "Jarinn Kalama",
+        "portrait": "/byu-preview/college-football/team-media/hero-jarinn-kalama.webp"
+      },
+      "official:91a1b0a4b1ed79628191802e": {
+        "name": "Jayven Williams",
+        "portrait": "/byu-preview/college-football/team-media/hero-jayven-williams.webp"
+      },
+      "official:ea2734a9e898a994643b5e04": {
+        "name": "Jojo Phillips",
+        "portrait": "/byu-preview/college-football/team-media/hero-jojo-phillips.webp"
+      },
+      "official:47b791b75765a7e14c39c67e": {
+        "name": "Jonathan Kabeya",
+        "portrait": "/byu-preview/college-football/team-media/hero-jonathan-kabeya.webp"
+      },
+      "official:7ac20e27d32c1b804e8a9105": {
+        "name": "Jordyn Criss",
+        "portrait": "/byu-preview/college-football/team-media/hero-jordyn-criss.webp"
+      },
+      "official:b73105f65b48c44cbe017e2d": {
+        "name": "Journee Tonga",
+        "portrait": "/byu-preview/college-football/team-media/hero-journee-tonga.webp"
+      },
+      "official:225b340096c812386da90629": {
+        "name": "Justin Kirkland",
+        "portrait": "/byu-preview/college-football/team-media/hero-justin-kirkland.webp"
+      },
+      "official:d5904471a6c764fc25ac29dd": {
+        "name": "Keanu Tanuvasa",
+        "portrait": "/byu-preview/college-football/team-media/hero-keanu-tanuvasa.webp"
+      },
+      "official:60af158a03eb8fc7e3542bf1": {
+        "name": "Keayen Nead",
+        "portrait": "/byu-preview/college-football/team-media/hero-keayen-nead.webp"
+      },
+      "official:a391dc14b05465f9c1411d56": {
+        "name": "Kendal Wall",
+        "portrait": "/byu-preview/college-football/team-media/hero-kendal-wall.webp"
+      },
+      "official:b04be895b947d37111a81156": {
+        "name": "Kennan Pula",
+        "portrait": "/byu-preview/college-football/team-media/hero-kennan-pula.webp"
+      },
+      "official:12b956cd817386dd2a0c887d": {
+        "name": "Kevin Doe",
+        "portrait": "/byu-preview/college-football/team-media/hero-kevin-doe.webp"
+      },
+      "official:fb90fb7a15716b431633f286": {
+        "name": "Kinilau Fonohema",
+        "portrait": "/byu-preview/college-football/team-media/hero-kinilau-fonohema.webp"
+      },
+      "official:1bef159dd40c432c4a42d1de": {
+        "name": "Kyler Kasper",
+        "portrait": "/byu-preview/college-football/team-media/hero-kyler-kasper.webp"
+      },
+      "official:e3607ea3cbe7521518d7eef7": {
+        "name": "Legend Glasker",
+        "portrait": "/byu-preview/college-football/team-media/legend-glasker-portrait.jpg"
+      },
+      "official:67764b4bac5e1240a840e7bd": {
+        "name": "LJ Martin",
+        "portrait": "/byu-preview/college-football/team-media/lj-martin-portrait.jpg"
+      },
+      "official:88dbce5cfeffdcd8e4c8a662": {
+        "name": "Logan Payne",
+        "portrait": "/byu-preview/college-football/team-media/hero-logan-payne.webp"
+      },
+      "official:ae567940d09bae111779f7fb": {
+        "name": "Maika Kaufusi",
+        "portrait": "/byu-preview/college-football/team-media/hero-maika-kaufusi.webp"
+      },
+      "official:6995acf1b52b29e5266153d9": {
+        "name": "Matthias Dunn",
+        "portrait": "/byu-preview/college-football/team-media/matthias-dunn-portrait.jpg"
+      },
+      "official:e703db99c72d17267fa482cd": {
+        "name": "Matthias Leach",
+        "portrait": "/byu-preview/college-football/team-media/hero-matthias-leach.webp"
+      },
+      "official:77b4007efca13fd0dcca31bb": {
+        "name": "Miles Hall",
+        "portrait": "/byu-preview/college-football/team-media/hero-miles-hall.webp"
+      },
+      "official:39c374950c3f9a58aefc2934": {
+        "name": "Noah Moeaki",
+        "portrait": "/byu-preview/college-football/team-media/hero-noah-moeaki.webp"
+      },
+      "official:3933a2f2cb604599640bc4a0": {
+        "name": "Nusi Taumoepeau",
+        "portrait": "/byu-preview/college-football/team-media/hero-nusi-taumoepeau.webp"
+      },
+      "official:3fc4af16c01ef443fefd8a6b": {
+        "name": "Orion Maile-Kaufusi",
+        "portrait": "/byu-preview/college-football/team-media/hero-orion-maile-kaufusi.webp"
+      },
+      "official:b0efc189b568963a24ff6a5f": {
+        "name": "Payton VanSteenkiste",
+        "portrait": "/byu-preview/college-football/team-media/hero-payton-vansteenkiste.webp"
+      },
+      "official:470b1e287e3791f506500af5": {
+        "name": "Pierson Watson",
+        "portrait": "/byu-preview/college-football/team-media/hero-pierson-watson.webp"
+      },
+      "official:6e885c9d9103ff683546e717": {
+        "name": "Preston Rex",
+        "portrait": "/byu-preview/college-football/team-media/hero-preston-rex.webp"
+      },
+      "official:3e1b97c996b790c97a2f9d33": {
+        "name": "Raider Damuni",
+        "portrait": "/byu-preview/college-football/team-media/hero-raider-damuni.webp"
+      },
+      "official:a421a35e106dd06dccd39a32": {
+        "name": "Reggie Frischknecht",
+        "portrait": "/byu-preview/college-football/team-media/hero-reggie-frischknecht.webp"
+      },
+      "official:6610d8a182d53f57dcd3c7b1": {
+        "name": "Roger Saleapaga II",
+        "portrait": "/byu-preview/college-football/team-media/hero-roger-saleapaga-ii.webp"
+      },
+      "official:9f2969f83bcb31c060d020e3": {
+        "name": "Siale Esera",
+        "portrait": "/byu-preview/college-football/team-media/hero-siale-esera.webp"
+      },
+      "official:62aff7c638d85e895da1fdeb": {
+        "name": "Sione Moa",
+        "portrait": "/byu-preview/college-football/team-media/hero-sione-i-moa.webp"
+      },
+      "official:a7b99e5b51a6e7f4394c4b36": {
+        "name": "Siosefa Brown",
+        "portrait": "/byu-preview/college-football/team-media/hero-siosefa-brown.webp"
+      },
+      "official:efee79a40b97f6aaa3c6ee49": {
+        "name": "Tausili Akana",
+        "portrait": "/byu-preview/college-football/team-media/hero-tausili-akana.webp"
+      },
+      "official:8b1c58f8834f12899b538703": {
+        "name": "Terrance Saryon",
+        "portrait": "/byu-preview/college-football/team-media/hero-terrance-saryon.webp"
+      },
+      "official:66087b40787110241d8533c5": {
+        "name": "Therrian Alexander",
+        "portrait": "/byu-preview/college-football/team-media/hero-therrian-alexander.webp"
+      },
+      "official:28ee39b73781cda5fc2ef00f": {
+        "name": "Tiger Bachmeier",
+        "portrait": "/byu-preview/college-football/team-media/hero-tiger-bachmeier.webp"
+      },
+      "official:6b4ebe76925a877c220d4ff5": {
+        "name": "Tommy Prassas",
+        "portrait": "/byu-preview/college-football/team-media/hero-tommy-prassas.webp"
+      },
+      "official:a3c2cae898f0fa78f9e146b5": {
+        "name": "Treyson Bourguet",
+        "portrait": "/byu-preview/college-football/team-media/hero-treyson-bourguet.webp"
+      },
+      "official:5baf40c2a3f93ca5a2a851d6": {
+        "name": "Ty Smith",
+        "portrait": "/byu-preview/college-football/team-media/hero-ty-smith.webp"
+      },
+      "official:97db4fc40371f784135c4d02": {
+        "name": "Ulavai Fetuli",
+        "portrait": "/byu-preview/college-football/team-media/hero-ulavai-fetuli.webp"
+      },
+      "official:45748ccb8b6560cf0cba9ded": {
+        "name": "Viliami Po'uha",
+        "portrait": "/byu-preview/college-football/team-media/hero-viliami-pouha.webp"
+      },
+      "official:623ca0c9284b46bbd25ac096": {
+        "name": "Vincent Tautua",
+        "portrait": "/byu-preview/college-football/team-media/hero-vincent-tautua.webp"
+      },
+      "official:334d1096082ef84c8b95ae8d": {
+        "name": "Walker Lyons",
+        "portrait": "/byu-preview/college-football/team-media/walker-lyons-portrait.jpg"
+      }
+    }
+  },
+  "finalePage": "/byu-preview/college-football/finale/index.html",
   "mediaCredits": [
     {
       "label": "BYU Stretch Y athletic mark",
@@ -1070,267 +1330,7 @@ window.footballSeason = {
       "license": "",
       "licenseUrl": ""
     }
-  ],
-  "gamedayHeroes": {
-    "media": {
-      "official:905ac6127fc15b349b936b8d": {
-        "name": "Ace Kaufusi",
-        "portrait": "team-media/hero-ace-kaufusi.webp"
-      },
-      "official:38153f0c03150de8a04be183": {
-        "name": "Anisi Purcell",
-        "portrait": "team-media/hero-anisi-purcell.webp"
-      },
-      "official:050b5fcce580b4dd30aa25cd": {
-        "name": "Bear Bachmeier",
-        "portrait": "team-media/bear-bachmeier-portrait.jpg"
-      },
-      "official:e57643f930423b866399f8a2": {
-        "name": "Blake Lowe",
-        "portrait": "team-media/hero-blake-lowe.webp"
-      },
-      "official:6fd3c4d7b29e06d1799700f7": {
-        "name": "Bodie Schoonover",
-        "portrait": "team-media/hero-bodie-schoonover.webp"
-      },
-      "official:ffc858b17f27c569adf4460c": {
-        "name": "Braxton Lindsey",
-        "portrait": "team-media/hero-braxton-lindsey.webp"
-      },
-      "official:4d52433760835fc478476ac9": {
-        "name": "Brody Laga",
-        "portrait": "team-media/hero-brody-laga.webp"
-      },
-      "official:34daeb57d0dc0312e779d770": {
-        "name": "Cade Uluave",
-        "portrait": "team-media/cade-uluave-portrait.jpg"
-      },
-      "official:7722d77aa5fb7e895730b4ba": {
-        "name": "Cannon DeVries",
-        "portrait": "team-media/hero-cannon-devries.webp"
-      },
-      "official:68d815d7018d62ce56f34626": {
-        "name": "Charles Miska",
-        "portrait": "team-media/hero-charlie-miska.webp"
-      },
-      "official:f25a2cfbfa56c7c4a529ea61": {
-        "name": "Daniel Taumoepeau",
-        "portrait": "team-media/hero-daniel-taumoepeau.webp"
-      },
-      "official:23b18e2b13ef89c74abde624": {
-        "name": "Devaughn Eka",
-        "portrait": "team-media/hero-devaughn-eka.webp"
-      },
-      "official:be876ec0cd87c213f4992450": {
-        "name": "Evan Johnson",
-        "portrait": "team-media/hero-evan-johnson.webp"
-      },
-      "official:e01c3a677f43da1b7d6c49c8": {
-        "name": "Faletau Satuala",
-        "portrait": "team-media/faletau-satuala-portrait.jpg"
-      },
-      "official:bff50d3969edcc26214f6597": {
-        "name": "Fuller Shurtz",
-        "portrait": "team-media/hero-fuller-shurtz.webp"
-      },
-      "official:9c946716be3b26c60941ee97": {
-        "name": "Gage Tanner",
-        "portrait": "team-media/hero-gage-tanner.webp"
-      },
-      "official:7ba5c2d78224d9a90dc50e7a": {
-        "name": "Hunter Clegg",
-        "portrait": "team-media/hero-hunter-clegg.webp"
-      },
-      "official:ca2da7ced9752e2f69ce045f": {
-        "name": "Isaiah Glasker",
-        "portrait": "team-media/hero-isaiah-glasker.webp"
-      },
-      "official:3ccd0f65fab87f721cfa8880": {
-        "name": "Jake Clifton",
-        "portrait": "team-media/hero-jake-clifton.webp"
-      },
-      "official:6e4932e1a541597811d81aae": {
-        "name": "Jared Esplin",
-        "portrait": "team-media/hero-jared-esplin.webp"
-      },
-      "official:c73c9f38346471e8b260e6c3": {
-        "name": "Jarinn Kalama",
-        "portrait": "team-media/hero-jarinn-kalama.webp"
-      },
-      "official:91a1b0a4b1ed79628191802e": {
-        "name": "Jayven Williams",
-        "portrait": "team-media/hero-jayven-williams.webp"
-      },
-      "official:ea2734a9e898a994643b5e04": {
-        "name": "Jojo Phillips",
-        "portrait": "team-media/hero-jojo-phillips.webp"
-      },
-      "official:47b791b75765a7e14c39c67e": {
-        "name": "Jonathan Kabeya",
-        "portrait": "team-media/hero-jonathan-kabeya.webp"
-      },
-      "official:7ac20e27d32c1b804e8a9105": {
-        "name": "Jordyn Criss",
-        "portrait": "team-media/hero-jordyn-criss.webp"
-      },
-      "official:b73105f65b48c44cbe017e2d": {
-        "name": "Journee Tonga",
-        "portrait": "team-media/hero-journee-tonga.webp"
-      },
-      "official:225b340096c812386da90629": {
-        "name": "Justin Kirkland",
-        "portrait": "team-media/hero-justin-kirkland.webp"
-      },
-      "official:d5904471a6c764fc25ac29dd": {
-        "name": "Keanu Tanuvasa",
-        "portrait": "team-media/hero-keanu-tanuvasa.webp"
-      },
-      "official:60af158a03eb8fc7e3542bf1": {
-        "name": "Keayen Nead",
-        "portrait": "team-media/hero-keayen-nead.webp"
-      },
-      "official:a391dc14b05465f9c1411d56": {
-        "name": "Kendal Wall",
-        "portrait": "team-media/hero-kendal-wall.webp"
-      },
-      "official:b04be895b947d37111a81156": {
-        "name": "Kennan Pula",
-        "portrait": "team-media/hero-kennan-pula.webp"
-      },
-      "official:12b956cd817386dd2a0c887d": {
-        "name": "Kevin Doe",
-        "portrait": "team-media/hero-kevin-doe.webp"
-      },
-      "official:fb90fb7a15716b431633f286": {
-        "name": "Kinilau Fonohema",
-        "portrait": "team-media/hero-kinilau-fonohema.webp"
-      },
-      "official:1bef159dd40c432c4a42d1de": {
-        "name": "Kyler Kasper",
-        "portrait": "team-media/hero-kyler-kasper.webp"
-      },
-      "official:e3607ea3cbe7521518d7eef7": {
-        "name": "Legend Glasker",
-        "portrait": "team-media/legend-glasker-portrait.jpg"
-      },
-      "official:67764b4bac5e1240a840e7bd": {
-        "name": "LJ Martin",
-        "portrait": "team-media/lj-martin-portrait.jpg"
-      },
-      "official:88dbce5cfeffdcd8e4c8a662": {
-        "name": "Logan Payne",
-        "portrait": "team-media/hero-logan-payne.webp"
-      },
-      "official:ae567940d09bae111779f7fb": {
-        "name": "Maika Kaufusi",
-        "portrait": "team-media/hero-maika-kaufusi.webp"
-      },
-      "official:6995acf1b52b29e5266153d9": {
-        "name": "Matthias Dunn",
-        "portrait": "team-media/matthias-dunn-portrait.jpg"
-      },
-      "official:e703db99c72d17267fa482cd": {
-        "name": "Matthias Leach",
-        "portrait": "team-media/hero-matthias-leach.webp"
-      },
-      "official:77b4007efca13fd0dcca31bb": {
-        "name": "Miles Hall",
-        "portrait": "team-media/hero-miles-hall.webp"
-      },
-      "official:39c374950c3f9a58aefc2934": {
-        "name": "Noah Moeaki",
-        "portrait": "team-media/hero-noah-moeaki.webp"
-      },
-      "official:3933a2f2cb604599640bc4a0": {
-        "name": "Nusi Taumoepeau",
-        "portrait": "team-media/hero-nusi-taumoepeau.webp"
-      },
-      "official:3fc4af16c01ef443fefd8a6b": {
-        "name": "Orion Maile-Kaufusi",
-        "portrait": "team-media/hero-orion-maile-kaufusi.webp"
-      },
-      "official:b0efc189b568963a24ff6a5f": {
-        "name": "Payton VanSteenkiste",
-        "portrait": "team-media/hero-payton-vansteenkiste.webp"
-      },
-      "official:470b1e287e3791f506500af5": {
-        "name": "Pierson Watson",
-        "portrait": "team-media/hero-pierson-watson.webp"
-      },
-      "official:6e885c9d9103ff683546e717": {
-        "name": "Preston Rex",
-        "portrait": "team-media/hero-preston-rex.webp"
-      },
-      "official:3e1b97c996b790c97a2f9d33": {
-        "name": "Raider Damuni",
-        "portrait": "team-media/hero-raider-damuni.webp"
-      },
-      "official:a421a35e106dd06dccd39a32": {
-        "name": "Reggie Frischknecht",
-        "portrait": "team-media/hero-reggie-frischknecht.webp"
-      },
-      "official:6610d8a182d53f57dcd3c7b1": {
-        "name": "Roger Saleapaga II",
-        "portrait": "team-media/hero-roger-saleapaga-ii.webp"
-      },
-      "official:9f2969f83bcb31c060d020e3": {
-        "name": "Siale Esera",
-        "portrait": "team-media/hero-siale-esera.webp"
-      },
-      "official:62aff7c638d85e895da1fdeb": {
-        "name": "Sione Moa",
-        "portrait": "team-media/hero-sione-i-moa.webp"
-      },
-      "official:a7b99e5b51a6e7f4394c4b36": {
-        "name": "Siosefa Brown",
-        "portrait": "team-media/hero-siosefa-brown.webp"
-      },
-      "official:efee79a40b97f6aaa3c6ee49": {
-        "name": "Tausili Akana",
-        "portrait": "team-media/hero-tausili-akana.webp"
-      },
-      "official:8b1c58f8834f12899b538703": {
-        "name": "Terrance Saryon",
-        "portrait": "team-media/hero-terrance-saryon.webp"
-      },
-      "official:66087b40787110241d8533c5": {
-        "name": "Therrian Alexander",
-        "portrait": "team-media/hero-therrian-alexander.webp"
-      },
-      "official:28ee39b73781cda5fc2ef00f": {
-        "name": "Tiger Bachmeier",
-        "portrait": "team-media/hero-tiger-bachmeier.webp"
-      },
-      "official:6b4ebe76925a877c220d4ff5": {
-        "name": "Tommy Prassas",
-        "portrait": "team-media/hero-tommy-prassas.webp"
-      },
-      "official:a3c2cae898f0fa78f9e146b5": {
-        "name": "Treyson Bourguet",
-        "portrait": "team-media/hero-treyson-bourguet.webp"
-      },
-      "official:5baf40c2a3f93ca5a2a851d6": {
-        "name": "Ty Smith",
-        "portrait": "team-media/hero-ty-smith.webp"
-      },
-      "official:97db4fc40371f784135c4d02": {
-        "name": "Ulavai Fetuli",
-        "portrait": "team-media/hero-ulavai-fetuli.webp"
-      },
-      "official:45748ccb8b6560cf0cba9ded": {
-        "name": "Viliami Po'uha",
-        "portrait": "team-media/hero-viliami-pouha.webp"
-      },
-      "official:623ca0c9284b46bbd25ac096": {
-        "name": "Vincent Tautua",
-        "portrait": "team-media/hero-vincent-tautua.webp"
-      },
-      "official:334d1096082ef84c8b95ae8d": {
-        "name": "Walker Lyons",
-        "portrait": "team-media/walker-lyons-portrait.jpg"
-      }
-    }
-  }
+  ]
 };
 window.footballFan = {
   "id": "demo-fan",

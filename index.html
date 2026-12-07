@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="/college-football/gameday-loadout.css">
 <link rel="stylesheet" href="/college-football/event-photos.css">
 <link rel="stylesheet" href="/college-football/social-post.css">
+<link rel="stylesheet" href="/college-football/gameday-heroes.css">
 <link rel="stylesheet" href="/college-football/merch.css">
 <link rel="stylesheet" href="/college-football/championship.css">
 <link rel="stylesheet" href="/college-football/donor-club.css">
@@ -392,6 +393,7 @@
   </section>
 
   <section class="slide story s-loadout" data-hold aria-label="Build your Gameday Loadout">
+    <div class="loadout-presentation">
     <div class="loadout-intro" hidden>
       <h2 aria-label="It’s time… to build your Gameday Loadout.">
         <span class="loadout-intro-time" aria-hidden="true">
@@ -554,6 +556,7 @@
         <span class="loadout-demo-cue loadout-demo-select-copy pack-instruction">Double tap to select</span>
       </div>
     </div>
+    </div>
   </section>
 
   <section class="slide story s-moment" data-duration="18600" data-next-cue="1.35" aria-label="A game you attended">
@@ -604,6 +607,46 @@
       <img alt="Your selected gameday photo">
       <form method="dialog"><button class="event-photos-secondary" type="submit">Close photo</button></form>
     </dialog>
+  </section>
+
+  <section class="slide story s-heroes" data-hold aria-label="Your Game Day Heroes">
+    <div class="heroes-atmosphere" aria-hidden="true">
+      <div class="heroes-locker-room">
+        <div class="heroes-locker-panels"></div>
+        <div class="heroes-locker-lights"></div>
+        <img class="heroes-locker-emblem" alt="" hidden>
+      </div>
+    </div>
+    <div class="heroes-fog" aria-hidden="true"></div>
+    <div class="heroes-beat heroes-opening" data-heroes="opening" hidden>
+      <div class="heroes-carousel heroes-carousel-top" aria-hidden="true"><div class="heroes-track"></div></div>
+      <h2>Your Game Day<br>Heroes</h2>
+      <div class="heroes-carousel heroes-carousel-bottom" aria-hidden="true"><div class="heroes-track"></div></div>
+    </div>
+    <div class="heroes-beat heroes-games" data-heroes="games" hidden>
+      <div class="heroes-game-marks" aria-hidden="true"></div>
+      <h2>From the games<br>you saw</h2>
+    </div>
+    <div class="heroes-beat heroes-player" data-heroes="player" hidden>
+      <h2 class="heroes-unit"></h2>
+      <div class="heroes-player-photo"></div>
+      <h3 class="heroes-name"></h3>
+      <div class="heroes-performance">
+        <dl class="heroes-stats"></dl>
+        <p class="heroes-highlight" hidden></p>
+      </div>
+      <button class="heroes-advance recap-action" type="button"><span class="recap-action-face" aria-hidden="true"></span>Tap to continue</button>
+    </div>
+    <div class="heroes-beat heroes-summary" data-heroes="summary" hidden>
+      <h2>Your Game Day<br>Heroes</h2>
+      <ul class="heroes-lineup"></ul>
+      <button class="heroes-share recap-action" type="button">
+        <span class="recap-action-face" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#recap-share-icon"/></svg>
+        Share
+      </button>
+      <p class="heroes-share-status wheel-sr" role="status"></p>
+    </div>
   </section>
 
   <section class="slide story s-fan fan-card" data-duration="13000" aria-label="Your fan type">
@@ -729,13 +772,13 @@
   <!-- Donor series (donor-club.js): plays for a recipient with a club membership, after the coach message -->
   <section class="slide story s-thanks supporter-note" aria-label="A thank-you for your support">
     <div class="supporter-beat supporter-psst" data-duration="1700"><h2>Psst!</h2></div>
-    <div class="supporter-beat supporter-know" data-duration="3300">
+    <div class="supporter-beat supporter-know" data-duration="3800">
       <h2 data-words>We know you’ve been giving us <em>extra support</em> this season.</h2>
     </div>
-    <div class="supporter-beat supporter-means" data-duration="2600"><h2 data-words>It means more than you think.</h2></div>
+    <div class="supporter-beat supporter-means" data-duration="2800"><h2 data-words>It means more than you think.</h2></div>
     <div class="supporter-beat supporter-thanks" data-duration="3600">
-      <h2>Thank you.</h2>
-      <p>From all of us at <strong><span data-copy="team"></span> Football</strong></p>
+      <h2 data-words>Thank you.</h2>
+      <p data-words>From all of us at <strong><span data-copy="team"></span> Football</strong></p>
     </div>
   </section>
   <section class="slide story s-club" data-hold data-next-cue="2.6" aria-label="Your member card">
@@ -985,6 +1028,7 @@
 <script src="/college-football/season.js"></script>
 <script src="/college-football/event-photos.js"></script>
 <script src="/college-football/social-post.js"></script>
+<script src="/college-football/gameday-heroes.js"></script>
 <script src="/college-football/opening-lightning.js"></script>
 <script src="/college-football/opening-title.js"></script>
 <script src="/college-football/athlete-pack.js"></script>
