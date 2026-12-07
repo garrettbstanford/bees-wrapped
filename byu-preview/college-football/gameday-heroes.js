@@ -1,0 +1,321 @@
+(() => {
+  const slide = document.querySelector('.s-heroes');
+  const season = window.footballSeason;
+  const fan = window.footballFan;
+  const unitNames = { offense:'Offense', defense:'Defense', specialTeams:'Special Teams' };
+  const media = season.gamedayHeroes?.media ?? {};
+  const heroes = Object.keys(unitNames).flatMap(unit => {
+    const award = fan.gamedayHeroes?.units?.[unit];
+    return award?.status === 'ready' ? [{ ...award, unit, label:unitNames[unit], art:media[award.playerId] }] : [];
+  });
+  const attended = new Set((fan.attended ?? []).map(String));
+  const games = [...season.homeGames, ...(season.otherGames ?? [])]
+    .filter(game => game.completed !== false && attended.has(String(game.id ?? game.date)))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (season.chapters?.gamedayHeroes === false || !heroes.length || !games.length) {
+    slide.remove();
+    return;
+  }
+
+  const frame = slide.closest('.frame');
+  const base = new URL(document.currentScript.src);
+  const asset = path => new URL(path, base).href;
+  const find = selector => slide.querySelector(selector);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const root = document.documentElement;
+  const beat = Object.fromEntries([...slide.querySelectorAll('[data-heroes]')].map(el => [el.dataset.heroes, el]));
+  const players = new Map((season.athletes ?? []).map(athlete => [athlete.name.toLowerCase(), athlete]));
+  const themeFog = season.gamedayHeroes?.fog;
+  if (themeFog) slide.style.setProperty('--heroes-fog-image', 'url(' + JSON.stringify(asset(themeFog)) + ')');
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function initials(name) {
+    return name.split(/\s+/).slice(0, 2).map(word => word[0]).join('');
+  }
+
+  function portrait(name, path, recover) {
+    const fallback = () => element('div', 'heroes-monogram', initials(name));
+    if (!path) return fallback();
+    const image = new Image();
+    image.alt = '';
+    image.decoding = 'async';
+    image.addEventListener('error', () => {
+      const placeholder = recover?.() || fallback();
+      placeholder.style.cssText = image.style.cssText;
+      image.replaceWith(placeholder);
+    }, { once:true });
+    image.src = asset(path);
+    return image;
+  }
+
+  const roster = new Map(heroes.map(hero => [hero.name.toLowerCase(), {
+    name:hero.name, portrait:hero.art?.portrait || hero.art?.cutout || players.get(hero.name.toLowerCase())?.portrait,
+  }]));
+  for (const athlete of [...(season.athletes ?? []), ...Object.values(media)]) {
+    const name = athlete.name.toLowerCase();
+    if (!roster.has(name)) roster.set(name, athlete);
+  }
+  const shown = [...roster.values()].slice(0, 12);
+  // Populate the carousel once. Only its parent rotates, so the cards need no per-frame JavaScript.
+  const orbit = find('.heroes-orbit');
+  const orbitCount = Math.max(6, shown.length);
+  for (let i = 0; i < orbitCount; i++) {
+    const athlete = shown[i % shown.length];
+    const image = portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action);
+    image.style.setProperty('--hero-angle', i * 360 / orbitCount + 'deg');
+    orbit.append(image);
+  }
+
+  const marks = find('.heroes-game-marks');
+  const gameTitle = beat.games.querySelector('h2');
+  games.forEach((game, i) => {
+    const tile = element('div', 'heroes-game-mark');
+    const mark = game.opponentLogo;
+    const angle = -Math.PI / 2 + 2 * Math.PI * i / games.length;
+    const x = Math.cos(angle) * (games.length > 6 ? 34 : 32);
+    const y = Math.sin(angle) * 21;
+    tile.style.setProperty('--hero-x', x.toFixed(2) + 'cqw');
+    tile.style.setProperty('--hero-y', y.toFixed(2) + 'cqh');
+    tile.style.setProperty('--hero-scatter', Math.min(i, 12) * .042 + .27 + 's');
+    tile.style.setProperty('--hero-pull', 1.39 + i * .168 + 's');
+    if (mark) {
+      const logo = new Image();
+      logo.alt = '';
+      logo.addEventListener('error', () => tile.replaceChildren(initials(game.opponent)), { once:true });
+      logo.src = asset(mark);
+      tile.append(logo);
+    } else {
+      tile.textContent = initials(game.opponent);
+    }
+    tile.addEventListener('animationend', event => {
+      if (event.animationName !== 'heroes-magnet') return;
+      gameTitle.getAnimations().filter(animation => animation.id === 'heroes-impact').forEach(animation => animation.cancel());
+      const hit = gameTitle.animate([
+        { transform:'scale(.961)' },
+        { transform:'scale(1.045)', textShadow:'0 0 27px var(--hero-glow),0 3px 8px #000', offset:.39 },
+        { transform:'scale(1)' },
+      ], { duration:230, easing:'ease-out' });
+      hit.id = 'heroes-impact';
+    });
+    marks.append(tile);
+  });
+  beat.games.style.setProperty('--hero-clock', 2.26 + (games.length - 1) * .168 + 's');
+
+  const playerPhoto = find('.heroes-player-photo');
+  const stats = find('.heroes-stats');
+  const highlight = find('.heroes-highlight');
+  const next = find('.heroes-advance');
+  const share = find('.heroes-share');
+  const lineup = find('.heroes-lineup');
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
+  let phase, heroIndex = 0, timer, shareFile;
+
+  function statPairs(hero) {
+    const t = hero.totals;
+    if (hero.unit === 'offense') {
+      const yards = [[t.passingYards, 'Passing yards'], [t.rushingYards, 'Rushing yards'], [t.receivingYards, 'Receiving yards']]
+        .sort((a, b) => b[0] - a[0]).filter(([value]) => value).slice(0, 2);
+      return [...yards, [t.touchdownsAccountedFor, 'Touchdowns accounted for']].filter(([value]) => value);
+    }
+    if (hero.unit === 'defense') {
+      return [[t.tackles, 'Tackles'], [t.interceptions, 'Interceptions'], [t.forcedFumbles, 'Forced fumbles'],
+        [t.sacks >= 1 && t.sacks, 'Sacks'], [t.tacklesForLoss, 'Tackles for loss'], [t.quarterbackHurries, 'QB hurries'],
+        [t.passBreakups, 'Pass breakups'], [t.sacks < 1 && t.sacks, 'Sacks']]
+        .filter(([value]) => value).slice(0, 3);
+    }
+    return [[t.returnYards, 'Return yards'], [t.returnTouchdowns, 'Return touchdowns'], [t.fieldGoalsMade, 'Field goals'],
+      [t.blocks, 'Blocked kicks'], [t.puntsInside20, 'Punts inside the 20'], [t.extraPoints, 'Extra points']]
+      .filter(([value]) => value).slice(0, 3);
+  }
+
+  function renderPlayer() {
+    const hero = heroes[heroIndex];
+    const cutout = hero.art?.cutout;
+    const headshot = hero.art?.portrait || players.get(hero.name.toLowerCase())?.portrait;
+    const picture = element('div', 'heroes-image-frame ' + (cutout ? 'is-cutout' : 'is-portrait'));
+    if (cutout) picture.style.setProperty('--heroes-cutout-mask', 'url(' + JSON.stringify(asset(cutout)) + ')');
+    picture.append(portrait(hero.name, cutout || headshot, cutout ? () => {
+      picture.classList.replace('is-cutout', 'is-portrait');
+      return portrait(hero.name, headshot);
+    } : undefined));
+    playerPhoto.replaceChildren(picture);
+    find('.heroes-unit').textContent = hero.label;
+    find('.heroes-name').textContent = hero.name;
+    next.setAttribute('aria-label', heroIndex + 1 < heroes.length ? 'Tap to continue to ' + heroes[heroIndex + 1].label : 'Tap to continue to your heroes summary');
+    stats.replaceChildren(...statPairs(hero).map(([value, label]) => {
+      const group = element('div');
+      group.append(element('dt', '', label), element('dd', '', number.format(value)));
+      return group;
+    }));
+    const play = hero.highlight;
+    highlight.hidden = !play;
+    highlight.textContent = !play ? '' : play.type === 'return-touchdown'
+      ? `A ${play.yards}-yard return touchdown against ${play.opponent}.`
+      : `A ${play.yards}-yard go-ahead field goal against ${play.opponent}.`;
+  }
+
+  function renderSummary() {
+    lineup.replaceChildren(...heroes.map(hero => {
+      const row = element('li');
+      const art = hero.art?.portrait || hero.art?.cutout || players.get(hero.name.toLowerCase())?.portrait;
+      const label = element('span');
+      label.append(element('small', '', hero.label), element('strong', '', hero.name));
+      row.append(portrait(hero.name, art), label);
+      return row;
+    }));
+    if (!shareFile) prepareShare();
+  }
+
+  function show(name) {
+    clearTimeout(timer);
+    for (const node of Object.values(beat)) node.hidden = true;
+    phase = name;
+    slide.dataset.phase = name;
+    if (name === 'player') renderPlayer();
+    if (name === 'summary') renderSummary();
+    // The same panel is reused between players and its entrance needs a fresh CSS animation.
+    void beat[name].offsetWidth;
+    beat[name].hidden = false;
+    if (reduce.matches && (name === 'opening' || name === 'games')) {
+      timer = setTimeout(advance, name === 'opening' ? 750 : 1050);
+    }
+  }
+
+  function advance() {
+    if (phase === 'opening') show('games');
+    else if (phase === 'games') show('player');
+    else if (phase === 'player') {
+      if (++heroIndex < heroes.length) show('player');
+      else show('summary');
+    }
+  }
+
+  for (const name of ['opening', 'games']) {
+    beat[name].addEventListener('animationend', event => {
+      if (event.target === beat[name] && event.animationName === 'heroes-intro-clock' && phase === name) advance();
+    });
+  }
+  next.addEventListener('click', advance);
+
+  slide.addEventListener('storymove', event => {
+    if (!phase || (phase === 'summary' && event.detail > 0) || (phase === 'opening' && event.detail < 0)) return;
+    event.preventDefault();
+    if (event.detail > 0) advance();
+    else if (phase === 'summary') { heroIndex = heroes.length - 1; show('player'); }
+    else if (phase === 'player' && heroIndex > 0) { heroIndex--; show('player'); }
+    else { heroIndex = 0; show('opening'); }
+  });
+
+  function start() {
+    if (root.classList.contains('is-loading') || !slide.classList.contains('active') || phase) return;
+    heroIndex = 0;
+    show('opening');
+  }
+  const loading = new MutationObserver(() => {
+    if (root.classList.contains('is-loading')) return;
+    loading.disconnect();
+    start();
+  });
+  if (root.classList.contains('is-loading')) loading.observe(root, { attributes:true, attributeFilter:['class'] });
+  frame.addEventListener('slideenter', ({ detail }) => { if (detail === slide) start(); });
+  frame.addEventListener('slideleave', ({ detail }) => {
+    if (detail !== slide) return;
+    clearTimeout(timer);
+    phase = undefined;
+    for (const node of Object.values(beat)) node.hidden = true;
+    delete slide.dataset.phase;
+  });
+  start();
+
+  async function prepareShare() {
+    const pictures = [...lineup.querySelectorAll('li')].map(row => row.querySelector('img'));
+    await Promise.all(pictures.map(image => image?.decode().catch(() => {})));
+    if (document.fonts) await document.fonts.ready;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1440;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const palette = season.colors ?? {};
+    const ink = palette.paper || '#f1f6ff';
+    const glow = palette.accent || '#94bcff';
+    const gradient = ctx.createRadialGradient(540, 555, 60, 540, 555, 690);
+    gradient.addColorStop(0, palette.deep || '#162d54');
+    gradient.addColorStop(1, '#060912');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 1080, 1440);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = glow;
+    ctx.font = '800 34px Barlow, sans-serif';
+    ctx.fillText(season.team.toUpperCase() + ' FOOTBALL', 540, 154, 930);
+    ctx.fillStyle = ink;
+    ctx.font = 'italic 900 114px Barlow, sans-serif';
+    ctx.fillText('YOUR GAME DAY', 540, 286, 930);
+    ctx.fillText('HEROES', 540, 398, 930);
+    heroes.forEach((hero, i) => {
+      const x = 96;
+      const y = 522 + i * 213;
+      ctx.fillStyle = '#172339';
+      ctx.beginPath();
+      ctx.roundRect(x, y, 888, 184, 26);
+      ctx.fill();
+      const image = pictures[i];
+      if (image?.naturalWidth) {
+        const w = Math.min(image.naturalWidth, image.naturalHeight);
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x + 14, y + 14, 156, 156, 17);
+        ctx.clip();
+        ctx.drawImage(image, (image.naturalWidth - w) / 2, Math.max(0, (image.naturalHeight - w) * .26), w, w,
+          x + 14, y + 14, 156, 156);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = glow;
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 56px Barlow, sans-serif';
+        ctx.fillText(initials(hero.name), x + 92, y + 108);
+      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = glow;
+      ctx.font = '800 31px Barlow, sans-serif';
+      ctx.fillText(hero.label.toUpperCase(), x + 195, y + 64, 655);
+      ctx.fillStyle = ink;
+      ctx.font = 'italic 900 55px Barlow, sans-serif';
+      ctx.fillText(hero.name.toUpperCase(), x + 195, y + 125, 655);
+    });
+    canvas.toBlob(blob => {
+      if (blob) shareFile = new File([blob], 'gameday-heroes.png', { type:'image/png' });
+    }, 'image/png');
+  }
+
+  share.addEventListener('click', async () => {
+    const status = find('.heroes-share-status');
+    if (!shareFile) {
+      status.textContent = 'The share image is still preparing.';
+      return;
+    }
+    const files = [shareFile];
+    if (navigator.share && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ title:'Your Game Day Heroes', files });
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+    const link = element('a');
+    link.href = URL.createObjectURL(shareFile);
+    link.download = shareFile.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    status.textContent = 'Game Day Heroes image downloaded.';
+  });
+})();
