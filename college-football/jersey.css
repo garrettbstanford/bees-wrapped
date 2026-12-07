@@ -98,6 +98,20 @@
   background:radial-gradient(closest-side,#fff,#fff3d6a6 35%,transparent);
 }
 
+/* The entrance, in order, each part starting as the one before it finishes: the light comes up (transitions.css), the
+   heading builds (football.css), the jersey fades in in its case (--jersey-case-at), then the controls
+   (--jersey-controls-at). The first visit holds the built heading on its own a moment (--intro-hold) and starts the
+   case just before it settles up into place (--intro-settle-at); a return before the reveal has no heading to build,
+   so the case follows the light. */
+.s-jersey {
+  --jersey-case-at:.7s;
+  --jersey-controls-at:calc(var(--jersey-case-at) + .2s);
+}
+.s-jersey.is-first-visit {
+  --intro-hold:.6s;
+  --jersey-case-at:calc(var(--intro-settle-at) - .2s);
+}
+
 .jersey-content {
   position:absolute;
   inset:max(58px,8.3cqh) 5cqw max(42px,6.3cqh);
@@ -171,25 +185,19 @@
   background:linear-gradient(128deg,transparent 40%,#fff4c53b 47%,#fffdf4f2 49%,#fff0cb99 50%,transparent 55%) 100% center / 310% 100% no-repeat;
   mix-blend-mode:screen;
 }
-.is-jersey-entering .jersey-cabinet {animation:jersey-cabinet-in .45s 1.03s both ease-out}
-.is-jersey-entering {
-  --jersey-reveal-delay:1.44s;
-  --jersey-reveal-duration:.87s;
+@media (prefers-reduced-motion:no-preference) {
+  .s-jersey:not(.has-seen-jersey-reveal) .jersey-case {opacity:0}
+  .is-jersey-entering .jersey-case {animation:jersey-case-in .6s var(--jersey-case-at) ease-out both}
+  /* the story preview opened before the jersey was in: it fades in with the story card, from where it had got to */
+  .s-jersey.active.is-jersey-case-late .jersey-case {animation:jersey-case-catch-up .3s ease both}
 }
-.is-jersey-entering .jersey-uniform {
-  animation:jersey-uniform-in var(--jersey-reveal-duration) var(--jersey-reveal-delay) both ease-out;
-}
+@keyframes jersey-case-catch-up {from {opacity:var(--jersey-case-from,0)}}
+@keyframes jersey-case-in {from {opacity:0} to {opacity:1}}
+/* a glint crosses the jersey once the controls are in */
 .is-jersey-entering:not(.has-committed-edit) .jersey-shine {
-  animation:jersey-shine-in .87s calc(var(--jersey-reveal-delay) + var(--jersey-reveal-duration) + .5s) both ease-out;
+  animation:jersey-shine-in .87s calc(var(--jersey-controls-at) + .87s) both ease-out;
 }
 .jersey-shine.is-edit-shining {animation:jersey-shine-in .72s both ease-out}
-@keyframes jersey-cabinet-in {
-  from {opacity:0;transform:scale(.958)}
-}
-@keyframes jersey-uniform-in {
-  from {opacity:0}
-  to {opacity:1}
-}
 @keyframes jersey-shine-in {
   0% {opacity:0;background-position:100% 50%}
   20%,58% {opacity:1}
@@ -289,7 +297,7 @@
   visibility:hidden;
   pointer-events:none;
 }
-.s-jersey.active.is-jersey-preview .jersey-reactions {visibility:visible}
+.s-jersey.is-jersey-preview .jersey-reactions {visibility:inherit}
 .jersey-viewers {
   position:absolute;
   inset:auto auto 3.4% 5%;
@@ -383,15 +391,15 @@
 }
 .jersey-reopen {top:44%;width:37%;height:37%;cursor:pointer}
 .jersey-content [inert] {visibility:hidden}
-.is-jersey-entering .jersey-editor {animation:jersey-controls-in .34s 1.94s both}
+.is-jersey-entering .jersey-editor {animation:jersey-controls-in .34s var(--jersey-controls-at) both}
 @keyframes jersey-controls-in {from {visibility:hidden;opacity:0}}
 .jersey-edit-hint {
   left:57%;
   width:clamp(32px,14cqw,49px);
   translate:-44% -13%;
 }
-.jersey-edit-hint-name {top:var(--jersey-name-y);--tap-delay:3.55s}
-.jersey-edit-hint-number {top:var(--jersey-number-y);--tap-delay:5.2s}
+.jersey-edit-hint-name {top:var(--jersey-name-y);--tap-delay:calc(var(--jersey-controls-at) + 1.61s)}
+.jersey-edit-hint-number {top:var(--jersey-number-y);--tap-delay:calc(var(--jersey-controls-at) + 3.26s)}
 .is-jersey-entering .jersey-editor:not(.has-edited) .jersey-edit-hint {
   visibility:visible;
   animation:pack-tap-prompt 1.35s var(--tap-delay) ease-in-out both;
@@ -411,7 +419,7 @@
   top:calc(var(--jersey-center) + var(--jersey-story-width) * 8 / 9 + 10px);
 }
 .jersey-swatches {
-  --swatch-size:44px;
+  --swatch-size:clamp(50px,13.5cqw,58px);   /* each color's tap target; its dot and the ring that marks it scale with it */
   position:relative;
   display:flex;
   justify-content:center;
@@ -422,18 +430,19 @@
   position:absolute;
   top:50%;
   left:calc(var(--swatch-size) / 2);
-  width:30px;
-  height:30px;
+  width:calc(var(--swatch-size) * .76);
+  height:calc(var(--swatch-size) * .76);
   box-sizing:border-box;
-  border:2px solid white;
+  border:2.5px solid white;
   border-radius:50%;
   pointer-events:none;
   translate:-50% -50%;
-  transform:translateX(calc(var(--selected-swatch,0) * var(--swatch-size)));
+  transform:translateX(calc(var(--swatch-at,var(--selected-swatch,0)) * var(--swatch-size)));   /* --swatch-at: under a swipe (jersey.js) */
   transition:transform .32s cubic-bezier(.22,.85,.22,1.09);
 }
+.jersey-swatches.is-swiping::after {transition:none}
 .is-jersey-preview .jersey-swatches {display:none}
-.is-jersey-entering .jersey-swatches {animation:jersey-controls-in .34s 1.94s both}
+.is-jersey-entering .jersey-swatches {animation:jersey-controls-in .34s var(--jersey-controls-at) both}
 .jersey-swatches button {
   display:grid;
   place-items:center;
@@ -446,8 +455,8 @@
 }
 .jersey-swatches button::before {
   content:"";
-  width:21px;
-  height:21px;
+  width:calc(var(--swatch-size) * .55);
+  height:calc(var(--swatch-size) * .55);
   border-radius:50%;
   background:var(--swatch);
   box-shadow:inset 0 0 0 1px #ffffff60,0 2px 5px #0008;
@@ -456,7 +465,7 @@
 }
 .jersey-swatches button[aria-pressed="true"]::before {scale:1}
 .jersey-swatches button:focus-visible {outline:2px solid white;border-radius:8px}
-.jersey-swatches button:active::before {scale:.75;transition-duration:.08s}
+.jersey-swatches:not(.is-swiping) button:active::before {scale:.75;transition-duration:.08s}
 .jersey-tap {
   position:absolute;
   z-index:2;
@@ -468,7 +477,7 @@
   text-shadow:0 2px 7px #000a;
   pointer-events:none;
 }
-.is-jersey-entering .jersey-tap {animation:jersey-rise .42s 1.94s both ease-out}
+.is-jersey-entering .jersey-tap {animation:jersey-rise .42s var(--jersey-controls-at) both ease-out}
 .is-jersey-preview .jersey-tap {visibility:hidden}
 .jersey-actions {
   display:grid;
@@ -583,4 +592,21 @@
   .jersey-previous {display:none}
   .jersey-swatches::after,.jersey-swatches button::before {transition:none}
   .s-jersey *,.jersey-social::after,.jersey-edit-hint::before {animation:none!important;transition:none!important}
+}
+@container recap (max-height:460px) {
+  .is-jersey-preview .jersey-content {
+    --jersey-center:39%;
+    --jersey-story-width:min(50cqw,48cqh);
+  }
+  .jersey-actions {gap:3px;--jersey-social-size:30px}
+  .jersey-footer {z-index:2}
+}
+@container recap (max-height:460px) and (min-width:330px) {
+  .is-jersey-preview .jersey-content {
+    --jersey-center:56%;
+    --jersey-story-width:min(37cqw,51cqh);
+  }
+  .is-jersey-preview .jersey-stage {width:49%}
+  .is-jersey-preview .jersey-footer {inset:30% 6% auto 49%}
+  .is-jersey-preview .jersey-share {padding-inline:10px;--action-size:.9rem;text-wrap:balance}
 }

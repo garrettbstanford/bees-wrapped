@@ -6,7 +6,7 @@
   const thumb = button.querySelector('.coach-accept-thumb');
   const hint = button.querySelector('.coach-answer-hint');
   const frame = slide.closest('.frame');
-  let drag = null, idleTimer;
+  let drag = null, idleTimer, dragged = false;
 
   const sample = slide.querySelector('.coach-sample:not([hidden])');
   if (sample) {
@@ -32,6 +32,7 @@
 
   function waitForIdle() {
     clearTimeout(idleTimer);
+    if (!slide.classList.contains('active')) return;
     hint.hidden = true;
     if (drag || !slide.matches('.active.is-call-ready') || frame.matches('.paused,.is-picking') || document.hidden) return;
     idleTimer = setTimeout(() => { hint.hidden = false; }, 3000);
@@ -53,6 +54,7 @@
 
   button.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || !slide.classList.contains('is-call-ready')) return;
+    dragged = false;
     const inset = thumb.offsetLeft;
     drag = { id:event.pointerId, start:event.clientX, travel:button.clientWidth - thumb.offsetWidth - inset * 2 };
     button.setPointerCapture(event.pointerId);
@@ -60,6 +62,7 @@
   });
   button.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
+    if (Math.abs(event.clientX - drag.start) > 10) dragged = true;
     const distance = Math.max(0, Math.min(drag.travel, event.clientX - drag.start));
     button.style.setProperty('--coach-thumb-x', `${distance}px`);
     button.style.setProperty('--coach-slide-progress', distance / drag.travel);
@@ -79,12 +82,16 @@
   button.addEventListener('lostpointercapture', () => {
     if (drag) reset();
   });
+  button.addEventListener('click', event => {
+    // A tap can answer the call. A drag that stopped short still resets the track.
+    if (event.detail && dragged) event.stopPropagation();
+  });
   button.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     if (!event.repeat) button.click();
   });
-  frame.addEventListener('slideleave', event => {
+  frame.addEventListener('slidehidden', event => {
     if (event.detail === slide) reset();
   });
 })();

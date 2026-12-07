@@ -161,6 +161,9 @@ function setupPhotoCrop(slide, input, onCrop, onError) {
   }
 
   dialog.querySelector('.loadout-crop-close').addEventListener('click', () => closeCrop());
+  const [zoomOut, zoomIn] = dialog.querySelectorAll('.loadout-crop-zoom');
+  zoomOut.addEventListener('click', () => zoomCrop(1 / 1.2));
+  zoomIn.addEventListener('click', () => zoomCrop(1.2));
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
     closeCrop();

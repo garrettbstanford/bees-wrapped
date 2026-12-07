@@ -25,9 +25,9 @@
   const featuredWin = showcaseWins.find(game => season.highlight?.id != null
     ? String(game.id) === String(season.highlight.id)
     : game.date === season.highlight?.date);
-  const highlight = featuredWin ?? showcaseWins.find(game => game.rivalry)
-    ?? showcaseWins.find(game => game.bowl || game.majorWin);
-  const featured = !!featuredWin;
+  const highlight = season.chapters?.featuredWin === false ? null :
+    featuredWin ?? showcaseWins.find(game => game.rivalry) ?? showcaseWins.find(game => game.bowl || game.majorWin);
+  const featured = Boolean(highlight && highlight === featuredWin);
   const completed = homeGames.filter(game => game.completed ?? hasFinalScore(game));
   const confirmed = completed.filter(attendedGame);
   const rivalryAttended = confirmed.find(game => game.rivalry);
@@ -43,7 +43,7 @@
       qualifies: count >= 2 && count === completed.length,
       detail: `You were there for all ${completed.length} home games this season.` },
     { name: 'Good Luck Charm', mark: 'clover',
-      qualifies: !!featuredWin && attendedGame(featuredWin),
+      qualifies: featured && attendedGame(featuredWin),
       detail: `You were there when ${season.team} beat ${featuredWin?.opponent} ${featuredWin?.points}–${featuredWin?.allowed} in the season’s featured win.` },
     { name: 'The Big Win Crew', mark: 'bolt',
       qualifies: mostly(bigWins),
@@ -64,7 +64,7 @@
       qualifies: count === 1,
       detail: `You joined the home crowd for the game against ${confirmed[0]?.opponent}.` },
   ];
-  const fanType = fanTypes.find(type => type.qualifies);
+  const fanType = season.chapters?.fanType === false ? null : fanTypes.find(type => type.qualifies);
   const fanSlide = frame.querySelector('.s-fan');
   if (!fanType) fanSlide.remove();
   else fanSlide.querySelector('.fan-medallion-icon').src = asset(`art/fan-icons/${fanType.mark}.webp`);
@@ -73,7 +73,7 @@
   const values = {
     ...season,
     recipientPossessive: fullName ? `${fullName}’s` : '',
-    nextSeason: season.season + 1,
+    nextSeason: season.finale?.nextYear ?? season.season + 1,
     seasonLabel: `${season.season} Season Wrapped`,
     fanType: fanType?.name,
     fanDetail: fanType?.detail,
@@ -138,24 +138,36 @@
   });
   frame.querySelectorAll('[data-stat]').forEach(el => { el.dataset.value = values[el.dataset.stat]; });
   frame.querySelectorAll('[data-aria]').forEach(el => { el.setAttribute('aria-label', values[el.dataset.aria]); });
-  frame.querySelector('[data-tickets]').href = season.ticketsUrl;
+  const ticketLink = frame.querySelector('[data-tickets]');
+  ticketLink.href = season.ticketsUrl;
+  if (season.finale?.ticketLabel) {
+    ticketLink.replaceChildren(ticketLink.firstElementChild, season.finale.ticketLabel);
+  }
+  if (season.finale) {
+    const availability = frame.querySelector('.next-ticket-availability');
+    availability.textContent = season.finale.availability || '';
+    availability.hidden = !season.finale.availability;
+  }
   const moment = frame.querySelector('.s-moment');
   if (!highlight) moment.remove();
   else {
+    moment.dataset.gameId = highlight.id ?? highlight.date;
     const scene = moment.querySelector('.rivalry-scene');
     const home = season.helmet ?? {};
     const away = highlight.opponentHelmet ?? {};
     moment.style.setProperty('--home-shell', home.color ?? season.colors.red);
     moment.style.setProperty('--away-shell', away.color ?? '#3e484f');
     const homeLogo = asset(home.logo || season.artwork.emblem || season.artwork.openingEmblem);
-    const awayLogo = asset(away.logo);
+    const awayLogo = asset(away.logo || highlight.opponentLogo);
     if (homeLogo) moment.style.setProperty('--score-home-mark', `url("${homeLogo}")`);
     if (awayLogo) moment.style.setProperty('--score-away-mark', `url("${awayLogo}")`);
     function printDecal(canvas, source, direction) {
       if (!source) return;
+      canvas.style.setProperty('--decal-image', `url("${source}")`);
       const logo = new Image();
       logo.onload = () => {
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
         const size = Math.min(canvas.width * .94 / logo.naturalWidth, canvas.height * .82 / logo.naturalHeight);
         const width = logo.naturalWidth * size;
         const height = logo.naturalHeight * size;
@@ -176,6 +188,7 @@
           const sourceWidth = logo.naturalWidth / 96;
           ctx.drawImage(logo, i * sourceWidth, 0, sourceWidth, logo.naturalHeight, x, y, stripWidth, stripHeight);
         }
+        canvas.style.removeProperty('--decal-image');
       };
       logo.src = source;
     }
@@ -199,7 +212,7 @@
       const mount = moment.querySelector('.rivalry-player');
       const toggle = moment.querySelector('.rivalry-score-toggle');
       const scorePreview = moment.querySelector('.rivalry-score-preview');
-      const poster = asset(highlight.highlightsPoster);
+      const poster = asset(highlight.highlightsPoster) || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
       if (poster) play.style.setProperty('--highlights-poster', `url("${poster}")`);
       play.hidden = false;
       play.inert = true;
@@ -218,7 +231,7 @@
 
       function showScore() {
         clearTimeout(previewTimer);
-        const wasWatching = !mount.hidden;
+        const wasWatching = moment.hasAttribute('data-watching-highlights');
         session++;
         clearTimeout(timeout);
         player?.destroy();
@@ -232,7 +245,7 @@
         scorePreview.hidden = unavailable;
         scorePreview.classList.add('is-showing-score');
         toggle.textContent = 'Highlights';
-        if (wasWatching) window.sound?.pause(frame.classList.contains('paused'));
+        if (wasWatching) window.sound?.highlight(moment, false);
       }
 
       play.addEventListener('click', () => {
@@ -249,7 +262,7 @@
         mount.hidden = false;
         play.inert = true;
         moment.setAttribute('data-watching-highlights', '');
-        window.sound?.pause(true);
+        window.sound?.highlight(moment, true);
         const fallback = () => {
           if (session !== current) return;
           unavailable = true;
@@ -279,9 +292,7 @@
         if (moment.classList.contains('shows-highlights')) showScore();
         else showPreview();
       });
-      let resetTimer;
       const reset = () => {
-        clearTimeout(resetTimer);
         showScore();
         scorePreview.hidden = true;
       };
@@ -289,20 +300,27 @@
         if (event.detail !== moment) return;
         reset();
         if (unavailable) return;
-        // The final score holds about three seconds once its card has risen in, then turns over to the highlights.
+        scorePreview.hidden = false;
+        // Let the score settle, with the thumbnail available through the Highlights control meanwhile.
         const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
-        previewTimer = setTimeout(showPreview, 4500 + lead);
+        previewTimer = setTimeout(showPreview, 2800 + lead);
       });
-      // A playing video stops at once. Otherwise the card is put back after the screen has left
-      // (transitions.css), so it doesn't flip over on its way out.
       frame.addEventListener('slideleave', event => {
         if (event.detail !== moment) return;
         clearTimeout(previewTimer);
-        if (!mount.hidden) reset();
-        else resetTimer = setTimeout(reset, 700);
+        if (mount.hidden) return;
+        session++;
+        clearTimeout(timeout);
+        pauseYouTube(mount.querySelector('iframe'));
+        moment.removeAttribute('data-watching-highlights');
+        window.sound?.highlight(moment, false);
       });
+      moment.addEventListener('slidehidden', reset);
       frame.querySelector('#close').addEventListener('click', reset);
     }
+  }
+  function pauseYouTube(iframe) {
+    iframe?.contentWindow?.postMessage(JSON.stringify({event:'command', func:'pauseVideo', args:[]}), 'https://www.youtube-nocookie.com');
   }
   function appendCutMedia(cut, previous, clip) {
     const video = document.createElement('video');
@@ -338,64 +356,13 @@
     addMomentCut(frame.querySelector('.fan-card'), 'moment', season.highlightExitTransition);
   }
 
-  const supporterNote = frame.querySelector('.supporter-note');
-  const supporterCanvas = supporterNote.querySelector('.supporter-reel canvas');
-  const supporterFrames = season.previewSupporterThanks && asset(season.highlightTransition?.frames);
-  const supporterMotion = matchMedia('(prefers-reduced-motion: no-preference)');
-  let supporterSheet, supporterFrame = -1;
-  let supporterDuration = 0, currentSupporterBeat = null;
-  const supporterBeats = [...supporterNote.querySelectorAll('.supporter-beat')].map(element => {
-    const startsAt = supporterDuration;
-    supporterDuration += Number(element.dataset.duration);
-    return { element, startsAt, endsAt:supporterDuration };
-  });
-  supporterNote.dataset.duration = supporterDuration;
-  function paintSupporterNote(elapsed) {
-    const beat = supporterBeats.find(item => elapsed < item.endsAt) ?? supporterBeats.at(-1);
-    if (elapsed > 0 && supporterFrames && supporterMotion.matches) {
-      if (!supporterSheet) {
-        supporterSheet = new Image();
-        supporterSheet.src = supporterFrames;
-      }
-      // The 31-frame sideline insert settles on its final frame like a printed photograph.
-      if (beat.element.classList.contains('supporter-with') && supporterSheet.naturalWidth && supporterSheet.complete) {
-        const index = Math.min(30, Math.floor((elapsed - beat.startsAt) * .019));
-        if (index !== supporterFrame) {
-          const { width, height } = supporterCanvas;
-          supporterCanvas.getContext('2d')?.drawImage(supporterSheet, index % 8 * width, Math.floor(index / 8) * height,
-            width, height, 0, 0, width, height);
-          supporterFrame = index;
-        }
-      }
-    }
-    supporterNote.classList.toggle('is-finishing', elapsed >= supporterDuration - 420);
-    if (beat === currentSupporterBeat) return;
-    for (const item of supporterBeats) {
-      // Keep the outgoing camera and type at their current pose during the dissolve.
-      item.element.classList.toggle('is-leaving', item === currentSupporterBeat);
-      item.element.classList.toggle('is-showing', item === beat);
-      item.element.setAttribute('aria-hidden', String(item !== beat));
-    }
-    currentSupporterBeat = beat;
-  }
-  if (season.previewSupporterThanks) {
-    frame.addEventListener('slideenter', ({ detail }) => {
-      if (detail === supporterNote) {
-        // Replay the first entrance even after closing the preview on its first beat.
-        currentSupporterBeat?.element.classList.remove('is-showing');
-        currentSupporterBeat = null;
-        supporterFrame = -1;
-        void supporterNote.offsetWidth;
-        paintSupporterNote(0);
-      }
-    });
-  } else supporterNote.remove();
-
-  if (season.introVideo) {
+  const textOpening = !season.introVideo && season.introTextOnly;
+  if (season.introVideo || (textOpening && !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     const film = document.createElement('section');
     const video = document.createElement('video');
     film.className = 'slide story opening-chapter intro-film';
-    film.setAttribute('aria-label', 'Opening film');
+    film.setAttribute('aria-label', textOpening ? 'Opening titles' : 'Opening film');
+    if (textOpening) film.dataset.duration = '1';
     film.toggleAttribute('data-no-seg', true);   // no dot on the chapter nav (app.js)
     video.preload = 'auto';
     video.playsInline = true;
@@ -411,16 +378,11 @@
     // While the loading screen is up, loading.js downloads the film once and hands this video the
     // local copy. Giving the video the address as well would download the film a second time.
     const filmUrl = asset(season.introVideo);
-    if (document.documentElement.classList.contains('is-loading')) {
-      video.dataset.src = filmUrl;
-      // If the story starts before that copy arrives (slow connection, failed download), stream it.
-      video.addEventListener('play', () => {
-        if (video.paused || video.getAttribute('src')) return;
-        video.src = filmUrl;
-        video.play().catch(() => {});
-      });
-    } else video.src = filmUrl;
-    film.append(video);
+    if (filmUrl) {
+      if (document.documentElement.classList.contains('is-loading')) video.dataset.src = filmUrl;
+      else video.src = filmUrl;
+      film.append(video);
+    }
     // Cues are in seconds of team footage. A zero cue plays before the first frame.
     const cards = document.createElement('div');
     cards.className = 'opening-cards';
@@ -430,7 +392,7 @@
       { name: 'greeting', cue: 0, duration:3200, sound: 'crowdWelcome', lines: firstName
         ? [{ word: 'Hey' }, { word: `${firstName},` }]
         : [{ word: 'Hey' }, { word: season.mascot }, { word: 'fan!' }] },
-      { name: 'games', cue: titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
+      { name: 'games', cue: textOpening ? 'next' : titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
       { name: 'moments', cue: 'next', cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments', meter: true }] },
       { name: 'story', cue: 'next', sound: 'crowdRoar', resumeSound: 'stadiumBoom', lines: [{ lead: 'The', word: 'memories', meter: true }] },
       { name: 'this', cue: titleCue === 'end' ? 'next' : 'end', duration:560, lines: [{ word: 'This' }] },
@@ -439,6 +401,7 @@
       // The pass begins as the last of 13 letters finishes its bounce (12 × 30 ms + 260 ms).
       { name: 'numbers', cue: 'next', duration:620, lines: [{ word: 'season' }, { word: 'wrapped' }] },
     ];
+    if (season.introStartsWithFilm) messages.shift();
     const phrases = messages.flatMap(({ lines }) => lines);
     cards.setAttribute('aria-label', phrases.map(({ lead, word }) => lead ? `${lead} ${word}` : word).join(' '));
     const openingWords = [];
@@ -494,7 +457,7 @@
         }
       }
       cards.append(card);
-      if (cutAfter?.video) {
+      if (!textOpening && cutAfter?.video) {
         const cut = document.createElement('div');
         cut.className = 'opening-card opening-athlete-cut';
         cut.dataset.filmCue = 'next';
@@ -642,7 +605,7 @@
       if (shown && !reduce.matches) draw(clock, clock);
     }
     function sync() {
-      if (!shown || document.hidden || reduce.matches || frame.classList.contains('paused')) {
+      if (!shown || !slide.classList.contains('active') || document.hidden || reduce.matches || frame.classList.contains('paused')) {
         cancelAnimationFrame(raf);
         raf = 0;
       } else if (!raf && clock < end) {
@@ -745,7 +708,7 @@
       // Built ahead of its slide, the page stays paused at its first frame until the slide is up.
       const merch = showingMerch();
       root.classList.toggle('merch-view', merch);
-      const paused = frame.classList.contains('paused') || !visible || merch;
+      const paused = frame.classList.contains('paused') || !visible || !slide.classList.contains('active');
       if (root.classList.contains('story-paused') !== paused) {
         root.classList.toggle('story-paused', paused);
         doc.dispatchEvent(new finale.contentWindow.Event('storyplayback'));
@@ -791,6 +754,14 @@
         tickets.href = season.ticketsUrl;
         tickets.target = '_blank';
         tickets.rel = 'noopener';
+      }
+
+      const gear = doc.querySelector('.finale-merch');
+      if (gear && storeUrl && merchSlide && !new URLSearchParams(location.search).has('s')) {
+        gear.hidden = false;
+        gear.textContent = `See ${season.shortTeam || season.team} gear`;
+        gear.addEventListener('click', () => frame.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
       }
 
       // Forward chapter navigation across the boundary of the standalone page.
@@ -876,6 +847,16 @@
 
   const schedule = frame.querySelector('.match-grid');
   const gamesSlide = schedule.closest('.slide');
+  // Keep the row and checkmark clocks through a quick reversal. A fresh visit
+  // starts their stagger again once the previous schedule actually left the frame.
+  frame.addEventListener('slideenter', ({ detail }) => {
+    if (detail !== gamesSlide || gamesSlide.classList.contains('is-showing-schedule')) return;
+    schedule.style.setProperty('--match-from', frame.classList.contains('story-back') ? -1 : 1);
+    gamesSlide.classList.add('is-showing-schedule');
+  });
+  gamesSlide.addEventListener('slidehidden', () => {
+    if (getComputedStyle(gamesSlide).visibility === 'hidden') gamesSlide.classList.remove('is-showing-schedule');
+  });
   const columns = homeGames.length > 10 ? 2 : 1;
   gamesSlide.style.setProperty('--game-rows', Math.ceil(homeGames.length / columns));
   gamesSlide.classList.toggle('wide-schedule', columns === 2);
@@ -889,10 +870,10 @@
     const date = document.createElement('time');
     const opponent = document.createElement('strong');
     const status = document.createElement('span');
-    tile.className = 'match-row fx';
+    tile.className = 'match-row';
     const entrance = 1.60 + Math.min(i, 15) * .12;   // once the intro has settled (football.css)
     tile.style.setProperty('--d', `${entrance.toFixed(2)}s`);
-    tile.style.setProperty('--o', `${(.05 + Math.min(i, 11) * .026).toFixed(3)}s`);   // leaving: top row first
+    tile.style.setProperty('--o', `${(Math.min(i, 11) * .014).toFixed(3)}s`);   // every row clears before the chapter hides
     const wasThere = attendedGame(game);
     tile.classList.toggle('attended', wasThere);
     if (wasThere) {
@@ -969,12 +950,7 @@
   }
   prepareTitleIntro(gamesSlide, [...gamesSlide.querySelectorAll('.attendance-intro-part')], [.412, .54]);
 
-  // Animate on first visit; keep the same letter boxes for the settled title and subsequent swipes.
-  const seenTitles = new WeakSet();
-  frame.addEventListener('slideenter', ({ detail: slide }) => {
-    const heading = slide.querySelector('.chapter-intro-heading');
-    if (!heading || seenTitles.has(heading) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    seenTitles.add(heading);
+  function buildChapterTitle(slide, heading) {
     const label = heading.textContent;
     const line = document.createElement('span');
     line.className = 'chapter-intro-word is-building-title';
@@ -986,9 +962,26 @@
     function finishBuild() {
       resize.disconnect();
       heading.removeEventListener('animationend', settled);
+      heading.removeEventListener('chaptertitlehurry', hurry);
       frame.removeEventListener('slideenter', returned);
       line.classList.remove('is-building-title');
     }
+    // The chapter moved on before its title had built (the jersey's story preview, jersey.js): from wherever its
+    // letters, their tint, the word and its halo are, straight to the settled heading.
+    function hurry() {
+      const pose = (element, pseudo, keys) => {
+        const style = getComputedStyle(element, pseudo);
+        return [element, pseudo, Object.fromEntries(keys.map(key => [key, style[key]]))];
+      };
+      const poses = [pose(line, null, ['transform']), pose(line, '::before', ['opacity']),
+        ...[...line.querySelectorAll('.attendance-intro-letter')].flatMap(letter =>
+          [pose(letter, null, ['opacity', 'transform']), pose(letter, '::after', ['opacity'])])];
+      finishBuild();
+      for (const [element, pseudoElement, from] of poses) {
+        element.animate([from, {}], { pseudoElement, duration:440, easing:'cubic-bezier(.2,.75,.25,1)' });
+      }
+    }
+    heading.addEventListener('chaptertitlehurry', hurry);
     function settled(event) {
       if (event.target === line && event.animationName === 'attendance-intro-settle') finishBuild();
     }
@@ -997,6 +990,16 @@
     }
     heading.addEventListener('animationend', settled);
     frame.addEventListener('slideenter', returned);
+    return finishBuild;
+  }
+
+  // Animate on first visit; keep the same letter boxes for the settled title and subsequent swipes.
+  const seenTitles = new WeakSet();
+  frame.addEventListener('slideenter', ({ detail: slide }) => {
+    const heading = slide.querySelector('.chapter-intro-heading');
+    if (!heading || seenTitles.has(heading) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    seenTitles.add(heading);
+    buildChapterTitle(slide, heading);
   });
 
   const { accent, red, deep, background, paper, fireworks } = season.colors;
@@ -1033,12 +1036,35 @@
     if (credit.licenseUrl) license.href = credit.licenseUrl;
     creditLine.hidden = false;
   }
+  if (season.mediaCredits?.length) {
+    const section = document.createElement('details');
+    const heading = document.createElement('summary');
+    const list = document.createElement('ul');
+    heading.textContent = 'School media';
+    function creditText(label, url) {
+      if (!url) return document.createTextNode(label);
+      const link = document.createElement('a');
+      link.textContent = label;
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      return link;
+    }
+    for (const item of season.mediaCredits) {
+      const line = document.createElement('li');
+      line.append(`${item.label} · `, creditText(item.author, item.source));
+      if (item.license) line.append(' · ', creditText(item.license, item.licenseUrl));
+      list.append(line);
+    }
+    section.append(heading, list);
+    creditLine.after(section);
+  }
   if (season.artwork.openingEmblem || season.artwork.emblem) frame.classList.add('has-opening-emblem');
   if (season.artwork.football) frame.classList.add('has-football');
   if (season.artwork.stadium) frame.classList.add('has-stadium');
 
   window.storyTheme = {
-    animateScene, watchSceneVisibility, paintSupporterNote,
+    animateScene, watchSceneVisibility, buildChapterTitle, pauseYouTube,
     fontFamily: 'Barlow',
     accent, paper, background, fireworks,
     team: season.team,

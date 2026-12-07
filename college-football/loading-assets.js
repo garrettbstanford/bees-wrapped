@@ -1,49 +1,58 @@
-// What the recap downloads ahead of time, in the order the story reaches it.
-// The loading screen waits only for `start` (the opening screens and film). Each `later` group
-// downloads in the background after that, one slide's worth at a time, well before the story
-// gets there. Left out on purpose:
-// - fallback art (the opening film's motion image, the clip frame sheets, the finale flag's motion
-//   image): the player loads it on demand, only on devices that can't play a clip;
-// - images a page already requests for itself (the fan's chosen athlete card and fan icon);
-// - art nothing shows (unused fan illustrations, sponsor logos while the finale's sponsor footer is off).
+// Wait for the opening only. Warm each later chapter in story order.
 (() => {
-  const art = name => `/college-football/art/${name}`;
-  const openingImages = ['eccles-opener.webp', 'suu-thunderbird.png', 'kickoff-night-stadium.webp'];
+  const season = window.footballSeason;
+  const { artwork, coachMessage, finale } = season;
+  const base = document.currentScript.src;
+  const asset = path => new URL(path, base).href;
+  const images = (...paths) => paths.filter(Boolean).map(asset);
+  const art = (...names) => images(...names.map(name => `art/${name}`));
+  // season.js has already removed optional chapters and populated their media.
+  const chapter = selector => document.querySelector(selector);
   const athleteCuts = [...document.querySelectorAll('.opening-athlete-cut video, .moment-cut video')];
+  const oldFinale = season.finalePage && !finale;
+  const flag = oldFinale ? { apple: 'art/finale-flag-apple.mov', other: 'art/finale-flag.webm' } :
+    finale?.flagWebm ? { apple: finale.flagApple, other: finale.flagWebm } : null;
+  const moment = chapter('.s-moment');
+  const opponent = moment && [...season.homeGames, ...(season.otherGames ?? [])].find(game =>
+    String(game.id ?? game.date) === moment.dataset.gameId);
   window.wrappedLoadingAssets = {
     start: {
-      images: openingImages.map(art),
-      videos: [art('suu-opening-film.mp4')],
+      images: images(artwork.openingStadium || artwork.stadium,
+        artwork.loadingMark || artwork.openingEmblem || artwork.emblem,
+        moment && (season.helmet?.logo || artwork.emblem || artwork.openingEmblem),
+        artwork.recapField || 'art/kickoff-night-stadium.webp'),
+      videos: images(season.introVideo),
     },
     later: [
-      { // Shared athlete clips first appear between the opening titles.
-        videos: [...new Set(athleteCuts.map(video => video.src))],
+      { videos: [...new Set(athleteCuts.map(video => video.src).filter(Boolean))] },
+      { images: art('scoreboard-night.webp') },
+      chapter('.s-championship') && {
+        images: images(season.championship?.background, season.championship?.photo,
+          ...(season.championship?.honors ?? []).map(honor => honor.photo)),
       },
-      { // Scoreboard
-        images: ['scoreboard-night.webp'].map(art),
+      chapter('.s-pack') && {
+        images: [...art('pack-team-store.webp', 'pack-store-fabric.webp', 'pack-opening-poster.webp',
+          'pack-opening-mask.webp', 'athlete-card-back.webp'), ...images(artwork.cardPack || 'art/athlete-pack.webp')],
+        videos: art('pack-opening.mp4'),
       },
-      { // Athlete card pack
-        images: ['pack-team-store.webp', 'pack-store-fabric.webp', 'athlete-pack.webp', 'pack-opening-poster.webp', 'pack-opening-mask.webp', 'athlete-card-back.webp'].map(art),
-        videos: [art('pack-opening.mp4')],
+      chapter('.s-jersey') && {
+        images: [...art('jersey-trophy-wall.webp', 'jersey-display-case.webp'), ...images(season.jersey?.artwork || 'art/jersey-blank.webp')],
       },
-      { // Personalized jersey
-        images: ['jersey-trophy-wall.webp', 'jersey-display-case.webp', 'jersey-blank.webp'].map(art),
+      moment && {
+        images: [...art('rivalry-field-helmets.webp', 'rivalry-shell-left.webp', 'rivalry-shell-right.webp'),
+          ...images(season.highlightTransition?.poster, opponent?.highlightsPoster,
+            opponent?.opponentHelmet?.logo, opponent?.opponentLogo)],
       },
-      { // A game you attended
-        images: ['suu-rivalry-handoff.webp', 'rivalry-field-helmets.webp', 'rivalry-shell-left.webp',
-          'rivalry-shell-right.webp', 'beehive-bowl-highlights.webp', 'weber-state-wildcat.webp'].map(art),
+      chapter('.s-fan') && {
+        images: [...art('fan-medallion.webp', 'fan-tailgate.webp', 'fan-wheel-pointer.webp'),
+          ...images(season.highlightExitTransition?.poster)],
       },
-      { // Fan type
-        images: ['suu-rivalry-exit.webp', 'fan-medallion.webp', 'fan-tailgate.webp', 'fan-wheel-pointer.webp'].map(art),
+      chapter('.s-coach') && { images: images(coachMessage?.headshot, coachMessage?.poster) },
+      season.finalePage && {
+        images: images(finale?.stadium, finale?.flagStill),
+        videos: flag ? [{ apple: asset(flag.apple), other: asset(flag.other) }] : [],
+        pages: images(season.finalePage),
       },
-      { // Coach message
-        images: ['suu-coach-fitzgerald.webp', 'suu-coach-preview.webp'].map(art),
-      },
-      { // Finale: only the flag this browser plays (finale/Back_In_2027.html makes the same choice)
-        videos: [{ apple: art('finale-flag-apple.mov'), other: art('finale-flag.webm') }],
-        // The finale is its own page in a frame; fetching it now means the last swipe doesn't wait on it.
-        pages: ['/college-football/finale/Back_In_2027.html'],
-      },
-    ],
+    ].filter(Boolean),
   };
 })();

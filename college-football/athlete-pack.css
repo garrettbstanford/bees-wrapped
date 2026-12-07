@@ -133,6 +133,12 @@
   mask:var(--pack-art) center/100% 100% no-repeat;
 }
 .football.hold[data-active-slide~="s-pack"]:not(.shared) .progress {opacity:1;visibility:visible}
+@container (max-width:360px) {
+  .football.shared[data-active-slide~="s-pack"] .top {flex-wrap:nowrap;gap:6px}
+  .football.shared[data-active-slide~="s-pack"] .story-lockup {gap:6px}
+  .football.shared[data-active-slide~="s-pack"] .story-wrapped-mark {font-size:16px;padding-inline-start:6px}
+  .football.shared[data-active-slide~="s-pack"] .shared-pill {flex:none;font-size:.7rem;padding-inline:.5em}
+}
 .pack-layout {
   --pack-top:max(60px,10cqh);
   --pack-bottom:max(56px,8.6cqh);
@@ -153,19 +159,13 @@
   text-shadow:0 .08em var(--team-deep),0 .12em .6em #0007;
 }
 .s-pack:not(.is-revealed) .pack-heading {translate:0 clamp(8px,2cqh,18px)}
-.s-pack.is-revealed .pack-heading {
+.s-pack:is(.is-pull-title,.is-revealed) .pack-heading {
+  --halo:transparent;
   position:relative;
   z-index:3;
   color:var(--team-paper);
 }
-.s-pack.active.is-revealed:not(.is-returning) .pack-heading {
-  animation:pack-title-in .54s cubic-bezier(.18,.83,.24,1) both;
-}
-@keyframes pack-title-in {
-  0% {opacity:0;transform:translateY(.18em) scale(.92)}
-  55% {opacity:1;transform:scale(1.045)}
-  to {opacity:1;transform:none}
-}
+.s-pack:is(.is-pull-title,.is-revealed) .pack-heading .attendance-intro-letter {text-shadow:inherit}
 .pack-stage {
   --pack-width:min(75cqw,38cqh,322px,calc((100cqh - var(--pack-top) - var(--pack-bottom) - 86px) * .64));
   --pack-height:calc(var(--pack-width) * 1200 / 768);
@@ -192,7 +192,7 @@
   isolation:isolate;
 }
 .has-card-deck .pack-stage {
-  --pack-card-width:min(78cqw,43cqh,365px,calc((100cqh - var(--pack-top) - var(--pack-bottom) - 162px) * .72));
+  --pack-card-width:min(78cqw,43cqh,365px,calc((100cqh - var(--pack-top) - var(--pack-bottom) - 134px) * .72));
   --pack-flip-at:calc(var(--pack-fan-at) + var(--pack-fan-time));
 }
 .pack-stage[data-tear-side="right"] {
@@ -239,10 +239,7 @@
   top:calc(50% - .5em - var(--film-h) * .045);
   font-size:calc(var(--film-w) * .15);
 }
-/* Still on the sealed pack a while (athlete-pack.js, .is-hinting), the screen dims as it does at kickoff (.swipe-hint,
-   football.css), all but "Tap to open" and the hand, which stand over the dimming. It sits in the stage, under the
-   wrapper (the hand) and the words, reaching out to the slide's edges, and over the filmed pack. The heading stands
-   over the stage, so it dims to match, as does the drawn pack when there's no film (it carries the hand). */
+/* The idle scrim covers the objects and backdrop. The hand and instructions sit above it. */
 .pack-hint-dim {
   position:absolute;
   inset:-100cqh -100cqw;
@@ -253,22 +250,31 @@
   pointer-events:none;
   transition:opacity .3s ease,visibility 0s .3s;
 }
-.s-pack.active.is-hinting .pack-hint-dim {opacity:1;visibility:visible;transition:opacity .28s ease-out}
-.pack-heading,.pack-sleeve {transition:filter .3s ease}
-.s-pack.active.is-hinting .pack-heading,.s-pack.active.is-hinting:not(.has-pack-film) .pack-sleeve {
+.s-pack.is-hinting .pack-hint-dim {opacity:1;visibility:visible;transition:opacity .28s ease-out}
+.pack-heading {transition:filter .3s ease}
+.s-pack.is-hinting .pack-heading {
   filter:brightness(.38);
   transition:filter .28s ease-out;
 }
 @media (prefers-reduced-motion:reduce) {
-  .pack-hint-dim,.s-pack.active.is-hinting .pack-hint-dim,
-  .pack-heading,.pack-sleeve,.s-pack.active.is-hinting :is(.pack-heading,.pack-sleeve) {transition:none}
+  .pack-hint-dim,.s-pack.is-hinting .pack-hint-dim,
+  .pack-heading,.s-pack.is-hinting .pack-heading {transition:none}
 }
+/* Cast once from the combined silhouette, after the film matte and the cards' 3D transforms. */
+.pack-subjects {
+  position:absolute;inset:0;z-index:1;display:grid;place-items:center;perspective:inherit;
+  filter:drop-shadow(0 12px 12px var(--pack-shadow-ink,#0008));
+}
+.pack-wrapper,.pack-guide {
+  width:var(--pack-width);
+  aspect-ratio:768/1200;
+  transform:rotate(-6deg);
+}
+.pack-guide {position:absolute;z-index:3;color:var(--team-paper);pointer-events:none}
 .pack-wrapper {
   position:relative;
   z-index:3;
   isolation:isolate;
-  width:var(--pack-width);
-  aspect-ratio:768/1200;
   padding:0;
   border:0;
   outline-offset:7px;
@@ -276,10 +282,8 @@
   color:var(--team-paper);
   cursor:pointer;
   touch-action:manipulation;
-  transform:rotate(-6deg);
-  filter:drop-shadow(0 21px 21px #000a);
 }
-.s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) .pack-wrapper {
+.s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) :is(.pack-wrapper,.pack-guide) {
   animation:pack-bob 3.6s ease-in-out infinite,pack-rattle 6.5s ease-in-out infinite;
 }
 .pack-wrapper:focus-visible,:is(.pack-pagination,.pack-actions) button:focus-visible {outline:2px solid var(--team-accent)}
@@ -317,7 +321,7 @@
   27% {opacity:.85;scale:.48}
   55% {opacity:0;scale:1.55}
 }
-.pack-sleeve,.pack-shell {position:absolute;inset:0}
+.pack-foil-press,.pack-sleeve,.pack-shell {position:absolute;inset:0}
 .pack-shell::after {
   content:"";
   position:absolute;
@@ -379,12 +383,10 @@
 }
 .pack-print {
   position:absolute;
-  inset:20% 11% 13%;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  align-items:center;
-  gap:clamp(4px,1.25cqh,10px);
+  inset:22.5% 11% 13%;
+  display:grid;
+  justify-items:center;
+  align-content:start;
   text-transform:uppercase;
   text-shadow:0 2px 7px #000c;
 }
@@ -402,7 +404,8 @@
   inset:auto 0 0;
   text-align:center;
   white-space:nowrap;
-  font:italic 900 min(6.6cqw,3.6cqh)/.88 Barlow,sans-serif;
+  font:800 min(4.5cqw,2.55cqh)/1 Barlow,sans-serif;
+  letter-spacing:.08em;
 }
 .pack-studio {
   position:absolute;
@@ -420,19 +423,6 @@
   background:radial-gradient(ellipse 11% 39% at 50% 33%,#c8d9f038,transparent 95%);
   filter:blur(23px);
   opacity:.65;
-}
-.pack-studio::after {
-  content:"";
-  position:absolute;
-  left:31%;
-  right:24%;
-  top:89%;
-  height:2.5%;
-  border-radius:30%;
-  background:#050507;
-  filter:blur(8px);
-  opacity:.44;
-  transform:skewX(-28deg) scale(.82);
 }
 .pack-card-flight {
   position:absolute;
@@ -463,13 +453,12 @@
   width:100%;
   height:100%;
   display:block;
-  border-radius:4%;
+  border-radius:1.4% / 1%;
   backface-visibility:hidden;
   -webkit-backface-visibility:hidden;
 }
 .pack-card-back {
   border-radius:6.6% / 4.2%;
-  box-shadow:0 12px 22px #0008;
 }
 .pack-back-print {
   position:absolute;
@@ -481,12 +470,112 @@
   background:url("art/athlete-card-back.webp") center/100% 100% no-repeat;
 }
 .pack-back-print .pack-logo {width:56%}
-.pack-card-front {transform:rotateY(180deg);box-shadow:0 15px 24px #0009}
+.pack-card-reverse {display:none;width:100%;height:100%}
+/* Every card carries the standard back through the tear, fan and first flip.
+   Fit the stats face behind the front when the viewer first turns that card. */
+.is-revealed .has-player-back .pack-card-back {border-radius:1.4% / 1%}
+.is-revealed .has-player-back .pack-back-print {display:none}
+.is-revealed .has-player-back .pack-card-reverse {display:block}
+.pack-walkout {
+  --song-pill-height:5.6cqw;
+  --song-pill-gap:1.25cqw;
+  --song-row-height:calc(var(--song-block-height,23.2cqw) - var(--song-pill-height) - var(--song-pill-gap));
+  position:absolute;
+  inset-inline:5.093%;
+  container-type:inline-size;
+  display:none;
+  flex-direction:column;
+  font-family:Barlow,sans-serif;
+  text-align:left;
+  color:#faf8f3;
+}
+.is-revealed .has-player-back .pack-walkout:not([hidden]) {display:flex}
+.pack-walkout > * {flex:none}
+.pack-song-kicker {
+  align-self:flex-start;display:flex;align-items:center;
+  box-sizing:border-box;height:var(--song-pill-height);margin-bottom:var(--song-pill-gap);
+  padding:0 2.1cqw;border-radius:99px;background:#e9e2d6;color:#252529;
+  font-size:3.65cqw;line-height:1;font-weight:700;
+}
+.pack-song-toggle,.pack-walkout > .pack-song-strip {
+  box-sizing:border-box;
+  border-radius:2.2cqw;
+  background:#26292e;
+}
+.pack-song-toggle {
+  appearance:none;width:100%;padding:0;border:0;overflow:hidden;
+  font:inherit;color:inherit;text-align:left;cursor:pointer;touch-action:pan-y;
+}
+.pack-song-toggle:not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--song-row-height) minmax(0,0fr);
+}
+.pack-song-toggle[aria-expanded="true"] {grid-template-rows:10cqw minmax(0,1fr)}
+.pack-song-strip {
+  grid-area:1/1;align-self:start;box-sizing:border-box;height:var(--song-row-height);
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  column-gap:2.8cqw;
+  padding:1.3cqw 2.4cqw 1.3cqw 1.3cqw;
+}
+.pack-song-toggle .pack-song-strip {padding-inline-end:12cqw}
+.pack-song-cover {
+  height:100%;
+  aspect-ratio:1;
+  border-radius:.9cqw;
+  background:#141517 url("art/walkout-vinyl.webp") center/cover no-repeat;
+  filter:saturate(.32) brightness(.55);
+}
+.pack-song-meta {min-width:0;line-height:1.04}
+.pack-song-title,.pack-song-artist {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pack-song-title {font-size:5.6cqw;font-weight:800}
+.pack-song-artist {margin-top:.6cqw;color:#d2d4d8;font-size:4.15cqw;font-weight:500}
+.pack-song-artist:empty {display:none}
+.pack-song-why {
+  grid-area:1/1;align-self:center;margin-inline:4cqw;
+  font-size:4.4cqw;font-weight:800;letter-spacing:.04em;opacity:0;
+}
+.pack-song-toggle::after {
+  content:"";grid-area:1/1;place-self:center end;margin-right:4cqw;
+  width:2.7cqw;height:2.7cqw;color:#e4e6e9;
+  border:solid currentColor;border-width:.7cqw .7cqw 0 0;transform:rotate(-45deg);
+}
+.pack-song-toggle[aria-expanded="true"]::after {transform:rotate(135deg)}
+.pack-song-toggle:focus-visible {outline:2px solid #fff;outline-offset:2px}
+.pack-song-fold {grid-area:2/1;display:block;min-height:0;overflow:hidden;visibility:hidden;opacity:0}
+.pack-song-note {
+  display:block;box-sizing:border-box;padding:0 4cqw 4cqw;
+  max-height:67cqw;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+  font-size:5.6cqw;line-height:1.24;font-weight:500;
+}
+.pack-song-note small {display:block;margin-top:2cqw;color:#c3c7ca;font-size:3.7cqw}
+.pack-song-note small[hidden] {display:none}
+.pack-walkout:has(.pack-song-toggle:is(.is-pressed,[aria-expanded="true"])) {
+  --track-opacity:0;
+  --track-fade:.16s ease;
+}
+.pack-song-strip,.pack-song-kicker {opacity:var(--track-opacity,1)}
+.pack-song-toggle[aria-expanded="true"] .pack-song-why,
+.pack-song-toggle[aria-expanded="true"] .pack-song-fold {visibility:visible;opacity:1}
+@media (prefers-reduced-motion:no-preference) {
+  .pack-song-toggle {transition:grid-template-rows .32s cubic-bezier(.22,.68,.22,1)}
+  /* On close, let the answer clear before the artwork and track fade back together. */
+  .pack-song-strip,.pack-song-kicker {transition:opacity var(--track-fade,.30s ease-in-out .14s)}
+  .pack-song-why {transition:opacity .14s ease}
+  .pack-song-fold {transition:opacity .14s ease,visibility 0s .14s}
+  .pack-song-toggle[aria-expanded="true"] :is(.pack-song-why,.pack-song-fold) {transition-delay:.1s,0s}
+  .pack-song-toggle::after {transition:transform .25s ease}
+}
+.s-pack.is-revealed .pack-card-mount {pointer-events:none}
+.is-revealed .pack-card-mount[aria-hidden="false"] .pack-card-back:not([inert]) .pack-song-toggle {pointer-events:auto}
+.pack-card-front {transform:rotateY(180deg)}
 .pack-card-turn {
   position:absolute;inset:0;
-  z-index:4;
+  z-index:0;
   border:0;background:none;
-  border-radius:4%;cursor:grab;
+  border-radius:1.4% / 1%;cursor:grab;
   touch-action:none;
 }
 /* Catch sideways swipes beside the card, including on the slivers of previously viewed cards. */
@@ -509,7 +598,6 @@
 .s-pack.is-opening:not(.has-pack-film) .pack-shell {animation:pack-mouth-open .36s var(--pack-rip-at) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-mouth {animation:pack-lip-flex .49s var(--pack-rip-at) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-sleeve {animation:pack-wrapper-drop .54s var(--pack-drop-at) both}
-.s-pack.is-opening:not(.has-pack-film) .pack-studio::after {animation:pack-floor-contact .54s var(--pack-drop-at) both}
 .s-pack.is-opening:not(.has-pack-film) .pack-lining {
   animation:pack-lining-in .23s var(--pack-rip-at) both,pack-wrapper-drop .54s var(--pack-drop-at) both;
 }
@@ -520,7 +608,7 @@
 .s-pack.is-opening:not(.has-pack-film) .pack-card-mount + .pack-card-mount {
   animation:pack-card-fan var(--pack-fan-time) var(--pack-fan-at) both;
 }
-.s-pack.is-opening:not(.has-pack-film) .pack-card-rotor {animation:pack-card-flip .69s var(--pack-flip-at) cubic-bezier(.55,.09,.15,1) both}
+.s-pack.is-opening:not(.has-pack-film) .pack-card-rotor {animation:pack-card-flip var(--pack-turn-time) var(--pack-flip-at) cubic-bezier(.55,.09,.15,1) both}
 .s-pack.is-revealed .pack-card-flight {visibility:visible}
 .s-pack.is-revealed .pack-card-mount {
   /* The fractional deck position follows the finger. Upcoming cards fan to the right;
@@ -538,10 +626,14 @@
   scale:calc(1 - var(--queued) * .035);
 }
 .is-deck-rebounding .pack-card-mount {transition:translate .28s cubic-bezier(.2,.72,.26,1)}
+.s-pack.is-revealed {--card-flip-timing:.62s cubic-bezier(.49,.13,.19,1)}
 .s-pack.is-revealed .pack-card-rotor {
   transform:rotateY(var(--card-turn,180deg));
-  transition:transform .62s cubic-bezier(.49,.13,.19,1);
+  transition:transform var(--card-flip-timing);
 }
+/* Swap paint order at the edge of the turn so WebKit also shows the readable face. */
+.s-pack.is-revealed .pack-card-back {z-index:0;transition:z-index var(--card-flip-timing)}
+.s-pack.is-revealed .pack-card-back[aria-hidden="false"] {z-index:1}
 /* Centered in the room between the card and Save and Share: halfway from the card's foot to the stage's, plus half the
    stage's gap above the buttons (about 1.9cqh on phones) */
 .pack-pagination {
@@ -585,11 +677,23 @@
 }
 /* No card that way: the arrow fades out, and back in once there is one */
 .pack-pagination button[aria-disabled="true"] {opacity:0;cursor:default;pointer-events:none}
+.s-pack:not(.has-card-deck) .pack-pagination button {display:none}
 .pack-pagination svg {width:48px;height:23px}
 .pack-prev {--swipe-direction:-1}
 .pack-next {--swipe-direction:1}
-.pack-swipe-label {font:800 clamp(1.1rem,5.6cqw,1.45rem)/1 Barlow,sans-serif}
+.pack-swipe-label {position:relative;text-align:center;font:800 clamp(1.1rem,5.6cqw,1.45rem)/1 Barlow,sans-serif}
+/* The first line reserves the original arrow spacing through every hint state. */
+.pack-swipe-copy {display:block;white-space:nowrap}
+.pack-details-copy {position:absolute;inset-inline:0;top:50%;translate:0 -50%;font-size:.86em;line-height:1.05;text-wrap:balance}
+.pack-swipe-label > span {visibility:hidden;opacity:0}
+.pack-pagination[data-hint="swipe"] .pack-swipe-copy,
+.pack-pagination[data-hint="details"] .pack-details-copy {visibility:visible;opacity:1}
 @media (prefers-reduced-motion:no-preference) {
+  .pack-swipe-label > span {transition:opacity .18s ease,transform .22s ease,visibility 0s .22s}
+  .pack-pagination:not([data-hint="swipe"]) .pack-swipe-copy,
+  .pack-pagination[data-hint="done"] .pack-details-copy {transform:translateY(-.25em)}
+  .pack-pagination[data-hint="swipe"] .pack-details-copy {transform:translateY(.25em)}
+  .pack-pagination[data-hint="details"] .pack-details-copy {transition-delay:.10s,.10s,0s}
   .s-pack.active .pack-pagination button svg {
     animation:pack-swipe-arrow 2.45s .75s ease-in-out infinite;
   }
@@ -639,11 +743,6 @@
   88% {transform:translate(5%,55%) rotate(-4deg) rotateX(75deg) scale(.96,.28);opacity:.6}
   to {transform:translate(5.5%,55%) rotate(-4deg) rotateX(76deg) scale(.95,.25);opacity:0}
 }
-@keyframes pack-floor-contact {
-  0% {transform:skewX(-28deg) scale(.82);opacity:.44}
-  74% {transform:translateX(6%) skewX(-16deg) scale(1.21,.69);filter:blur(3px);opacity:.9}
-  to {transform:translateX(6%) skewX(-20deg) scale(.91,.84);opacity:.44}
-}
 @keyframes pack-card-lift {
   0% {transform:translateY(18%) scale(.67) rotate(-4deg);opacity:0}
   11% {opacity:1;transform:translateY(9%) scale(.68) rotate(-4deg)}
@@ -654,7 +753,7 @@
 }
 @keyframes pack-card-flip {
   from {transform:rotateY(0deg) rotateX(0deg)}
-  52% {transform:rotateY(91deg) rotateX(-6deg)}
+  42% {transform:rotateY(91deg) rotateX(-6deg)}
   to {transform:rotateY(180deg) rotateX(0deg)}
 }
 @keyframes pack-card-fan {
@@ -675,9 +774,9 @@
   71% {rotate:1.7deg}
 }
 @media (prefers-reduced-motion:reduce) {
-  .s-pack.active .pack-wrapper,
+  .s-pack.active :is(.pack-wrapper,.pack-guide),
   .s-pack.active.is-revealed .pack-heading {animation:none!important}
-  .s-pack.is-revealed .pack-card-mount,.s-pack.is-revealed .pack-card-rotor {transition:none}
+  .s-pack.is-revealed :is(.pack-card-mount,.pack-card-rotor,.pack-card-back) {transition:none}
 }
 
 /* The film, tracked print, and live card share the crop's 2:3 coordinate space. */
@@ -686,21 +785,40 @@
   --film-h:calc(var(--film-w) * 1.5);
 }
 .pack-film {
+  --foil-x:0px;
+  --foil-y:0px;
   display:none;
   position:absolute;
-  left:calc(50% - var(--film-w) / 2);
-  top:calc(50% - var(--film-h) / 2);
+  left:calc(50% - var(--film-w) / 2 + var(--foil-x));
+  top:calc(50% - var(--film-h) / 2 + var(--foil-y));
   width:var(--film-w);
   height:var(--film-h);
-  transform-origin:51% 53%;
+  transform-origin:calc(var(--film-w) * .51 - var(--foil-x)) calc(var(--film-h) * .53 - var(--foil-y));
   pointer-events:none;
-  filter:drop-shadow(0 12px 11px #0008);
+}
+/* The sealed foil occupies this part of the first 280 × 420 mask tile. Its moving box
+   reaches the stage edge with the foil, even while the film's transparent border overlaps it. */
+.s-pack:not(.is-opening,.is-revealed) .pack-film {
+  --foil-x:calc(var(--film-w) * 22 / 280);
+  --foil-y:calc(var(--film-h) * 39 / 420);
+  width:calc(var(--film-w) * 241 / 280);
+  height:calc(var(--film-h) * 370 / 420);
 }
 .pack-film-matte {
   position:absolute;
-  inset:0;
-  /* The first silhouette also fits the sealed poster. Playback selects the matching frame. */
-  mask:url("art/pack-opening-mask.webp") 0 0 / 800% 600% no-repeat;
+  left:calc(-1 * var(--foil-x));
+  top:calc(-1 * var(--foil-y));
+  width:var(--film-w);
+  height:var(--film-h);
+  /* The first silhouette also fits the sealed poster. Playback selects the matching frame. The film ends at the
+     crop's bottom edge, so the torn wrapper falling through it would be sliced off flat: as it drops (--film-fade,
+     athlete-pack.js) the bottom of the film fades instead and the wrapper falls away into the dark. The gradient
+     fills its layer, so the frame's mask-position doesn't move it. */
+  --film-fade:0;
+  mask:url("art/pack-opening-mask.webp") 0 0 / 800% 600% no-repeat,
+    linear-gradient(#000 calc(100% - 32% * var(--film-fade)),#000b calc(100% - 21% * var(--film-fade)),#0004 calc(100% - 10% * var(--film-fade)),
+      transparent calc(100% - 3% * var(--film-fade))) 0 0 / 100% 100% no-repeat;
+  mask-composite:intersect;
 }
 .has-pack-film .pack-film {display:block}
 .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {
@@ -747,8 +865,8 @@
 }
 .pack-film-print .pack-logo {
   position:absolute;
-  left:34%;
-  top:27%;
+  left:35%;
+  top:25%;
   width:33%;
   filter:brightness(.92);
 }
@@ -759,16 +877,16 @@
   white-space:nowrap;
   opacity:calc(.89 * (1 - var(--print-bend)));
   transform:translateY(calc(34% * var(--print-bend))) skewY(calc(5deg * var(--print-bend))) scaleY(calc(1 - .54 * var(--print-bend)));
-  font:italic 900 min(4.2cqw,2.4cqh)/.88 Barlow,sans-serif;
+  font:800 min(4.2cqw,2.4cqh)/1 Barlow,sans-serif;
+  letter-spacing:.08em;
 }
 
-.s-pack.has-pack-film .pack-wrapper {
+.s-pack.has-pack-film :is(.pack-wrapper,.pack-guide) {
   width:calc(var(--film-w) * .81);
   height:calc(var(--film-h) * .87);
   aspect-ratio:auto;
   transform:translateY(calc(var(--film-h) * .036));
   animation:none;
-  filter:none;
 }
 .has-pack-film .pack-wrapper > * {visibility:hidden}
 .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint {
@@ -785,7 +903,7 @@
     radial-gradient(ellipse 51% 41% at 37% 36%,#c6d9f521,transparent),
     radial-gradient(ellipse 48% 42% at 66% 58%,color-mix(in srgb,var(--team-red) 16%,transparent),transparent);
 }
-.has-pack-film .pack-studio::before,.has-pack-film .pack-studio::after {content:none}
+.has-pack-film .pack-studio::before {content:none}
 .has-pack-film.is-opening .pack-wrapper {pointer-events:none}
 .s-pack:is(.is-filming.has-film-card,.is-film-fanning) .pack-card-flight {
   visibility:visible;
@@ -798,16 +916,153 @@
 .s-pack.is-film-fanning .pack-card-mount + .pack-card-mount {
   animation:pack-card-fan var(--pack-fan-time) both;
 }
-.s-pack.is-filming:not(.has-finished-pack-film) .pack-card-back {box-shadow:none}
 .s-pack.is-filming:not(.has-finished-pack-film) .pack-back-print {
   background:none;
+}
+/* Once the film sinks away under the card (athlete-pack.js), the film's own card is cut out of it and the live card
+   carries the back art in its place, lit as the film's card is. The logo stays as it was. */
+.s-pack.is-filming.is-film-sinking:not(.has-finished-pack-film) .pack-back-print {isolation:isolate}
+.s-pack.is-filming.is-film-sinking:not(.has-finished-pack-film) .pack-back-print::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  /* A screen lifts the dark card toward the film's lighter grey and leaves its bright rim nearly as it is, as the film does */
+  background:linear-gradient(var(--film-card-lift,#000) 0 0),url("art/athlete-card-back.webp") center/100% 100% no-repeat;
+  background-blend-mode:screen;
+  mask:url("art/athlete-card-back.webp") center/100% 100% no-repeat;
 }
 .s-pack.is-film-flipping .pack-card-flight {
   visibility:visible;
   height:var(--pack-card-height);
   transition:left .68s ease,top .68s ease,width .68s ease,height .68s ease;
 }
-.s-pack.is-film-flipping .pack-card-rotor {animation:pack-card-flip .69s cubic-bezier(.55,.09,.15,1) both}
+.s-pack.is-film-flipping .pack-card-rotor {animation:pack-card-flip var(--pack-turn-time) cubic-bezier(.55,.09,.15,1) both}
+
+/* The white face and its rays rotate together. Lens reflections stay in the camera plane. */
+.pack-pull-light {display:none}
+.pack-exposure {display:none;position:absolute;inset:0;z-index:5;pointer-events:none}
+@media (prefers-reduced-motion:no-preference) {
+  .football {
+    --pack-turn-time:1.16s;
+    --pull-white-at:calc(var(--pack-turn-time) * .54);
+    --pull-white-time:calc(var(--pack-turn-time) * .20);
+    --pull-settle-at:.78s;
+    --pull-settle-time:.56s;
+  }
+  .s-pack.is-pull-lit .pack-exposure {display:block}
+  /* The light overtakes the cast shadow before the rays extend beyond the card. */
+  .pack-subjects {transition:filter .2s ease}
+  .is-pull-lit:not(.is-pull-title) .pack-subjects {--pack-shadow-ink:transparent}
+  .s-pack.is-opening:not(.is-pull-title) .pack-card-front {visibility:hidden}
+  .s-pack.is-opening:not(.is-pull-title) .pack-card-rotor::after {
+    content:"";position:absolute;inset:0;border-radius:1.4% / 1%;
+    transform:rotateY(180deg);
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:white;
+    box-shadow:0 0 1cqw #fffdf1,0 0 4cqw #ffebadbc;
+  }
+  .is-pull-lit:not(.is-pull-title) .pack-card-mount:first-child .pack-pull-light {
+    display:block;position:absolute;inset:0;pointer-events:none;
+    transform:rotateY(180deg) translateZ(1px);
+    transform-style:preserve-3d;
+  }
+  /* Each soft shaft starts on a different patch of the print and extends into the
+     front half-space. Their lengths foreshorten as that face turns toward the viewer. */
+  .pack-pull-light i {
+    position:absolute;left:var(--ray-x);top:var(--ray-y);width:176%;height:110%;
+    transform-origin:left center;
+    transform:translateY(-50%) rotateY(var(--ray-yaw)) rotateZ(var(--ray-pitch));
+    background:
+      conic-gradient(at 0 37%,transparent 48deg,#ffdf9c99 57deg,#fff7db 64deg,white 66deg 69deg,#fff4d5eb 72deg,transparent 82deg),
+      conic-gradient(at 0 58%,transparent 75deg,#ffe3a7a8 83deg,#fffae5 90deg,white 93deg 97deg,#fff5d5e0 101deg,transparent 110deg,#ffebb8c2 119deg,transparent 137deg),
+      radial-gradient(ellipse 100% 44% at left center,#fffdf0 10%,#fff1cbbb 44%,#ffe4a34d 72%,transparent);
+    mask:linear-gradient(to right,transparent,#000 6%),
+      radial-gradient(ellipse 100% 50% at left center,#000 28%,#000e 62%,transparent 100%);
+    mask-composite:intersect;
+    animation:pack-light-rays var(--pack-turn-time) ease-out both;
+  }
+  .pack-pull-light i:first-child {--ray-x:20%;--ray-y:26%;--ray-yaw:-113deg;--ray-pitch:-12deg}
+  .pack-pull-light i:nth-child(2) {--ray-x:74%;--ray-y:31%;--ray-yaw:-50deg;--ray-pitch:-19deg}
+  .pack-pull-light i:nth-child(3) {--ray-x:47%;--ray-y:54%;--ray-yaw:-87deg;--ray-pitch:3deg}
+  .pack-pull-light i:last-child {--ray-x:78%;--ray-y:77%;--ray-yaw:-55deg;--ray-pitch:16deg}
+  @keyframes pack-light-rays {
+    0%,23% {opacity:0}
+    40% {opacity:.88}
+    47%,53% {opacity:1}
+    61% {opacity:.35}
+    66%,100% {opacity:0}
+  }
+  /* As the face points into the lens, let one diffuse light fill the frame. */
+  .is-pull-lit:not(.is-pull-title) .pack-exposure::before {
+    content:"";position:absolute;inset:0;transform-origin:50% 45%;
+    background:radial-gradient(ellipse closest-side at 50% 45%,white 18%,#fffdf4f5 37%,#fff4d1bf 54%,#ffe6af57 70%,transparent 98%);
+    animation:pack-face-bloom var(--pack-turn-time) ease-in-out both;
+  }
+  @keyframes pack-face-bloom {
+    0%,48% {opacity:0;transform:scale(.65)}
+    60% {opacity:.94;transform:scale(1.6)}
+    74%,100% {opacity:1;transform:scale(3)}
+  }
+  .is-pull-lit:not(.is-pull-title) .pack-card-flight::before,
+  .is-pull-lit:not(.is-pull-title) .pack-card-flight::after {
+    content:"";position:absolute;z-index:4;pointer-events:none;
+    animation:pack-lens-flare var(--pack-turn-time) ease-in-out both;
+    mix-blend-mode:screen;
+  }
+  /* A glint crosses the upper face; its aperture ghosts drift the opposite way. */
+  .is-pull-lit:not(.is-pull-title) .pack-card-flight::before {
+    inset:-20% -75%;--flare-travel:11%;
+    --source:53% 35%;
+    background:
+      radial-gradient(ellipse 39% .65% at var(--source),white 6%,#fffbebf0 26%,#c4e5ff99 59%,transparent),
+      radial-gradient(ellipse 34% 2.2% at var(--source),#fff4cbdd,#b3dfff55 51%,transparent),
+      radial-gradient(circle at var(--source),white 1%,#fff0c2d9 3%,#ffc37652 8%,transparent 15%);
+  }
+  .is-pull-lit:not(.is-pull-title) .pack-card-flight::after {
+    inset:0 -32% -38%;--flare-travel:-10%;
+    background:
+      radial-gradient(circle at 41% 55%,#ffdb972b 1.1%,#ffdb9766 1.6%,transparent 2.1%),
+      radial-gradient(circle at 32% 72%,#a2e6fc12 1%,#91dce938 4.5%,transparent 5.6%),
+      radial-gradient(circle at 27% 82%,transparent 5%,#e2ae6738 6.7%,#fcd4a875 7.2%,transparent 8.2%);
+  }
+  @keyframes pack-lens-flare {
+    0%,39% {opacity:0;transform:translateX(0)}
+    53%,59% {opacity:1}
+    74%,100% {opacity:0;transform:translateX(var(--flare-travel))}
+  }
+  .is-pull-lit:not(.is-pull-title) .pack-exposure::after {
+    content:"";position:absolute;inset:0;background:white;
+    animation:pack-light-white var(--pull-white-time) var(--pull-white-at) ease-in-out both;
+  }
+  @keyframes pack-light-white {from {opacity:0} to {opacity:1}}
+  .s-pack.active.is-pull-lit ~ :is(.top,.bottom,.progress) {animation:pack-light-clear var(--pull-white-time) var(--pull-white-at) ease-in-out both}
+  .s-pack.is-pull-title {
+    --intro-start:.06s;
+    --intro-settle-at:var(--pull-settle-at);
+  }
+  .s-pack.is-pull-title .pack-heading {
+    z-index:6;translate:none;
+    animation:pack-title-ink var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
+  }
+  /* Fade the ink on the moving letters. The last frame uses the resting heading's paint. */
+  @keyframes pack-title-ink {
+    from {color:#151619;text-shadow:0 0 transparent,0 0 0 transparent}
+    38% {color:#242429}
+    58% {text-shadow:0 .035em .065em #231e24bf,0 .08em .28em #0006}
+  }
+  .is-pull-title .chapter-intro-word {--sd:var(--pull-settle-time)}
+  .is-pull-title .attendance-intro-letter::after {content:none}
+  .s-pack.is-pull-title .pack-exposure {
+    background:white;
+    animation:pack-light-clear var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
+  }
+  @keyframes pack-light-clear {from {opacity:1} to {opacity:0}}
+  .s-pack.active.is-pull-title ~ :is(.top,.bottom,.progress) {
+    animation:pack-light-white var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
+  }
+  .football.paused .s-pack.is-pull-lit ~ :is(.top,.bottom,.progress) {animation-play-state:paused}
+}
 @media (prefers-reduced-motion:reduce) {
   .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {animation:none}
   .s-pack.active .pack-film-matte::after,.s-pack.active .pack-shell::after {animation:none!important}

@@ -95,12 +95,27 @@
   .merch-bubble {width:min(33cqw,16cqh)}
   .merch-products li:first-child .merch-bubble {width:min(37cqw,18cqh)}
 }
+@container (max-height:460px) {
+  .merch-content {inset:53px max(12px,5cqw) 48px;gap:8px}
+  .merch-heading {font-size:min(13cqw,8.6cqh)}
+  .merch-products {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .merch-products li:nth-child(n) {grid-column:auto}
+  .merch-products:has(li:only-child) {grid-template-columns:1fr}
+  .merch-products:has(li:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .merch-products li:nth-child(n) .merch-bubble {width:min(21cqw,18cqh)}
+  .merch-product-name {font-size:clamp(.7rem,3.4cqw,.88rem)}
+  .merch-shop {padding:5px 13px}
+}
 
 @media (prefers-reduced-motion:no-preference) {
+  .football.merch-handoff .s-merch:not(.active) {
+    z-index:1;
+    transition:opacity .34s ease-out,visibility 0s .34s;
+  }
   .s-merch.active .merch-heading > span > span {
     animation:title-letter-in .3s cubic-bezier(.2,.7,.3,1) calc(.2s + var(--letter-index) * 31ms) both;
   }
-  .s-merch.active .merch-heading > span:last-child {transform:skewX(-3deg)}
+  .s-merch .merch-heading > span:last-child {transform:skewX(-3deg)}
   .s-merch.active .merch-products li {
     animation:merch-pop .62s calc(.38s + var(--merch-index) * .12s) ease-out both;
   }

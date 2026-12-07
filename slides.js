@@ -579,50 +579,179 @@
   }
 
   // ---------- Leaving mid-spawn ----------
-  // A despawn only says where it ends, so it starts from an element's finished look: leave a slide
-  // while it's still spawning and everything on it would jump to fully in before going out. So just
-  // before a slide is left (app.js says when), note where each of its animations has got to, and once
-  // the despawns take over, start them from there. Whatever a despawn doesn't move, and anything whose
-  // animation just stops, holds where it was until the slide comes back.
+  // Sample the rendered pose while the outgoing chapter still owns its styles. An
+  // entrance and an idle can affect the same element, including its pseudo-elements.
   const finaleBg = frame.querySelector('.finale-bg');
   const isOn = root => root === finaleBg ? frame.classList.contains('finale') : isActive(root);
-  const cssAnims = root => root.getAnimations({ subtree: true }).filter(a => a instanceof CSSAnimation);
+  const football = frame.classList.contains('football');
+  const animations = root => root.getAnimations({ subtree:true }).filter(a =>
+    a.effect?.target && (football || a instanceof CSSAnimation));
   const NOT_STYLES = new Set(['offset', 'computedOffset', 'easing', 'composite']);
-  const holds = new Map();   // slide (or the finale backdrop) → the animations holding its stopped pieces
-  let left = null;           // the slide being left: its animations, and element → pseudo-element → styles
+  const holds = new Map();
+  let left = null;
 
-  frame.addEventListener('slideleave', ({ detail: slide }) => {
-    if (!slides.includes(slide)) return;
-    left = { roots: isOn(finaleBg) ? [slide, finaleBg] : [slide], anims: new Set(), at: new Map() };
-    for (const root of left.roots) for (const a of cssAnims(root)) {
-      left.anims.add(a);
-      if (a.effect.getComputedTiming().progress == null) continue;   // not showing anything right now
-      const props = a.effect.getKeyframes().flatMap(Object.keys).filter(p => !NOT_STYLES.has(p) && !p.startsWith('--'));
-      if (!props.length) continue;
-      const { target, pseudoElement } = a.effect, style = getComputedStyle(target, pseudoElement);
-      if (!left.at.has(target)) left.at.set(target, {});
-      const values = left.at.get(target)[pseudoElement || ''] ||= {};
-      for (const p of props) values[p] = style[p];
-    }
+  function release(root) {
+    const held = holds.get(root);
+    if (!held) return;
+    for (const a of held.poses) a.cancel();
+    for (const a of held.paused) if (a.playState === 'paused') a.play();
+    holds.delete(root);
+  }
+  frame.addEventListener('slidehidden', ({ detail }) => {
+    left?.delete(detail);
+    release(detail);
   });
 
-  // Runs after the slide classes change, before the next paint
-  function pickUp() {
-    for (const [root, held] of holds) if (isOn(root)) { held.forEach(a => a.cancel()); holds.delete(root); }
-    if (!left) return;
-    const { roots, anims, at } = left;
-    left = null;
+  // Test against the actual crop. A schedule row, for example, can have a layout
+  // box while still completely behind the edge of its scrolling list.
+  function departureBounds(root) {
+    const bounds = new Map([[frame, frame.getBoundingClientRect()]]);
+    function clip(el) {
+      if (bounds.has(el)) return bounds.get(el);
+      const parent = clip(el.parentElement);
+      const style = getComputedStyle(el);
+      let box = parent;
+      if (!parent || Number(style.opacity) === 0 || style.display === 'none') box = null;
+      else if (el === root || style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+        const rect = el.getBoundingClientRect();
+        const x = el === root || style.overflowX !== 'visible';
+        const y = el === root || style.overflowY !== 'visible';
+        box = {
+          left:x ? Math.max(parent.left, rect.left) : parent.left,
+          right:x ? Math.min(parent.right, rect.right) : parent.right,
+          top:y ? Math.max(parent.top, rect.top) : parent.top,
+          bottom:y ? Math.min(parent.bottom, rect.bottom) : parent.bottom,
+        };
+      }
+      bounds.set(el, box);
+      return box;
+    }
+    return el => {
+      const crop = clip(el.parentElement);
+      if (!crop) return false;
+      const rect = el.getBoundingClientRect();
+      return Math.min(rect.right, crop.right) > Math.max(rect.left, crop.left) &&
+        Math.min(rect.bottom, crop.bottom) > Math.max(rect.top, crop.top);
+    };
+  }
+
+  frame.addEventListener('slideleave', ({ detail: slide }) => {
+    if (!slides.includes(slide) || !isOn(slide) || (football && reduce.matches)) return;
+    if (left) pickUp();
+    const roots = finaleBg && isOn(finaleBg) ? [slide, finaleBg] : [slide];
+    left = new Map();
     for (const root of roots) {
-      if (isOn(root)) continue;   // straight back on: its spawns start fresh
-      const moving = new Map();   // element → its pseudo-elements ('' for itself) still animating
-      for (const a of cssAnims(root)) {
+      const before = new Map(), samples = new Map();
+      const inView = football && departureBounds(root);
+      left.set(root, { before, samples });
+      for (const a of animations(root)) {
+        before.set(a, { state:a.playState, time:a.currentTime });
         const { target, pseudoElement } = a.effect, pseudo = pseudoElement || '';
-        if (!moving.has(target)) moving.set(target, new Set());
-        moving.get(target).add(pseudo);
-        const values = at.get(target)?.[pseudo];
-        if (!values || anims.has(a)) continue;   // nothing to pick up, or the same animation carrying on
+        const timing = a.effect.getComputedTiming();
+        if (!football && timing.progress == null) continue;
+        if (!samples.has(target)) samples.set(target, new Map());
+        const parts = samples.get(target);
+        if (!parts.has(pseudo)) parts.set(pseudo, { values:{}, entering:false, sources:[] });
+        const sample = parts.get(pseudo);
+        sample.sources.push(a);
+        const style = getComputedStyle(target, pseudoElement);
+        for (const key of new Set(a.effect.getKeyframes().flatMap(Object.keys))) {
+          if (NOT_STYLES.has(key) || Object.hasOwn(sample.values, key)) continue;
+          sample.values[key] = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
+        }
+        if (football) {
+          sample.values.opacity = style.opacity;
+          // Visibility of the slide itself belongs to the player, including its delayed hide.
+          if (target !== root || pseudo) sample.values.visibility = style.visibility;
+          else sample.values.transform = style.transform;
+          if (!sample.entering && timing.iterations !== Infinity && (a.currentTime ?? 0) < timing.endTime) {
+            sample.entering = true;
+            sample.visible = target === root || (style.visibility === 'visible' && Number(style.opacity) > 0 && inView(target));
+          }
+        }
+      }
+    }
+  }, true);   // before chapter handlers stop media or change presentation state
+
+  // Run before paint, after the incoming and outgoing CSS rules have taken effect.
+  function pickUp() {
+    for (const root of holds.keys()) if (isOn(root)) release(root);
+    if (!left) return;
+    const departures = left;
+    left = null;
+    for (const [root, { before, samples }] of departures) {
+      if (isOn(root)) continue;
+      const held = { poses:[], paused:[] };
+      const exits = new Map(), after = new Set(animations(root));
+      const transitions = [...after].filter(a => a instanceof CSSTransition);
+      function continues(a) {
+        if (after.has(a)) return true;
+        // A browser gives a reversed transition a new Animation object on the
+        // same property. It already starts from the currently rendered value.
+        return a instanceof CSSTransition && transitions.some(next =>
+          next.transitionProperty === a.transitionProperty &&
+          next.effect.target === a.effect.target && next.effect.pseudoElement === a.effect.pseudoElement);
+      }
+      for (const a of after) {
+        const { target, pseudoElement } = a.effect, pseudo = pseudoElement || '';
+        if (before.has(a)) {
+          // A delayed reveal can survive removal of .active. Stop its clock while the
+          // chapter is leaving. A gesture-controlled kickoff exit already owns its clock.
+          const timing = a.effect.getTiming();
+          // The pass is already knocking these letters out of the title. Let each
+          // stroke that has begun finish its flight, while later hits stay parked.
+          if (football && target.closest('.numbers-break') && a.currentTime >= timing.delay) continue;
+          const { state, time } = before.get(a);
+          if (football && target !== root && state === 'running' &&
+              (timing.iterations !== Infinity || (a.currentTime ?? 0) < timing.delay)) {
+            if (a.playState === 'running') {
+              a.pause();
+              held.paused.push(a);
+            } else if (a instanceof CSSAnimation && a.playState === 'paused' && target.closest('.match-row')) {
+              // Otherwise a pending pause can advance a delayed row or checkmark one more frame.
+              if (time != null && a.pending) a.currentTime = time;
+              // A composited reveal can paint between document timeline ticks.
+              // Hold just its painted properties so the row's horizontal transition stays free.
+              const values = samples.get(target).get(pseudo).values, pose = {};
+              const style = getComputedStyle(target, pseudoElement);
+              for (const key of new Set(a.effect.getKeyframes().flatMap(Object.keys))) {
+                if (!Object.hasOwn(values, key)) continue;
+                const current = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
+                if (current !== values[key]) pose[key] = values[key];
+              }
+              if (Object.keys(pose).length) {
+                held.poses.push(target.animate([pose, pose], { pseudoElement:pseudo || null, fill:'forwards' }));
+              }
+            }
+          }
+          continue;
+        }
+        // A component can supply its own exit from the sampled pose, including
+        // properties its CSS keyframes omit (the jersey lamp's cone angle).
+        const ownsExit = a.id === 'slide-exit';
+        if (!ownsExit && !(a instanceof CSSAnimation)) continue;
+        const sample = samples.get(target)?.get(pseudo);
+        if (!sample) continue;
+        if (!exits.has(target)) exits.set(target, new Set());
+        exits.get(target).add(pseudo);
+        if (ownsExit) continue;
+        const { values, entering, visible } = sample;
+        const interrupted = entering && target !== root;
+        if (interrupted && !visible) {
+          const hidden = { ...values, opacity:'0' };
+          a.effect.setKeyframes([hidden, hidden]);
+          continue;
+        }
         const frames = a.effect.getKeyframes().map(({ computedOffset, ...k }) => k);
-        if (frames[0].offset !== 0) frames.unshift({ offset: 0, easing: frames[0].easing });
+        if (!frames.length) continue;
+        if (frames[0].offset !== 0) frames.unshift({ offset:0, easing:frames[0].easing });
+        if (interrupted) {
+          // Go directly from the visible pose to the authored destination. A wind-up
+          // or a flash in the middle of an exit assumes the piece has already landed.
+          frames.splice(1, Math.max(0, frames.length - 2));
+          frames[0] = { offset:0, easing:'ease-out' };
+          a.effect.updateTiming({ delay:0 });
+        }
         const moves = new Set(frames.flatMap(Object.keys));
         for (const [p, value] of Object.entries(values)) {
           if (moves.has(p)) frames[0][p] = value;
@@ -630,10 +759,21 @@
         }
         a.effect.setKeyframes(frames);
       }
-      const held = [];
-      for (const [target, byPseudo] of at) if (root.contains(target)) for (const pseudo in byPseudo)
-        if (!moving.get(target)?.has(pseudo)) held.push(target.animate(byPseudo[pseudo], { pseudoElement: pseudo || null, fill: 'forwards' }));
-      if (held.length) holds.set(root, held);
+      for (const [target, parts] of samples) for (const [pseudo, { values, entering, sources }] of parts) {
+        if (exits.get(target)?.has(pseudo) || !root.contains(target)) continue;
+        if (sources.every(continues)) continue;
+        if (football && target === root && !pseudo) {
+          // Never pin the chapter's travel or opacity. An interrupted in-place handoff
+          // blends into the outgoing travel, then gives the slide back to its CSS.
+          if (entering && !root.matches('.has-custom-finale')) {
+            const { opacity, transform } = values;
+            held.poses.push(target.animate([{opacity, transform}, {opacity:0}], {duration:320, easing:'ease-out', fill:'forwards'}));
+          }
+        } else if (Object.keys(values).length) {
+          held.poses.push(target.animate([values, values], { pseudoElement:pseudo || null, fill:'forwards' }));
+        }
+      }
+      if (held.poses.length || held.paused.length) holds.set(root, held);
     }
   }
 

@@ -2,9 +2,11 @@
   const frame = document.querySelector('.football');
   const slide = frame.querySelector('.kickoff');
   const canvas = slide.querySelector('.kickoff-scene');
+  const artwork = window.footballSeason.artwork;
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
   if (!gl) return;
 
+  const WAIST = .0676, SHOULDER = .34, REACH = 1.8858;
   const vertex = `
     attribute vec2 corner;
     void main() { gl_Position = vec4(corner, 0.0, 1.0); }
@@ -14,8 +16,9 @@
     precision highp float;
     uniform vec2 size;
     uniform float time;
+    uniform float passProgress;
     uniform float drawBall;
-    uniform float breakPass;
+    uniform vec3 passCenter;
     uniform float motion;
     uniform float away;   // 0 in play, 1 out of frame: see LEAVE below
     uniform float portrait;   // 1: a close-up of the landed ball, for the opening's team tag (paintStrip, below)
@@ -66,7 +69,7 @@
 
     // The profile follows the lens of two intersecting spheres, but sqrt(x² + WAIST) stands in for |x|
     // so the waist rounds over instead of creasing where the spheres would meet. Stretched along the lace axis.
-    const float WAIST = .0676, SHOULDER = .34, REACH = 1.8858;
+    const float WAIST = ${WAIST}, SHOULDER = ${SHOULDER}, REACH = ${REACH};
 
     vec2 sphere(vec3 origin, vec3 ray, float radius) {
       float a = dot(ray, ray), b = dot(origin, ray);
@@ -267,24 +270,8 @@
         return;
       }
       vec3 ray = normalize(vec3(uv.x * size.x/size.y * .55, uv.y*.55 + .047, 1.0));
-      // The pass is thrown at 0.05s and lands at 1.35s: keep the title cues in index.html and .pigskin's --sd in step.
-      float p = clamp((time - .05) / 1.3, 0.0, 1.0);
-      float approach = 1.0 - pow(1.0-p, 2.65);
-      float depth = 1.90 / clamp(size.x/size.y/.49, .76, 1.85);
-      vec3 center = vec3(0.0, CAMERA.y + depth * .232, depth);
-      // Leaving, the pass carries on the way it came in, to the right and forward past the camera, spinning
-      // up again, and coming back it retraces that. Its shadow slides along the grass under it.
-      vec3 thrown = vec3(-2.04,.51,5.4);
-      vec3 ball = mix(thrown, center, approach);
-      if (breakPass > .5) {
-        // Project the throw from the lower left through the title, ending at the regular kickoff pose.
-        vec2 screen = mix(vec2(-.21,.80), vec2(.5,.5-(.232-.047)/1.1), approach);
-        ball.z = mix(depth * 2.3, depth, approach);
-        ball.xy = CAMERA.xy + vec2((2.0*screen.x-1.0)*size.x/size.y*.55, (.5-screen.y)*1.1+.047)*ball.z;
-      }
-      ball += away * .6 * (center - thrown);
-      vec4 color = ballShadow(ray,ball);
-      if (drawBall > 0.0) color = over(passBall(ray, ball, p), color);
+      vec4 color = ballShadow(ray,passCenter);
+      if (drawBall > 0.0) color = over(passBall(ray, passCenter, passProgress), color);
       gl_FragColor = color;
     }
   `;
@@ -310,12 +297,13 @@
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
   const size = gl.getUniformLocation(program, 'size');
   const clock = gl.getUniformLocation(program, 'time');
+  const progress = gl.getUniformLocation(program, 'passProgress');
   const motion = gl.getUniformLocation(program, 'motion');
   const away = gl.getUniformLocation(program, 'away');
-  const breakPass = gl.getUniformLocation(program, 'breakPass');
+  const passCenter = gl.getUniformLocation(program, 'passCenter');
   const portrait = gl.getUniformLocation(program, 'portrait');
   const roll = gl.getUniformLocation(program, 'roll');
-  gl.uniform1f(gl.getUniformLocation(program, 'drawBall'), window.footballSeason.artwork.football ? 0 : 1);
+  gl.uniform1f(gl.getUniformLocation(program, 'drawBall'), artwork.football ? 0 : 1);
 
   const emblem = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, emblem);
@@ -341,7 +329,32 @@
   const MAX_FLIGHT_STEP = 40;
   let raf = 0, elapsed = 0, last = null, out = 0, heading = 0, wasActive = false;   // heading: 1 out, -1 back
   let impactClock = null, departureFade = null;
+  let numbersPass = false, visibleOnLeave = false;
+  let ballX = 0, ballZ = 0, passProgress = 0;
   const ready = () => (slide.classList.contains('active') || heading > 0) && !frame.matches('.paused,.is-picking') && !document.hidden;
+
+  // The pass enters from the left. Test the last painted silhouette against that edge,
+  // including when just its nose is in view. The shadow can arrive before the ball.
+  function ballHasEntered() {
+    if (ballZ <= 0) return out > 0;
+    const slope = .55 * canvas.width / canvas.height;
+    const distance = ballX + slope * ballZ;
+    if (distance >= 0) return true;
+    const settle = passProgress * (2 - passProgress);
+    const yaw = .79 - .46 * settle, pitch = -.20 + .36 * settle;
+    const axis = Math.cos(pitch) * (Math.cos(yaw) - slope * Math.sin(yaw));
+    const across = Math.sqrt(Math.max(0, 1 + slope * slope - axis * axis));
+    const tip = Math.sqrt((Math.sqrt(REACH) - SHOULDER) ** 2 - WAIST);
+    for (let ring = 0; ring <= 32; ring++) {
+      const x = tip * Math.sin(ring * Math.PI / 64);
+      const radius = Math.sqrt(Math.max(0, REACH - (Math.sqrt(x * x + WAIST) + SHOULDER) ** 2));
+      if (distance + .385 * x * Math.abs(axis) + .178 * radius * across >= 0) return true;
+    }
+    return false;
+  }
+  function sampleDeparture({ detail }) {
+    if (detail === slide) visibleOnLeave = !artwork.football && Number(getComputedStyle(slide).opacity) > 0 && ballHasEntered();
+  }
 
   function draw() {
     // 2x: below it the emblem and laces turn jagged on 3x phones; 3x costs over twice as much for little more
@@ -360,9 +373,26 @@
       elapsed = impactClock.currentTime;
       if (elapsed >= LANDED) impactClock = null;
     }
-    const seconds = elapsed / 1000;
-    gl.uniform1f(clock, reduce.matches ? 3.1 : seconds);
-    gl.uniform1f(away, out * out);   // gathering speed on the way out, settling on the way back
+    const seconds = reduce.matches ? 3.1 : elapsed / 1000;
+    const aspect = width / height, travel = out * out;
+    const depth = 1.90 / Math.max(.76, Math.min(1.85, aspect / .49));
+    // The throw starts at .05s and lands at 1.35s, in step with the title and the CSS pass.
+    passProgress = Math.min(1, Math.max(0, (seconds - .05) / 1.3));
+    // Finish any remaining approach as the pass flies past the camera, even on an early scroll.
+    const remaining = (1 - passProgress) ** 2.65 * (1 - travel);
+    const centerY = .31 + depth * .232;
+    const launchZ = numbersPass ? depth * 2.3 : 5.4;
+    ballZ = depth + remaining * (launchZ - depth);
+    // The title throw starts at (-21%, 80%) in screen space. An ordinary pass starts in world space.
+    const launchX = numbersPass ? -1.42 * .55 * aspect * ballZ : -2.04;
+    const y = numbersPass ? .31 + ballZ * (.232 - remaining * .515) : centerY + remaining * (.51 - centerY);
+    ballX = launchX * remaining;
+    ballX += travel * .6 * 2.04;
+    ballZ += travel * .6 * (depth - 5.4);
+    gl.uniform3f(passCenter, ballX, y + travel * .6 * (centerY - .51), ballZ);
+    gl.uniform1f(progress, passProgress);
+    gl.uniform1f(clock, seconds);
+    gl.uniform1f(away, travel);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -396,13 +426,12 @@
         if (out === 1) elapsed = Math.max(elapsed, LANDED);
       } else {
         impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock');
-        gl.uniform1f(breakPass, impactClock ? 1 : 0);
+        numbersPass = !!impactClock;
         out = heading = elapsed = 0;
       }
     } else if (!active && wasActive) {
       impactClock = null;
-      // Only a ball that is in play carries on out of frame
-      heading = slide.classList.contains('is-exiting') && !reduce.matches ? 1 : 0;
+      heading = visibleOnLeave && slide.classList.contains('is-exiting') && !reduce.matches ? 1 : 0;
       last = null;
       if (heading) {
         departureFade = slide.getAnimations().find(a => a.animationName === 'kickoff-fade-out');
@@ -433,7 +462,6 @@
     }
   }
 
-  const artwork = window.footballSeason.artwork;
   const markPath = artwork.openingEmblem || artwork.emblem;
 
   // The opening's team tag throws this same ball (football.css, the tag's swap): a strip of close-ups of it landed,
@@ -465,7 +493,7 @@
     gl.uniform1f(portrait, 0);
     gl.uniform1f(roll, 0);
     window.storyTheme.ballStrip = { image:strip, ...STILL };
-    if (slide.classList.contains('active') || heading > 0) draw();
+    if (slide.matches('.active,.is-exiting')) draw();
   }
 
   if (!artwork.football) {
@@ -491,7 +519,7 @@
   // gathering speed less than it does on its own, so it leaves the frame about when the words have faded. Moving on,
   // it carries on from there.
   slide.addEventListener('kickoffsweep', ({ detail: progress }) => {
-    if (heading || !slide.classList.contains('active')) return;
+    if (heading || !slide.classList.contains('active') || (!out && !ballHasEntered())) return;
     out = progress ** .75;
     if (!raf) draw();
   });
@@ -502,6 +530,7 @@
   });
   observer.observe(frame, { attributes: true, attributeFilter: ['class'] });
   observer.observe(slide, { attributes: true, attributeFilter: ['class'] });
+  frame.addEventListener('slideleave', sampleDeparture);
   resize.observe(canvas);
   reduce.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
@@ -511,6 +540,7 @@
     departureFade?.play();
     observer.disconnect();
     resize.disconnect();
+    frame.removeEventListener('slideleave', sampleDeparture);
     reduce.removeEventListener('change', update);
     document.removeEventListener('visibilitychange', update);
     slide.classList.remove('has-kickoff-scene');
@@ -518,6 +548,7 @@
   // Warm the graphics pipeline behind the cover, before the pass has to hit a moving letter.
   gl.viewport(0, 0, 1, 1);
   gl.uniform2f(size, 1, 1);
+  gl.uniform3f(passCenter, -2.04, .51, 5.4);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.flush();
   slide.classList.add('has-kickoff-scene');
@@ -668,26 +699,42 @@
 // runs down it, the kickoff's pieces take their exits at the move's pace and the ball goes with them (the scene above,
 // "kickoffsweep"): each exit is added over its piece and held, and the move sets how far along it is (.is-sweeping,
 // transitions.css). Let go far enough and the story moves on, every exit carrying on from where the move had it;
-// short of that, it all settles back. The player owns the navigation threshold for both gestures. Not for reduced
-// motion, a shared link, before the kickoff has played in, or once the viewer has moved on from it (.awaiting-swipe,
-// above): coming back to the kickoff, it leaves as every page does. A key or the next-chapter button never sweeps.
+// short of that, it all settles back. During the entrance only the ball follows the gesture, so late title cues
+// keep their own timing. The player owns the navigation threshold for both gestures.
 (() => {
   const frame = document.querySelector('.football');
   const slide = frame?.querySelector('.kickoff');
   if (!slide) return;
+  const pigskin = slide.querySelector('.pigskin');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const SETTLE = 70;            // ms: how quickly a scroll is caught up with, and a move let go settles back
   const distance = () => frame.clientHeight * .42;   // a move this long takes everything all the way out
   const entering = () => [...slide.querySelectorAll('.fx')].some(piece => piece.getAnimations().some(a => a.playState === 'running'));
-  const canSweep = () => frame.classList.contains('awaiting-swipe') && !reduce.matches &&
-    !frame.matches('.paused,.intro,.is-picking') && !entering();
+  const canSweep = () => slide.classList.contains('active') && !reduce.matches && !frame.matches('.shared,.paused,.intro,.is-picking');
 
-  let quiet = 0, sweeping = false, exits = [], span = 0, shown = 0, target = 0, raf = 0, last = null;
+  function fallbackHasEntered() {
+    const rect = pigskin.getBoundingClientRect(), edge = slide.getBoundingClientRect().left;
+    if (rect.right <= edge) return false;
+    if (rect.left >= edge || frame.classList.contains('has-football')) return true;
+    // The CSS football is a rotated ellipse inside a transparent box (football.css).
+    const style = getComputedStyle(pigskin);
+    const angle = (parseFloat(style.rotate) || 0) * Math.PI / 180;
+    const reach = Math.hypot(parseFloat(style.width) * .45 * Math.cos(angle), parseFloat(style.height) * .36 * Math.sin(angle));
+    return (rect.left + rect.right) / 2 + reach * (parseFloat(style.scale) || 1) > edge;
+  }
+  frame.addEventListener('slideleave', ({ detail }) => {
+    if (detail === slide && pigskin.offsetWidth && !fallbackHasEntered()) pigskin.hidden = true;
+  });
+  slide.addEventListener('slidehidden', () => { pigskin.hidden = false; });
+
+  let quiet = 0, sweeping = false, ballOnly = false, exits = [], span = 0, shown = 0, target = 0, raf = 0, last = null;
   function begin() {
     sweeping = true;
-    slide.classList.add('is-sweeping', 'is-swept');
+    ballOnly = entering();
     exits = [];
     span = 0;
+    if (ballOnly) return;
+    slide.classList.add('is-sweeping', 'is-swept');
     for (const piece of slide.querySelectorAll('.fx')) {
       const name = getComputedStyle(piece).getPropertyValue('--despawn').trim();
       const exit = piece.getAnimations().find(a => a.animationName === name);
@@ -699,11 +746,19 @@
   }
   function show(progress) {
     shown = progress;
+    if (ballOnly && pigskin.offsetWidth) {
+      // The fallback's entrance already owns translate, scale and rotate. Move its
+      // anchor with the drag and keep that offset through a committed exit.
+      if (pigskin.style.left || fallbackHasEntered()) {
+        pigskin.style.left = (50 + progress * 128) + '%';
+      }
+    }
     for (const exit of exits) exit.currentTime = progress * span;
     slide.dispatchEvent(new CustomEvent('kickoffsweep', { detail: progress }));
   }
   function end() {   // settled back: the pieces stand as they were
     sweeping = false;
+    pigskin.style.removeProperty('left');
     exits = [];
     slide.classList.remove('is-sweeping', 'is-swept');
   }
@@ -737,8 +792,11 @@
     const active = slide.classList.contains('active');
     if (active === wasActive) return;
     wasActive = active;
-    if (active) slide.classList.remove('is-swept');
-    else if (sweeping) {
+    if (active) {
+      shown = target = 0;
+      pigskin.style.removeProperty('left');
+      slide.classList.remove('is-swept');
+    } else if (sweeping) {
       hold();
       clearTimeout(quiet);
       sweeping = false;

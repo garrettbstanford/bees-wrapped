@@ -1,7 +1,12 @@
 (() => {
   const slide = document.querySelector('.s-jersey');
-  const frame = slide.closest('.frame');
   const season = window.footballSeason;
+  if (season.chapters?.jersey === false) {
+    slide?.remove();
+    return;
+  }
+  if (!slide) return;
+  const frame = slide.closest('.frame');
   const fan = window.footballFan;
   const settings = season.jersey ?? {};
   const assetRoot = new URL('.', document.currentScript.src);
@@ -16,6 +21,8 @@
   const locationTag = story.querySelector('.jersey-story-location');
   const locationPin = locationTag.querySelector('path').getAttribute('d');
   const shine = slide.querySelector('.jersey-shine');
+  const heading = slide.querySelector('.chapter-intro-heading');
+  const displayCase = slide.querySelector('.jersey-case');
   const nameField = editor.elements['jersey-name'];
   const numberField = editor.elements['jersey-number'];
   const swatches = slide.querySelectorAll('.jersey-swatches button');
@@ -323,8 +330,71 @@
   reducedMotion.addEventListener('change', syncHeartFlurries);
   document.addEventListener('visibilitychange', syncHeartFlurries);
 
+  const spotlights = slide.querySelector('.jersey-spotlights'), glare = slide.querySelector('.jersey-glare');
+  const beams = slide.querySelectorAll('.jersey-spotlights i');
+  // CSS animation keyframes do not reliably expose the animated cone angle. Read
+  // the painted light, including its lens flare and the pool falling on the case.
+  const lightLayers = [
+    ...Array.from(beams, beam => [beam, null, ['opacity', 'transform', 'rotate', 'scale', '--beam-spread']]),
+    [spotlights, '::before', ['opacity']],
+    [spotlights, '::after', ['opacity', 'translate']],
+    [glare, null, ['opacity']],
+    [glare, '::before', ['scale']],
+    [glare, '::after', ['scale']],
+  ];
+  let lightBlends = [], returningLight = null;
+
+  function readLighting() {
+    return lightLayers.map(([element, pseudo, properties]) => {
+      const style = getComputedStyle(element, pseudo);
+      return Object.fromEntries(properties.map(key => [key, style.getPropertyValue(key)]));
+    });
+  }
+  function clearLightBlends() {
+    for (const blend of lightBlends) blend.cancel();
+    lightBlends = [];
+  }
+  function blendLighting(pose, leaving = false) {
+    clearLightBlends();
+    if (reducedMotion.matches) return;
+    // An empty final keyframe follows the underlying CSS, including the lamp's
+    // idle sway. A second gesture can interrupt this blend at its painted pose.
+    lightBlends = lightLayers.map(([element, pseudoElement], i) => element.animate([pose[i], {}], {
+      id:leaving ? 'slide-exit' : '', pseudoElement, duration:360, easing:'cubic-bezier(.28,0,.24,1)',
+    }));
+    syncLightPlayback();
+  }
+  function syncLightPlayback() {
+    const paused = frame.matches('.paused') || document.documentElement.classList.contains('is-loading');
+    for (const blend of lightBlends) {
+      if (paused && blend.playState === 'running') blend.pause();
+      else if (!paused && blend.playState === 'paused') blend.play();
+    }
+  }
+  const lightWatch = new MutationObserver(syncLightPlayback);
+  for (const el of [frame, document.documentElement]) lightWatch.observe(el, { attributes:true, attributeFilter:['class'] });
+  reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) clearLightBlends(); });
+
+  function lightEntrance() {
+    return [spotlights, glare].flatMap(el => el.getAnimations({ subtree:true })).filter(a =>
+      a instanceof CSSAnimation && a.effect.getTiming().iterations !== Infinity && a.playState !== 'finished');
+  }
+  function settleLighting(pose) {
+    for (const entrance of lightEntrance()) entrance.finish();
+    blendLighting(pose);
+  }
+
   function showPreview() {
     if (saved) return;
+    const light = !reducedMotion.matches && lightEntrance().length ? readLighting() : null;
+    // Going on before the entrance is over: the title settles straight into place, and a jersey not yet in fades in
+    // with the story around it (jersey.css)
+    heading?.dispatchEvent(new Event('chaptertitlehurry'));
+    const caseShown = Number(getComputedStyle(displayCase).opacity);
+    if (caseShown < 1 && !reducedMotion.matches) {
+      displayCase.style.setProperty('--jersey-case-from', caseShown);
+      slide.classList.add('is-jersey-case-late');
+    }
     colorFade?.cancel();
     shine.classList.remove('is-edit-shining');
     saved = readFields();
@@ -337,6 +407,7 @@
     holdPreview(true);
     slide.classList.remove('is-jersey-entering');
     slide.classList.add('is-jersey-preview', 'has-seen-jersey-reveal');
+    if (light) settleLighting(light);
     syncHeartFlurries();
     if (focusEditor) reopen.focus({ preventScroll:true });
     prepareShare();
@@ -364,26 +435,130 @@
   nameField.placeholder = season.mascot;
   numberField.value = defaultNumber;
   numberField.placeholder = defaultNumber;
-  for (const [index, button] of swatches.entries()) {
+  const swatchGroup = slide.querySelector('.jersey-swatches');
+  const selectedSwatch = () => [...swatches].findIndex(swatch => swatch.dataset.uniform === uniformColor);
+  // A swipe through the colors changes the jersey as it passes each one, and shines once it lets go (shine = false)
+  function selectUniform(index, shine = true) {
+    const button = swatches[index];
     const color = button.dataset.uniform;
-    button.style.setProperty('--swatch', uniforms[color].color);
-    button.addEventListener('click', () => {
-      if (saved || uniformColor === color) return;
-      const animate = artwork && !reducedMotion.matches;
-      if (animate) captureVisibleColor();
-      uniformColor = color;
-      button.parentElement.style.setProperty('--selected-swatch', index);
-      for (const swatch of swatches) swatch.setAttribute('aria-pressed', String(swatch === button));
-      if (artwork) Object.assign(artwork, makeUniform(artwork.source));
-      renderJersey();
-      if (animate) {
-        colorFade = previous.animate([{ opacity:1 }, { opacity:0 }], {
-          duration:460, easing:'cubic-bezier(.35,0,.2,1)',
-        });
-        playEditShine();
-      }
-    });
+    if (saved || uniformColor === color) return;
+    const animate = artwork && !reducedMotion.matches;
+    if (animate) captureVisibleColor();
+    uniformColor = color;
+    swatchGroup.style.setProperty('--selected-swatch', index);
+    for (const swatch of swatches) swatch.setAttribute('aria-pressed', String(swatch === button));
+    if (artwork) Object.assign(artwork, makeUniform(artwork.source));
+    renderJersey();
+    if (animate) {
+      colorFade = previous.animate([{ opacity:1 }, { opacity:0 }], {
+        duration:460, easing:'cubic-bezier(.35,0,.2,1)',
+      });
+      if (shine) playEditShine();
+    }
   }
+  for (const [index, button] of swatches.entries()) {
+    button.style.setProperty('--swatch', uniforms[button.dataset.uniform].color);
+    button.addEventListener('click', () => selectUniform(index));
+  }
+
+  // Swiping sideways on the editor turns through the colors the way pages scroll: a swipe to the left brings on the
+  // next color. A drag along the colors themselves carries the ring under the finger. Either way the ring follows
+  // (--swatch-at, jersey.css), stretching a little past the first and last colors, and the jersey changes as it
+  // passes each one. Let go and the ring springs onto the nearest color, or on to the next one with a flick. A
+  // trackpad's sideways scroll does the same, settling once it goes quiet. Each step is claimed (preventDefault)
+  // before the story's own swipe handling sees it (app.js, which registers after this).
+  const lastSwatch = swatches.length - 1;
+  const swipeReady = () => slide.classList.contains('active') && !saved && !editor.contains(document.activeElement) &&
+    getComputedStyle(swatchGroup).visibility === 'visible';
+  let swipe = null, wheelSwipe = null, swiped = false;
+  function startSwipe(along) {
+    const ring = new DOMMatrix(getComputedStyle(swatchGroup, '::after').transform);   // from wherever it is now
+    const step = swatches[0].getBoundingClientRect().width;
+    swatchGroup.classList.add('is-swiping');
+    return {
+      from:ring.m41 / step, first:selectedSwatch(), samples:[],
+      unit:along ? step : -Math.max(frame.getBoundingClientRect().width * .35, step * 2),
+    };
+  }
+  function trackSwipe(gesture, offset, time) {
+    const raw = gesture.from + offset / gesture.unit;
+    const near = Math.min(lastSwatch, Math.max(0, raw));
+    const over = raw - near;
+    swatchGroup.style.setProperty('--swatch-at', near + Math.sign(over) * (1 - 1 / (Math.abs(over) * 1.2 + 1)) * .45);
+    gesture.samples.push([time, raw]);
+    while (time - gesture.samples[0][0] > 100) gesture.samples.shift();
+    const current = selectedSwatch();
+    if (Math.abs(near - current) > .55) {   // past the halfway mark, with a little give so it can't flicker there
+      selectUniform(Math.round(near), false);
+      navigator.vibrate?.(8);
+    }
+    return raw;
+  }
+  function settleSwipe(gesture, raw, velocity = 0) {
+    const near = Math.round(Math.min(lastSwatch, Math.max(0, raw)));
+    const flung = Math.round(Math.min(lastSwatch, Math.max(0, raw + velocity * 150)));
+    swatchGroup.classList.remove('is-swiping');
+    swatchGroup.style.removeProperty('--swatch-at');
+    selectUniform(Math.max(near - 1, Math.min(near + 1, flung)), false);
+    if (selectedSwatch() !== gesture.first && artwork && !reducedMotion.matches) playEditShine();
+  }
+
+  frame.addEventListener('pointerdown', event => {
+    swipe = null;
+    swiped = false;
+    if (event.button !== 0 || !event.isPrimary || wheelSwipe || !slide.contains(event.target) || !swipeReady()) return;
+    // A field keeps a press of its own on a mouse, which focuses on the way down
+    if (event.target.closest('input') && event.pointerType === 'mouse') return;
+    swipe = { id:event.pointerId, x:event.clientX, y:event.clientY, along:swatchGroup.contains(event.target), gesture:null };
+  });
+  frame.addEventListener('pointermove', event => {
+    if (swipe?.id !== event.pointerId) return;
+    if (!swipe.gesture) {
+      const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) swipe = null;   // the story's up-and-down swipe
+      if (!swipe || Math.abs(dx) <= 10 || !swipeReady()) return;
+      swipe.x = event.clientX;   // counted from here, so the ring doesn't jump the slack taken up
+      swipe.gesture = startSwipe(swipe.along);
+      swiped = true;
+      frame.setPointerCapture(event.pointerId);
+      for (const button of swatches) button.classList.remove('is-pressed');
+    }
+    event.preventDefault();
+    trackSwipe(swipe.gesture, event.clientX - swipe.x, event.timeStamp);
+  });
+  function endSwipe(event) {
+    if (swipe?.id !== event.pointerId) return;
+    const { gesture, x } = swipe;
+    swipe = null;
+    if (!gesture) return;
+    event.preventDefault();
+    const raw = trackSwipe(gesture, event.clientX - x, event.timeStamp);
+    const [start, from] = gesture.samples[0];
+    const velocity = event.type === 'pointerup' && event.timeStamp > start ? (raw - from) / (event.timeStamp - start) : 0;
+    settleSwipe(gesture, raw, velocity);
+  }
+  frame.addEventListener('pointerup', endSwipe);
+  frame.addEventListener('pointercancel', endSwipe);
+  // A swipe is no tap: it doesn't press a color it started on, or open a field to type
+  frame.addEventListener('touchend', event => { if (swiped) event.preventDefault(); }, { passive:false });
+  swatchGroup.addEventListener('click', event => {
+    if (!swiped || !event.isTrusted) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  slide.addEventListener('wheel', event => {
+    if (!wheelSwipe && (swipe?.gesture || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || !swipeReady())) return;
+    event.preventDefault();
+    wheelSwipe ??= { gesture:startSwipe(false), offset:0 };
+    wheelSwipe.offset -= event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.clientWidth : 1);
+    const raw = trackSwipe(wheelSwipe.gesture, wheelSwipe.offset, event.timeStamp);
+    clearTimeout(wheelSwipe.quiet);
+    wheelSwipe.quiet = setTimeout(() => {
+      settleSwipe(wheelSwipe.gesture, raw);
+      wheelSwipe = null;
+    }, 140);
+  }, { passive:false });
   renderJersey();
   editor.addEventListener('input', event => {
     if (event.target === numberField) {
@@ -406,8 +581,9 @@
     shine.classList.remove('is-edit-shining');
     if (!saved && !editor.contains(document.activeElement)) slide.dispatchEvent(new Event('chapterreveal', { bubbles:true }));
   });
-  canvas.addEventListener('animationend', event => {
-    if (event.animationName === 'jersey-uniform-in') slide.classList.add('has-seen-jersey-reveal');
+  // The reveal is over once the controls are in: a return visit opens on the lit room
+  editor.addEventListener('animationend', event => {
+    if (event.target === editor && event.animationName === 'jersey-controls-in') slide.classList.add('has-seen-jersey-reveal');
   });
   function fitEditorToViewport() {
     const editing = touchScreen.matches && slide.classList.contains('active') && editor.contains(document.activeElement);
@@ -509,13 +685,18 @@
       document.fonts.load('800 54px Barlow').catch(() => []),
       document.fonts.load('600 43px Barlow').catch(() => []),
     ]).then(([caseImage, uniform, logo]) => {
-      artwork = { cabinet:caseImage, source:uniform, ...makeUniform(uniform), logo };
-      cabinet.style.backgroundImage = `url("${caseImage.src}")`;
-      shine.style.maskImage = `url("${uniform.src}")`;
-      shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
-      renderJersey();
-      prepareShare();
-      revealArtwork();
+      const paint = () => {
+        artwork = { cabinet:caseImage, source:uniform, ...makeUniform(uniform), logo };
+        cabinet.style.backgroundImage = `url("${caseImage.src}")`;
+        shine.style.maskImage = `url("${uniform.src}")`;
+        shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
+        renderJersey();
+        prepareShare();
+        revealArtwork();
+      };
+      if (!slide.classList.contains('active') && getComputedStyle(slide).visibility === 'visible') {
+        slide.addEventListener('slidehidden', paint, { once:true });
+      } else paint();
     }).catch(() => {
       status.textContent = 'The jersey artwork is temporarily unavailable.';
     });
@@ -529,16 +710,29 @@
     if (event.detail !== slide) return;
     slide.classList.toggle('is-first-visit', !visited);
     visited = true;
+    if (returningLight) {
+      settleLighting(returningLight);
+      returningLight = null;
+    }
     revealArtwork();
     syncHeartFlurries();
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
+      if (slide.matches('.active') && !reducedMotion.matches) blendLighting(readLighting(), true);
       if (editor.contains(document.activeElement)) document.activeElement.blur();
+      clearTimeout(heartTimer);
+    }
+  });
+  frame.addEventListener('slidehidden', event => {
+    if (event.detail === slide) {
+      // A quick reversal ends the departure while the room is still visible.
+      returningLight = !reducedMotion.matches && getComputedStyle(slide).visibility === 'visible' ? readLighting() : null;
+      clearLightBlends();
       content.classList.remove('is-keyboard-compact');
       colorFade?.cancel();
       stopHeartFlurries();
-      slide.classList.remove('is-jersey-entering', 'has-committed-edit');
+      slide.classList.remove('is-jersey-entering', 'has-committed-edit', 'is-jersey-case-late');
       shine.classList.remove('is-edit-shining');
     }
   });

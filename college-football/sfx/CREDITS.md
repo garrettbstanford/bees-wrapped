@@ -9,16 +9,17 @@ The freely reusable Freesound recordings below are licensed under [CC0 1.0](http
 | `card-fan.mp3`, `card-slide.mp3` | [Shuffle cards by Breviceps](https://freesound.org/people/Breviceps/sounds/447918/) |
 | `cloth.mp3` | [Fabric Flapping by IENBA](https://freesound.org/people/IENBA/sounds/701647/) |
 | `firework.mp3` | [Sharp Explosion 4 (of 5) by Rudmer_Rotteveel](https://freesound.org/people/Rudmer_Rotteveel/sounds/336011/) |
+| `shell-lift.mp3` | [Rocket Launch by qubodup](https://freesound.org/people/qubodup/sounds/840511/) |
+| `shell-crackle.mp3` | [Firework Crackle by LukaCafuka](https://freesound.org/people/LukaCafuka/sounds/750682/) |
 | `glass.mp3` | [Glass Ding.flac by qubodup](https://freesound.org/people/qubodup/sounds/189318/) |
 | `shutter.mp3` | [camera_shutter_mechanical_4s.mp3 by f-idam](https://freesound.org/people/f-idam/sounds/637302/) |
-| `snare.mp3` | [Rpeople_Snare1.wav by rhythmpeople](https://freesound.org/people/rhythmpeople/sounds/165209/) |
 | `switch.mp3` | [Light Switch Click On and Off by SomeoneCool15](https://freesound.org/people/SomeoneCool15/sounds/423512/) |
 | `wood.mp3` | [Wood Knock by Mrguff](https://freesound.org/people/Mrguff/sounds/369710/) |
 
-`stadium-hit.mp3` and `stadium-boom.mp3` are original synthesized bass-drum impacts with stereo echoes made for the opening titles and player reveal.
+The opening titles use two recorded strikes on Bass Drum 1 (`BDrumNew_hit_v5_rr1_Sum` and `BDrumNew_hit_v7_rr2_Sum`) for `stadium-hit.mp3` and `stadium-boom.mp3`. The drumroll alternates two Legacy Marching Snare takes (`snare3_f_rr1` and `snare3_f_rr2`) in `snare.mp3` and `snare-alt.mp3`. The edits trim the lead-in and room decay and match playback levels. [Versilian Community Sample Library, CC0 1.0](https://versilian-studios.com/vcsl/)
 
 `foil-rip.mp3` uses the supplied `foil rip.mp3` recording, trimmed and retimed to the filmed tear.
 
 `coach-ring.mp3` is a trimmed, filtered, and level-adjusted excerpt of [Iskra Eta 80 telephone ringing](https://commons.wikimedia.org/wiki/File:WWS_AutomatictelephoneIskraEta80ringing.ogg), recorded by Boštjan Troha for Work With Sounds and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-`shell-lift.mp3` and `shell-crackle.mp3` are original synthesized launch and ember effects. `shell-boom.mp3` reuses the fourth public-domain field recording bundled in the finale’s `embeddedFireworks()` collection (Stephan and ezwa, PDSounds / Wikimedia Commons).
+`shell-boom.mp3` reuses the fourth public-domain field recording bundled in the finale’s `embeddedFireworks()` collection (Stephan and ezwa, PDSounds / Wikimedia Commons).

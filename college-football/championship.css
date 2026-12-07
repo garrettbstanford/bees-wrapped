@@ -1,0 +1,212 @@
+.football .s-championship {
+  --honors-ink:var(--team-deep,#280608);
+  --honors-glow:var(--team-red,#9b1324);
+  --honors-paper:var(--team-paper,#fff5df);
+  --honors-gold:#ffc971;
+  background:#10090e;
+  color:var(--honors-paper);
+  isolation:isolate;
+}
+.football.hold[data-active-slide~="s-championship"]:not(.shared,.is-picking) .progress {
+  opacity:1;
+  visibility:visible;
+}
+.honors-backdrop,.honors-fireworks,.honors-confetti {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.honors-backdrop {
+  background:
+    radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--honors-glow) 70%,transparent),transparent 64%),
+    linear-gradient(180deg,#0e080ee6 0%,var(--honors-ink) 33%,transparent 66%,#10090e 96%),
+    var(--honors-background,var(--art-openingStadium,none)) center/cover no-repeat;
+}
+.honors-backdrop::after {
+  content:"";
+  position:absolute;
+  inset:20% 0 10%;
+  background:radial-gradient(ellipse at center,transparent 43%,#10090e85 78%);
+}
+.honors-fireworks {opacity:.85}
+.honors-record {
+  position:absolute;
+  z-index:2;
+  top:max(70px,10cqh);
+  left:50%;
+  translate:-50% 0;
+  display:flex;
+  gap:.65em;
+  align-items:center;
+  margin:0;
+  padding:.45em .8em;
+  border:1px solid #ffc97176;
+  border-radius:5px;
+  background:#150b10dc;
+  font:700 clamp(10px,3.3cqw,14px)/1 Barlow,sans-serif;
+  letter-spacing:.13em;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+.honors-record strong {color:var(--honors-gold);font-size:1.35em;letter-spacing:.02em}
+.honors-stage,.honors-panel {position:absolute;inset:0}
+.honors-panel h2 {
+  position:absolute;
+  z-index:1;
+  top:23%;
+  left:7%;
+  right:7%;
+  margin:0;
+  text-align:center;
+  text-transform:uppercase;
+  text-shadow:0 .08em .4em #10090e;
+  font:italic 900 min(16.7cqw,10cqh)/.8 Barlow,sans-serif;
+  letter-spacing:-.04em;
+}
+.honors-label {
+  display:block;
+  margin-bottom:.3em;
+  font-size:.46em;
+  line-height:1.02;
+  letter-spacing:.035em;
+}
+.honors-panel h2 strong {
+  display:block;
+  color:var(--honors-gold);
+  font-size:min(var(--honors-title-size),10cqh);
+  font-weight:inherit;
+}
+.honors-panel:not(:has(.honors-photo)) h2 {top:42%}
+.honors-panel:not(:has(.honors-photo)) .honors-detail {bottom:30%}
+.honors-panel h2 strong span {display:inline-block}
+.honors-photo {
+  position:absolute;
+  left:50%;
+  top:39%;
+  translate:-50% 0;
+  width:108%;
+  height:43%;
+  object-fit:contain;
+  object-position:center bottom;
+  filter:drop-shadow(0 0 22px color-mix(in srgb,var(--honors-glow) 72%,transparent));
+  mask-image:linear-gradient(#000 0 82%,transparent);
+}
+.honors-detail {
+  position:absolute;
+  z-index:1;
+  left:7%;
+  right:7%;
+  bottom:19%;
+  margin:0;
+  font:700 clamp(13px,4cqw,18px)/1.1 Barlow,sans-serif;
+  text-align:center;
+  text-shadow:0 2px 12px #000,0 1px 3px #000;
+}
+.honors-nav {
+  position:absolute;
+  z-index:3;
+  bottom:10%;
+  left:50%;
+  translate:-50% 0;
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.honors-nav > button {
+  width:44px;
+  height:44px;
+  font:600 26px/1 Barlow,sans-serif;
+}
+.honors-nav button {
+  border:0;
+  color:var(--honors-paper);
+  background:none;
+  cursor:pointer;
+}
+.honors-nav button:focus-visible,.honors-demo-credit a:focus-visible {outline:2px solid var(--honors-gold)}
+.honors-dots {display:flex;align-items:center}
+.honors-dots button {display:grid;place-items:center;width:26px;height:44px;padding:0}
+.honors-dots button::after {
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+  opacity:.53;
+  transition:transform .2s,opacity .2s;
+}
+.honors-dots button[aria-current="true"]::after {
+  color:var(--honors-gold);
+  opacity:1;
+  transform:scale(1.55);
+  box-shadow:0 0 9px currentColor;
+}
+.honors-confetti {z-index:2;overflow:hidden}
+.honors-confetti i {
+  position:absolute;
+  top:-18px;
+  left:var(--x);
+  width:6px;
+  height:11px;
+  background:var(--honors-gold);
+}
+.honors-confetti i:nth-child(3n) {width:4px;height:8px;background:var(--honors-paper)}
+.honors-confetti i:nth-child(3n + 1) {background:var(--honors-glow)}
+.indiana-honors-preview .s-championship {
+  --honors-ink:#360714;
+  --honors-glow:#af1830;
+  --honors-paper:#fff4e4;
+}
+.indiana-honors-preview .honors-backdrop {
+  background:
+    radial-gradient(ellipse at 49% 43%,#9b1635b8,transparent 65%),
+    linear-gradient(#10090e 4%,#230813 39%,#40071a99 63%,#10090e 91%);
+}
+.indiana-honors-preview .honors-backdrop::before {
+  content:"";
+  position:absolute;
+  inset:39% 0 12%;
+  opacity:.24;
+  background:var(--honors-background) center/cover no-repeat;
+  mask-image:linear-gradient(transparent,#000 36%,#000 59%,transparent);
+}
+.indiana-honors-preview .story-lockup {display:none}
+.honors-demo-school {
+  margin:0;
+  font:italic 800 clamp(15px,4.8cqw,20px)/1 Barlow,sans-serif;
+  text-transform:uppercase;
+}
+.honors-demo-credit {
+  position:absolute;
+  z-index:2;
+  bottom:6%;
+  left:17%;
+  right:17%;
+  margin:0;
+  color:var(--honors-paper);
+  text-align:center;
+  font:500 10px/1.2 Barlow,sans-serif;
+}
+.honors-demo-credit a {color:inherit}
+.s-championship [hidden] {display:none}
+
+@media (prefers-reduced-motion:no-preference) {
+  .s-championship.active .honors-label {animation:opening-rise .35s .15s ease-out both}
+  .s-championship.active .honors-panel h2 strong span {
+    animation:title-letter-in .33s cubic-bezier(.2,.7,.3,1) calc(.26s + var(--letter-index) * 32ms) both;
+  }
+  .s-championship.active .honors-photo {animation:honors-photo-in .68s .28s cubic-bezier(.2,.7,.3,1) both}
+  .s-championship.active :is(.honors-record,.honors-detail,.honors-nav) {animation:opening-rise .4s .53s ease-out both}
+  .s-championship.active .honors-confetti i {animation:honors-confetti var(--fall) var(--delay) linear both}
+  .football.paused .s-championship * {animation-play-state:paused}
+}
+@keyframes honors-photo-in {
+  from {opacity:0;transform:translateY(8%) scale(.95)}
+}
+@keyframes honors-confetti {
+  0% {opacity:0;transform:rotate(-45deg)}
+  10%,75% {opacity:.78}
+  100% {opacity:0;transform:translate(var(--drift),88cqh) rotate(var(--spin)) rotateY(650deg)}
+}
