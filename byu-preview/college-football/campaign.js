@@ -109,7 +109,7 @@ window.footballSeason = {
   },
   "introTextOnly": true,
   "chapters": {
-    "eventPhotos": true
+    "eventPhotos": false
   },
   "homeGames": [
     {
