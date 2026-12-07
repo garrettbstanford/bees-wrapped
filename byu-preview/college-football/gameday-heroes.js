@@ -79,16 +79,30 @@
 
   const marks = find('.heroes-game-marks');
   const gameTitle = beat.games.querySelector('h2');
+  const firstPull = 1.17;
+  const pullInterval = .25;
+  const driftVariation = [
+    { angle:-.10, radius:.91, start:.73, tilt:-8, enter:.10 },
+    { angle:.09, radius:1, start:.82, tilt:7, enter:.16 },
+    { angle:-.06, radius:.95, start:.77, tilt:-5, enter:.08 },
+    { angle:.11, radius:.92, start:.69, tilt:9, enter:.19 },
+    { angle:-.03, radius:.98, start:.84, tilt:-6, enter:.12 },
+  ];
   games.forEach((game, i) => {
     const tile = element('div', 'heroes-game-mark');
     const mark = game.opponentLogo;
-    const angle = -Math.PI / 2 + 2 * Math.PI * i / games.length;
-    const x = Math.cos(angle) * (games.length > 6 ? 34 : 32);
-    const y = Math.sin(angle) * 21;
+    const drift = driftVariation[i % driftVariation.length];
+    const angle = -Math.PI / 2 + 2 * Math.PI * i / games.length + drift.angle;
+    const x = Math.cos(angle) * 33 * drift.radius;
+    const y = Math.sin(angle) * 17 * drift.radius;
+    const pull = firstPull + i * pullInterval;
     tile.style.setProperty('--hero-x', x.toFixed(2) + 'cqw');
     tile.style.setProperty('--hero-y', y.toFixed(2) + 'cqh');
-    tile.style.setProperty('--hero-scatter', Math.min(i, 12) * .042 + .27 + 's');
-    tile.style.setProperty('--hero-pull', 1.39 + i * .168 + 's');
+    tile.style.setProperty('--hero-start', drift.start);
+    tile.style.setProperty('--hero-tilt', drift.tilt + 'deg');
+    tile.style.setProperty('--hero-enter', drift.enter + 's');
+    tile.style.setProperty('--hero-drift', (pull - drift.enter).toFixed(2) + 's');
+    tile.style.setProperty('--hero-pull', pull.toFixed(2) + 's');
     if (mark) {
       const logo = new Image();
       logo.alt = '';
@@ -110,7 +124,9 @@
     });
     marks.append(tile);
   });
-  beat.games.style.setProperty('--hero-clock', 2.26 + (games.length - 1) * .168 + 's');
+  // The chapter fade starts at 82%. Allow the last title reaction to finish first.
+  const lastPull = firstPull + (games.length - 1) * pullInterval;
+  beat.games.style.setProperty('--hero-clock', ((lastPull + .34 + .23) / .82).toFixed(2) + 's');
 
   const playerPhoto = find('.heroes-player-photo');
   const stats = find('.heroes-stats');

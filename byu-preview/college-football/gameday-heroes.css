@@ -149,20 +149,16 @@
   box-shadow:0 3px 9px #02040a;
   filter:brightness(.84) saturate(.9);
 }
-.heroes-game-marks {position:absolute;inset:0;z-index:1}
+.heroes-game-marks {position:absolute;inset:0;z-index:1;pointer-events:none}
 .heroes-game-mark {
   position:absolute;
   top:50%;
   left:50%;
   display:grid;
   place-items:center;
-  width:clamp(47px,14cqw,72px);
+  width:clamp(45px,15cqw,74px);
   aspect-ratio:1;
-  padding:9px;
-  border:1px solid #dbe9ff5e;
-  border-radius:17px;
-  background:radial-gradient(ellipse at 50% 42%,#b8cbe256,#0e1828eb 83%);
-  box-shadow:0 9px 24px #0007,0 0 24px #adcaff25;
+  filter:drop-shadow(0 0 2px #cbdcff5c) drop-shadow(0 3px 6px #000b);
   opacity:0;
   font:900 15px Barlow,sans-serif;
 }
@@ -368,8 +364,8 @@
   }
   .heroes-games:not([hidden]) h2 {animation:heroes-title-in .38s ease-out both}
   .heroes-games:not([hidden]) .heroes-game-mark {
-    animation:heroes-scatter .72s var(--hero-scatter) cubic-bezier(.17,.63,.27,1) both,
-      heroes-magnet .34s var(--hero-pull) cubic-bezier(.67,.04,.96,.62) forwards;
+    animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both,
+      heroes-magnet .34s var(--hero-pull) cubic-bezier(.45,.06,.85,.55) forwards;
   }
   .heroes-player:not([hidden]) .heroes-unit {
     animation:heroes-unit-in 1.06s cubic-bezier(.7,0,.17,1) both;
@@ -408,14 +404,25 @@
 @keyframes heroes-scroll {to {transform:translateX(-50%)}}
 @keyframes heroes-intro-clock {0% {opacity:0} 11%,82% {opacity:1} to {opacity:0}}
 @keyframes heroes-title-in {from {opacity:0;transform:translateY(18px) scale(.79)} to {opacity:1;transform:none}}
-@keyframes heroes-scatter {
-  from {opacity:0;transform:translate(calc(-50% + var(--hero-x) * .39),calc(-50% + var(--hero-y) * .39)) scale(.55)}
-  to {opacity:1;transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y)))}
+@keyframes heroes-drift {
+  from {
+    opacity:0;
+    transform:translate(calc(-50% + var(--hero-x) * var(--hero-start)),calc(-50% + var(--hero-y) * var(--hero-start)))
+      rotate(calc(var(--hero-tilt) * -.45)) scale(.9);
+  }
+  24% {opacity:.94}
+  to {
+    opacity:1;
+    transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y))) rotate(var(--hero-tilt)) scale(1);
+  }
 }
 @keyframes heroes-magnet {
-  from {opacity:1;transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y)))}
-  79% {opacity:1}
-  to {opacity:0;transform:translate(-50%,-50%) scale(.22)}
+  from {
+    opacity:1;
+    transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y))) rotate(var(--hero-tilt)) scale(1);
+  }
+  72% {opacity:1}
+  to {opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--hero-tilt) * -.25)) scale(.24)}
 }
 @keyframes heroes-unit-in {
   0% {opacity:0;transform:translateY(calc(50cqh - 98px)) scale(2.06)}
