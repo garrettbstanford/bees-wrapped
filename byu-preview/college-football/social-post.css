@@ -40,9 +40,9 @@
   z-index:2;
   justify-content:center;
   align-items:center;
-  gap:clamp(9px,1.5cqh,16px);
+  gap:clamp(7px,1.18cqh,13px);
   max-width:100%;
-  padding:clamp(60px,10cqh,100px) 0 clamp(42px,7cqh,63px);
+  padding:clamp(62px,8.2cqh,88px) 0 clamp(42px,7cqh,63px);
   text-align:center;
 }
 .social-post h2 {
@@ -58,7 +58,9 @@
   position:relative;
   flex:none;
   isolation:isolate;
-  width:var(--social-post-width);
+  width:fit-content;
+  max-width:var(--social-post-width);
+  padding-inline:6px;
   overflow:hidden;
   border:1px solid #fff9ef;
   border-radius:17px;
@@ -79,12 +81,13 @@
   pointer-events:none;
 }
 .social-account {
+  contain:inline-size;
   display:flex;
   align-items:center;
   text-align:left;
   gap:7px;
-  padding:clamp(5px,1.05cqh,9px) 12px;
-  min-height:clamp(34px,5.5cqh,46px);
+  padding:clamp(4px,.72cqh,6px) 4px;
+  min-height:clamp(30px,4.7cqh,40px);
   font:800 clamp(14px,4.85cqw,21px)/1 Barlow,sans-serif;
 }
 .social-avatar {
@@ -106,18 +109,19 @@
   display:block;
   width:auto;
   height:auto;
-  max-width:calc(100% - 18px);
-  max-height:min(38.5cqh,360px);
+  max-width:100%;
+  max-height:min(43.5cqh,380px);
   margin-inline:auto;
   border-radius:9px;
   object-fit:contain;
   box-shadow:0 0 0 1px #271a151a;
 }
 .social-toolbar {
+  contain:inline-size;
   display:flex;
   align-items:center;
   gap:clamp(8px,2.7cqw,13px);
-  padding:clamp(5px,1cqh,9px) 12px 2px;
+  padding:clamp(4px,.75cqh,7px) 4px 1px;
   color:inherit;
 }
 .social-toolbar svg {
@@ -133,12 +137,13 @@
 .social-toolbar svg.social-toolbar-heart {color:#ff365b;stroke:none}
 .social-toolbar-save {margin-left:auto}
 .social-caption {
+  contain:inline-size;
   display:-webkit-box;
   -webkit-box-orient:vertical;
   -webkit-line-clamp:2;
   overflow:hidden;
   margin:0;
-  padding:4px 12px clamp(8px,1.35cqh,12px);
+  padding:3px 4px clamp(6px,.95cqh,8px);
   text-align:left;
   font:700 clamp(15px,4.8cqw,22px)/1.05 Barlow,sans-serif;
   overflow-wrap:anywhere;
@@ -287,9 +292,12 @@
   to {opacity:0;translate:460% 0}
 }
 @container (max-height:620px) {
-  .football .social-post {gap:7px;padding-block:49px 43px}
-  .social-post h2 {font-size:clamp(27px,min(13cqw,7.6cqh),44px)}
-  .social-image {max-height:29.5cqh}
-  .social-caption {padding-block:4px 7px}
-  .social-original {min-height:36px}
+  .football .s-social .social-post {justify-content:flex-start;gap:5px;padding-block:63px 43px}
+  .social-post h2 {font-size:clamp(26px,min(12.25cqw,7cqh),42px)}
+  .social-account {gap:5px;font-size:clamp(12px,4.1cqw,15px)}
+  .social-account-more {width:13px}
+  .social-image {max-height:34.4cqh}
+  .social-caption {padding-block:3px 6px}
+  .social-metrics div {padding-block:4px}
+  .social-original {min-height:32px;padding-block:4px}
 }
