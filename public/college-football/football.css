@@ -756,12 +756,12 @@
   .football.title-intro:is(.is-picking,.opening-leaving) .opening-title strong {animation:opening-drift 6s calc(var(--title-reveal-at) + 1.8s) ease-in-out infinite,opening-title-pulse var(--pulse)}
   .football.title-intro .opening-title {--pulse-delay:calc(var(--title-reveal-at) + 1.9s)}
   .football.title-intro .opening-team {--strike-delay:calc(var(--title-reveal-at) + 4s)}
-  /* title-letter-in, its accent a copy fading out (intro-letter-in and intro-letter-tint: the chapter headings' build) */
+  /* Each letter grows into its own space so the italic faces stay readable as the next letter appears. */
   .football.title-intro:is(.is-picking,.opening-leaving) .title-letter {
-    animation:intro-letter-in var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) both;
+    animation:cover-letter-in var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) backwards;
   }
   .football.title-intro:is(.is-picking,.opening-leaving) .title-letter::after {
-    animation:intro-letter-tint var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) both;
+    animation:intro-letter-tint var(--title-letter) calc(.1s + var(--i) * var(--title-step,30ms)) cubic-bezier(.2,.7,.3,1) backwards;
   }
   /* The shadow behind the words would show on the black before its letters, so it comes in as they settle */
   .football.title-intro:is(.is-picking,.opening-leaving) .title-word::before {animation:intro-halo-in .5s var(--title-settle-at) backwards}
@@ -774,6 +774,10 @@
   .football.title-intro:is(.is-picking,.opening-leaving) .choices {animation:title-intro-rise .5s calc(var(--title-reveal-at) + .2s) both}
   .football.title-intro.is-picking .header-actions {animation:title-intro-in .5s calc(var(--title-reveal-at) + .28s) both}
   .football.title-intro:is(.is-picking,.opening-leaving) .legal {animation:title-intro-in .5s calc(var(--title-reveal-at) + .36s) both}
+}
+@keyframes cover-letter-in {
+  from {opacity:0;transform:translateY(.05em) scale(.83)}
+  to {opacity:1;transform:none}
 }
 /* Each letter lands big, in the accent color, and settles to size in white. */
 @keyframes title-letter-in {
