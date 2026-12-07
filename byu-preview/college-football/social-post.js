@@ -24,8 +24,12 @@
   const caption = find('.social-caption');
   caption.textContent = post.caption || '';
   caption.hidden = !post.caption;
-  find('.social-likes').textContent = number.format(post.likes);
-  find('.social-comment-count').textContent = number.format(post.comments);
+  for (const [selector, count] of [['.social-likes', post.likes], ['.social-comment-count', post.comments]]) {
+    const wheel = find(selector);
+    wheel.dataset.value = count;
+    wheel.textContent = number.format(count);
+    wheel.parentElement.style.setProperty('--metric-digits', Math.max(5, wheel.textContent.length));
+  }
   if (post.platform === 'X') find('.social-comment-label').textContent = 'Replies';
   const original = find('.social-original');
   original.href = post.url;
@@ -56,7 +60,7 @@
       const heart = find('.social-toolbar-heart').cloneNode(true);
       heart.removeAttribute('class');
       heart.style.setProperty('--heart-x', (i * 37 % 67) + '%');
-      heart.style.setProperty('--heart-delay', (1.45 + i * .115 + (side === 'right' ? .06 : 0)) + 's');
+      heart.style.setProperty('--heart-delay', (i * .115 + (side === 'right' ? .06 : 0)) + 's');
       heart.style.setProperty('--heart-size', (13 + (i * 7 % 19)) + 'px');
       heart.style.setProperty('--heart-life', (1.85 + (i % 5) * .18) + 's');
       heart.style.setProperty('--heart-height', (46 + (i * 7 % 22)) + 'cqh');
@@ -66,4 +70,15 @@
     return stream;
   });
   hearts.append(...streams);
+
+  // Let the shared reel clock see the reveal start after the loading curtain clears.
+  const root = document.documentElement;
+  const loading = new MutationObserver(ready);
+  function ready() {
+    if (root.classList.contains('is-loading')) return;
+    slide.classList.add('is-social-ready');
+    loading.disconnect();
+  }
+  loading.observe(root, { attributes:true, attributeFilter:['class'] });
+  ready();
 })();

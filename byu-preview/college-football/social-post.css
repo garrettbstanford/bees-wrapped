@@ -1,4 +1,11 @@
 .football .s-social {
+  --social-card-at:1.04s;
+  --social-impact-at:1.77s;
+  --social-details-at:2.32s;
+  --social-likes-at:2.72s;
+  --social-replies-at:4.13s;
+  --social-roll-duration:1.02s;
+  --social-count-lead:.19s;
   isolation:isolate;
   background:#070a13;
   color:var(--team-paper);
@@ -136,9 +143,13 @@
   gap:7px;
 }
 .social-metrics div {
+  --metric-at:var(--social-likes-at);
+  --d:calc(var(--metric-at) + var(--social-count-lead));
   --launch-x:-13px;
   --launch-y:16px;
   --bubble-tilt:-3deg;
+  position:relative;
+  overflow:hidden;
   display:grid;
   grid-template-columns:1fr;
   justify-items:start;
@@ -147,6 +158,20 @@
   border:1px solid #dbe4ff2b;
   border-radius:8px;
   background:#f6f8ff0b;
+}
+.social-metrics div + div {
+  --metric-at:var(--social-replies-at);
+  --launch-x:13px;
+  --bubble-tilt:3deg;
+}
+.social-metrics div::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(105deg,transparent 23%,#b9d9ff30 37%,#fff9 49%,#b9d9ff30 61%,transparent 72%);
+  transform:translateX(-110%);
+  mix-blend-mode:screen;
 }
 .social-metrics dt {
   color:var(--team-accent);
@@ -158,9 +183,12 @@
   margin:0;
   max-width:100%;
   font:italic 900 clamp(22px,min(10.2cqw,6cqh),43px)/.9 Barlow,sans-serif;
+  font-size:min(10.2cqw,6cqh,43px,calc(54cqw / var(--metric-digits,5)));
   font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere;
 }
+.s-social.story .social-metrics :is(.wheel,.wheel-vis) {animation:none}
+.social-metrics .wheel-digit {padding-inline:.045em}
 .social-original {
   --action-size:clamp(15px,5.1cqw,22px);
   display:inline-flex;
@@ -198,27 +226,36 @@
 .social-heart-stream svg:nth-child(3n + 2) {color:#f42c54}
 
 @media (prefers-reduced-motion:no-preference) {
-  html:not(.is-loading) .s-social.active::after {animation:social-dark-open 1s .2s ease-out both}
-  html:not(.is-loading) .s-social.active h2 .opening-letter {
+  .s-social.active.is-social-ready::after {animation:social-dark-open 1s .2s ease-out both}
+  .s-social.active.is-social-ready h2 .opening-letter {
     --letter-delay:calc(.29s + var(--i) * .036s);
     animation:title-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
-  html:not(.is-loading) .s-social.active .social-card {
-    animation:social-card-in 1.4s .6s cubic-bezier(.18,.7,.25,1) both;
+  .s-social.active.is-social-ready .social-card {
+    animation:social-card-in 1.4s var(--social-card-at) cubic-bezier(.18,.7,.25,1) both;
   }
-  html:not(.is-loading) .s-social.active .social-reveal-glow {animation:social-reveal-hit 1.15s 1.33s ease-out both}
-  html:not(.is-loading) .s-social.active .social-card::after {animation:social-shine .88s 1.33s ease-out both}
-  html:not(.is-loading) .s-social.active .social-metrics div {
-    animation:jersey-social-pop .68s calc(1.54s + var(--metric-delay,0s)) ease-out both;
+  .s-social.active.is-social-ready .social-reveal-glow {animation:social-reveal-hit 1.15s var(--social-impact-at) ease-out both}
+  .s-social.active.is-social-ready .social-card::after {animation:social-shine .88s var(--social-impact-at) ease-out both}
+  .s-social.active.is-social-ready :is(.social-toolbar,.social-caption) {
+    animation:title-intro-rise .38s var(--social-details-at) ease-out both;
   }
-  .social-metrics div + div {--metric-delay:.15s;--launch-x:13px;--bubble-tilt:3deg}
-  html:not(.is-loading) .s-social.active .social-original {animation:title-intro-rise .45s 1.98s ease-out both}
-  html:not(.is-loading) .s-social.active .social-heart-stream svg {
-    animation:jersey-heart-rise var(--heart-life) var(--heart-delay) infinite both ease-out;
+  .s-social.active.is-social-ready .social-metrics div {
+    animation:jersey-social-pop .54s var(--metric-at) ease-out both;
   }
-  .frame.paused .s-social :is(.opening-letter,.social-reveal-glow,.social-card,.social-metrics div,.social-original,.social-heart-stream svg),
-  .frame.paused .s-social::after,.frame.paused .s-social .social-card::after {animation-play-state:paused!important}
+  .s-social.active.is-social-ready .social-metrics .wheel {
+    animation:fx-wheel var(--social-roll-duration) linear var(--d) both;
+  }
+  .s-social.active.is-social-ready .social-metrics div::after {
+    animation:recap-action-sweep .56s calc(var(--d) + var(--social-roll-duration)) ease-out both;
+  }
+  .s-social.active.is-social-ready .social-original {
+    animation:title-intro-rise .45s calc(var(--social-replies-at) + var(--social-count-lead) + var(--social-roll-duration) + .22s) ease-out both;
+  }
+  .s-social.active.is-social-ready .social-heart-stream svg {
+    animation:jersey-heart-rise var(--heart-life) calc(var(--social-impact-at) + .1s + var(--heart-delay)) infinite both ease-out;
+  }
+  .frame.paused .s-social::after {animation-play-state:paused!important}
 }
 @keyframes social-dark-open {from {opacity:1} to {opacity:0}}
 @keyframes social-card-in {
