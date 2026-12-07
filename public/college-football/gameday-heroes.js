@@ -69,10 +69,6 @@
     if (!roster.has(name)) roster.set(name, athlete);
   }
   const openingRoster = [...roster.values()];
-  const scrollDuration = Math.max(2.24 * .7, Math.ceil(openingRoster.length / 2) / 6);
-  // Complete a full pass while the opening is at full opacity.
-  beat.opening.style.setProperty('--heroes-opening-duration', scrollDuration / .7 + 's');
-  beat.opening.style.setProperty('--heroes-scroll-duration', scrollDuration + 's');
   beat.opening.querySelectorAll('.heroes-carousel').forEach((carousel, row) => {
     const track = element('div', 'heroes-track');
     const rowAthletes = openingRoster.length === 1 ? openingRoster :
