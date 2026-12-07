@@ -17,10 +17,11 @@
   pointer-events:none;
 }
 .s-social::before {
+  inset:-2%;
   background:
-    radial-gradient(ellipse at center 58%,color-mix(in srgb,var(--team-red) 36%,transparent),transparent 69%),
-    linear-gradient(180deg,#06081276 0%,#070a14bb 34%,#0d10294f 67%,#070a13ed 100%),
-    url("art/social-stadium.webp") center/cover no-repeat;
+    linear-gradient(180deg,#090710a6,#0e07153d 27%,#10061124 64%,#090710c9),
+    url("art/social-red-carpet.webp") center/cover no-repeat;
+  filter:blur(4px);
 }
 .s-social::after {
   z-index:4;
@@ -35,6 +36,29 @@
   background:radial-gradient(ellipse,color-mix(in srgb,var(--team-accent) 54%,white) 0%,var(--team-red) 24%,transparent 62%);
   opacity:0;
 }
+.social-camera-flashes {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.social-camera-flashes span {
+  position:absolute;
+  top:var(--flash-y);
+  left:var(--flash-x);
+  width:clamp(66px,28cqw,130px);
+  height:clamp(48px,20cqw,95px);
+  translate:-50% -50%;
+  background:
+    radial-gradient(ellipse 32% 9% at center,#fff 0%,#fff9 20%,transparent 100%),
+    radial-gradient(circle closest-side,#fff3dd 0%,#ffdfd7a0 18%,#dfb9ff45 43%,transparent 100%);
+  filter:blur(1.5px);
+  opacity:0;
+}
+.social-camera-flashes span:nth-child(1) {--flash-x:9%;--flash-y:41%;--flash-at:.53s}
+.social-camera-flashes span:nth-child(2) {--flash-x:91%;--flash-y:47%;--flash-at:1.12s}
+.social-camera-flashes span:nth-child(3) {--flash-x:6%;--flash-y:56%;--flash-at:2.02s}
+.social-camera-flashes span:nth-child(4) {--flash-x:94%;--flash-y:55%;--flash-at:3.57s}
+.social-camera-flashes span:nth-child(5) {--flash-x:11%;--flash-y:46%;--flash-at:5.18s}
 .football .social-post {
   --social-post-width:min(76cqw,324px,61cqh);
   z-index:2;
@@ -251,6 +275,9 @@
 
 @media (prefers-reduced-motion:no-preference) {
   .s-social.active.is-social-ready::after {animation:social-dark-open 1s .2s ease-out both}
+  .s-social.active.is-social-ready .social-camera-flashes span {
+    animation:social-camera-flash .42s calc(var(--social-impact-at) + var(--flash-at)) ease-out both;
+  }
   .s-social.active.is-social-ready h2 {
     animation:title-settle .7s var(--social-card-at) cubic-bezier(.72,0,.22,1) both;
   }
@@ -305,6 +332,11 @@
   .frame.paused .s-social::after {animation-play-state:paused!important}
 }
 @keyframes social-dark-open {from {opacity:1} to {opacity:0}}
+@keyframes social-camera-flash {
+  0%,100% {opacity:0;scale:.75}
+  13% {opacity:.84;scale:1}
+  42% {opacity:.24;scale:1.14}
+}
 @keyframes social-card-in {
   from {transform:translate3d(0,78px,0) scale(.84)}
   to {transform:translate3d(0,0,0) scale(1)}
