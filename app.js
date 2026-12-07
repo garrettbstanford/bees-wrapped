@@ -80,6 +80,14 @@
   let openingCards = [];
   const openingLeadDuration = 3400;
   const bottomToolbar = frame.querySelector('.bottom');
+  const loadoutContent = frame.querySelector('.s-loadout .loadout-content');
+  function syncBottomToolbar() {
+    if (theme) bottomToolbar.inert = slides[cur].classList.contains('s-pack') ||
+      Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
+  }
+  if (loadoutContent) {
+    new MutationObserver(syncBottomToolbar).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
+  }
   const introSkip = frame.querySelector('#intro-skip');
   const introWatchKey = theme && `wrapped:intro-watched:${theme.filename}`;
   let introWatched = false;
@@ -149,6 +157,12 @@
     slide.style.setProperty('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
     slide.style.setProperty('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
     slide.style.setProperty('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
+    // The cut leads into its chapter and isn't one of its own: the chapter dots step aside while it plays, still on
+    // the chapter the story came from, and come back with this one, moving on to it as they do (go, football.css).
+    if (progress > .73 && frame.classList.contains('is-cut-playing')) {
+      frame.classList.remove('is-cut-playing');
+      finishSegHandover();
+    }
   }
   function loadCutFrames(video) {
     const canvas = video.parentElement.querySelector('canvas');
@@ -345,8 +359,10 @@
     if (i < 0) { promptSlide('back'); return; }
     if (i >= slides.length) return;
     const leaving = slides[cur], leavingIndex = cur;
-    // A timed chapter's bubble finishes its fill when skipped, or empties when stepped back from, before it hands over
-    const leavingTimed = theme && !reduceMotion && leaving.classList.contains('active') && !leaving.hasAttribute('data-hold');
+    // A chapter's bubble empties when stepped back from, and a timed one's finishes its fill when skipped, before it
+    // hands over
+    const leavingShown = theme && !reduceMotion && leaving.classList.contains('active');
+    const leavingTimed = leavingShown && !leaving.hasAttribute('data-hold');
     const soundLabel = theme && !reduceMotion && i !== cur && openingLeadRemaining > 0 ? readSoundLabel() : null;
     finishDeparture(slides[i]);
     if (theme && leaving.classList.contains('active')) departures.add(leaving);
@@ -404,6 +420,7 @@
     const hasCut = !!handoffVideoOf(i);
     if (hasCut) playedCuts.add(slides[i]);
     if (theme) slides[i].classList.toggle('has-current-cut', hasCut);
+    frame.classList.toggle('is-cut-playing', hasCut);
     if (hasCut) {
       handoffTime = handoffWait = 0;
       paintHandoff(slides[i], 0);
@@ -434,14 +451,15 @@
     } else if (announcement && (fromCover || !sameSlide)) {
       announcement.textContent = slides[cur].getAttribute('aria-label') || '';
     }
-    if (theme) bottomToolbar.inert = slides[cur].classList.contains('s-pack');
+    syncBottomToolbar();
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     // Skipping a timed chapter, its bubble fills the rest of the way, then shrinks as the next one opens; stepping
-    // back, it empties first (.is-finishing, styles.css). A held one's is full already, so it hands over at once.
+    // back from any chapter, it empties first (.is-finishing, styles.css). Going on from a held one, its bubble is full
+    // already, so it hands over at once.
     finishSegHandover();
     const step = cur - leavingIndex, leftFill = Number(fills[leavingIndex].style.getPropertyValue('--fill')) || 0;
-    const finishing = leavingTimed && (step === 1 ? leftFill < .98 : step === -1 && leftFill > .02);
+    const finishing = step === 1 ? leavingTimed && leftFill < .98 : step === -1 && leavingShown && leftFill > .02;
     segs.forEach((s, k) => {
       if (theme && k === cur) s.setAttribute('aria-current', 'step');
       else s.removeAttribute('aria-current');
@@ -454,8 +472,10 @@
     if (finishing) {
       segs[leavingIndex].classList.add('is-finishing');
       fills[leavingIndex].style.setProperty('--fill', step === 1 ? 1 : 0);
-      segHandover = { timer:setTimeout(finishSegHandover, 240) };
-    } else placeSegs();
+    }
+    if (hasCut) segHandover = { timer:0 };   // when the cut hands over to its chapter (paintHandoff)
+    else if (finishing) segHandover = { timer:setTimeout(finishSegHandover, 240) };
+    else placeSegs();
     shownFill = Number(fills[cur].style.getPropertyValue('--fill'));
     fillBlend = null;
     if (theme && shortViewport.matches) keepCurrentSegmentVisible();

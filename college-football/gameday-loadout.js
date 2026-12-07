@@ -22,7 +22,7 @@
     },
     {
       key: 'snacks', heading: 'What are you snacking on?',
-      defaults: [shared('Popcorn', 'popcorn'), shared('Loaded Nachos', 'nachos'), shared('Soft Pretzel', 'pretzel')],
+      defaults: [shared('Popcorn', 'popcorn'), shared('Loaded Nachos', 'nachos'), shared('Hot Dog', 'hot-dog')],
     },
     {
       key: 'gear', heading: 'What are you bringing?',

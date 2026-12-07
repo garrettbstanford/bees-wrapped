@@ -1,20 +1,19 @@
-// The donor series at the end of the recap: a short thank-you, the recipient's club card, then a members-only
-// locker room to look around, by turning the phone or swiping, with three gifts in it.
+// The donor series at the end of the recap: a short thank-you that deals the recipient their gold member card, then
+// a members-only locker room to look around, by turning the phone or swiping, with three gifts in it.
 (() => {
   const season = window.footballSeason;
   const fan = window.footballFan;
   const frame = document.getElementById('frame');
   const note = frame.querySelector('.supporter-note');
-  const cardSlide = frame.querySelector('.s-club');
   const locker = frame.querySelector('.s-locker');
-  if (!note || !cardSlide || !locker) return;
+  if (!note || !locker) return;
   const club = season.donorClub;
   const member = fan.donorClub;
   // Temporary: the opening's "Donor screens" button starts the story at the series, for review.
   const previewButton = frame.querySelector('.donor-preview');
   // Only a recipient the team's records show in its club sees the series.
   if (!club?.name || !member) {
-    for (const slide of [note, cardSlide, locker, previewButton]) slide?.remove();
+    for (const slide of [note, locker, previewButton]) slide?.remove();
     return;
   }
   // The chapter dots start the story from the opening at their slide (app.js), so the button presses the note's.
@@ -73,37 +72,268 @@
     return { element, startsAt, endsAt:noteLength };
   });
   note.dataset.duration = noteLength;
-  // app.js paints the note as its clock runs.
+  // app.js paints the note as its clock runs. The member card comes in with the line marked data-card and stays. On
+  // the last line the story waits with it (data-hold), for the viewer to turn it over, until they move on.
+  const cardFrom = beats.find(item => item.element.hasAttribute('data-card'))?.startsAt ?? Infinity;
   window.storyTheme.paintSupporterNote = elapsed => {
     const beat = beats.find(item => elapsed < item.endsAt) ?? beats.at(-1);
     if (beat === currentBeat) return;
+    note.classList.toggle('shows-card', beat.startsAt >= cardFrom);
+    const hold = beat === beats.at(-1) && beat.startsAt >= cardFrom;
+    if (hold !== note.hasAttribute('data-hold')) {
+      note.toggleAttribute('data-hold', hold);
+      note.dispatchEvent(new Event('slideholdchange', { bubbles:true }));
+    }
     for (const item of beats) {
-      item.element.classList.toggle('is-leaving', item === currentBeat);
+      // Only the card just before leaves; starting over, the last one is simply gone
+      item.element.classList.toggle('is-leaving', item === currentBeat && item.endsAt === beat.startsAt);
       item.element.classList.toggle('is-showing', item === beat);
       item.element.setAttribute('aria-hidden', String(item !== beat));
     }
     currentBeat = beat;
   };
 
-  // ---------- The club card ----------
+  // ---------- The member card ----------
+  // A gold edition of the trading cards (athlete-pack.js), on the same print: the front is the club's mark struck over
+  // the stadium with the member's name at its foot, the back their own season. A tap turns it over, as on the cards.
+  const card = note.querySelector('.supporter-card');
+  const cardTurner = card.querySelector('.supporter-card-turn');
+  const sides = { front:card.querySelector('.club-card-front'), back:card.querySelector('.club-card-back') };
+  const cardLabel = note.querySelector('.supporter-card-label');
   const level = club.levels?.find(item => item.id === member.level) ?? { label: member.level };
+  const levelLabel = level.label || 'Member';
   const holder = fan.recipientType === 'company' ? fan.name?.trim() :
     fan.name?.trim() || [fan.firstName, fan.lastName].filter(Boolean).join(' ').trim();
   const shortName = club.shortName || club.name;
-  const fill = {
-    name: club.name,
-    shortName,
-    member: holder,
-    level: level.label,
-    since: member.since,
-    membersOnly: `${shortName} members only`,
-  };
+  const fill = { shortName, membersOnly: `${shortName} members only` };
   frame.querySelectorAll('[data-club]').forEach(el => { el.textContent = fill[el.dataset.club] ?? ''; });
-  cardSlide.querySelector('.club-card-holder').hidden = !holder;
-  if (level.color) cardSlide.style.setProperty('--club-metal', level.color);
-  if (club.logo) frame.style.setProperty('--club-logo', `url("${asset(club.logo)}")`);
-  // A long club name steps down a size so it still sets on two lines.
-  cardSlide.querySelector('.club-card-name').classList.toggle('is-long', club.name.length > 22);
+  const metal = /^#[0-9a-f]{6}$/i.test(level.color ?? '') ? level.color : '#c9a45c';   // gold unless the level has its own
+  card.style.setProperty('--club-metal', metal);
+  const since = Number(member.since);
+  const seasons = Number.isInteger(since) && since <= season.season ? season.season - since + 1 : 0;
+  const memberLine = seasons ? `Member since ${since}` : `${levelLabel} member`;
+  const [[homeGames] = [], [winsSeen] = [], [pointsSeen] = []] = window.storyTheme.stats ?? [];
+  const memberStats = [
+    ...(homeGames ? [[homeGames === 1 ? 'Home game' : 'Home games', homeGames], [winsSeen === 1 ? 'Win seen' : 'Wins seen', winsSeen],
+      ['Points seen', pointsSeen.toLocaleString('en-US')]] : []),
+    ...(seasons ? [[seasons === 1 ? 'Member season' : 'Member seasons', seasons]] : []),
+  ];
+  sides.front.querySelector('canvas').setAttribute('aria-label', `${club.name} ${levelLabel.toLowerCase()} member card${holder ? ` for ${holder}` : ''}, ${memberLine.toLowerCase()}`);
+  sides.back.querySelector('canvas').setAttribute('aria-label', `Your season: ${memberStats.map(([label, value]) => `${value} ${label.toLowerCase()}`).join(', ')}`);
+  for (const face of Object.values(sides)) face.querySelector('canvas').setAttribute('role', 'img');
+
+  const loadImage = src => new Promise(resolve => {
+    if (!src) return resolve(null);
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+  const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) +
+    parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  const ink = '#f6f0e4', body = mix(metal, '#0b0906', .9), pale = mix(metal, '#ffffff', .3);
+  Promise.all([
+    loadImage(asset(season.artwork.openingStadium)),
+    loadImage(asset(club.logo || season.artwork.openingEmblem || season.artwork.emblem)),
+    ...['900', '800', '700', '600'].map(weight => document.fonts.load(`${weight} 100px Barlow`).catch(() => {})),
+  ]).then(([stadium, logo]) => {
+    printSide(sides.front.querySelector('canvas'), stadium, logo, printFront);
+    printSide(sides.back.querySelector('canvas'), stadium, logo, printBack);
+  });
+
+  // The trading cards' print kit (athlete-pack.js printFace), in the metal: foil, type that fits, a photo cover, the mark
+  function printSide(canvas, stadium, logo, draw) {
+    const ctx = canvas.getContext('2d');
+    const foil = ctx.createLinearGradient(0, 0, canvas.width, canvas.height * .55);
+    [[0, mix(metal, '#000000', .3)], [.19, mix(metal, '#ffffff', .62)], [.43, mix(metal, '#000000', .38)],
+      [.72, mix(metal, '#ffffff', .42)], [1, mix(metal, '#000000', .32)]].forEach(([at, color]) => foil.addColorStop(at, color));
+    const block = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+    function type(value, x, baseline, size, width, { weight = '700', color = ink, align = 'left', spacing = 0 } = {}) {
+      const text = String(value);
+      ctx.font = `${weight} ${size}px Barlow, sans-serif`;
+      ctx.letterSpacing = `${spacing}px`;
+      const scale = Math.min(1, width / (ctx.measureText(text).width || 1));
+      ctx.font = `${weight} ${size * scale}px Barlow, sans-serif`;
+      ctx.letterSpacing = `${spacing * scale}px`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(text, x, baseline);
+      ctx.letterSpacing = '0px';
+      return size * scale;
+    }
+    function memberName(x, baseline, width, size) {
+      const parts = holder?.split(/\s+/) ?? [];
+      if (fan.recipientType === 'company' || parts.length < 2) {
+        type((holder || `${levelLabel} member`).toUpperCase(), x, baseline, size, width, { weight:'900' });
+        return;
+      }
+      const fitted = type(parts.pop().toUpperCase(), x, baseline, size, width, { weight:'900' });
+      type(parts.join(' ').toUpperCase(), x + 3, baseline - fitted * .74 - size * .1, size * .32, width - 3, { spacing:2 });
+    }
+    function mark(x, y, w, h) {
+      if (!logo) { type(season.shortTeam.toUpperCase(), x + w / 2, y + h * .7, h * .64, w, { weight:'900', align:'center' }); return; }
+      const fit = Math.min(w / logo.naturalWidth, h / logo.naturalHeight);
+      ctx.drawImage(logo, x + (w - logo.naturalWidth * fit) / 2, y + (h - logo.naturalHeight * fit) / 2, logo.naturalWidth * fit, logo.naturalHeight * fit);
+    }
+    // The card's picture: the stadium at night in a gold print, its lights' haze, and the club's mark struck in the metal
+    function scene(x, y, w, h, markY) {
+      block(x, y, w, h, mix(metal, '#000000', .8));
+      if (stadium) {
+        const W = stadium.naturalWidth, H = stadium.naturalHeight;
+        const scale = Math.max(w / W, h / H) * 1.3, sw = w / scale, sh = h / scale;
+        ctx.drawImage(stadium, (W - sw) / 2, clamp(H * .55 - sh / 2, 0, H - sh), sw, sh, x, y, w, h);
+        ctx.globalCompositeOperation = 'color';
+        ctx.globalAlpha = .42;
+        block(x, y, w, h, metal);
+        ctx.globalAlpha = 1;
+      }
+      ctx.globalCompositeOperation = 'screen';
+      const haze = ctx.createRadialGradient(x + w / 2, y + h * .4, 30, x + w / 2, y + h * .4, Math.max(w, h) * .6);
+      haze.addColorStop(0, mix(metal, '#000000', .5));
+      haze.addColorStop(1, '#000000');
+      block(x, y, w, h, haze);
+      ctx.globalCompositeOperation = 'source-over';
+      if (!logo) return;
+      const fit = Math.min(w * .5 / logo.naturalWidth, h * .3 / logo.naturalHeight);
+      const mw = Math.round(logo.naturalWidth * fit), mh = Math.round(logo.naturalHeight * fit);
+      const stamp = document.createElement('canvas');
+      stamp.width = mw;
+      stamp.height = mh;
+      const press = stamp.getContext('2d');
+      press.drawImage(logo, 0, 0, mw, mh);
+      press.globalCompositeOperation = 'color';   // keeps the mark's light and shade, in the metal
+      press.fillStyle = metal;
+      press.fillRect(0, 0, mw, mh);
+      press.globalCompositeOperation = 'destination-in';
+      press.drawImage(logo, 0, 0, mw, mh);
+      ctx.save();
+      ctx.shadowColor = mix(metal, '#000000', .25);
+      ctx.shadowBlur = w * .055;
+      ctx.drawImage(stamp, x + (w - mw) / 2, y + h * markY - mh / 2);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
+    ctx.clip();
+    block(0, 0, canvas.width, canvas.height, body);
+    draw({ ctx, foil, block, type, memberName, mark, scene, width:canvas.width, height:canvas.height });
+    ctx.restore();
+  }
+
+  // The front, line for line the trading card's: the twill spine, the shoulder with the mark, the tab (the level, where
+  // a player's number goes), the window, the name at its foot, and the membership where the position goes
+  function printFront({ ctx, foil, block, type, memberName, mark, scene, height }) {
+    const windowPath = new Path2D('M32 110 H230 L311 29 H812 L834 51 V1029 L805 1058 H641 L610 1089 H53 L32 1068 Z');
+    const spine = ctx.createLinearGradient(0, 0, 172, 0);
+    spine.addColorStop(0, mix(body, '#000000', .3));
+    spine.addColorStop(.1, body);
+    spine.addColorStop(.22, mix(body, '#ffffff', .08));
+    spine.addColorStop(1, body);
+    block(0, 0, 154, height, spine);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, 154, height);
+    ctx.clip();
+    ctx.beginPath();
+    for (let y = 0; y < height + 154; y += 9) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(154, y - 154);
+    }
+    ctx.strokeStyle = '#ffffff12';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = foil;
+    ctx.fill(new Path2D('M169 0 H339 L229 110 H131 Z'));
+    ctx.fill(new Path2D('M0 1190 H633 L641 1182 H864 V1200 H0 Z'));
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = foil;
+    ctx.lineWidth = 13;
+    ctx.stroke(windowPath);
+    ctx.save();
+    ctx.clip(windowPath);
+    scene(32, 29, 802, 1060, .25);
+    const underlay = ctx.createLinearGradient(0, 729, 0, 1089);
+    underlay.addColorStop(0, 'rgba(9,8,6,0)');
+    underlay.addColorStop(.55, 'rgba(9,8,6,.54)');
+    underlay.addColorStop(1, 'rgba(9,8,6,.96)');
+    block(32, 729, 802, 360, underlay);
+    ctx.restore();
+    ctx.strokeStyle = mix(body, '#000000', .2);
+    ctx.lineWidth = 3;
+    ctx.stroke(windowPath);
+    mark(26, 21, 106, 71);
+    type(levelLabel.toUpperCase(), 201, 76, 50, 96, { color:body, weight:'900', align:'center' });
+    memberName(56, 1042, 744, 130);
+    type(memberLine.toUpperCase(), 53, 1157, 40, 758, { spacing:2.2 });
+  }
+
+  // The back, line for line the trading card's: the header, the picture beside the name, and the season's numbers
+  function printBack({ ctx, foil, block, type, memberName, mark, scene, width }) {
+    const edge = 44, right = width - edge, span = right - edge;
+    ctx.fillStyle = foil;
+    ctx.fill(new Path2D('M0 0 H320 L304 16 H0 Z'));
+    mark(edge, 28, 103, 72);
+    type(club.name.toUpperCase(), 171, 54, 25, right - 171, { color:pale, spacing:2 });
+    type(`${levelLabel} member`.toUpperCase(), 168, 101, 47, right - 168, { weight:'900' });
+    block(edge, 123, span, 3, foil);
+    const rowHeight = 80, statsBottom = 1024, statsTop = statsBottom - memberStats.length * rowHeight;
+    const photoTop = 153, photoHeight = (memberStats.length ? statsTop - 90 : 1004) - photoTop;
+    const photoWidth = Math.min(369, Math.round(photoHeight * .78));
+    block(edge, photoTop, photoWidth, photoHeight, foil);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(edge + 3, photoTop + 3, photoWidth - 6, photoHeight - 6);
+    ctx.clip();
+    scene(edge + 3, photoTop + 3, photoWidth - 6, photoHeight - 6, .36);
+    ctx.restore();
+    const infoX = edge + photoWidth + 30, infoWidth = right - infoX, middle = photoTop + photoHeight / 2;
+    memberName(infoX, middle + 24, infoWidth, 96);
+    type(memberLine, infoX + 2, middle + 83, 39, infoWidth - 2, { weight:'600', color:pale });
+    if (memberStats.length) {
+      block(edge, statsTop - 62, 8, 38, foil);
+      type('YOUR SEASON', edge + 23, statsTop - 28, 39, span - 23, { weight:'800', spacing:1.6 });
+      block(edge, statsTop, span, 3, foil);
+      memberStats.forEach(([label, value], index) => {
+        const bottom = statsTop + rowHeight * (index + 1);
+        type(label, edge + 4, bottom - 22, 44, span * .63, { weight:'600' });
+        type(value, right - 4, bottom - 22, 55, span * .32, { align:'right', weight:'800' });
+        block(edge, bottom, span, 2, mix(metal, '#000000', .55));
+      });
+    }
+    block(edge, 1088, span, 4, foil);
+    type(`${season.season}  /  FOOTBALL`, edge, 1153, 31, span * .6, { color:pale, spacing:2 });
+    type(`${shortName}  /  ${levelLabel}`.toUpperCase(), right, 1153, 31, span * .38, { align:'right', color:pale, spacing:2 });
+  }
+
+  // A tap turns the card over, the same way each time, as the trading cards do. The press tilts it toward the finger.
+  let cardTurn = 0;
+  function showSide(back) {
+    card.classList.toggle('is-showing-back', back);
+    sides.front.setAttribute('aria-hidden', String(back));
+    sides.back.setAttribute('aria-hidden', String(!back));
+    cardTurner.setAttribute('aria-label', back ? 'Turn your member card back to the front' : 'Turn your member card over to see your stats');
+  }
+  cardTurner.addEventListener('pointerdown', event => {
+    const box = cardTurner.getBoundingClientRect();
+    const across = (value, start, size) => clamp((value - start) / size * 2 - 1, -1, 1).toFixed(3);
+    card.style.setProperty('--press-x', across(event.clientX, box.left, box.width));
+    card.style.setProperty('--press-y', across(event.clientY, box.top, box.height));
+  });
+  cardTurner.addEventListener('click', () => {
+    cardTurn += 180;
+    card.style.setProperty('--card-turn', `${cardTurn}deg`);
+    note.classList.add('has-turned-card');
+    showSide(cardTurn % 360 !== 0);
+    window.sound?.effect('card', cardTurner);
+  });
+  function resetCard() {
+    cardTurn = 0;
+    card.style.removeProperty('--card-turn');
+    note.classList.remove('has-turned-card');
+    showSide(false);
+  }
 
   // ---------- The locker room ----------
   const room = club.locker ?? {};
@@ -635,10 +865,11 @@
 
   // ---------- Entering and leaving ----------
   frame.addEventListener('slideenter', ({ detail }) => {
-    if (detail === note || detail === cardSlide || detail === locker) requestPhoto();
+    if (detail === note || detail === locker) requestPhoto();
     if (detail === note) {
       currentBeat?.element.classList.remove('is-showing');
       currentBeat = null;
+      resetCard();
       void note.offsetWidth;
       window.storyTheme.paintSupporterNote(0);
     }
