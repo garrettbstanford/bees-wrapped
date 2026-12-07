@@ -847,10 +847,14 @@
         { transform, borderRadius },
         { transform:locationCardTransform(end, drag.width, commit ? drag.scale : 1), borderRadius:commit ? borderRadius : '0px' },
       ], timing),
-      ...Array.from(dots.children, (dot, index) => dot.animate([
-        { '--loadout-dot-focus':dot.style.getPropertyValue('--loadout-dot-focus') },
-        { '--loadout-dot-focus':index === (commit ? drag.index : preview) ? 1 : 0 },
-      ], timing)),
+      ...Array.from(dots.children, (dot, index) => {
+        const from = dot.style.getPropertyValue('--loadout-dot-focus');
+        const to = index === (commit ? drag.index : preview) ? 1 : 0;
+        // Settle onto the end value already set underneath, so the dots' transition has nothing to fade back from
+        // when the drag styles come off.
+        dot.style.setProperty('--loadout-dot-focus', to);
+        return dot.animate([{ '--loadout-dot-focus':from }, { '--loadout-dot-focus':to }], timing);
+      }),
     ];
     if (!commit) locationSettle.push(choiceName.animate([{ opacity:choiceName.style.opacity }, { opacity:1 }], timing));
     locationSettle[0].onfinish = () => clock.whenPlaying(finish);

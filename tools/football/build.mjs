@@ -20,7 +20,7 @@ const teamAssetDirectories = new Set(['aether', 'cards', 'championship', 'merch'
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
-const htmlAsset = path => '/college-football/' + path;
+const htmlAsset = path => path.startsWith('/') ? path : '/college-football/' + path;
 const iconPath = season => htmlAsset(season.artwork.favicon || season.artwork.openingEmblem || season.artwork.emblem);
 
 function rewrite(html, target, replacement) {
@@ -28,8 +28,8 @@ function rewrite(html, target, replacement) {
   return html.replace(target, () => replacement);
 }
 
-function campaignHtml(html, season, finale = false) {
-  const config = '<script data-season-config src="/college-football/campaign.js"></script>';
+function campaignHtml(html, season, mountPath, finale = false) {
+  const config = `<script data-season-config src="${mountPath}/college-football/campaign.js"></script>`;
   const icon = `<link rel="icon" data-season-icon href="${escapeHtml(iconPath(season))}">`;
   const title = finale ? `Back in ${season.finale.nextYear ?? season.season + 1} | ${season.team} Football` :
     `${season.team} Football Wrapped`;
@@ -177,15 +177,17 @@ async function replacePreview(next, destination, staging) {
 }
 
 export async function buildPreview(input, {
-  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName,
+  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath,
 } = {}) {
   const source = driveAccess(input, token, fetchFile) || localAccess(input);
   const packet = await source.packet();
-  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName });
+  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath });
 }
 
-export async function buildCampaign(packet, copyMedia, targetRoot, { demoName } = {}) {
-  const { season, fan, files, heroStats } = compilePacket(packet);
+// Mounted schools use the host's football runtime. Standalone previews carry that runtime with them.
+export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '' } = {}) {
+  const campaignBase = mountPath ? mountPath + '/college-football/' : '';
+  const { season, fan, files, heroStats } = compilePacket(packet, { campaignBase });
   if (demoName?.trim()) fan.name = demoName.trim();
   const heroes = gamedayHeroes(heroStats, fan.attended);
   if (heroes) fan.gamedayHeroes = heroes;
@@ -196,8 +198,9 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName } 
   const destination = join(targetRoot, name);
   const warnings = [];
   try {
-    await copyRuntime(output);
     const football = join(output, 'college-football');
+    if (mountPath) await mkdir(football, { recursive: true });
+    else await copyRuntime(output);
     const mediaDir = join(football, 'team-media');
     await mkdir(mediaDir);
     for (const filename of files) {
@@ -208,7 +211,7 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName } 
     }
     const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
     await writeFile(join(football, 'campaign.js'), config);
-    const document = campaignHtml(await readFile(join(football, 'index.html'), 'utf8'), season);
+    const document = campaignHtml(await readFile(join(footballRoot, 'index.html'), 'utf8'), season, mountPath);
     await Promise.all([
       writeFile(join(output, 'index.html'), document),
       writeFile(join(football, 'index.html'), document),
@@ -217,7 +220,7 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName } 
     if (season.finalePage) {
       const finale = await readFile(join(footballRoot, 'finale', 'Back_In_2027.html'), 'utf8');
       await mkdir(join(football, 'finale'));
-      await writeFile(join(football, 'finale', 'index.html'), campaignHtml(finale, season, true));
+      await writeFile(join(football, 'finale', 'index.html'), campaignHtml(finale, season, mountPath, true));
     }
     await replacePreview(output, destination, staging);
   } finally {

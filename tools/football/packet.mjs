@@ -256,7 +256,7 @@ function setPath(record, path, value) {
   parent[keys.at(-1)] = value;
 }
 
-export function compilePacket(packet) {
+export function compilePacket(packet, { campaignBase = '' } = {}) {
   if (packet?.version !== 1) fail('Packet', 'expected football intake version 1');
   const requiredAnswer = key => text(packet.answers?.[FORM[key]]) || fail(FORM[key], 'required');
   if (!boolean(requiredAnswer('approved'), FORM.approved)) fail(FORM.approved, 'review the packet before exporting a preview');
@@ -285,7 +285,7 @@ export function compilePacket(packet) {
       fail(label, `use a plain filename with one of these extensions: ${extensions.join(', ')}`);
     }
     files.add(item.filename);
-    return `team-media/${item.filename}`;
+    return `${campaignBase}team-media/${item.filename}`;
   }
 
   function parse(value, type, label) {
@@ -516,7 +516,7 @@ export function compilePacket(packet) {
     }));
   }
   if (season.finale.style === 'cinematic') {
-    season.finalePage = 'finale/index.html';
+    season.finalePage = campaignBase + 'finale/index.html';
     const finalePhoto = settings.get('finale.stadium')?.value || settings.get('artwork.stadium')?.value
       || settings.get('artwork.openingStadium').value;
     const record = media.get(finalePhoto);

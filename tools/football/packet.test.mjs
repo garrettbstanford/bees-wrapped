@@ -272,6 +272,24 @@ test('builds a separate local or linked preview and leaves the previous build in
   assert.equal(window.footballFan.name, 'Alex Taylor');
   assert.doesNotMatch(config, /private@example|do not publish|drive\.google/);
 
+  const mounted = await buildPreview(local, { targetRoot: join(temp, 'mounted'), mountPath: '/summit' });
+  const school = join(mounted.destination, 'college-football');
+  const home = await readFile(join(mounted.destination, 'index.html'), 'utf8');
+  const end = await readFile(join(school, 'finale/index.html'), 'utf8');
+  assert.match(home, /src="\/app\.js"/);
+  assert.match(home, /src="\/college-football\/gameday-loadout\.js"/);
+  for (const page of [home, end]) {
+    assert.match(page, /src="\/summit\/college-football\/campaign\.js"/);
+    assert.match(page, /href="\/college-football\/fonts\.css"/);
+    assert.match(page, /href="\/summit\/college-football\/team-media\/logo\.webp"/);
+  }
+  runInNewContext(await readFile(join(school, 'campaign.js'), 'utf8'), { window });
+  assert.equal(window.footballSeason.finalePage, '/summit/college-football/finale/index.html');
+  assert.equal(window.footballSeason.finale.stadium, '/summit/college-football/team-media/venue.webp');
+  for (const file of ['app.js', 'college-football/gameday-loadout.js', 'college-football/art']) {
+    await assert.rejects(lstat(join(mounted.destination, file)), { code: 'ENOENT' });
+  }
+
   await writeFile(join(media, 'logo.webp'), 'HTML posing as media');
   await assert.rejects(buildPreview(local, { targetRoot }), /declared file format/);
   assert.equal(await readFile(configPath, 'utf8'), config);

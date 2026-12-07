@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#101012">
 <title>Back in 2027 | Southern Utah Football</title>
 <link rel="icon" data-season-icon href="../art/suu-favicon.png">
-<link rel="stylesheet" href="../fonts.css">
-<link rel="stylesheet" href="../recap-action.css">
+<link rel="stylesheet" href="/college-football/fonts.css">
+<link rel="stylesheet" href="/college-football/recap-action.css">
 <script>
   // Inside the season recap this page can be built before its slide is up; it then waits, paused at
   // its first frame, until the recap starts it.
@@ -18,9 +18,9 @@
 </script>
 <script data-season-config src="../southern-utah.js"></script>
 <script data-demo-finale src="suu-finale-art.js"></script>
-<script src="../firework-air.js"></script>
-<script src="../stadium-fireworks.js"></script>
-<script src="../haptics.js" defer></script>
+<script src="/college-football/firework-air.js"></script>
+<script src="/college-football/stadium-fireworks.js"></script>
+<script src="/college-football/haptics.js" defer></script>
 <style>
   :root {
     color-scheme: dark;
@@ -492,7 +492,7 @@
   <script>
     const school = window.footballSeason;
     const campaign = school.finale;
-    const schoolAsset = path => path ? new URL(path, new URL('../', location.href)).href : '';
+    const schoolAsset = path => path ? new URL(path, new URL('/college-football/', location.href)).href : '';
     const finaleConfig = campaign ? {
       teamName: `${school.team} Football`,
       nextYear: campaign.nextYear ?? school.season + 1,
@@ -651,7 +651,7 @@
           stopFrames(true);
           if (restarting) showMotionImage();
         });
-        image.src = new URL(`../art/finale-flag-frames-${sheet}.webp`, location.href).href;
+        image.src = schoolAsset(`art/finale-flag-frames-${sheet}.webp`);
         return image;
       });
       if (!frameRaf) frameRaf = requestAnimationFrame(paintFrame);

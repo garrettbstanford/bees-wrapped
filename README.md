@@ -164,8 +164,9 @@ Production: https://bees.builtbyaether.com
 
 The homepage at https://suu.builtbyaether.com/ opens the Southern Utah recap and supports shared chapter links.
 The same recap is available at `/college-football/`. The BYU preview is available at `/byu-preview/`.
-Run `npm run deploy:suu` to publish the recap, athletics overview, and shared runtime
-to the `gh-pages` branch of this repository. GitHub Pages serves the site over HTTPS.
+Run `npm run deploy:football` (also available as `npm run deploy:suu`) to publish both recaps and the athletics overview in one GitHub Pages release.
+SUU and BYU load the same JavaScript, styles, fonts, and shared scene artwork. The build generates BYU’s pages, campaign configuration, and team media from `examples/byu-football/packet.json`.
+Make interaction and layout changes in `public/college-football/`. Use school configuration and approved media for branding, content, and optional chapters.
 Route 53 points the SUU subdomain to `garrettbstanford.github.io`.
 
 ```sh

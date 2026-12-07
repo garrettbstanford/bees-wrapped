@@ -1,12 +1,14 @@
-// Publish the SUU demo or the standalone Season Wrapped landing page to GitHub Pages.
+// Publish the shared football site and its school pages, or the standalone product page.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildPreview } from './football/build.mjs';
 
 const source = fileURLToPath(new URL('../public/', import.meta.url));
-const checkout = mkdtempSync(join(tmpdir(), 'suu-pages-'));
+const staging = mkdtempSync(join(tmpdir(), 'football-pages-'));
+const checkout = join(staging, 'pages');
 const repository = 'https://github.com/garrettbstanford/bees-wrapped.git';
 const branch = 'gh-pages';
 const domain = 'suu.builtbyaether.com';
@@ -14,7 +16,7 @@ const landing = process.argv.includes('--landing');
 const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
 
 try {
-  git('clone', '--quiet', '--depth=1', '--single-branch', '--branch', branch, repository, '.');
+  execFileSync('git', ['clone', '--quiet', '--depth=1', '--single-branch', '--branch', branch, repository, checkout]);
   if (landing) {
     // Replace the folder so files deleted locally are removed from the live preview too.
     rmSync(join(checkout, 'season-wrapped'), { recursive: true, force: true });
@@ -23,6 +25,14 @@ try {
     });
     git('add', '-A', 'season-wrapped');
   } else {
+    const packet = fileURLToPath(new URL('../examples/byu-football/packet.json', import.meta.url));
+    const byu = await buildPreview(packet, {
+      targetRoot: join(staging, 'campaigns'), mountPath: '/byu-preview', demoName: 'John Doe',
+    });
+    const byuPath = join(checkout, 'byu-preview');
+    rmSync(byuPath, { recursive: true, force: true });
+    rmSync(join(byu.destination, '.football-preview'));
+    renameSync(byu.destination, byuPath);
     const football = join(checkout, 'college-football');
     rmSync(football, { recursive: true, force: true });
     cpSync(join(source, 'college-football'), football, {
@@ -38,12 +48,12 @@ try {
     git('add', '-A');
   }
   if (git('diff', '--cached', '--name-only').trim()) {
-    git('commit', '-qm', landing ? 'Publish the Season Wrapped product site' : 'Publish SUU Season Wrapped');
+    git('commit', '-qm', landing ? 'Publish the Season Wrapped product site' : 'Publish SUU and BYU from the shared football runtime');
     git('push', 'origin', branch);
     console.log('Published the updated files to the GitHub Pages branch.');
   } else {
     console.log('The GitHub Pages branch already contains this build.');
   }
 } finally {
-  rmSync(checkout, { recursive: true, force: true });
+  rmSync(staging, { recursive: true, force: true });
 }
