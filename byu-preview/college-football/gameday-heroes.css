@@ -122,32 +122,32 @@
 }
 .heroes-carousel {
   position:absolute;
-  inset:16% 0;
+  inset-inline:0;
+  translate:0 -50%;
   overflow:hidden;
-  perspective:650px;
-  mask-image:linear-gradient(transparent,#000 23%,#000 75%,transparent);
+  padding-block:5px;
+  mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
 }
-.heroes-orbit {
-  position:absolute;
-  top:50%;
-  left:50%;
-  width:0;
-  height:0;
-  transform-style:preserve-3d;
+.heroes-carousel-top {top:26%}
+.heroes-carousel-bottom {top:74%}
+.heroes-track {
+  --hero-card-gap:clamp(8px,2.4cqw,13px);
+  display:flex;
+  gap:var(--hero-card-gap);
+  width:max-content;
+  padding-inline-end:var(--hero-card-gap);
 }
-.heroes-orbit img,.heroes-orbit .heroes-monogram {
-  position:absolute;
-  width:clamp(70px,26cqw,132px);
-  aspect-ratio:.73;
+.heroes-track :is(img,.heroes-monogram) {
+  flex:none;
+  width:min(31cqw,18cqh,148px);
+  aspect-ratio:.84;
   object-fit:cover;
-  object-position:50% 25%;
+  object-position:50% 28%;
   border:1px solid #a9c7fb70;
   border-radius:9px;
-  background:#152541;
-  box-shadow:0 6px 24px #02040a;
-  transform:rotateY(var(--hero-angle)) translateZ(45cqw) translate(-50%,-50%);
-  backface-visibility:hidden;
-  filter:brightness(.63) saturate(.82);
+  background:var(--hero-deep);
+  box-shadow:0 3px 9px #02040a;
+  filter:brightness(.84) saturate(.9);
 }
 .heroes-game-marks {position:absolute;inset:0;z-index:1}
 .heroes-game-mark {
@@ -355,7 +355,11 @@
   .s-heroes.active .heroes-opening:not([hidden]) {
     animation:heroes-intro-clock 2.24s linear both;
   }
-  .heroes-opening:not([hidden]) .heroes-orbit {animation:heroes-spin 1.45s linear infinite}
+  .heroes-opening:not([hidden]) .heroes-track {animation:heroes-scroll 5.8s linear infinite}
+  .heroes-opening:not([hidden]) .heroes-carousel-bottom .heroes-track {
+    animation-direction:reverse;
+    animation-delay:-.35s;
+  }
   .heroes-opening:not([hidden]) h2 {
     animation:heroes-title-in .54s cubic-bezier(.15,.8,.27,1) both;
   }
@@ -401,7 +405,7 @@
   from {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
   to {transform:translate3d(var(--smoke-to,16%),-5%,0) scale(1.12)}
 }
-@keyframes heroes-spin {from {transform:rotateX(7deg) rotateY(-20deg)} to {transform:rotateX(7deg) rotateY(-380deg)}}
+@keyframes heroes-scroll {to {transform:translateX(-50%)}}
 @keyframes heroes-intro-clock {0% {opacity:0} 11%,82% {opacity:1} to {opacity:0}}
 @keyframes heroes-title-in {from {opacity:0;transform:translateY(18px) scale(.79)} to {opacity:1;transform:none}}
 @keyframes heroes-scatter {

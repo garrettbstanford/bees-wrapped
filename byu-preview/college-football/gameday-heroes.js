@@ -69,15 +69,13 @@
     if (!roster.has(name)) roster.set(name, athlete);
   }
   const shown = [...roster.values()].slice(0, 12);
-  // Populate the carousel once. Only its parent rotates, so the cards need no per-frame JavaScript.
-  const orbit = find('.heroes-orbit');
-  const orbitCount = Math.max(6, shown.length);
-  for (let i = 0; i < orbitCount; i++) {
-    const athlete = shown[i % shown.length];
-    const image = portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action);
-    image.style.setProperty('--hero-angle', i * 360 / orbitCount + 'deg');
-    orbit.append(image);
-  }
+  beat.opening.querySelectorAll('.heroes-track').forEach((track, row) => {
+    // Each track contains two identical halves so it can wrap without a jump.
+    for (let i = 0; i < 12; i++) {
+      const athlete = shown[(row + (i % 6) * 2) % shown.length];
+      track.append(portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action));
+    }
+  });
 
   const marks = find('.heroes-game-marks');
   const gameTitle = beat.games.querySelector('h2');
