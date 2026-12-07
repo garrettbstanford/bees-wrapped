@@ -27,6 +27,13 @@
   const players = new Map((season.athletes ?? []).map(athlete => [athlete.name.toLowerCase(), athlete]));
   const themeFog = season.gamedayHeroes?.fog;
   if (themeFog) slide.style.setProperty('--heroes-fog-image', 'url(' + JSON.stringify(asset(themeFog)) + ')');
+  const emblem = season.artwork?.emblem || season.artwork?.openingEmblem;
+  if (emblem) {
+    const lockerEmblem = find('.heroes-locker-emblem');
+    lockerEmblem.addEventListener('error', () => { lockerEmblem.hidden = true; }, { once:true });
+    lockerEmblem.src = asset(emblem);
+    lockerEmblem.hidden = false;
+  }
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
