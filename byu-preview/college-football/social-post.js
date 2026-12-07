@@ -29,20 +29,38 @@
   if (post.platform === 'X') find('.social-comment-label').textContent = 'Replies';
   const original = find('.social-original');
   original.href = post.url;
-  original.setAttribute('aria-label', 'View original post on ' + post.platform);
+  original.setAttribute('aria-label', 'See original post on ' + post.platform);
+
+  let letterIndex = 0;
+  for (const line of slide.querySelectorAll('h2 > span')) {
+    line.replaceChildren(...Array.from(line.textContent, character => {
+      if (character === ' ') return character;
+      const letter = document.createElement('span');
+      letter.className = 'opening-letter';
+      letter.style.setProperty('--i', letterIndex++);
+      letter.textContent = character;
+      return letter;
+    }));
+  }
+
+  const glow = find('.social-reveal-glow');
+  glow.addEventListener('animationstart', event => {
+    if (event.animationName === 'social-reveal-hit') window.sound?.effect('stadiumHit', glow);
+  });
 
   const hearts = find('.social-hearts');
   const streams = ['left', 'right'].map(side => {
     const stream = document.createElement('div');
     stream.className = 'social-heart-stream social-hearts-' + side;
     for (let i = 0; i < 17; i++) {
-      const heart = document.createElement('span');
-      heart.textContent = '♥︎';
+      const heart = find('.social-toolbar-heart').cloneNode(true);
+      heart.removeAttribute('class');
       heart.style.setProperty('--heart-x', (i * 37 % 67) + '%');
-      heart.style.setProperty('--heart-delay', (1.13 + i * .14 + (side === 'right' ? .09 : 0)) + 's');
-      heart.style.setProperty('--heart-size', (10 + (i * 7 % 17)) + 'px');
-      heart.style.setProperty('--heart-life', (2.65 + (i % 5) * .16) + 's');
-      heart.style.setProperty('--heart-drift', (-18 + (i * 13 % 39)) + 'px');
+      heart.style.setProperty('--heart-delay', (1.45 + i * .115 + (side === 'right' ? .06 : 0)) + 's');
+      heart.style.setProperty('--heart-size', (13 + (i * 7 % 19)) + 'px');
+      heart.style.setProperty('--heart-life', (1.85 + (i % 5) * .18) + 's');
+      heart.style.setProperty('--heart-height', (46 + (i * 7 % 22)) + 'cqh');
+      heart.style.setProperty('--drift', (-15 + (i * 13 % 29)) + 'px');
       stream.append(heart);
     }
     return stream;
