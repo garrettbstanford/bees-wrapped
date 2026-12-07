@@ -17,7 +17,6 @@
     avatar.hidden = false;
   }
   find('.social-handle').textContent = '@' + post.handle;
-  find('.social-platform').textContent = post.platform;
   const image = find('.social-image');
   image.src = asset(post.image);
   image.alt = post.imageAlt;
@@ -30,7 +29,6 @@
     wheel.textContent = number.format(count);
     wheel.parentElement.style.setProperty('--metric-digits', Math.max(5, wheel.textContent.length));
   }
-  if (post.platform === 'X') find('.social-comment-label').textContent = 'Replies';
   const original = find('.social-original');
   original.href = post.url;
   original.setAttribute('aria-label', 'See original post on ' + post.platform);
