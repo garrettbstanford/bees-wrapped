@@ -293,7 +293,7 @@
   justify-items:center;
   align-content:end;
   min-width:140px;
-  min-height:clamp(51px,8cqh,66px);
+  min-height:clamp(63px,10cqh,80px);
   padding:0 9px 2px;
   border:0;
   border-radius:9px;
@@ -307,8 +307,9 @@
 }
 .heroes-advance .pack-tap-hint {
   top:0;
-  left:calc(50% - 20px);
-  width:clamp(35px,11cqw,50px);
+  left:50%;
+  width:clamp(47px,13cqw,60px);
+  translate:-44.5% 0;
   opacity:1;
   visibility:visible;
 }
@@ -448,8 +449,8 @@
   .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-advance {
     animation:heroes-details-in .35s 3.05s ease-out both;
   }
-  .s-heroes.active .heroes-advance .pack-tap-hint {animation:pack-tap-prompt 2.8s ease-in-out infinite both}
-  .s-heroes.active .heroes-advance .pack-tap-hint::before {animation:pack-tap-ring 2.8s ease-out infinite both}
+  .s-heroes.active .heroes-advance .pack-tap-hint {animation:heroes-tap 1.9s ease-in-out infinite}
+  .s-heroes.active .heroes-advance .pack-tap-hint::before {animation:pack-tap-ring 1.9s ease-out infinite both}
   .s-heroes:not([data-resumed]) .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
 }
 @keyframes heroes-fog {
@@ -494,6 +495,10 @@
 }
 @keyframes heroes-name-settle {to {transform:translateY(-4px)}}
 @keyframes heroes-details-in {from {opacity:0;visibility:hidden;transform:translateY(13px) scale(.98)}}
+@keyframes heroes-tap {
+  0%,52%,100% {transform:translateY(3px) rotate(-9deg)}
+  27% {transform:translateY(-2px) rotate(-9deg) scale(.92)}
+}
 @container (max-height:630px) {
   .heroes-player {gap:7px;padding-block:61px 55px}
   .heroes-summary {gap:17px;padding-block:60px 45px}
@@ -513,7 +518,6 @@
   .football.shared .heroes-player {padding-block-start:max(74px,10cqh)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .heroes-carousel {display:none}
   .heroes-games .heroes-game-mark {
     opacity:1;
     transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y)));
