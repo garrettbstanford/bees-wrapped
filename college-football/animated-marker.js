@@ -87,8 +87,11 @@ export function createAnimatedMarker({
     flick.setAttribute('points', curl ? `100,31 ${tip - 5},31 ${tip},40 100,40` : '');
   }
 
-  function reset() {
+  function stop() {
     cancelAnimationFrame(frame);
+  }
+  function reset() {
+    stop();
     seek(0);
   }
 
@@ -114,5 +117,5 @@ export function createAnimatedMarker({
   }
 
   seek(0);
-  return { svg, play, seek, reset };
+  return { svg, play, seek, stop, reset };
 }

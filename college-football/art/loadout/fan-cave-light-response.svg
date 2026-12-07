@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="214" height="460" viewBox="0 0 855 1839" preserveAspectRatio="none">
+  <!-- Grayscale measures how much TV light reaches each surface in the shared photograph. -->
+  <defs>
+    <radialGradient id="ceiling" gradientUnits="userSpaceOnUse" gradientTransform="translate(416 466) scale(615 370)" r="1" cx="0" cy="0">
+      <stop stop-color="#777"/><stop offset=".55" stop-color="#373737"/><stop offset="1" stop-color="#050505"/>
+    </radialGradient>
+    <radialGradient id="plaster" gradientUnits="userSpaceOnUse" gradientTransform="translate(410 611) scale(480 290)" r="1" cx="0" cy="0">
+      <stop offset=".27" stop-color="#fff"/><stop offset=".52" stop-color="#cecece"/><stop offset=".77" stop-color="#777"/><stop offset="1" stop-color="#252525"/>
+    </radialGradient>
+    <linearGradient id="leftShelf">
+      <stop stop-color="#1e1e1e"/><stop offset=".78" stop-color="#484848"/><stop offset="1" stop-color="#606060"/>
+    </linearGradient>
+    <linearGradient id="rightShelf">
+      <stop stop-color="#727272"/><stop offset=".27" stop-color="#535353"/><stop offset="1" stop-color="#222"/>
+    </linearGradient>
+    <linearGradient id="doors" x2="0" y2="1">
+      <stop stop-color="#424242"/><stop offset=".16" stop-color="#272727"/><stop offset="1" stop-color="#111"/>
+    </linearGradient>
+    <radialGradient id="floor" gradientUnits="userSpaceOnUse" gradientTransform="translate(410 967) scale(530 510)" r="1" cx="0" cy="0">
+      <stop stop-color="#888"/><stop offset=".55" stop-color="#464646"/><stop offset="1" stop-color="#060606"/>
+    </radialGradient>
+    <radialGradient id="table" gradientUnits="userSpaceOnUse" gradientTransform="translate(422 989) matrix(211 6 -20 44 0 0)" r="1" cx="0" cy="0">
+      <stop stop-color="#dedede"/><stop offset=".45" stop-color="#a4a4a4"/><stop offset="1" stop-color="#565656"/>
+    </radialGradient>
+    <linearGradient id="seat" gradientUnits="userSpaceOnUse" x1="0" y1="1049" x2="-6" y2="1195">
+      <stop stop-color="#959595"/><stop offset=".4" stop-color="#707070"/><stop offset="1" stop-color="#383838"/>
+    </linearGradient>
+    <linearGradient id="sofaBack" gradientUnits="userSpaceOnUse" x1="0" y1="1120" x2="-21" y2="1390">
+      <stop stop-color="#575757"/><stop offset=".25" stop-color="#313131"/><stop offset="1" stop-color="#090909"/>
+    </linearGradient>
+    <linearGradient id="lamp">
+      <stop stop-color="#606060"/><stop offset=".68" stop-color="#292929"/><stop offset="1" stop-color="#1c1c1c"/>
+    </linearGradient>
+    <linearGradient id="can">
+      <stop stop-color="#777"/><stop offset=".4" stop-color="#686868"/><stop offset="1" stop-color="#393939"/>
+    </linearGradient>
+  </defs>
+  <rect width="855" height="1839" fill="url(#floor)"/>
+  <path d="M0 0H855V424L0 456Z" fill="url(#ceiling)"/>
+  <path d="M0 455L855 423V967L0 931Z" fill="url(#plaster)"/>
+  <!-- Recesses receive less spill than the surrounding plaster and the forward shelf edges. -->
+  <path d="M66 550L204 545V909L67 905Z" fill="url(#leftShelf)"/>
+  <path d="M619 472L798 467L797 928L618 924Z" fill="url(#rightShelf)"/>
+  <path d="M66 652L205 650M66 737L205 737M66 819L205 823" stroke="#737373" stroke-width="5"/>
+  <path d="M619 564L797 560M619 654L797 651M619 742H797M618 826L796 829" stroke="#838383" stroke-width="5"/>
+  <!-- The upper lip catches light under the screen. The doors and toe kick sit in shadow. -->
+  <path d="M225 783L573 785L583 795L224 792Z" fill="#b0b0b0"/>
+  <path d="M224 793L582 796L576 932L224 917Z" fill="url(#doors)"/>
+  <path d="M224 918L576 933V948L224 933Z" fill="#111"/>
+  <path d="M258 1014L611 1025L605 1077L258 1062Z" fill="#292929"/>
+  <path d="M258 1013L304 963L617 970L611 1026Z" fill="url(#table)"/>
+  <!-- The light skims the cushion tops and falls away down the back facing the camera. -->
+  <path d="M0 944Q100 944 181 958Q220 969 204 1031L160 1067L0 1046Z" fill="#636363"/>
+  <path d="M0 1013Q87 1021 169 1064Q230 1045 331 1064Q418 1098 474 1068L555 1048Q583 1039 579 1067L577 1099Q600 1099 616 1070Q634 1051 670 1068L684 1212L0 1150Z" fill="url(#seat)"/>
+  <path d="M0 1137Q101 1146 145 1157Q223 1153 306 1163L583 1191Q607 1196 607 1219L627 1573L0 1508Z" fill="url(#sofaBack)"/>
+  <path d="M770 866Q803 850 855 856V1044Q803 1045 742 1015Z" fill="url(#lamp)"/>
+  <path d="M704 1140Q705 1116 730 1115Q753 1117 757 1140L756 1201Q755 1215 730 1215Q706 1214 705 1203Z" fill="url(#can)"/>
+</svg>

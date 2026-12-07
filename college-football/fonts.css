@@ -9,3 +9,4 @@
    draws Black. This family lets the browser slant the requested upright weight. */
 @font-face {font-family:"Barlow Slanted";src:url("art/Barlow-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
 @font-face {font-family:"Barlow Slanted";src:url("art/Barlow-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap}
+@font-face {font-family:"Barlow Condensed";src:url("art/BarlowCondensed-Bold.woff2") format("woff2");font-weight:700;font-display:swap}

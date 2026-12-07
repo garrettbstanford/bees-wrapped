@@ -50,6 +50,10 @@ window.footballSeason = {
   },
   helmet: { color: '#a91f32' },
   gamedayLoadout: {
+    tailgatePlateText: 'T-BIRDS',
+    stadiumLightMap: 'art/loadout/suu-eccles-light-map.webp',
+    fanCaveVideo: 'art/suu-fan-cave-tv.mp4',
+    fanCaveMascotPlush: 'art/suu-mascot-plush.webp',
     locations: [{ label: 'Stadium', image: 'art/loadout/suu-eccles-coliseum.webp' }],
     snacks: [{ label: 'Thunder Dog', image: 'art/loadout/hot-dog.webp' }],
   },

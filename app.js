@@ -259,6 +259,18 @@
   // The viewer asked for something the story doesn't do here: a tap on a slide that waits for a swipe, a move back
   // from the first slide, a sideways swipe or scroll. The slide can point the way on.
   const promptSlide = kind => slides[cur]?.dispatchEvent(new CustomEvent('storyprompt', { bubbles: true, detail: kind }));
+  // Stop playback on slideleave. Reset visible chapter content only once its travel has
+  // finished, or immediately before a quick return starts the next visit.
+  const departures = new Set();
+  function finishDeparture(slide) {
+    if (departures.delete(slide)) slide.dispatchEvent(new CustomEvent('slidehidden', { bubbles:true, detail:slide }));
+  }
+  function checkDeparture(slide) {
+    if (departures.has(slide) && getComputedStyle(slide).visibility === 'hidden') finishDeparture(slide);
+  }
+  for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) {
+    frame.addEventListener(type, event => checkDeparture(event.target));
+  }
   function navigate(i, chapterGesture = false) {
     if (document.documentElement.classList.contains('page-exiting')) return;
     if (!closed && i === slides.length && atSchoolHandoff()) {
@@ -285,6 +297,8 @@
     if (i < 0) { promptSlide('back'); return; }
     if (i >= slides.length) return;
     const leaving = slides[cur];
+    finishDeparture(slides[i]);
+    if (theme && i !== cur && leaving.classList.contains('active')) departures.add(leaving);
     frame.dispatchEvent(new CustomEvent('slideleave', { detail: slides[cur] }));   // slides.js notes where it got to
     if (!fromCover && i === cur + 1 && openingCardIndex && openingCardIndex === openingCards.length && !openingCardRemaining) {
       theme?.prepareOpeningHandoff?.(openingCards[openingCardIndex - 1], slides[i]);
@@ -392,6 +406,7 @@
     if (handoff) playHandoff(handoff);
     startChapterVideo(v);
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
+    checkDeparture(leaving);   // instant cuts, including reduced motion
   }
 
   const pauseAnims = (anims, p) => anims.forEach(a => {

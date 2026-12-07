@@ -1,6 +1,12 @@
 @property --loadout-dot-focus {syntax:"<number>";inherits:true;initial-value:0}
 
 .football.hold[data-active-slide~="s-loadout"]:not(.shared,.is-picking) .progress {opacity:1;visibility:visible}
+@container (max-width:360px) {
+  .football.shared[data-active-slide~="s-loadout"] .top {flex-wrap:nowrap;gap:6px}
+  .football.shared[data-active-slide~="s-loadout"] .story-lockup {gap:6px}
+  .football.shared[data-active-slide~="s-loadout"] .story-wrapped-mark {font-size:16px;padding-inline-start:6px}
+  .football.shared[data-active-slide~="s-loadout"] .shared-pill {flex:none;font-size:.7rem;padding-inline:.5em}
+}
 
 .football .s-loadout {
   --loadout-edge:clamp(17px,5.3cqw,34px);
@@ -15,6 +21,7 @@
   --loadout-photo-head-width:37%;
   --loadout-photo-head-height:57%;
   --loadout-post-title-y:13%;
+  --loadout-post-shade-top:#09070be0;
   --loadout-post-cheer-bottom:5.5%;
   --loadout-post-cheer-scale:.092;
   --loadout-gear-x:21%;
@@ -45,17 +52,20 @@
 }
 .loadout-intro h2 {position:relative;display:grid;place-items:center;margin:0}
 .loadout-intro-continue:not([hidden]) {
+  --continue-pad:calc(clamp(116px,21cqh,204px) + var(--loadout-build-lift) + env(safe-area-inset-bottom,0px));
   position:absolute;
   inset:0 calc(-1 * var(--loadout-edge));
   display:grid;
   place-items:end center;
-  padding:0 0 calc(clamp(116px,21cqh,204px) + var(--loadout-build-lift) + env(safe-area-inset-bottom,0px));
+  padding:0 0 var(--continue-pad);
   border:0;
   background:none;
   color:inherit;
   cursor:pointer;
 }
-.loadout-intro-continue > .pack-instruction {
+/* "Tap to continue" is pressed in toward the middle of the screen with the heading (its wrapper, below) */
+.loadout-intro-press {display:grid;transform-origin:50% calc(100% + var(--continue-pad) - 50cqh)}
+.loadout-intro-continue .pack-instruction {
   --pack-width:clamp(9.5rem,52cqw,16rem);
   position:relative;
   inset:auto;
@@ -63,7 +73,7 @@
   border-radius:6px;
 }
 .loadout-intro-continue:focus-visible {outline:none}
-.loadout-intro-continue:focus-visible > span {outline:2px solid var(--team-paper);outline-offset:4px}
+.loadout-intro-continue:focus-visible .pack-instruction {outline:2px solid var(--team-paper);outline-offset:4px}
 .loadout-letter-word {display:inline-block;max-width:100%}
 .loadout-intro :is(.loadout-intro-time,.loadout-intro-build) {
   grid-area:1/1;
@@ -159,7 +169,7 @@ html.is-loading .loadout-intro::before,
 .loadout-intro.is-watch-waiting::before {animation-play-state:paused}
 .loadout-content {position:absolute;inset:0}
 .loadout-content[inert] :is(.loadout-hit,.loadout-question,.loadout-details,.loadout-back) {opacity:0;visibility:hidden}
-.loadout-scene,.loadout-location-card,.loadout-location-card img,.loadout-scene-shade,.loadout-hit {
+.loadout-scene,.loadout-venue-stack,.loadout-location-card,.loadout-location-view,.loadout-post-view,.loadout-location-card img,.loadout-venue-motion,.loadout-scene-shade,.loadout-hit {
   position:absolute;
   inset:0;
   width:100%;
@@ -170,19 +180,49 @@ html.is-loading .loadout-intro::before,
   isolation:isolate;
   background:linear-gradient(155deg,color-mix(in srgb,var(--team-red) 36%,#242129),#100e13);
 }
-.loadout-location-card {background:inherit;overflow:hidden}
+.loadout-venue-stack,.loadout-location-card {background:inherit;overflow:hidden}
+.loadout-venue-stack,.loadout-post-background {filter:url(#loadout-edge-focus)}
 .loadout-current-card {z-index:1}
-.loadout-location-card img {object-fit:cover;object-position:center}
-.loadout-content[inert] .loadout-scene[data-stage="0"] .loadout-location-card img,
-.loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-location {
+.loadout-location-card img,.loadout-venue-motion {object-fit:cover;object-position:center}
+.loadout-venue-motion {pointer-events:none}
+.fan-cave-tv {
+  position:absolute;
+  left:0;
+  top:0;
+  transform-origin:0 0;
+  overflow:hidden;
+  pointer-events:none;
+  opacity:0;
+}
+.fan-cave-tv.is-playing {opacity:1}
+.fan-cave-tv video {display:block;width:100%;height:100%;object-fit:cover}
+.fan-cave-tv::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(35deg,#10101626,#17171a14 65%,#d9e2ee12);
+}
+.loadout-location-card.is-shared-fan-cave {--venue-zoom:1.12}
+.loadout-post-art.is-shared-fan-cave {--venue-zoom:1.07}
+.is-shared-fan-cave img[src$="/fan-cave.webp"] {filter:brightness(.35)}
+.is-shared-fan-cave :is(.loadout-location-view,.loadout-post-view) {
+  --venue-anchor-x:.44;
+  inset:0 auto auto calc((1 - var(--venue-zoom)) * var(--venue-anchor-x) * 100%);
+  width:calc(var(--venue-zoom) * 100%);
+  height:calc(var(--venue-zoom) * 100%);
+}
+.loadout-location-card.is-shared-fan-cave :is(img,canvas) {object-position:48% 16%}
+.loadout-location-card.is-shared-tailgate :is(img,canvas) {object-position:24% center}
+.loadout-stadium-air {display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.is-stadium .loadout-stadium-air {display:block}
+.loadout-content[inert] .loadout-scene[data-stage="0"] .loadout-location-view,
+.loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-current-card .loadout-location-view {
   filter:blur(8px);
   scale:1.075;
 }
-.loadout-location-card.is-fan-cave img {object-position:71% center}
-.loadout-scene.is-location-dragging .loadout-current-card {box-shadow:0 0 30px #0009}
 .loadout-scene-shade {
   z-index:2;
-  background:linear-gradient(180deg,#09070bcc,transparent 26% 54%,#09080bf2);
+  background:linear-gradient(180deg,#09070bcc,transparent 26% 57%,#09080b35 74%,#09080be0);
   pointer-events:none;
 }
 .loadout-hit {
@@ -288,7 +328,6 @@ html.is-loading .loadout-intro::before,
 }
 .loadout-question {
   --loadout-question-top:clamp(72px,12cqh,112px);
-  --loadout-question-dock-growth:1.1;
   position:absolute;
   z-index:2;
   inset:var(--loadout-question-top) 0 auto;
@@ -296,12 +335,17 @@ html.is-loading .loadout-intro::before,
   max-width:calc(100% - 2 * var(--loadout-edge));
   margin:0 auto;
   text-align:center;
-  font-size:calc(clamp(.94rem,4.4cqw,1.55rem) * var(--loadout-question-dock-growth));
+  font-size:clamp(1.12rem,5.75cqw,2rem);
   line-height:1.08;
   text-shadow:0 2px 13px #000;
   pointer-events:none;
 }
 .loadout-question:focus {outline:none}
+.loadout-scene[data-stage="0"] ~ .loadout-question {
+  --loadout-question-top:clamp(66px,10.5cqh,98px);
+  font-size:clamp(1.45rem,7.65cqw,2.65rem);
+  line-height:1;
+}
 .loadout-question-line {
   display:block;
   position:relative;
@@ -309,7 +353,7 @@ html.is-loading .loadout-intro::before,
   max-width:100%;
   margin-inline:auto;
 }
-.has-loadout .loadout-location {
+.has-loadout .loadout-current-card .loadout-location-view {
   filter:blur(14px);
   scale:1.12;
 }
@@ -368,6 +412,44 @@ html.is-loading .loadout-intro::before,
     rotate(calc(var(--ring-x) * -7deg)) scale(var(--ring-scale));
 }
 .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-prop :is(img,canvas) {object-position:center}
+/* The chosen item's light (celebrateChoice, gameday-loadout.js): the sweep and flash sit in a copy of the item's
+   outline, the glints and the glow around it. The art is contained and centered in the prop, as the mask is. */
+.loadout-prop-shine,.loadout-prop-glints,.loadout-prop.is-chosen::before {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.loadout-prop-shine {mask:var(--loadout-prop-mask) center / contain no-repeat}
+.loadout-prop-shine::before,.loadout-prop-shine::after,.loadout-prop-glints::before,.loadout-prop-glints::after {
+  content:"";
+  position:absolute;
+  opacity:0;
+}
+.loadout-prop-shine::before {
+  inset:-30% auto -30% 0;
+  width:46%;
+  background:linear-gradient(90deg,#fff0 12%,#fff6 36%,#fff 47% 53%,#fff6 64%,#fff0 88%);
+}
+.loadout-prop-shine::after {inset:0;background:#fff}
+.loadout-prop-glints::before,.loadout-prop-glints::after {
+  top:16%;
+  left:74%;
+  width:23%;
+  aspect-ratio:1;
+  translate:-50% -50%;
+  background:radial-gradient(closest-side,#fff,#fff0) center / 100% 16% no-repeat,
+    radial-gradient(closest-side,#fff,#fff0) center / 16% 100% no-repeat,
+    radial-gradient(closest-side,color-mix(in srgb,var(--team-accent) 75%,#fff),transparent) center / 55% 55% no-repeat;
+}
+.loadout-prop-glints::after {top:68%;left:23%;width:16%}
+.loadout-prop.is-chosen::before {
+  content:"";
+  z-index:-1;
+  inset:-10% 0;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--hint-ink) 75%,transparent),
+    color-mix(in srgb,var(--team-accent) 30%,transparent) 60%,transparent);
+  opacity:0;
+}
 .loadout-result-post {
   --loadout-post-top:clamp(98px,13cqh,114px);
   --loadout-post-header:44px;
@@ -409,6 +491,21 @@ html.is-loading .loadout-intro::before,
   border-radius:50%;
   background:var(--team-deep) var(--art-emblem,var(--art-openingEmblem,none)) center / 76% no-repeat;
 }
+/* The verified check, a blue scalloped badge (Lucide's badge-check) 4px after the name */
+.loadout-post-verified {
+  flex:none;
+  width:1.15em;
+  height:1.15em;
+  margin-inline-start:-5px;
+}
+.loadout-post-verified path:first-child {fill:#0095f6}
+.loadout-post-verified path:last-child {
+  fill:none;
+  stroke:#fff;
+  stroke-width:2.3;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
 .loadout-post-art {
   position:relative;
   isolation:isolate;
@@ -416,19 +513,37 @@ html.is-loading .loadout-intro::before,
   aspect-ratio:4 / 5;
   background:var(--team-background);
 }
-.loadout-post-venue,.loadout-post-art::before {
+.loadout-post-background,.loadout-post-venue,.loadout-post-art::before {
   position:absolute;
   inset:0;
   width:100%;
   height:100%;
   border-radius:inherit;
 }
+.loadout-post-background {overflow:hidden}
 .loadout-post-venue {object-fit:cover}
-.loadout-post-art.is-fan-cave .loadout-post-venue {object-position:71% center}
+.s-loadout:has(.loadout-post-art.is-shared-fan-cave) {
+  --loadout-portrait-y:66%;
+  --loadout-portrait-size:62%;
+  --loadout-post-title-y:9.5%;
+  --loadout-post-shade-top:#09070ba6;
+}
+.loadout-post-art.is-shared-fan-cave :is(.loadout-post-venue,.loadout-venue-motion) {object-position:50% 40%}
+.s-loadout:has(.loadout-post-art.is-shared-tailgate) {
+  --loadout-portrait-y:70%;
+  --loadout-portrait-size:55%;
+  --loadout-gear-x:19%;
+  --loadout-gear-y:78.5%;
+  --loadout-gear-size:37%;
+  --loadout-snack-y:77%;
+  --loadout-snack-size:32%;
+  --loadout-post-title-y:10%;
+}
+.loadout-post-art.is-shared-tailgate :is(.loadout-post-venue,.loadout-venue-motion) {object-position:50% 75%}
 .loadout-post-art::before {
   content:"";
   z-index:1;
-  background:linear-gradient(#09070be0,#09070b25 45%,#09070bd9);
+  background:linear-gradient(var(--loadout-post-shade-top),#09070b25 45%,#09070bd9);
   pointer-events:none;
 }
 .loadout-result-title {
@@ -729,22 +844,42 @@ html.is-loading .loadout-intro::before,
 .loadout-content [hidden] {display:none}
 .loadout-content .opening-letter {color:inherit}
 @media (prefers-reduced-motion:no-preference) {
-  .loadout-location {transition:filter .28s ease-out,scale .28s ease-out}
-  .loadout-scene:not(.is-location-dragging) .loadout-current-card {
-    transition:transform .14s ease-out,border-radius .14s ease-out;
-  }
-  .loadout-scene.is-location-pressed .loadout-current-card {
-    transform:scale(.97);
-    border-radius:12px;
-  }
+  .loadout-location-view {transition:filter .28s ease-out,scale .28s ease-out}
   .loadout-dots button {transition:--loadout-dot-focus .22s ease-out}
   .loadout-scene.is-location-dragging ~ .loadout-details .loadout-dots button {transition:none}
   .loadout-intro:not([hidden]) {
-    /* The hand crosses twelve between frames 49 and 50 of the 60 fps clip. */
+    /* The hand crosses twelve between frames 49 and 50 of the 60 fps clip, which ends at rest on frame 68. */
     --watch-hit:.827s;
+    --watch-end:1.133s;
     --time-beat:calc(var(--watch-hit) + 1.22s);
   }
-  .loadout-intro.is-continuing {animation:loadout-intro-fade .38s ease-in-out both}
+  /* Once the clip has landed, the stopwatch floats until the words move on: it drifts up leaning one way, settles,
+     then the other, on sine easing so it never snaps. It starts from rest, as the clip ends, and the intro's pauses
+     (is-watch-waiting) keep it in step with the clip. */
+  .loadout-stopwatch {
+    transform-origin:50% 58%;
+    animation:loadout-stopwatch-idle 3.2s var(--watch-end) cubic-bezier(.37,0,.63,1) infinite;
+  }
+  @keyframes loadout-stopwatch-idle {
+    0%,50%,100% {transform:none}
+    25% {transform:translateY(-2.5%) rotate(-2.2deg)}
+    75% {transform:translateY(-2.5%) rotate(2.2deg)}
+  }
+  .loadout-intro.is-continuing {animation:loadout-intro-fade .4s .06s ease-in both}
+  /* A finger or the mouse coming down anywhere on the intro (.is-pressed, haptics.js) draws all its words in toward
+     the middle of the screen and dims them. Letting go, they pop back out a little past their size as the intro fades
+     on into the questions; let go without tapping (a drag), they ease back. */
+  .loadout-intro :is(h2,.loadout-intro-press) {
+    transition:scale var(--press-in) var(--press-in-ease),opacity var(--press-in) var(--press-in-ease);
+  }
+  .loadout-intro:not(.is-continuing):has(> .loadout-intro-continue.is-pressed) :is(h2,.loadout-intro-press) {
+    scale:.9;
+    opacity:.45;
+  }
+  .loadout-intro.is-continuing :is(h2,.loadout-intro-press) {
+    scale:1.06;
+    transition:scale .36s cubic-bezier(.25,1.8,.45,1),opacity .12s ease-out;
+  }
   .loadout-intro::before {
     animation:loadout-intro-backdrop .72s calc(var(--time-beat) + 1.15s) ease-out both;
   }
@@ -761,6 +896,54 @@ html.is-loading .loadout-intro::before,
   .loadout-intro-continue:not([hidden]) .pack-char::after,
   .loadout-location-demo:not([hidden]) .loadout-demo-swipe-copy .pack-char::after {
     animation:pack-char-flare 2.8s calc(.5s + var(--char-index) * 30ms) infinite;
+  }
+  /* "Double tap to select" pops in with the hand, then pulses and scrawls once as the hand taps: the pulse squeezes
+     at 27% of its 2.8s (.756s in), when the first tap touches down (loadout-demo-tap's 45%, .1s after it starts). */
+  .is-select-demo {--select-tap-at:calc(var(--select-cue-lead) + .25s + .1s - .756s)}
+  .is-select-demo .loadout-demo-select-copy {
+    animation:pack-instruction-in .5s linear backwards,
+      pack-instruction-float 3.2s .5s ease-in-out infinite,
+      pack-instruction-pulse 2.8s var(--select-tap-at) both;
+  }
+  .is-select-demo .loadout-demo-select-copy .pack-char {
+    animation:pack-char-scrawl 2.8s calc(var(--select-tap-at) + var(--char-index) * 30ms) both;
+  }
+  .is-select-demo .loadout-demo-select-copy .pack-char::after {
+    animation:pack-char-flare 2.8s calc(var(--select-tap-at) + var(--char-index) * 30ms) both;
+  }
+  /* A double-tapped item squeezes, pulses back past full size and settles as the heart pops (.65s, .is-confirming).
+     A glow blooms behind it, a band of light sweeps its outline with a faint flash, and two glints twinkle. */
+  .loadout-prop.is-chosen {animation:loadout-prop-chosen .62s both}
+  .loadout-prop.is-chosen::before {animation:loadout-prop-glow .6s ease-out both}
+  .loadout-prop-shine::before {animation:loadout-prop-sweep .42s .13s cubic-bezier(.45,0,.3,1) both}
+  .loadout-prop-shine::after {animation:loadout-prop-flash .44s .12s ease-out both}
+  .loadout-prop-glints::before {animation:loadout-prop-glint .32s .24s ease-out both}
+  .loadout-prop-glints::after {animation:loadout-prop-glint .3s .32s ease-out both}
+  @keyframes loadout-prop-chosen {
+    0% {scale:1;animation-timing-function:cubic-bezier(.3,0,.6,1)}
+    17% {scale:.82;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+    43% {scale:1.1;animation-timing-function:ease-in-out}
+    66% {scale:.97;animation-timing-function:ease-in-out}
+    84% {scale:1.02;animation-timing-function:ease-in-out}
+    100% {scale:1}
+  }
+  @keyframes loadout-prop-glow {
+    0% {opacity:0;transform:scale(.55)}
+    35% {opacity:1;transform:scale(1)}
+    100% {opacity:0;transform:scale(1.28)}
+  }
+  @keyframes loadout-prop-sweep {
+    from {opacity:1;transform:translateX(-150%) skewX(-20deg)}
+    to {opacity:1;transform:translateX(230%) skewX(-20deg)}
+  }
+  @keyframes loadout-prop-flash {
+    0%,100% {opacity:0}
+    35% {opacity:.18}
+  }
+  @keyframes loadout-prop-glint {
+    0% {opacity:0;transform:scale(0) rotate(-50deg)}
+    45% {opacity:1;transform:scale(1) rotate(0)}
+    100% {opacity:0;transform:scale(.35) rotate(30deg)}
   }
   .loadout-intro-time {
     animation:loadout-time-exit .2s calc(var(--time-beat) - .2s) ease-in both;
@@ -799,11 +982,11 @@ html.is-loading .loadout-intro::before,
     animation:loadout-question-dock calc(var(--loadout-question-duration) * .25)
       var(--loadout-question-hold) cubic-bezier(.22,.72,.25,1) both;
   }
-  .is-presenting-question:not(.is-docking-question) .loadout-scene[data-stage="0"] .loadout-location-card img {
+  .is-presenting-question:not(.is-docking-question) .loadout-scene[data-stage="0"] .loadout-location-view {
     filter:blur(8px);
     scale:1.075;
   }
-  .is-docking-question .loadout-scene[data-stage="0"] .loadout-location-card img {
+  .is-docking-question .loadout-scene[data-stage="0"] .loadout-location-view {
     animation:loadout-location-focus calc(var(--loadout-question-duration) * .25)
       var(--loadout-question-hold) cubic-bezier(.22,.72,.25,1) both;
   }
@@ -832,9 +1015,9 @@ html.is-loading .loadout-intro::before,
   }
   .is-presenting-question .loadout-post-card {box-shadow:none;pointer-events:none}
   .is-presenting-question .loadout-post-art {background:transparent}
-  .is-presenting-question :is(.loadout-post-header,.loadout-post-venue,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
+  .is-presenting-question :is(.loadout-post-header,.loadout-post-background,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
   .is-presenting-question .loadout-post-art::before {visibility:hidden}
-  .is-result-ready :is(.loadout-post-header,.loadout-post-venue,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
+  .is-result-ready :is(.loadout-post-header,.loadout-post-background,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
   .is-result-ready .loadout-post-art::before {
     animation:loadout-result-fade .58s ease-out both;
   }
