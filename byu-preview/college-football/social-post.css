@@ -1,0 +1,220 @@
+.football .s-social {
+  isolation:isolate;
+  background:#070a13;
+  color:var(--team-paper);
+}
+.s-social::before,.s-social::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.s-social::before {
+  background:
+    radial-gradient(ellipse at center 58%,color-mix(in srgb,var(--team-red) 36%,transparent),transparent 69%),
+    linear-gradient(180deg,#06081276 0%,#070a14bb 34%,#0d10294f 67%,#070a13ed 100%),
+    url("art/social-stadium.webp") center/cover no-repeat;
+}
+.s-social::after {
+  z-index:4;
+  background:#05070e;
+  opacity:0;
+}
+.football .social-post {
+  z-index:2;
+  justify-content:center;
+  align-items:center;
+  gap:clamp(8px,1.5cqh,15px);
+  max-width:100%;
+  padding:clamp(60px,10cqh,100px) 0 clamp(42px,7cqh,63px);
+  text-align:center;
+}
+.social-post h2 {
+  margin:0;
+  font:italic 900 clamp(25px,min(12cqw,7.2cqh),59px)/.82 Barlow,sans-serif;
+  letter-spacing:-.018em;
+  text-transform:uppercase;
+  text-shadow:0 3px 16px #02030e;
+}
+.social-card {
+  position:relative;
+  isolation:isolate;
+  width:min(74cqw,312px,61cqh);
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--team-accent) 50%,#757aade6);
+  border-radius:15px;
+  background:linear-gradient(151deg,color-mix(in srgb,var(--team-red) 40%,#151b35),#0c1022 66%);
+  box-shadow:0 16px 45px #02040dc9,0 0 24px color-mix(in srgb,var(--team-accent) 23%,transparent);
+}
+.social-card::after {
+  content:"";
+  position:absolute;
+  z-index:3;
+  inset:-20% auto -20% -58%;
+  width:38%;
+  background:linear-gradient(90deg,transparent,#eef6ff70 45%,#fff9 54%,transparent);
+  mix-blend-mode:screen;
+  transform:skewX(-22deg);
+  opacity:0;
+  pointer-events:none;
+}
+.social-account {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  gap:7px;
+  padding:clamp(5px,1.25cqh,10px) 11px;
+  min-height:clamp(34px,5.5cqh,46px);
+  font:800 clamp(12px,3.8cqw,16px)/1 Barlow,sans-serif;
+}
+.social-avatar {
+  width:27px;
+  height:24px;
+  object-fit:contain;
+  flex:none;
+}
+.social-handle {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.social-platform {
+  margin-left:auto;
+  color:var(--team-accent);
+  font-size:.85em;
+  letter-spacing:.04em;
+}
+.social-image {
+  display:block;
+  width:100%;
+  height:min(43cqh,400px);
+  object-fit:contain;
+  background:#080c19;
+}
+.social-caption {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  margin:0;
+  padding:7px 11px;
+  text-align:left;
+  font:600 clamp(12px,3.7cqw,15px)/1.18 Barlow,sans-serif;
+  overflow-wrap:anywhere;
+}
+.social-caption[hidden] {display:none}
+.social-metrics {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  margin:0;
+  padding:6px 9px 8px;
+  gap:7px;
+}
+.social-metrics div {
+  display:grid;
+  grid-template-columns:1fr;
+  justify-items:start;
+  gap:3px;
+  padding:clamp(4px,1.05cqh,8px) 8px;
+  border:1px solid #dbe4ff2b;
+  border-radius:8px;
+  background:#f6f8ff0b;
+}
+.social-metrics dt {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  color:var(--team-accent);
+  font:800 clamp(10px,3cqw,12px)/1 Barlow,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+}
+.social-metrics dt span[aria-hidden] {color:#ff6eab;font-size:1.2em}
+.social-metrics dt svg {width:.95em;height:.95em}
+.social-metrics dd {
+  margin:0;
+  max-width:100%;
+  font:italic 900 clamp(16px,min(7.4cqw,4.8cqh),31px)/.95 Barlow,sans-serif;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.social-original {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+  padding:4px 9px;
+  color:var(--team-paper);
+  font:700 clamp(12px,3.6cqw,15px)/1 Barlow,sans-serif;
+  text-decoration:underline;
+  text-underline-offset:.22em;
+}
+.social-original:focus-visible {outline:2px solid var(--team-paper);outline-offset:3px}
+.social-original span {text-decoration:none;color:var(--team-accent)}
+.social-hearts {
+  position:absolute;
+  z-index:1;
+  inset:0;
+  pointer-events:none;
+}
+.social-heart-stream {
+  position:absolute;
+  width:16%;
+  height:100%;
+  overflow:visible;
+}
+.social-hearts-left {left:0}
+.social-hearts-right {right:0}
+.social-heart-stream span {
+  position:absolute;
+  left:var(--heart-x);
+  bottom:10%;
+  opacity:0;
+  color:#ff6fa8;
+  font:var(--heart-size)/1 Arial,sans-serif;
+  text-shadow:0 0 .55em currentColor;
+}
+.social-heart-stream span:nth-child(3n) {color:#ffdce8}
+.social-heart-stream span:nth-child(3n + 2) {color:var(--team-accent)}
+
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.is-loading) .s-social.active::after {animation:social-dark-open 1s .1s ease-out both}
+  html:not(.is-loading) .s-social.active .social-post h2 {animation:social-title-in .65s .27s ease-out both}
+  html:not(.is-loading) .s-social.active .social-card {
+    animation:social-card-in 1.35s .46s cubic-bezier(.16,.7,.23,1) both;
+  }
+  html:not(.is-loading) .s-social.active .social-card::after {animation:social-shine .75s 1.19s ease-out both}
+  html:not(.is-loading) .s-social.active .social-metrics div {
+    animation:social-metric-in .5s calc(1.39s + var(--metric-delay,0s)) cubic-bezier(.19,.78,.26,1.3) both;
+  }
+  .social-metrics div + div {--metric-delay:.15s}
+  html:not(.is-loading) .s-social.active .social-original {animation:social-title-in .46s 1.78s ease-out both}
+  html:not(.is-loading) .s-social.active .social-heart-stream span {
+    animation:social-heart-rise var(--heart-life) var(--heart-delay) linear infinite both;
+  }
+  .frame.paused .s-social :is(.social-post h2,.social-card,.social-metrics div,.social-original,.social-heart-stream span),
+  .frame.paused .s-social::after,.frame.paused .s-social .social-card::after {animation-play-state:paused!important}
+}
+@keyframes social-dark-open {from {opacity:1} to {opacity:0}}
+@keyframes social-title-in {from {opacity:0;transform:translateY(8px)}}
+@keyframes social-card-in {
+  0% {opacity:0;transform:translateY(37px) scale(.87);filter:brightness(.34)}
+  27% {opacity:.78;filter:brightness(.64)}
+  78% {opacity:1;transform:translateY(-3px) scale(1.02);filter:brightness(1.08)}
+  100% {opacity:1;transform:none;filter:brightness(1)}
+}
+@keyframes social-shine {
+  from {opacity:0;translate:0 0}
+  24% {opacity:.85}
+  to {opacity:0;translate:460% 0}
+}
+@keyframes social-metric-in {from {opacity:0;transform:translateY(10px) scale(.88)}}
+@keyframes social-heart-rise {
+  0% {opacity:0;transform:translate(0,0) scale(.42) rotate(-10deg)}
+  12% {opacity:.93}
+  27% {transform:translate(calc(var(--heart-drift) * .27),-19cqh) scale(1.06) rotate(8deg)}
+  67% {opacity:.69}
+  100% {opacity:0;transform:translate(var(--heart-drift),-72cqh) scale(.78) rotate(15deg)}
+}
+@container (max-height:620px) {
+  .football .social-post {gap:7px;padding-block:49px 43px}
+  .social-post h2 {font-size:clamp(24px,6.4cqh,38px)}
+  .social-image {height:39cqh}
+  .social-caption {padding-block:5px}
+  .social-metrics {padding-block:4px 6px}
+}

@@ -111,6 +111,16 @@ window.footballSeason = {
   "chapters": {
     "eventPhotos": false
   },
+  "socialPost": {
+    "platform": "X",
+    "handle": "BYUfootball",
+    "url": "https://x.com/BYUfootball/status/2111658717683093914",
+    "caption": "Do we have your attention now?",
+    "image": "team-media/notre-dame-social-post.webp",
+    "likes": 6827,
+    "comments": 203,
+    "imageAlt": "Two BYU football players celebrate above the final score, BYU 28, Notre Dame 24"
+  },
   "homeGames": [
     {
       "id": "byu-2026-utah-tech",
@@ -651,6 +661,13 @@ window.footballSeason = {
       "label": "Cade Uluave reaching for Arizona State running back Cardae Mack",
       "author": "Lukas Katilius, Deseret News",
       "source": "https://www.deseret.com/sports/2026/11/25/byu-football-cade-uluave-decision-nil-fifth-year-senior-cal-transfer/",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Two BYU football players celebrate above the final score, BYU 28, Notre Dame 24",
+      "author": "BYU Football",
+      "source": "https://x.com/BYUfootball/status/2111658717683093914",
       "license": "",
       "licenseUrl": ""
     }
