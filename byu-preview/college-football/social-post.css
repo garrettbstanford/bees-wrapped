@@ -19,7 +19,11 @@
 .s-social::before {
   inset:-2%;
   background:
-    linear-gradient(180deg,#090710a6,#0e07153d 27%,#10061124 64%,#090710c9),
+    radial-gradient(ellipse 11% 5% at 11% 9%,#fff5de 0%,#ffdfabce 14%,#ffb67c43 42%,transparent 100%),
+    radial-gradient(ellipse 11% 5% at 89% 9%,#fff5de 0%,#ffdfabce 14%,#ffb67c43 42%,transparent 100%),
+    radial-gradient(ellipse 24% 19% at 12% 10%,#f3b3812b,transparent 100%),
+    radial-gradient(ellipse 24% 19% at 88% 10%,#f3b3812b,transparent 100%),
+    linear-gradient(180deg,#090710c9,#0c0714a6 27%,#0e061090 64%,#090710ed),
     url("art/social-red-carpet.webp") center/cover no-repeat;
   filter:blur(4px);
 }
