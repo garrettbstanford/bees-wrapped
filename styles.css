@@ -119,10 +119,7 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 #pause .ic-play,.frame.paused #pause .ic-pause{display:none}
 .frame.paused #pause .ic-play{display:inline}
 
-/* The dots fade whenever they go or come back. Visibility follows, so hidden dots can't be tapped: it turns hidden
-   only once they have faded out, and visible as soon as they start to fade in. */
-.progress{position:absolute;right:10px;top:50%;translate:0 -50%;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;
-          transition:opacity .3s,visibility .3s}
+.progress{position:absolute;right:10px;top:50%;translate:0 -50%;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px}
 .seg{--seg-size:4px;position:relative;width:var(--seg-size);height:var(--seg-size);padding:0;border:0;border-radius:4px;background:var(--dim);cursor:pointer;
      overflow:hidden;transition:height .35s cubic-bezier(.7,0,.2,1),background .3s}
 .seg::before{content:"";position:absolute;inset:-8px -10px}

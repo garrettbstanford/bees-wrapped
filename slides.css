@@ -589,7 +589,7 @@
 .signoff .eyebrow{color:rgba(244,234,213,.85)}
 
 /* ---------- Next season (held: stays up, no progress bar) ---------- */
-.frame.hold .progress{opacity:0;visibility:hidden}
+.frame.hold .progress{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 .s-next .body{align-items:center;text-align:center}
 .next-ctas{--idle:none;display:flex;flex-direction:column;gap:1.8cqh;width:min(80cqw,44cqh);margin-top:21cqh}   /* a little above center; buttons hold still */
 .cta{--idle:none;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:.55em;padding:1.05em 1.4em;border-radius:999px;

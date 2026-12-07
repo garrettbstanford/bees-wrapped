@@ -3,25 +3,15 @@ import { prepareLotLights } from './tailgate-lights.js';
 
 const canopyTop = 368;
 
-function sampleChannel(data, p, stride, fx, fy) {
-  const upper = data[p] + fx * (data[p + 4] - data[p]);
-  const lower = data[p + stride] + fx * (data[p + stride + 4] - data[p + stride]);
-  return upper + fy * (lower - upper);
-}
-
 function printCanopy(ink, mask, primary, name, emblem, lettering) {
   const {width, height} = mask, top = canopyTop;
-  const sample = canvasAt(width, height).getContext('2d', {willReadFrequently:true});
-  sample.drawImage(mask, 0, 0);
-  const coverage = sample.getImageData(0, 0, width, height).data;
+  const plate = canvasAt(width, height).getContext('2d', {willReadFrequently:true});
+  plate.drawImage(mask, 0, 0);
+  const coverage = plate.getImageData(0, 0, width, height).data;
+  plate.clearRect(0, 0, width, height);
 
   // The roof recedes and slopes away from the valance. The lettering runs
   // along the valance seam, which falls slightly to the right in the photo.
-  const plate = canvasAt(2 * width, 2 * height).getContext('2d');
-  plate.scale(2, 2);
-  plate.fillStyle = 'rgb(' + primary.join(' ') + ')';
-  plate.fillRect(0, 0, width, height);
-  plate.imageSmoothingQuality = 'high';
   if (emblem) {
     plate.save();
     plate.translate(341, 455 - top);
@@ -42,33 +32,27 @@ function printCanopy(ink, mask, primary, name, emblem, lettering) {
   plate.fillText(text, 0, 0);
   plate.restore();
 
-  sample.imageSmoothingQuality = 'high';
-  sample.drawImage(plate.canvas, 0, 0, width, height);
-  const print = sample.getImageData(0, 0, width, height).data;
+  const print = plate.getImageData(0, 0, width, height).data;
   const cloth = ink.getImageData(0, top, width, height);
   // Compare each thread to the light on the surrounding panel. This small
   // displacement and the original luminance carry the print across the folds.
   const coarse = canvasAt(Math.ceil(width / 12), Math.ceil(height / 12));
   coarse.getContext('2d').drawImage(ink.canvas, 0, top, width, height, 0, 0, coarse.width, coarse.height);
-  sample.drawImage(coarse, 0, 0, width, height);
-  const smooth = sample.getImageData(0, 0, width, height).data;
+  plate.drawImage(coarse, 0, 0, width, height);
+  const smooth = plate.getImageData(0, 0, width, height).data;
   const pixels = cloth.data;
   for (let y = 0; y < height; y++) {
-    const above = 4 * width * Math.max(0, y - 1), below = 4 * width * Math.min(height - 1, y + 1);
     for (let x = 0; x < width; x++) {
-      const p = 4 * (y * width + x);
-      // Feather only the dye boundary by a fraction of a texel along the sloping seams.
-      const cover = (4 * coverage[p] + coverage[x > 0 ? p - 4 : p] + coverage[x + 1 < width ? p + 4 : p]
-        + coverage[above + 4 * x] + coverage[below + 4 * x]) / (8 * 255);
+      const p = 4 * (y * width + x), cover = coverage[p] / 255;
       if (!cover) continue;
       const light = (.213 * pixels[p] + .715 * pixels[p + 1] + .072 * pixels[p + 2]) / 255;
-      const crease = Math.tanh((pixels[p + 1] - smooth[p + 1]) / 34);
-      const u = Math.max(0, Math.min(width - 2, x + .8 * crease));
-      const v = Math.max(0, Math.min(height - 2, y + 1.8 * crease));
-      const col = Math.floor(u), row = Math.floor(v), q = 4 * (row * width + col);
+      const crease = (pixels[p + 1] - smooth[p + 1]) / 34;
+      const u = Math.max(0, Math.min(width - 1, Math.round(x + .8 * crease)));
+      const v = Math.max(0, Math.min(height - 1, Math.round(y + 1.8 * crease)));
+      const q = 4 * (v * width + u), opacity = print[q + 3] / 255;
       const white = Math.min(1, (light / .91) ** 1.22), black = .16 * light ** 2.8;
       for (let c = 0; c < 3; c++) {
-        const dye = sampleChannel(print, q + c, 4 * width, u - col, v - row);
+        const dye = primary[c] + (print[q + c] - primary[c]) * opacity;
         const exposed = 255 * black + dye * (white - black);
         pixels[p + c] += cover * (exposed - pixels[p + c]);
       }
@@ -79,58 +63,49 @@ function printCanopy(ink, mask, primary, name, emblem, lettering) {
 }
 
 function prepareCanopyBreeze(ink, mask, coverage) {
-  const {width, height} = mask;
-  const left = 55, right = 745, peak = 285;
-  const source = ink.getImageData(0, canopyTop, width, height).data;
+  // The front valance hangs between the two corner posts. Trace its stitched
+  // hem from the same mask as the dye so the lettering moves with the cloth.
+  const left = 55, top = 486, width = 690, height = 132;
+  const source = ink.getImageData(left, top, width, height).data;
   const patch = ink.createImageData(width, height);
   patch.data.set(source);
-  const weight = new Float32Array(width * height);
-  const lift = new Float32Array(width), drift = new Float32Array(width), foldLight = new Float32Array(width);
-  for (let x = left + 1; x < right; x++) {
-    const span = (x - left) / (right - left);
-    const slack = Math.sin(Math.PI * span);
-    // The printed roof panel spans the two hip seams and the bowed front rail.
-    // Its center has the most give. The short skirt below the rail barely stirs.
-    const ridge = x < peak ? 5 + 122 * (peak - x) / (peak - left) : 5 + 174 * (x - peak) / (right - peak);
-    const rail = 127 + 52 * span + 10 * slack;
-    let hem = height - 1;
-    while (hem > 0 && !coverage[4 * (hem * width + x)]) hem--;
-    for (let y = Math.ceil(ridge); y < hem; y++) {
-      const roof = y < rail;
-      const depth = roof ? (y - ridge) / (rail - ridge) : (y - rail) / (hem - rail);
-      const i = y * width + x;
-      weight[i] = slack * Math.sin(Math.PI * depth) ** 2 * (roof ? 1 : .075) * coverage[4 * i] / 255;
+  const weight = new Float32Array(width * height), wind = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    const span = x / (width - 1);
+    const slack = Math.sin(Math.PI * span) ** 2;
+    let edge = mask.height - 1;
+    const column = left + x;
+    while (edge > 0 && !coverage[4 * (edge * mask.width + column)]) edge--;
+    const hem = canopyTop + edge - top - .5 + coverage[4 * (edge * mask.width + column)] / 255;
+    const depth = 84 - 18 * span;
+    for (let y = Math.max(2, Math.floor(hem - depth)); y <= Math.min(height - 3, Math.ceil(hem + 3)); y++) {
+      const distance = hem - y;
+      // A few pixels below the hem supply the newly exposed underside.
+      const response = distance < 0 ? 1 + distance / 3 : (1 - Math.min(1, distance / depth)) ** 1.6;
+      weight[y * width + x] = slack * Math.max(0, response);
     }
   }
 
   return function drawBreeze(frame, seconds) {
     if (!seconds) return;
-    const gust = .5 + .5 * Math.sin(.92 * seconds + .5 * Math.sin(.54 * seconds));
-    const amplitude = (4.2 + 2 * gust) * (1 - Math.exp(-1.8 * seconds));
-    const travel = 1.9 * seconds + .28 * Math.sin(.71 * seconds);
-    for (let x = left + 1; x < right; x++) {
-      const billow = travel - .014 * (x - peak);
-      const ripple = 3.35 * seconds - .026 * (x - peak) + .6;
-      lift[x] = amplitude * (.82 * Math.sin(billow) + .18 * Math.sin(ripple));
-      drift[x] = .3 * amplitude * Math.sin(billow - .65);
-      foldLight[x] = amplitude * (.006 * Math.cos(billow) + .002 * Math.cos(ripple));
+    const amplitude = 1.3 * (1 - Math.exp(-seconds));
+    for (let x = 0; x < width; x++) {
+      wind[x] = amplitude * (.74 * Math.sin(.89 * seconds - .013 * x) +
+        .26 * Math.sin(1.62 * seconds - .021 * x + .6));
     }
     const stride = 4 * width, pixels = patch.data;
     for (let y = 0; y < height; y++) {
-      for (let x = left + 1; x < right; x++) {
+      for (let x = 0; x < width; x++) {
         const i = y * width + x;
-        const amount = weight[i];
-        if (!amount) continue;
-        const dx = drift[x] * amount, dy = lift[x] * amount;
-        const col = Math.floor(dx), row = Math.floor(dy);
-        const p = 4 * i, q = p + 4 * col + row * stride;
-        const light = 1 + foldLight[x] * amount;
+        if (!weight[i]) continue;
+        const offset = wind[x] * weight[i], row = Math.floor(offset), mix = offset - row;
+        const p = 4 * i, q = p + row * stride;
         for (let c = 0; c < 3; c++) {
-          pixels[p + c] = light * sampleChannel(source, q + c, stride, dx - col, dy - row);
+          pixels[p + c] = source[q + c] + mix * (source[q + stride + c] - source[q + c]);
         }
       }
     }
-    frame.putImageData(patch, 0, canopyTop);
+    frame.putImageData(patch, left, top);
   };
 }
 
@@ -161,14 +136,13 @@ function printLotMarks(ink, emblem) {
   ink.drawImage(outlinedMark(emblem, '#616465', 2.4), -36, -25, 72, 50);
   ink.restore();
 
-  // Die-cut vinyl on the pickup's painted tailgate, between the handle and
-  // the right taillight. Follow the stamped crease just below the decal.
+  // Exterior die-cut vinyl on the SUV's rear passenger window. The pillars
+  // lean to the left and the beltline rises towards the open hatch.
   ink.save();
-  ink.translate(304, 852);
-  ink.transform(1, -.048, .02, .96, 0, 0);
-  ink.imageSmoothingQuality = 'high';
-  ink.globalAlpha = .86;
-  ink.drawImage(outlinedMark(emblem, '#deded8', 4.5), -29, -20, 58, 40);
+  ink.translate(648, 726);
+  ink.transform(.96, -.07, -.22, .96, 0, 0);
+  ink.globalAlpha = .83;
+  ink.drawImage(outlinedMark(emblem, '#e0e2de', 6), -23, -16, 46, 32);
   ink.restore();
 }
 
@@ -266,103 +240,10 @@ function drawPennants(ink, faces, seconds) {
   ink.restore();
 }
 
-function prepareForegroundSmoke(billow, vapor, ribbon) {
-  // The loose sheet hangs around the chairs. Its folds turn much faster
-  // than the cross-breeze carries the whole sheet.
-  const plumes = [
-    {image:billow, phase:2.5, x:235, y:1140, span:1210, opacity:.155, tilt:-.14},
-    {image:vapor,  phase:.45, x:780, y:1105, span:1440, opacity:.113, tilt:-.09},
-    {image:ribbon, phase:4.6, x:475, y:1200, span:1360, opacity:.13, tilt:-.19},
-  ].filter(puff => puff.image);
-  if (!plumes.length) return null;
-
-  const top = 635, layer = canvasAt(512, 451), air = layer.getContext('2d');
-  const w = 256, h = 144, warped = canvasAt(w, h);
-  const warp = warped.getContext('2d', {willReadFrequently:true});
-  // Keep the folds from the firework photographs as optical density. Only
-  // that density needs resampling each frame to curl the smoke in two axes.
-  for (const plume of plumes) {
-    warp.clearRect(0, 0, w, h);
-    warp.drawImage(plume.image, 0, 0, w, h);
-    const pixels = warp.getImageData(0, 0, w, h).data;
-    plume.density = new Uint8Array(w * h);
-    for (let i = 0; i < plume.density.length; i++) {
-      const p = 4 * i;
-      const luma = (.213 * pixels[p] + .715 * pixels[p + 1] + .072 * pixels[p + 2]) / 255;
-      plume.density[i] = pixels[p + 3] * (.30 + .70 * luma);
-    }
-  }
-  const fog = warp.createImageData(w, h);
-  for (let p = 0; p < fog.data.length; p += 4) {
-    fog.data[p] = 210;
-    fog.data[p + 1] = 219;
-    fog.data[p + 2] = 227;
-  }
-  const taperX = Float32Array.from({length:w}, (_, x) => Math.sin(Math.PI * x / (w - 1)));
-  const taperY = Float32Array.from({length:h}, (_, y) => Math.sin(Math.PI * y / (h - 1)));
-  const lift = new Float32Array(w), opening = new Float32Array(w);
-  const glow = canvasAt(128, 128), light = glow.getContext('2d');
-  const halo = light.createRadialGradient(64, 64, 0, 64, 64, 64);
-  halo.addColorStop(0, 'rgba(245,250,255,.95)');
-  halo.addColorStop(.45, 'rgba(216,234,251,.66)');
-  halo.addColorStop(1, 'rgba(202,223,246,0)');
-  light.fillStyle = halo;
-  light.fillRect(0, 0, 128, 128);
-
-  return function drawSmoke(frame, seconds, lamps = []) {
-    air.setTransform(.5, 0, 0, .5, 0, -top / 2);
-    air.clearRect(0, top, 1024, layer.height * 2);
-    for (const {image, density, phase, x, y, span, opacity, tilt} of plumes) {
-      const t = seconds + phase;
-      for (let col = 1; col < w - 1; col++) {
-        const u = col / (w - 1);
-        lift[col] = 8 * Math.sin(8 * u + .84 * t) + 3 * Math.sin(15 * u - 1.12 * t);
-        opening[col] = Math.sin(9 * u - .92 * t);
-      }
-      for (let row = 1; row < h - 1; row++) {
-        const v = row / (h - 1);
-        const roll = 10 * Math.sin(7 * v - .93 * t) + 4 * Math.sin(14 * v + .71 * t);
-        const thin = .18 * Math.cos(7 * v + .79 * t);
-        for (let col = 1; col < w - 1; col++) {
-          const sx = col + taperX[col] * roll, sy = row + taperY[row] * lift[col];
-          const ix = Math.floor(sx), iy = Math.floor(sy);
-          const k = iy * w + ix, fx = sx - ix, fy = sy - iy;
-          const upper = density[k] + fx * (density[k + 1] - density[k]);
-          const lower = density[k + w] + fx * (density[k + w + 1] - density[k + w]);
-          fog.data[4 * (row * w + col) + 3] = (upper + fy * (lower - upper)) * (.82 + thin * opening[col]);
-        }
-      }
-      warp.putImageData(fog, 0, 0);
-      const width = span * (1 + .025 * Math.sin(.31 * seconds + phase));
-      const height = width * image.height / image.width * .79;
-      air.save();
-      air.translate(x + 40 * Math.sin(.18 * seconds + phase), y + 14 * Math.cos(.21 * seconds + phase));
-      air.rotate(tilt + .022 * Math.sin(.26 * seconds + phase));
-      air.globalAlpha = opacity;
-      air.drawImage(warped, -width / 2, -height / 2, width, height);
-      air.restore();
-    }
-
-    // As in the fireworks, the glow lights only pixels containing smoke.
-    air.save();
-    air.globalCompositeOperation = 'source-atop';
-    air.globalAlpha = .28;
-    air.fillStyle = '#748794';
-    air.fillRect(0, top, 1024, layer.height * 2);
-    for (const {x, exposure} of lamps) {
-      air.globalAlpha = .12 + .40 * exposure;
-      air.drawImage(glow, x - 445, 738, 890, 722);
-    }
-    air.restore();
-    frame.drawImage(layer, 0, top, 1024, layer.height * 2);
-  };
-}
-
 export async function renderTailgate(season, url, loadArt) {
-  const [photo, mask, emblem, billow, vapor, ribbon] = await Promise.all([
+  const [photo, mask, emblem] = await Promise.all([
     loadArt(url), loadArt('art/loadout/tailgate-canopy-mask.png'),
     firstImage([season.artwork?.emblem, season.artwork?.openingEmblem], loadArt),
-    loadArt('art/firework-billow.webp'), loadArt('art/scoreboard-vapor.webp'), loadArt('art/firework-ribbon.webp'),
     document.fonts.load('900 46px Barlow').catch(() => {}),
     document.fonts.load('700 92px "Barlow Condensed"').catch(() => {}),
     document.fonts.load('700 26px Barlow').catch(() => {}),
@@ -380,16 +261,14 @@ export async function renderTailgate(season, url, loadArt) {
   printLotMarks(ink, emblem);
   printLicensePlate(ink, season, emblem, rgb);
   const faces = [pennantFace(lettering, primary, emblem), pennantFace(primary, lettering, emblem)];
-  const lights = prepareLotLights(ink, rgb);
+  const lights = prepareLotLights(ink);
   const breeze = coverage && prepareCanopyBreeze(ink, mask, coverage);
-  const smoke = prepareForegroundSmoke(billow, vapor, ribbon);
   const canvas = canvasAt(base.width, base.height), frame = canvas.getContext('2d');
   function drawFrame(seconds) {
     frame.drawImage(base, 0, 0);
     breeze?.(frame, seconds);
-    const lamps = lights(frame, seconds);
+    lights(frame, seconds);
     drawPennants(frame, faces, seconds);
-    smoke?.(frame, seconds, lamps);
   }
   drawFrame(0);
   return {canvas, drawFrame};

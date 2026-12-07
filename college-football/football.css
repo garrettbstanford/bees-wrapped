@@ -789,22 +789,18 @@
 @keyframes title-intro-rise {from {opacity:0;visibility:hidden;transform:translateY(12px)}}
 
 .football .progress {right:clamp(2px,1.55cqw,8px);gap:0}
-/* Each dot's box is its tap target: the dot with half of the gap to its neighbours (--seg-room) above and below it */
 .football .seg {
   --seg-size:6px;
-  --seg-room:11px;
   flex:none;
   width:24px;
-  height:calc(var(--seg-size) + var(--seg-room));
+  height:24px;
   background:none;
   overflow:visible;
 }
-/* The dot fills its box less the room around it: a dot, the current pill, and every size between as one grows or
-   shrinks */
 .football .seg::before,.football .seg .fill {
   inset:50% auto auto 50%;
   width:var(--seg-size);
-  height:calc(100% - var(--seg-room));
+  height:var(--seg-size);
   translate:-50% -50%;
   border-radius:6px;
   pointer-events:none;
@@ -813,15 +809,9 @@
 .football.light .seg::before {background:#0005}
 .football .seg.done::before {background:var(--white)}
 .football.light .seg.done::before {background:var(--black)}
-/* The current dot is a 35px pill, with the same room around it, so the gaps down the column stay even */
-.football .seg.current {height:calc(35px + var(--seg-room))}
-/* The fill runs down the pill from empty: a pill of its own reaching down from above the top, so its leading edge is
-   round, cut to the dot's own rounded shape (border-radius). A dot ahead of the current one has run back to empty, and
-   one behind it is white already, so only the current one's shows. */
-.football .seg .fill {clip-path:inset(calc(-1 * var(--seg-size)) 0 calc((1 - var(--fill,0)) * 100%) round 99px)}
-@media (prefers-reduced-motion:no-preference) {
-  .football .seg::before {transition:background-color .3s ease}
-}
+.football .seg.current {height:35px}
+.football .seg:not(.current,.is-finishing) .fill {display:none}
+.football .seg.current::before,.football .seg.current .fill {height:100%}
 .frame.football.light .seg {background:none}
 @media (forced-colors:active) {
   .football .seg::before {background:GrayText}
@@ -840,9 +830,8 @@
 }
 /* The chapter dots stay off the opening screen, the opening film and the kickoff until the viewer first moves on
    from it (.awaiting-swipe, kickoff.js), then fade in. On every later slide `animation` keeps the same value, so
-   moving through the story doesn't replay it. They also step aside while a filmed cut leads into a chapter
-   (.is-cut-playing, app.js). Wherever they go, they fade (styles.css). */
-.football:is(.is-picking,.awaiting-swipe,.is-cut-playing,[data-active-slide~="opening-chapter"]) .progress {visibility:hidden;opacity:0}
+   moving through the story doesn't replay it. */
+.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .progress {visibility:hidden;opacity:0;transition:none}
 @media (prefers-reduced-motion:no-preference) {
   .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .progress {
     animation:progress-in .6s .45s cubic-bezier(.2,.8,.2,1) backwards;
@@ -2902,7 +2891,7 @@
 .football .s-next.has-custom-finale {background:#101012}
 .has-custom-finale iframe {display:block;width:100%;height:100%;border:0}
 .has-custom-finale iframe[inert] {pointer-events:none}
-.football.hold:is([data-active-slide~="s-next"],[data-active-slide~="kickoff"]):not(.shared,.awaiting-swipe,.is-picking) .progress {opacity:1;visibility:visible}
+.football.hold:is([data-active-slide~="s-next"],[data-active-slide~="kickoff"]):not(.shared,.awaiting-swipe) .progress {opacity:1;visibility:visible;transition:none}
 .football[data-active-slide~="has-custom-finale"] .bottom {bottom:max(36px,env(safe-area-inset-bottom))}
 /* .football:has(.has-finale-partners.active) .bottom {bottom:max(101px,calc(env(safe-area-inset-bottom) + 66px))} */
 .next-ticket-availability {text-align:center;color:var(--team-paper);font-size:.85rem;font-weight:700}
@@ -3283,7 +3272,7 @@
 .s-coach.has-video-started .coach-bubble {opacity:1;visibility:inherit}
 .s-coach.has-video-started .coach-playback {opacity:1;visibility:visible;transition-delay:.32s}   /* once the bubble has grown */
 .s-coach.was-watching .coach-playback {transition:none}
-.football[data-active-slide~="s-coach"] .progress {opacity:0;visibility:hidden}
+.football[data-active-slide~="s-coach"] .progress {visibility:hidden}
 @media (prefers-reduced-motion:reduce) {
   .s-coach.active:not(.was-watching) :is(h2,.coach-portrait),
   .s-coach.active :is(.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}

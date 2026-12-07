@@ -165,114 +165,38 @@ function grandstand(ink, add) {
   }
 }
 
-function reflectedLight(ink, add, primary) {
-  // The green channel carries diffuse light on the moving fabric. Sample the
-  // still photograph only for the cars so no stationary copy of the logo glows.
+function reflectedLight(ink, add) {
+  // Half-resolution illumination is enough for diffuse spill. The underlying
+  // branded photograph supplies the high-frequency fabric and paint texture.
   const left = 0, top = 365, w = 1024, h = 865, scale = .375;
   const sw = Math.round(w * scale), sh = Math.round(h * scale);
   const matte = canvasAt(sw, sh).getContext('2d', {willReadFrequently:true});
   matte.scale(scale, scale);
   matte.translate(-left, -top);
-  matte.fillStyle = '#00a500';
+  matte.fillStyle = '#a5a5a5';
   matte.fill(new Path2D('M0 502L160 430L282 373L410 420L545 475L745 547L751 611L54 577L0 596Z'));
-  matte.fillStyle = '#220000';
+  matte.fillStyle = '#222';
   matte.fill(new Path2D('M0 786L379 783L402 817L398 934L0 946Z M433 793Q462 746 510 756L564 717Q635 661 750 687L787 758L815 789L825 910L468 911Z'));
-  matte.fillStyle = '#150000';
+  matte.fillStyle = '#151515';
   matte.fill(new Path2D('M0 965L395 938L399 981L0 1033Z M810 899L1017 879L1010 931L795 958Z'));
   const material = matte.getImageData(0, 0, sw, sh).data;
   matte.setTransform(1, 0, 0, 1, 0, 0);
   matte.drawImage(ink.canvas, left, top, w, h, 0, 0, sw, sh);
   const photo = matte.getImageData(0, 0, sw, sh).data;
-  const fabric = .11 + .65 * ((.213 * primary[0] + .715 * primary[1] + .072 * primary[2]) / 255) ** 1.3;
   for (const position of [.26, .72]) {
     const mask = makeMask(sw, sh, (u, v) => {
       const p = 4 * (sw * v + u);
       const value = (.213 * photo[p] + .715 * photo[p + 1] + .072 * photo[p + 2]) / 255;
       const spread = Math.exp(-(((u / sw - position) / .33) ** 2));
-      const skin = (material[p + 1] * fabric + material[p] * (.11 + .89 * value ** 1.3)) / 255;
+      const skin = material[p] / 255 * (.11 + .89 * value ** 1.3);
       return spread * skin * .43;
     }, [186, 213, 243]);
     add(mask, left, top, position, 0, 1, w, h);
   }
 }
 
-// Half-size photo coordinates. Red marks exposed pavement. Green marks fabric,
-// the cooler and the tent poles, which catch a smaller amount of bounced light.
-function parkingSurfaces(matte) {
-  matte.fillStyle = '#f00';
-  matte.fill(new Path2D('M0 545L33 546L42 550L135 550Q169 551 177 536L181 510L198 505L202 402L220 402L217 423Q211 452 225 465L253 465L259 455L314 471Q318 498 340 501L370 502L382 492L455 492Q477 503 489 486L497 470L512 466V768H0Z'));
-  matte.fillStyle = '#008000';
-  matte.fill(new Path2D('M215 465Q242 468 277 463L274 507L264 539Q241 549 217 536L218 500Z M193 518L213 507L214 515L198 522Z M277 507L301 514L280 518Z'));
-  matte.fill(new Path2D('M39 526L55 507Q62 509 65 534L83 585L135 591L144 586L160 591L145 619L120 635Q91 640 59 624L50 583Z M68 555L149 548L147 555L74 563Z'));
-  matte.fillStyle = '#006400';
-  matte.fill(new Path2D('M147 571L232 561L231 615L167 629L149 623Z'));
-  matte.fillStyle = '#00b000';
-  matte.fill(new Path2D('M141 558L202 550L231 558L231 568L165 583L142 576Z'));
-  matte.strokeStyle = '#006800';
-  matte.lineWidth = 5;
-  matte.stroke(new Path2D('M27 451L23 680 M377 402L387 548'));
-}
-
-function pavementSpill(ink, add) {
-  const width = 512, top = 398, height = 768 - top;
-  const matte = canvasAt(width, height).getContext('2d', {willReadFrequently:true});
-  matte.translate(0, -top);
-  parkingSurfaces(matte);
-  const material = matte.getImageData(0, 0, width, height).data;
-  matte.setTransform(1, 0, 0, 1, 0, 0);
-  matte.drawImage(ink.canvas, 0, 2 * top, 2 * width, 2 * height, 0, 0, width, height);
-  const photo = matte.getImageData(0, 0, width, height).data;
-  const reflectance = new Float32Array(width * height);
-  for (let i = 0; i < reflectance.length; i++) {
-    const p = i * 4;
-    const luminance = (.213 * photo[p] + .715 * photo[p + 1] + .072 * photo[p + 2]) / 255;
-    // Aggregate, painted stripes and the pale cooler lid each retain their texture.
-    reflectance[i] = (.025 + 1.54 * luminance ** 1.24) * material[p + 3] / 255;
-  }
-  // Take some of the baked exposure out of the lot so a passing bank of lights
-  // can brighten and fade across the original asphalt grain.
-  const ambient = makeMask(width, height, (x, y) => {
-    const p = 4 * (y * width + x);
-    return .20 * (material[p] + material[p + 1]) / 255 * material[p + 3] / 255;
-  }, [0, 0, 0]);
-  ink.drawImage(ambient, 0, 2 * top, 2 * width, 2 * height);
-
-  for (const tower of towers) {
-    const lampX = tower.x / 2;
-    // Project soft shadows away from each bank. Only the asphalt receives
-    // them, so the chair fabric and cooler can still catch the same light.
-    matte.clearRect(0, 0, width, height);
-    for (const [x, y, rx, ry] of [[92,692,53,22], [247,590,40,16], [188,624,43,12],
-      [103,539,93,12], [357,492,112,12], [24,680,2.2,17], [387,549,2,12]]) {
-      const drift = (x - lampX) * .10;
-      matte.save();
-      matte.transform(rx, 0, drift, ry, x + drift, y - top + ry * .42);
-      const shade = matte.createRadialGradient(0, 0, 0, 0, 0, 1);
-      shade.addColorStop(0, 'rgba(0,0,0,.82)');
-      shade.addColorStop(.45, 'rgba(0,0,0,.65)');
-      shade.addColorStop(1, 'transparent');
-      matte.fillStyle = shade;
-      matte.fillRect(-1, -1, 2, 2);
-      matte.restore();
-    }
-    const shadows = matte.getImageData(0, 0, width, height).data;
-    const mask = makeMask(width, height, (x, y) => {
-      const i = y * width + x, p = i * 4;
-      const depth = y / height;
-      // Pools widen toward the camera as the real gaps between parked cars open up.
-      const axis = lampX + depth * (width / 2 - lampX) * .33;
-      const across = (x - axis) / (40 + 94 * depth);
-      const pool = Math.exp(-across * across) * (.76 + .24 * depth);
-      const receiver = material[p] / 255 * (1 - shadows[p + 3] / 255) + material[p + 1] / 255;
-      return pool * receiver * reflectance[i];
-    }, [194, 218, 247]);
-    add(mask, 0, 2 * top, tower.x / 1024, .035, .965, 2 * width, 2 * height);
-  }
-}
-
-export function prepareLotLights(ink, primary = [85, 90, 100]) {
+export function prepareLotLights(ink) {
   const passes = [];
-  const lamps = towers.map(({x}) => ({x, exposure:0}));
   function add(mask, x, y, position, floor, range, w = mask.width, h = mask.height) {
     passes.push({mask, x, y, w, h, position, floor, range});
   }
@@ -280,24 +204,18 @@ export function prepareLotLights(ink, primary = [85, 90, 100]) {
   pressBox(ink, add);
   concourseLights(ink, add);
   grandstand(ink, add);
-  reflectedLight(ink, add, primary);
-  pavementSpill(ink, add);
+  reflectedLight(ink, add);
   return function drawLights(frame, seconds) {
     frame.save();
     frame.globalCompositeOperation = 'lighter';
     const phase = 2.23 * seconds + 5.25 + .54 * Math.sin(.73 * seconds);
     const swell = (.5 + .5 * Math.cos(1.07 * seconds - .65)) ** 4;
-    function exposure(position) {
+    for (const {mask, x, y, w, h, position, floor, range} of passes) {
       const chase = (.5 + .5 * Math.cos(phase - 11.7 * position)) ** 1.65;
       const returnWave = (.5 + .5 * Math.cos(3.04 * seconds + 15 * position - .45)) ** 3;
-      return .69 * chase + .18 * returnWave + .13 * swell;
-    }
-    for (const {mask, x, y, w, h, position, floor, range} of passes) {
-      frame.globalAlpha = floor + range * exposure(position);
+      frame.globalAlpha = floor + range * (.69 * chase + .18 * returnWave + .13 * swell);
       frame.drawImage(mask, x, y, w, h);
     }
     frame.restore();
-    for (const lamp of lamps) lamp.exposure = exposure(lamp.x / 1024);
-    return lamps;
   };
 }
