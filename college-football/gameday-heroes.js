@@ -69,23 +69,20 @@
     if (!roster.has(name)) roster.set(name, athlete);
   }
   const openingRoster = [...roster.values()];
-  const tracksPerBank = Math.min(3, Math.ceil(openingRoster.length / 24));
-  const trackCount = Math.min(openingRoster.length, tracksPerBank * 2);
-  const openingDuration = openingRoster.length > 12 ? 5 : 2.24;
-  beat.opening.style.setProperty('--heroes-opening-duration', openingDuration + 's');
-  beat.opening.style.setProperty('--heroes-scroll-duration', openingDuration * .7 + 's');
-  beat.opening.style.setProperty('--heroes-portrait-height', 23 / tracksPerBank + 'cqh');
-  beat.opening.querySelectorAll('.heroes-carousel').forEach((carousel, bank) => {
-    for (let row = bank; row < trackCount; row += 2) {
-      const track = element('div', 'heroes-track');
-      const rowAthletes = openingRoster.filter((_, index) => index % trackCount === row);
-      // Repeat short tracks to cover the frame, then duplicate the full strip for the loop.
-      const strip = Array.from({ length: Math.ceil(6 / rowAthletes.length) }, () => rowAthletes).flat();
-      for (const athlete of [...strip, ...strip]) {
-        track.append(portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action));
-      }
-      carousel.append(track);
+  const scrollDuration = Math.max(2.24 * .7, Math.ceil(openingRoster.length / 2) / 6);
+  // Complete a full pass while the opening is at full opacity.
+  beat.opening.style.setProperty('--heroes-opening-duration', scrollDuration / .7 + 's');
+  beat.opening.style.setProperty('--heroes-scroll-duration', scrollDuration + 's');
+  beat.opening.querySelectorAll('.heroes-carousel').forEach((carousel, row) => {
+    const track = element('div', 'heroes-track');
+    const rowAthletes = openingRoster.length === 1 ? openingRoster :
+      openingRoster.filter((_, index) => index % 2 === row);
+    // Repeat short tracks to cover the frame, then duplicate the full strip for the loop.
+    const strip = Array.from({ length: Math.ceil(6 / rowAthletes.length) }, () => rowAthletes).flat();
+    for (const athlete of [...strip, ...strip]) {
+      track.append(portrait(athlete.name, athlete.portrait || athlete.cutout || athlete.action));
     }
+    carousel.append(track);
   });
 
   const marks = find('.heroes-game-marks');

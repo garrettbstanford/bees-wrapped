@@ -122,8 +122,6 @@
 }
 .heroes-carousel {
   position:absolute;
-  display:grid;
-  gap:clamp(4px,1.2cqh,8px);
   inset-inline:0;
   translate:0 -50%;
   overflow:hidden;
@@ -141,7 +139,7 @@
 }
 .heroes-track :is(img,.heroes-monogram) {
   flex:none;
-  width:min(31cqw,calc(var(--heroes-portrait-height) * .84),148px);
+  width:min(31cqw,18cqh,148px);
   aspect-ratio:.84;
   object-fit:cover;
   object-position:50% 28%;
@@ -151,7 +149,7 @@
   box-shadow:0 3px 9px #02040a;
   filter:brightness(.84) saturate(.9);
 }
-.heroes-track .heroes-monogram {font-size:min(9cqw,calc(var(--heroes-portrait-height) * .39),36px)}
+.heroes-track .heroes-monogram {font-size:min(9cqw,36px)}
 .heroes-game-marks {position:absolute;inset:0;z-index:1;pointer-events:none}
 .heroes-game-mark {
   position:absolute;
@@ -407,9 +405,7 @@
     animation:heroes-intro-clock var(--heroes-opening-duration,2.24s) linear both;
   }
   .heroes-opening:not([hidden]) .heroes-track {animation:heroes-scroll var(--heroes-scroll-duration,1.57s) linear infinite}
-  .heroes-opening:not([hidden]) :is(.heroes-carousel-top .heroes-track:nth-child(even),.heroes-carousel-bottom .heroes-track:nth-child(odd)) {
-    animation-direction:reverse;
-  }
+  .heroes-opening:not([hidden]) .heroes-carousel-bottom .heroes-track {animation-direction:reverse}
   .heroes-opening:not([hidden]) h2 {
     animation:heroes-title-in .54s cubic-bezier(.15,.8,.27,1) both;
   }
