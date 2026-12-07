@@ -1,6 +1,7 @@
 // Publish the shared football site and its school pages, or the standalone product page.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,17 @@ const branch = 'gh-pages';
 const domain = 'suu.builtbyaether.com';
 const landing = process.argv.includes('--landing');
 const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
+
+function versionHeroesAssets() {
+  const assets = ['app.js', 'college-football/gameday-heroes.css', 'college-football/gameday-heroes.js', 'college-football/suu-demo-heroes.js'];
+  const versions = assets.map(path => [path, createHash('sha256').update(readFileSync(join(checkout, path))).digest('hex').slice(0, 12)]);
+  for (const path of ['college-football/index.html', 'byu-preview/index.html', 'byu-preview/college-football/index.html']) {
+    const page = join(checkout, path);
+    let html = readFileSync(page, 'utf8');
+    for (const [asset, version] of versions) html = html.replaceAll(`"/${asset}"`, `"/${asset}?v=${version}"`);
+    writeFileSync(page, html);
+  }
+}
 
 try {
   execFileSync('git', ['clone', '--quiet', '--depth=1', '--single-branch', '--branch', branch, repository, checkout]);
@@ -42,6 +54,7 @@ try {
     for (const file of ['styles.css', 'slides.css', 'app.js', 'slides.js', 'sound.js', 'music.mp3']) {
       copyFileSync(join(source, file), join(checkout, file));
     }
+    versionHeroesAssets();
     copyFileSync(join(football, 'index.html'), join(checkout, 'index.html'));
     writeFileSync(join(checkout, 'CNAME'), domain + '\n');
     writeFileSync(join(checkout, '.nojekyll'), '');
