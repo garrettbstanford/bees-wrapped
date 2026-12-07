@@ -50,6 +50,12 @@ test('campaigns keep private, revocable links and publish a stable season separa
     return cp(new URL(`../../public/college-football/art/${filename === files[0] ? 'fan-icons/bolt.webp' : 'kickoff-night-stadium.webp'}`,import.meta.url),path);
   }};
   assert.throws(() => store.save(submitted, submitted.revision, packet, false), /in review/);
+  const source = { gameId: values.id, date: values.date, opponent: values.opponent, points: values.points,
+    allowed: values.allowed, source: 'https://example.com/box-score', offenseComplete: 'Yes',
+    defenseComplete: 'No', specialTeamsComplete: 'No' };
+  const athlete = { gameId: values.id, playerId: 'player-1', name: 'Demo Quarterback', passYds: '275' };
+  packet.tables.GameStatSources.push(COLUMNS.GameStatSources.map(key => source[key] ?? ''));
+  packet.tables.GameStats.push(COLUMNS.GameStats.map(key => athlete[key] ?? ''));
   const enriched = store.save(submitted, submitted.revision, packet, false, { operator:true });
   assert.equal(enriched.status,'submitted');
   assert.throws(() => store.save(submitted, submitted.revision, packet, false, { operator:true }), /changed/);
@@ -63,6 +69,11 @@ test('campaigns keep private, revocable links and publish a stable season separa
   const config = JSON.parse(await readFile(join(directory,'builds',published.release,'.season.json'),'utf8'));
   assert.equal(config.team,'Summit State');
   assert.equal(config.coachMessage,undefined);
+  assert.equal(config.heroStats,undefined);
+  const releaseStats = JSON.parse(await readFile(join(directory,'builds',published.release,'.hero-stats.json'),'utf8'));
+  assert.equal(releaseStats[0].players[0].id,'player-1');
+  const publicDemo = await readFile(join(directory,'builds',published.release,'college-football/campaign.js'),'utf8');
+  assert.doesNotMatch(publicDemo, /passYds|box-score/);
   const validate = new Set(['game-01']);
   assert.throws(() => store.issue(campaign,[{id:'acct-01',name:'Parker',attended:['foreign-game']}],validate),/invalid/);
   const [fan] = store.issue(campaign,[{id:'acct-01',name:'Parker',attended:['game-01','game-01']}],validate);
@@ -72,6 +83,12 @@ test('campaigns keep private, revocable links and publish a stable season separa
   assert.doesNotMatch(published.packet,/Parker|acct-01/);
   store.reopen(campaign);
   assert.equal(store.get(campaign).release,published.release);
+  const draft = store.get(campaign);
+  const teamEdited = JSON.parse(draft.packet);
+  delete teamEdited.tables.GameStatSources;
+  delete teamEdited.tables.GameStats;
+  const saved = store.save(draft,draft.revision,teamEdited,false);
+  assert.equal(JSON.parse(saved.packet).tables.GameStats.length,2);
   const next = store.create('summit-state',2029,'Summit State',campaign);
   const rollover = JSON.parse(store.get(next).packet);
   assert.equal(rollover.tables.Games.length,1);

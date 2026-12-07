@@ -23,6 +23,9 @@ export async function renderCampaign(store, media, root, row, kind) {
       return media.copy(filename, path);
     }, staging);
     await writeFile(join(build.destination, '.season.json'), JSON.stringify(configuration.season), { mode: 0o600 });
+    if (configuration.heroStats.length) {
+      await writeFile(join(build.destination, '.hero-stats.json'), JSON.stringify(configuration.heroStats), { mode: 0o600 });
+    }
     await rename(build.destination, destination);
     try { store.setBuild(row, kind, folder); }
     catch (error) { await rm(destination, { force: true, recursive: true }); throw error; }

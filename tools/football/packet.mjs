@@ -1,3 +1,5 @@
+import { coverageFields, heroStatFields, heroUnits } from './gameday-heroes.mjs';
+
 // The Form titles and workbook headers are the intake contract. Keep the Form guide in sync.
 export const FORM = {
   team: 'School display name',
@@ -31,7 +33,11 @@ export const COLUMNS = {
   Merch: ['title', 'url', 'image'],
   Honors: ['type', 'name', 'title', 'detail', 'photo', 'source'],
   Partners: ['name', 'logo', 'url'],
+  GameStatSources: ['gameId', 'source', 'date', 'opponent', 'points', 'allowed', ...coverageFields],
+  GameStats: ['gameId', 'playerId', 'name', ...heroStatFields],
+  HeroMedia: ['playerId', 'name', 'portrait', 'cutout'],
 };
+export const optionalStatTables = new Set(['GameStatSources', 'GameStats']);
 
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp'];
 const VIDEO = ['mp4', 'webm'];
@@ -58,6 +64,8 @@ export const SETTINGS = {
   'chapters.featuredWin': 'boolean',
   'chapters.fanType': 'boolean',
   'chapters.eventPhotos': 'boolean',
+  'chapters.gamedayHeroes': 'boolean',
+  'gamedayHeroes.fog': 'image',
   'socialPost.platform': 'social-platform',
   'socialPost.handle': 'text',
   'socialPost.url': 'url',
@@ -190,6 +198,57 @@ function unique(rows, key, name) {
     entries.set(value, row);
   }
   return entries;
+}
+
+export function compileGameStats(packet, games) {
+  const schedule = new Map(games.map(game => [game.id, game]));
+  const sources = unique(table(packet, 'GameStatSources'), 'gameId', 'GameStatSources');
+  const stats = new Map();
+  for (const [id, row] of sources) {
+    const label = `GameStatSources row ${row.row}`;
+    const game = schedule.get(id);
+    if (!game?.completed || row.date !== game.date || row.opponent !== game.opponent) {
+      fail(label, 'use the ID, date and opponent of a completed game from Games');
+    }
+    if (number(row.points, label, 0, 999, true) !== game.points ||
+        number(row.allowed, label, 0, 999, true) !== game.allowed) fail(label, 'the box score must match the final in Games');
+    const coverage = Object.fromEntries(heroUnits.map(unit => [
+      unit, boolean(row[unit + 'Complete'], `${label} ${unit}`),
+    ]));
+    stats.set(id, { id, date: game.date, opponent: game.opponent, source: https(row.source, label), coverage, players: [] });
+  }
+  const names = new Map();
+  const seen = new Set();
+  for (const row of table(packet, 'GameStats')) {
+    const label = `GameStats row ${row.row}`;
+    const box = stats.get(row.gameId);
+    if (!box) fail(label, 'supply a verified GameStatSources row for this game');
+    const key = row.gameId + '/' + row.playerId;
+    if (!/^[\w.:-]{1,128}$/.test(row.playerId) || !row.name || row.name.length > 120 || seen.has(key)) {
+      fail(label, 'supply a name and one unique stable player ID per game');
+    }
+    if (names.has(row.playerId) && names.get(row.playerId) !== row.name) fail(label, 'use a consistent name for each player ID');
+    seen.add(key);
+    names.set(row.playerId, row.name);
+    const player = { id: row.playerId, name: row.name };
+    for (const field of heroStatFields) {
+      if (!row[field]) continue;
+      const yards = ['passYds', 'rushYds', 'recYds', 'puntReturnYds', 'kickReturnYds'].includes(field);
+      const half = ['tfl', 'sacks'].includes(field);
+      const value = number(row[field], `${label} ${field}`, yards ? -999 : 0, yards ? 1999 : 999, !half);
+      if (half && (value * 2) % 1 !== 0) fail(label, `${field} must be in half-tackle increments`);
+      player[field] = value;
+    }
+    if ((player.sacks ?? 0) > (player.tfl ?? 0)) fail(label, 'tackles for loss must include credited sacks');
+    if ((player.goAheadFieldGoal ?? 0) > (player.longFieldGoal ?? 0) ||
+        (player.longFieldGoal && !player.fieldGoalsMade)) fail(label, 'field-goal distances require a matching make');
+    if (player.longReturnTd && !player.returnTds) fail(label, 'a return touchdown distance requires a return touchdown');
+    box.players.push(player);
+  }
+  for (const game of stats.values()) {
+    if (!game.players.length && Object.values(game.coverage).some(Boolean)) fail('GameStats', `no player lines for ${game.id}`);
+  }
+  return [...stats.values()];
 }
 
 function setPath(record, path, value) {
@@ -404,6 +463,19 @@ export function compilePacket(packet) {
     return athlete;
   });
 
+  const heroMedia = [...unique(table(packet, 'HeroMedia'), 'playerId', 'HeroMedia').values()].map(row => {
+    const label = `HeroMedia row ${row.row}`;
+    if (!gameId.test(row.playerId) || !row.name || (!row.portrait && !row.cutout)) {
+      fail(label, 'supply a stable player ID, name, and at least one approved image');
+    }
+    return [row.playerId, {
+      name: row.name,
+      ...(row.portrait && { portrait: asset(row.portrait, IMAGE, `${label} portrait`) }),
+      ...(row.cutout && { cutout: asset(row.cutout, TYPES.cutout, `${label} studio cutout`) }),
+    }];
+  });
+  if (heroMedia.length) season.gamedayHeroes = { ...season.gamedayHeroes, media: Object.fromEntries(heroMedia) };
+
   const loadoutRows = table(packet, 'Loadout');
   const loadoutEnabled = season.gamedayLoadout?.enabled !== false;
   const loadout = season.gamedayLoadout ?? {};
@@ -473,5 +545,5 @@ export function compilePacket(packet) {
   const completed = season.homeGames.filter(game => game.completed).sort((a, b) => a.date.localeCompare(b.date));
   const attended = completed.filter((_, index) => index % 3 !== 1).map(game => game.id);
   const fan = { id: 'demo-fan', name: 'Alex Taylor', attended };
-  return { season, fan, files: [...files].sort() };
+  return { season, fan, files: [...files].sort(), heroStats: compileGameStats(packet, games) };
 }

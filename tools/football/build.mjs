@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { assetFilename, COLUMNS, compilePacket, SETTINGS } from './packet.mjs';
+import { gamedayHeroes } from './gameday-heroes.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const publicRoot = join(repo, 'public');
@@ -184,8 +185,10 @@ export async function buildPreview(input, {
 }
 
 export async function buildCampaign(packet, copyMedia, targetRoot, { demoName } = {}) {
-  const { season, fan, files } = compilePacket(packet);
+  const { season, fan, files, heroStats } = compilePacket(packet);
   if (demoName?.trim()) fan.name = demoName.trim();
+  const heroes = gamedayHeroes(heroStats, fan.attended);
+  if (heroes) fan.gamedayHeroes = heroes;
   const name = `${season.slug}-${season.season}`;
   await mkdir(targetRoot, { recursive: true });
   const staging = await mkdtemp(join(targetRoot, '.building-'));
