@@ -146,19 +146,8 @@
   const share = find('.heroes-share');
   const lineup = find('.heroes-lineup');
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
-  const progressKey = 'wrapped:heroes:' + JSON.stringify([
-    season.slug, season.season, games.map(game => game.id ?? game.date), heroes.map(hero => hero.playerId),
-  ]);
-  let savedProgress;
-  try { savedProgress = JSON.parse(sessionStorage.getItem(progressKey)); } catch {}
   let phase, heroIndex = 0, timer, shareFile;
   let countFrame = 0, counters = [];
-
-  function rememberProgress() {
-    const expanded = [...lineup.querySelectorAll('details')].findIndex(details => details.open);
-    const state = { phase:phase === 'summary' ? 'summary' : 'player', heroIndex, expanded };
-    try { sessionStorage.setItem(progressKey, JSON.stringify(state)); } catch {}
-  }
 
   function statPairs(hero) {
     const t = hero.totals;
@@ -228,7 +217,7 @@
   });
   reduce.addEventListener('change', () => { if (reduce.matches) finishCount(); });
 
-  function renderPlayer(resumed) {
+  function renderPlayer() {
     const hero = heroes[heroIndex];
     const cutout = hero.art?.cutout;
     const headshot = hero.art?.portrait || players.get(hero.name.toLowerCase())?.portrait;
@@ -242,19 +231,17 @@
     find('.heroes-unit').textContent = hero.label;
     find('.heroes-name').textContent = hero.name;
     next.setAttribute('aria-label', heroIndex + 1 < heroes.length ? 'Tap to continue to ' + heroes[heroIndex + 1].label : 'Tap to continue to your heroes summary');
-    counters = renderPerformance(stats, highlight, hero, !reduce.matches && !resumed);
+    counters = renderPerformance(stats, highlight, hero, !reduce.matches);
   }
 
-  function renderSummary(expanded) {
-    lineup.replaceChildren(...heroes.map((hero, index) => {
+  function renderSummary() {
+    lineup.replaceChildren(...heroes.map(hero => {
       const row = element('li');
       const art = hero.art?.portrait || hero.art?.cutout || players.get(hero.name.toLowerCase())?.portrait;
       const label = element('span');
       label.append(element('small', '', hero.label), element('strong', '', hero.name));
       const details = element('details');
       details.setAttribute('name', 'gameday-heroes');
-      details.open = index === expanded;
-      details.addEventListener('toggle', rememberProgress);
       const summary = element('summary');
       summary.append(portrait(hero.name, art), label);
       const performance = element('div', 'heroes-summary-performance');
@@ -269,19 +256,18 @@
     if (!shareFile) prepareShare();
   }
 
-  function show(name, resumed = false) {
+  function show(name) {
     clearTimeout(timer);
     finishCount();
-    slide.toggleAttribute('data-resumed', resumed);
+    slide.removeAttribute('data-resumed');
     for (const node of Object.values(beat)) node.hidden = true;
     phase = name;
     slide.dataset.phase = name;
-    if (name === 'player') renderPlayer(resumed);
-    if (name === 'summary') renderSummary(resumed ? savedProgress?.expanded : undefined);
+    if (name === 'player') renderPlayer();
+    if (name === 'summary') renderSummary();
     // The same panel is reused between players and its entrance needs a fresh CSS animation.
     void beat[name].offsetWidth;
     beat[name].hidden = false;
-    rememberProgress();
     if (reduce.matches && (name === 'opening' || name === 'games')) {
       timer = setTimeout(advance, name === 'opening' ? 1500 : 1050);
     }
@@ -312,15 +298,8 @@
 
   function start() {
     if (root.classList.contains('is-loading') || !slide.classList.contains('active')) return;
-    if (phase) {
-      if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('player');
-      return;
-    }
-    if (savedProgress?.phase === 'summary') show('summary', true);
-    else if (savedProgress?.phase === 'player' && Number.isInteger(savedProgress.heroIndex) && heroes[savedProgress.heroIndex]) {
-      heroIndex = savedProgress.heroIndex;
-      show('player', true);
-    } else show('opening');
+    if (!phase) show('opening');
+    else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('player');
   }
   const loading = new MutationObserver(() => {
     if (root.classList.contains('is-loading')) return;
