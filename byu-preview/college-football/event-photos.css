@@ -20,10 +20,10 @@
   object-position:center 38%;
   transform:scale(1.08);
   filter:blur(clamp(7px,2.3cqw,13px));
-  opacity:0;
+  visibility:hidden;
 }
-.event-photos-backdrop .is-previous {opacity:1}
-.event-photos-backdrop .is-current {z-index:1;opacity:1}
+.event-photos-backdrop :is(.is-previous,.is-current) {visibility:visible}
+.event-photos-backdrop .is-current {z-index:1}
 .event-photos-backdrop::after {
   content:"";
   position:absolute;
@@ -32,7 +32,10 @@
   background:linear-gradient(180deg,#060a15ce 0%,#060a1570 34%,#060a1557 55%,#060a15df 81%,#060a15f5 100%);
 }
 @media (prefers-reduced-motion:no-preference) {
-  .event-photos-backdrop canvas {transition:opacity .85s ease-in-out}
+  .event-photos-backdrop .is-sliding {animation:event-photos-slide-in .8s cubic-bezier(.22,.72,.22,1) both}
+}
+@keyframes event-photos-slide-in {
+  from {transform:translateX(108%) scale(1.08)}
 }
 .football .event-photos {
   display:grid;

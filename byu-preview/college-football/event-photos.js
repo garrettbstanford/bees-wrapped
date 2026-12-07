@@ -13,7 +13,7 @@
     return;
   }
 
-  const base = document.currentScript.src;
+  const base = new URL(document.currentScript.src);
   const frame = slide.closest('.frame');
   const node = selector => slide.querySelector(selector);
   const control = name => node(`[data-photos="${name}"]`);
@@ -40,6 +40,8 @@
   };
 
   const backdrop = node('.event-photos-backdrop');
+  const backdropModule = new URL('event-photo-art.js', base);
+  backdropModule.search = base.search;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let backdropLoad, backdropTimer;
   function advanceBackdrop() {
@@ -49,12 +51,13 @@
     const next = current?.nextElementSibling ?? backdrop.firstElementChild;
     if (!next || next === current) return;
     backdrop.querySelector('.is-previous')?.classList.remove('is-previous');
+    current?.classList.remove('is-sliding');
     current?.classList.replace('is-current', 'is-previous');
-    next.classList.add('is-current');
+    next.classList.add('is-current', 'is-sliding');
   }
   frame.addEventListener('slideenter', ({ detail }) => {
     if (detail !== slide) return;
-    backdropLoad ??= import(new URL('event-photo-art.js', base))
+    backdropLoad ??= import(backdropModule)
       .then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors))
       .catch(() => {});
     clearInterval(backdropTimer);

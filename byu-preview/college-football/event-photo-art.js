@@ -89,7 +89,7 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }) {
   for (const variant of ['group', 'mom-daughter', 'friends']) {
     const file = variant === 'group' ? '' : `-${variant}`;
     const image = new Image();
-    image.src = new URL(`art/gameday-selfie${file}-backdrop.webp`, import.meta.url);
+    image.src = new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url);
     try {
       await image.decode();
       const canvas = document.createElement('canvas');
