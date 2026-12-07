@@ -28,6 +28,7 @@
     wheel.dataset.value = count;
     wheel.textContent = number.format(count);
     wheel.parentElement.style.setProperty('--metric-digits', Math.max(5, wheel.textContent.length));
+    wheel.style.setProperty('--count-digits', String(count).length);
   }
   const original = find('.social-original');
   original.href = post.url;
