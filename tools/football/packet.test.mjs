@@ -102,6 +102,48 @@ test('sources athlete photos and official shop metadata without accepting an ide
     page, { kind:'merch' }), /no longer available/);
 });
 
+test('preserves older Games workbooks and accepts offset-bearing photo match times', () => {
+  const packet = fixture();
+  const rows = packet.tables.Games;
+  packet.tables.Games = rows.map(row => row.slice(0, -2));
+  assert.equal(compilePacket(packet).season.homeGames[0].kickoffAt, undefined);
+
+  packet.tables.Games = rows;
+  const start = COLUMNS.Games.indexOf('kickoffAt');
+  const end = COLUMNS.Games.indexOf('endedAt');
+  rows[1][start] = '2028-09-02T21:00-06:00';
+  rows[1][end] = '2028-09-03T00:21-06:00';
+  packet.tables.Settings.push(['chapters.eventPhotos', 'Yes']);
+  const { season } = compilePacket(packet);
+  assert.equal(season.chapters.eventPhotos, true);
+  assert.equal(season.homeGames[0].endedAt, '2028-09-03T00:21-06:00');
+  rows[1][end] = '2028-09-02T20:59-06:00';
+  assert.throws(() => compilePacket(packet), /timestamp after kickoff/);
+  rows[1][start] = '2028-09-02T21:00';
+  assert.throws(() => compilePacket(packet), /with its UTC offset/);
+});
+
+test('packages one optional social post and validates its platform and engagement counts', () => {
+  const packet = fixture();
+  assert.equal(compilePacket(packet).season.socialPost, undefined);
+  const post = {
+    platform:'X', handle:'@NorthSummit', url:'https://x.com/NorthSummit/status/123',
+    image:'venue', likes:'6827', comments:'0', caption:'What a finish.',
+  };
+  const settings = Object.entries(post).map(([key, value]) => [`socialPost.${key}`, value]);
+  packet.tables.Settings.push(...settings);
+  assert.deepEqual(compilePacket(packet).season.socialPost, {
+    ...post, handle:'NorthSummit', image:'team-media/venue.webp', likes:6827, comments:0, imageAlt:'Summit Field at night',
+  });
+  packet.tables.Media.push(data('Media', [{ id:'social-clip', filename:'touchdown.mp4', approved:'Yes' }])[1]);
+  packet.tables.Settings.push(['socialPost.video', 'social-clip']);
+  assert.equal(compilePacket(packet).season.socialPost.video, 'team-media/touchdown.mp4');
+  settings.find(([key]) => key === 'socialPost.url')[1] = 'https://example.com/status/123';
+  assert.throws(() => compilePacket(packet), /direct link on the selected platform/);
+  settings.find(([key]) => key === 'socialPost.comments')[1] = '';
+  assert.throws(() => compilePacket(packet), /supply socialPost.comments/);
+});
+
 test('blocks invalid selections, unapproved files and unsafe inputs', () => {
   const cases = [
     [p => p.tables.Games[1][1] = '2028-02-30', /date/i],

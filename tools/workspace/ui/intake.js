@@ -13,6 +13,7 @@ const labels = { ...FORM,...OPERATIONS };
 const defaults = { primary:'#2155a8',accent:'#94bcff',deep:'#172847',background:'#0c1019',paper:'#f3f6ff' };
 const fieldTitles = {
   id:'Game or athlete ID', date:'Game date', opponent:'Opponent', site:'Venue type', points:'Team points', allowed:'Opponent points',
+  kickoffAt:'Kickoff with UTC offset (e.g. 2026-10-17T17:30-06:00)', endedAt:'Final whistle with UTC offset',
   completed:'Final score?', action:'Action photo', portrait:'Roster portrait', url:'Destination URL', source:'Source URL',
   image:'Image', logo:'Logo', title:'Display title', shortTeam:'Short school name', ticketsUrl:'Ticket or renewal URL',
   opponentLogo:'Opponent logo', opponentHelmetLogo:'Opponent helmet mark', highlightsUrl:'Highlights URL',
@@ -23,6 +24,10 @@ const fieldTitles = {
   'colors.redOnDark':'Primary text on dark', 'colors.fireworks':'Fireworks palette (RGB)',
   'introVideo':'Opening film', 'introStartsWithFilm':'Play film first', 'introTextOnly':'Play opening titles without footage', 'introMotionImage':'Animated film fallback', 'introFrames.image':'Film frame sheet',
   'introFrames.count':'Film frame count', 'introTitleCue':'Opening title cue (seconds)', 'introMusicCue':'Music entry (seconds)',
+  'socialPost.platform':'Platform', 'socialPost.handle':'Official account handle', 'socialPost.url':'Direct link to post',
+  'socialPost.caption':'Full approved post caption', 'socialPost.image':'Approved post image or video still',
+  'socialPost.video':'Approved autoplay video (optional)',
+  'socialPost.likes':'Likes or reactions', 'socialPost.comments':'Comments or replies',
   'highlight.id':'Featured game', 'coachMessage.name':'Coach name', 'coachMessage.video':'Coach video',
   'coachMessage.preview':'Sample coach call',
   'coachMessage.headshot':'Coach headshot', 'coachMessage.poster':'Coach video poster', 'coachMessage.captions':'Captions (WebVTT)',
@@ -45,6 +50,8 @@ const chapterGroups = [
   ['Gameday Loadout','Aether researches the venue, concession favorites, and fan gear. Add local favorites or corrections if you have them.','Loadout','gamedayLoadout.','gamedayLoadout.enabled'],
   ['Coach message','Upload a vertical video from the coach. Aether can prepare the poster and captions. A labeled sample call is available for review.',null,'coachMessage.'],
   ['Fan type','Show a fan profile based on their attendance.',null,null,'chapters.fanType'],
+  ['Post of the Season','Choose one official team post. Include the full caption and capture both engagement counts from the same snapshot. Add a video file if the original post is a clip.',null,'socialPost.'],
+  ['Gameday photos','Let fans select their own photos on their device. Add kickoff or final-whistle times under Season results to improve matching.',null,null,'chapters.eventPhotos'],
   ['Music','Use the shared soundtrack or provide an approved loop.',null,'music.'],
   ['Finale & partners','Set the closing message and optional sponsor placements.','Partners','finale.'],
   ['Merchandise','Aether finds the school’s official store and selects products. Add any store or product you prefer.','Merch','merch.'],
@@ -149,6 +156,7 @@ function settingField(key) {
   const value = settings()[key] ?? '';
   const schema = SETTINGS[key];
   const type = assetTypes.has(schema) ? assetChoices(schema) : schema === 'boolean' ? ['Yes','No'] :
+    schema === 'social-platform' ? ['Instagram','Facebook','X','TikTok'] : schema === 'whole-number' ? 'number' :
     schema === 'coach-preview' ? ['animated'] : schema === 'finale-style' ? ['cinematic','standard'] : schema === 'hex' ? 'color' : schema === 'url' ? 'url' : 'text';
   return htmlField({ key,value,type,attr:`data-setting="${key}"` });
 }
@@ -208,7 +216,7 @@ function chapters() {
   return head('Story chapters','Set up the parts of the recap you want to include. Chapters with shared artwork provide a starting point.') +
     chapterGroups.map(([name,copy,tab,prefix,toggle]) => {
       const keys = Object.keys(SETTINGS).filter(key => prefix && key.startsWith(prefix) && key !== toggle);
-      const value = toggle && opts[toggle] !== 'No';
+      const value = toggle && (toggle === 'chapters.eventPhotos' ? opts[toggle] === 'Yes' : opts[toggle] !== 'No');
       if (!keys.length && !tab && toggle) return `<label class="feature"><input type="checkbox" data-toggle="${toggle}" ${value ? 'checked' : ''}><span><strong>${name}</strong><small class="hint">${copy}</small></span></label>`;
       return `<details class="accordion" data-chapter="${esc(name)}" ${opened.has(name) ? 'open' : ''}><summary>${esc(name)}</summary>
         <p class="hint">${esc(copy)}</p>${toggle ? `<label class="feature"><input type="checkbox" data-toggle="${toggle}" ${value ? 'checked' : ''}>Include this chapter</label>` : ''}

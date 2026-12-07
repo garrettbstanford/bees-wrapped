@@ -20,7 +20,7 @@ export const FORM = {
 
 export const COLUMNS = {
   Games: ['id', 'date', 'site', 'opponent', 'completed', 'points', 'allowed', 'rivalry', 'bowl', 'majorWin',
-    'title', 'opponentLogo', 'opponentHelmetColor', 'opponentHelmetLogo', 'highlightsUrl', 'highlightsPoster'],
+    'title', 'opponentLogo', 'opponentHelmetColor', 'opponentHelmetLogo', 'highlightsUrl', 'highlightsPoster', 'kickoffAt', 'endedAt'],
   Athletes: ['id', 'name', 'number', 'position', 'action', 'portrait', 'stat1Value', 'stat1Label', 'stat2Value',
     'stat2Label', 'stat3Value', 'stat3Label', 'focusX', 'focusY', 'cardZoom', 'profile', 'actionSource'],
   Media: ['id', 'filename', 'approved', 'alt', 'credit', 'source', 'license', 'licenseUrl'],
@@ -55,6 +55,15 @@ export const SETTINGS = {
   'chapters.jersey': 'boolean',
   'chapters.featuredWin': 'boolean',
   'chapters.fanType': 'boolean',
+  'chapters.eventPhotos': 'boolean',
+  'socialPost.platform': 'social-platform',
+  'socialPost.handle': 'text',
+  'socialPost.url': 'url',
+  'socialPost.caption': 'text',
+  'socialPost.image': 'image',
+  'socialPost.video': 'video',
+  'socialPost.likes': 'whole-number',
+  'socialPost.comments': 'whole-number',
   'championship.record': 'text',
   'championship.background': 'image',
   'championship.photo': 'cutout',
@@ -121,6 +130,10 @@ const TYPES = {
 };
 const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const gameId = /^[a-z0-9][a-z0-9._:-]{0,127}$/i;
+const socialDomains = {
+  Instagram: ['instagram.com'], Facebook: ['facebook.com', 'fb.watch'],
+  X: ['x.com', 'twitter.com'], TikTok: ['tiktok.com'],
+};
 
 const fail = (label, message) => { throw new Error(`${label}: ${message}`); };
 const text = value => String(value ?? '').trim();
@@ -153,7 +166,8 @@ function table(packet, name, required = false) {
   if (!Array.isArray(headers) || !rows.every(Array.isArray)) fail(name, 'expected header and data rows');
   const columns = headers.map(text);
   const expected = COLUMNS[name];
-  const requiredColumns = name === 'Honors' ? expected.filter(key => key !== 'source') : expected;
+  const optionalColumns = { Honors: ['source'], Games: ['kickoffAt', 'endedAt'] };
+  const requiredColumns = expected.filter(key => !optionalColumns[name]?.includes(key));
   if (requiredColumns.some(key => !columns.includes(key)) || new Set(columns.filter(Boolean)).size !== columns.filter(Boolean).length) {
     fail(name, `use the template headers: ${expected.join(', ')}`);
   }
@@ -227,6 +241,9 @@ export function compilePacket(packet) {
       case 'percent': return number(value, label, 0, 100);
       case 'seconds': return number(value, label, 0, 3600);
       case 'number': return number(value, label, -90, 90);
+      case 'whole-number': return number(value, label, 0, Number.MAX_SAFE_INTEGER, true);
+      case 'social-platform': return Object.hasOwn(socialDomains, value)
+        ? value : fail(label, 'choose Instagram, Facebook, X, or TikTok');
       case 'positive-integer': return number(value, label, 1, 1000, true);
       case 'year': return number(value, label, 2000, 2100, true);
       case 'jersey-number': return /^\d{1,2}$/.test(value) ? value : fail(label, 'use one or two digits');
@@ -244,6 +261,21 @@ export function compilePacket(packet) {
     if (!Object.hasOwn(SETTINGS, key)) fail(`Settings row ${row.row}`, `unknown key "${key}"`);
     if (!honors.length && key.startsWith('championship.')) continue;
     if (row.value) setPath(season, key, parse(row.value, SETTINGS[key], key));
+  }
+  if (season.socialPost) {
+    const post = season.socialPost;
+    for (const field of ['platform', 'handle', 'url', 'image', 'likes', 'comments']) {
+      if (post[field] === undefined) fail('Post of the Season', `supply socialPost.${field}`);
+    }
+    const handle = post.handle.replace(/^@/, '');
+    if (!/^[\w.-]{1,80}$/.test(handle)) fail('socialPost.handle', 'use the official account handle');
+    post.handle = handle;
+    const link = new URL(post.url);
+    if (link.pathname === '/' || !socialDomains[post.platform].some(domain =>
+      link.hostname === domain || link.hostname.endsWith('.' + domain))) {
+      fail('socialPost.url', 'use a direct link on the selected platform');
+    }
+    post.imageAlt = media.get(settings.get('socialPost.image').value).alt || season.team + ' social post artwork';
   }
   if (honors.length) {
     season.championship ??= {};
@@ -302,6 +334,19 @@ export function compilePacket(packet) {
     if (!row.opponent) fail(label, 'supply the opponent');
     const completed = boolean(row.completed, `${label} completed`);
     const game = { id: row.id, date: row.date, opponent: row.opponent, completed };
+    for (const key of ['kickoffAt', 'endedAt']) {
+      if (!row[key]) continue;
+      const timestamp = row[key];
+      if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?[+-]\d{2}:[0-5]\d$/.test(timestamp) ||
+          !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp.slice(0, 10)).toISOString().slice(0, 10) !== timestamp.slice(0, 10)) {
+        fail(`${label} ${key}`, 'use a local timestamp with its UTC offset, such as 2026-10-17T17:30-06:00');
+      }
+      game[key] = timestamp;
+    }
+    if (game.kickoffAt && !game.kickoffAt.startsWith(row.date)) fail(`${label} kickoffAt`, 'use the local game date');
+    if (game.endedAt && (!game.kickoffAt || Date.parse(game.endedAt) <= Date.parse(game.kickoffAt))) {
+      fail(`${label} endedAt`, 'supply a timestamp after kickoff');
+    }
     if (completed) {
       game.points = number(row.points, `${label} points`, 0, 999, true);
       game.allowed = number(row.allowed, `${label} allowed`, 0, 999, true);

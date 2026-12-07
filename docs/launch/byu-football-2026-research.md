@@ -80,6 +80,8 @@ The [BYU source manifest](../../examples/byu-football/sources.json) supplies eig
 
 ### BYU concept display choices
 
+The **Post of the Season** demo uses BYU Football’s “Do we have your attention now?” graphic after the Notre Dame win. Its Dec. 7 snapshot is 6,827 likes and 203 replies via [FxTwitter’s public metadata](https://api.fxtwitter.com/BYUfootball/status/2111658717683093914). It led the three official posts embedded in [Deseret News’ game-night social roundup](https://www.deseret.com/sports/2026/10/17/byu-upsets-notre-dame-social-media-reactions/). A cross-platform season-wide rank still needs the school’s analytics. [Original post](https://x.com/BYUfootball/status/2111658717683093914)
+
 The public concept opens with animated title cards and omits the Season Honors chapter. The home-opponent logo catalog lives in the [BYU packet’s Games and Media tables](../../examples/byu-football/packet.json). Notre Dame supplies the featured game decal and score-card mark. The preview uses the publisher's [official highlight thumbnail](https://i.ytimg.com/vi/sSh5GVfViLo/hqdefault.jpg), cropped to remove letterboxing. The incoming Kalani Sitake call pairs the labeled sample with [Ken Lund’s CC BY-SA 2.0 portrait](https://commons.wikimedia.org/wiki/File:Kalani_Sitake.jpg).
 
 ### Gameday Loadout snack photos
