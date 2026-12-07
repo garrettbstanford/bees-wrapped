@@ -175,31 +175,16 @@
   --launch-x:-13px;
   --launch-y:16px;
   --bubble-tilt:-3deg;
-  position:relative;
-  overflow:hidden;
   display:grid;
   grid-template-columns:1fr;
-  justify-items:start;
-  gap:3px;
-  padding:clamp(5px,1.2cqh,10px) clamp(10px,3cqw,13px);
-  border:1px solid color-mix(in srgb,var(--team-accent) 54%,#151c34);
-  border-radius:11px;
-  background:linear-gradient(145deg,color-mix(in srgb,var(--team-red) 37%,#19223c),#101528 89%);
-  box-shadow:0 8px 20px #03061394;
+  justify-items:center;
+  gap:4px;
+  padding-block:clamp(5px,1.2cqh,10px);
 }
 .social-metrics div + div {
   --metric-at:var(--social-replies-at);
   --launch-x:13px;
   --bubble-tilt:3deg;
-}
-.social-metrics div::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  pointer-events:none;
-  background:linear-gradient(105deg,transparent 23%,#b9d9ff30 37%,#fff9 49%,#b9d9ff30 61%,transparent 72%);
-  transform:translateX(-110%);
-  mix-blend-mode:screen;
 }
 .social-metrics dt {
   color:var(--team-accent);
@@ -280,8 +265,12 @@
   .s-social.active.is-social-ready .social-metrics .wheel {
     animation:fx-wheel var(--social-roll-duration) linear var(--d) both;
   }
-  .s-social.active.is-social-ready .social-metrics div::after {
-    animation:recap-action-sweep .56s calc(var(--d) + var(--social-roll-duration)) ease-out both;
+  .s-social.active.is-social-ready .social-metrics :is(.wheel-glyph,.wheel-comma) {
+    background:linear-gradient(108deg,var(--team-paper) 39%,var(--team-accent) 46%,#fff 51%,var(--team-paper) 61%) 100% 50% / 300% 100% no-repeat;
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    animation:social-number-shine .54s calc(var(--d) + var(--social-roll-duration) + var(--i,0) * .045s) ease-out both;
   }
   .s-social.active.is-social-ready .social-original {
     animation:title-intro-rise .45s calc(var(--social-replies-at) + var(--social-count-lead) + var(--social-roll-duration) + .22s) ease-out both;
@@ -299,6 +288,7 @@
 @keyframes social-card-appear {from {opacity:0} to {opacity:1}}
 @keyframes social-frame-color {from {border-color:#191a23}}
 @keyframes social-card-color {from {opacity:1} to {opacity:0}}
+@keyframes social-number-shine {to {background-position:0% 50%}}
 @keyframes social-reveal-hit {
   from {opacity:0;transform:scale(.48)}
   19% {opacity:.65}
