@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { buildPreview } from './build.mjs';
+import { inspectPage } from './source-media.mjs';
 import { COLUMNS, compilePacket, FORM } from './packet.mjs';
 
 const data = (tab, entries) => [COLUMNS[tab], ...entries.map(row => COLUMNS[tab].map(key => row[key] ?? ''))];
@@ -43,6 +44,8 @@ test('compiles a separate school game schedule, branded finale and approved medi
     { id: 's-qb', name: 'Quinn Fox', number: '00', position: 'Quarterback', action: 'venue', stat1Value: '1,500', stat1Label: 'Pass yards', focusX: '0', focusY: '0.5' },
   ]);
   packet.tables.Settings.push(['merch.storeUrl', 'https://example.com/shop']);
+  packet.tables.Loadout = data('Loadout', [{ group: 'snacks', label: 'Maple Bar' }]);
+  packet.tables.Settings.push(['gamedayLoadout.replaceStadium', 'Yes']);
   packet.tables.Merch = data('Merch', [{ title: 'Cap', url: 'https://example.com/cap', image: 'https://example.com/cap.png' }]);
   packet.tables.Settings.push(['championship.record', '11–2']);
   packet.tables.Honors = data('Honors', [{ type: 'conference', name: 'Summit', title: 'Runners-up', photo: 'venue', source: 'https://example.com/results' }]);
@@ -57,6 +60,8 @@ test('compiles a separate school game schedule, branded finale and approved medi
   assert.equal(season.athletes[0].number, '00');
   assert.deepEqual(season.athletes[0].focus, [0, .5]);
   assert.equal(season.merch.items[0].name, 'Cap');
+  assert.deepEqual(season.gamedayLoadout.snacks, [{ label: 'Maple Bar' }]);
+  assert.equal(season.gamedayLoadout.replaceStadium, true);
   assert.deepEqual(season.championship, {
     record: '11–2',
     honors: [{ type: 'conference', name: 'Summit', title: 'Runners-up', photo: 'team-media/venue.webp', photoAlt: 'Summit Field at night' }],
@@ -71,6 +76,32 @@ test('compiles a separate school game schedule, branded finale and approved medi
   assert.deepEqual(files, ['logo.webp', 'soundtrack.mp3', 'venue.webp']);
 });
 
+test('uses a coach sample for review and selects a recording when supplied', () => {
+  const packet = fixture();
+  packet.tables.Settings.push(['coachMessage.preview', 'animated'], ['coachMessage.name','Coach Example'], ['coachMessage.headshot','venue']);
+  assert.deepEqual(compilePacket(packet).season.coachMessage, {
+    preview:'animated', name:'Coach Example', headshot:'team-media/venue.webp', video:'art/coach-sample.mp4',
+  });
+  packet.tables.Media.push(data('Media', [{ id:'coach-film', filename:'coach.mp4', approved:'Yes' }])[1]);
+  packet.tables.Settings.push(['coachMessage.video','coach-film']);
+  assert.deepEqual(compilePacket(packet).season.coachMessage, { name:'Coach Example', headshot:'team-media/venue.webp', video:'team-media/coach.mp4' });
+});
+
+test('sources athlete photos and official shop metadata without accepting an identity mismatch', () => {
+  const page = 'https://school.example/roster/student';
+  const html = `<meta content="Rowan Hale - Football" property="og:title">
+    <meta property="og:image" content="/hall.jpg?w=900&amp;h=1100">
+    <img alt="Rowan Hale" url="/rowan.jpg" title="Roster portrait" caption="Photo by School Photo">
+  `;
+  const record = inspectPage(html, page, { id:'rowan', kind:'athlete', name:'Rowan Hale' });
+  assert.equal(record.portrait, 'https://school.example/rowan.jpg');
+  assert.equal(record.image, 'https://school.example/hall.jpg?w=900&h=1100');
+  assert.equal(record.portraitCredit, 'School Photo');
+  assert.throws(() => inspectPage(html, page, { kind:'athlete', name:'Carter Hale' }), /does not match/);
+  assert.throws(() => inspectPage(html + '<meta property="product:availability" content="out of stock">',
+    page, { kind:'merch' }), /no longer available/);
+});
+
 test('blocks invalid selections, unapproved files and unsafe inputs', () => {
   const cases = [
     [p => p.tables.Games[1][1] = '2028-02-30', /date/i],
@@ -80,6 +111,7 @@ test('blocks invalid selections, unapproved files and unsafe inputs', () => {
     [p => p.tables.Media[1][2] = 'No', /needs approval/],
     [p => p.tables.Media[1][1] = '../logo.webp', /plain filename/],
     [p => p.tables.Settings.push(['__proto__.polluted', 'Yes']), /unknown key/],
+    [p => p.tables.Settings.push(['introStartsWithFilm', 'Yes']), /introVideo/],
     [p => p.tables.Settings.push(['finale.flagWebm', 'venue']), /extensions/],
     [p => p.tables.Settings.push(['music.fadeIn', '2']), /music.track/],
     [p => p.answers[FORM.ticketsUrl] = 'javascript:alert(1)', /public HTTPS/],

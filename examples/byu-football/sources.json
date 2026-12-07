@@ -1,0 +1,75 @@
+[
+  {
+    "id": "bear-bachmeier",
+    "kind": "athlete",
+    "name": "Bear Bachmeier",
+    "page": "https://byucougars.com/sports/football/roster/player/bear-bachmeier",
+    "image": "https://byucougars.com/imgproxy/JZitHUy5KfrHXYx5DRKP4o3KNpkqeBawNT-_5028NhQ/rs:fit:1980:0:0:0/g:ce:0:0/q:90/aHR0cHM6Ly9zdG9yYWdlLmdvb2dsZWFwaXMuY29tL2J5dWNvdWdhcnMtcHJvZC8yMDI1LzA5LzA3L2NaMVpXTlVlcjdlejZNOGNOWldwSWUwQ1ZBQ0tEQjlwRFhxejRnVm4uanBn.jpg"
+  },
+  {
+    "id": "legend-glasker",
+    "kind": "athlete",
+    "name": "Legend Glasker",
+    "page": "https://byucougars.com/sports/football/roster/player/legend-glasker",
+    "image": "https://byucougars.com/imgproxy/UQZw8Vo2ch3o6Nke82TNdorC_ERGXWThKBgsFl9hTqI/rs:fit:1980:0:0:0/g:ce:0:0/q:90/aHR0cHM6Ly9zdG9yYWdlLmdvb2dsZWFwaXMuY29tL2J5dWNvdWdhcnMtcHJvZC8yMDI2LzA5LzA3L2ZkOFludUJ6ckVKSHdjSTdqWDNNQWtDcElNTDJjQWg2eEZDVk4wMk0uanBn.jpg"
+  },
+  {
+    "id": "lj-martin",
+    "kind": "athlete",
+    "name": "LJ Martin",
+    "page": "https://byucougars.com/sports/football/roster/player/lj-martin",
+    "image": "https://byucougars.com/imgproxy/HUmv5irPPXK0dJ2lF0_hd2XaY5iKXdFbR7_34EbGwjc/rs:fit:1980:0:0:0/g:ce:0:0/q:90/aHR0cHM6Ly9zdG9yYWdlLmdvb2dsZWFwaXMuY29tL2J5dWNvdWdhcnMtcHJvZC8yMDI2LzExLzIzL2RSbUNRZ0lXZWpSNHUxTjJnTmxUZUV6TWl4NGlFYUJIR1B0dVlMdWcuanBn.jpg"
+  },
+  {
+    "id": "kyler-kasper",
+    "kind": "athlete",
+    "name": "Kyler Kasper",
+    "page": "https://byucougars.com/sports/football/roster/player/kyler-kasper"
+  },
+  {
+    "id": "walker-lyons",
+    "kind": "athlete",
+    "name": "Walker Lyons",
+    "page": "https://byucougars.com/sports/football/roster/player/walker-lyons",
+    "image": "https://byucougars.com/imgproxy/QvEsdjFgceI_HFQoMtrUawet3WuWmqwBV6r_Ddk_nhs/rs:fit:1980:0:0:0/g:ce:0:0/q:90/aHR0cHM6Ly9zdG9yYWdlLmdvb2dsZWFwaXMuY29tL2J5dWNvdWdhcnMtcHJvZC8yMDI2LzExLzIzL2RSQ2U5NnFUUzNZZEJwMnc1cjFZY1g3Rm0yNXQ2ZU1vRnd1YVZ4RmkuanBn.jpg"
+  },
+  {
+    "id": "cade-uluave",
+    "kind": "athlete",
+    "name": "Cade Uluave",
+    "page": "https://byucougars.com/sports/football/roster/player/cade-uluave",
+    "image": "https://www.deseret.com/resizer/v2/W4PCNLMRVBBWPFUC75QUH5QKGE.JPG?auth=b580ecf0c8770808defe2ec7d98336de26283ba0bcba533b1ea0388d55121b96&focal=0%2C0&height=533&width=800"
+  },
+  {
+    "id": "faletau-satuala",
+    "kind": "athlete",
+    "name": "Faletau Satuala",
+    "page": "https://byucougars.com/sports/football/roster/player/faletau-satuala",
+    "image": "https://byucougars.com/imgproxy/Qd_kJj8jPdn6p6hLYR-dAyRM20VQDXv5cvQ6yMDeQZo/rs:fit:1980:0:0:0/g:ce:0:0/q:90/aHR0cHM6Ly9zdG9yYWdlLmdvb2dsZWFwaXMuY29tL2J5dWNvdWdhcnMtcHJvZC8yMDI2LzEwLzA0L0cxR2NFMkt6OGFpM1hGdDlBMm9ibWFkQTk2dHB5OG11WFNPUmdsMUwuanBn.jpg"
+  },
+  {
+    "id": "matthias-dunn",
+    "kind": "athlete",
+    "name": "Matthias Dunn",
+    "page": "https://byucougars.com/sports/football/roster/player/matthias-dunn",
+    "image": "https://media.zenfs.com/en/deseret_news_992/62600edf46249c62d4349c62b2ae3ff3.jpg"
+  },
+  {
+    "id": "royal-mini-helmet",
+    "kind": "merch",
+    "title": "Royal Mini Helmet",
+    "page": "https://www.byustore.com/Riddell-Royal-Speed-Mini-Helmet-Oval-FA21-8057417"
+  },
+  {
+    "id": "oval-y-hat",
+    "kind": "merch",
+    "title": "Royal Stretch Y Cap",
+    "page": "https://www.byustore.com/NEW-ERA-930MC-OVERSIZED-28165-BRICOU"
+  },
+  {
+    "id": "oval-y-blanket",
+    "kind": "merch",
+    "title": "Oval Y Blanket",
+    "page": "https://www.byustore.com/BSC-WH-Oval-Y-Blanket-FA26"
+  }
+]

@@ -9,7 +9,7 @@
 
 :root{
   color-scheme:dark;
-  --school-color:#b3172e;
+  --school-color:#a51e37;
   --school-on-dark:color-mix(in srgb,var(--school-color) 73%,#ffb4b7);
   --text:#f5f3f3;
   --muted:#ded8d8;
@@ -36,7 +36,7 @@ svg.lucide{display:inline-block;width:20px;height:20px;color:var(--school-on-dar
 /* The blurred lower bowl from the SUU page sits behind everything and fades out over the timeline. */
 body::before{
   content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(#0006,#0009 65%,#000c),url(./assets/school-stadium-lower-bowl.webp) center bottom / cover no-repeat;
+  background:linear-gradient(#0006,#0009 65%,#000c),url(./assets/redridge-field.webp) center bottom / cover no-repeat;
   filter:blur(5px);clip-path:inset(0);
   opacity:var(--stadium-opacity,1);
 }
@@ -109,7 +109,7 @@ body::before{
 .tour-heading p{max-width:32em;font-size:clamp(1.1rem,1.35vw,1.2rem);line-height:1.55;color:var(--text)}
 .tour{grid-area:tour;justify-self:center;width:min(78vw,330px);margin-top:32px}
 .tour-phone{padding:9px;border-radius:46px;background:#0b0b0c;box-shadow:0 0 0 1px #ffffff2e,inset 0 0 0 1px #ffffff12,0 30px 70px #000d}
-.tour-viewport{position:relative;aspect-ratio:390/844;overflow:hidden;border-radius:37px;background:#000;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.tour-viewport{position:relative;aspect-ratio:390/844;overflow:hidden;border-radius:37px;background:#000;touch-action:pan-y;overscroll-behavior-x:contain;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tour.is-dragging .tour-viewport{cursor:grabbing}
 .tour-viewport:focus-visible{outline:3px solid var(--school-on-dark);outline-offset:6px}
 .tour-slide{position:absolute;inset:0;margin:0;transform:translateX(calc(var(--offset,0) * 100% + var(--drag,0px)));transition:transform .6s cubic-bezier(.65,0,.25,1)}
@@ -160,8 +160,7 @@ body::before{
 .recap-tour .demo-line{grid-area:demo}
 @media(prefers-reduced-motion:reduce){.tour-slide,.tour-seg-fill{transition:none}.tour-chapter-copy>span{animation:none}}
 
-.demo-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-top:24px}
-.demo-line span{color:var(--muted);font-size:.85rem}
+.demo-line{margin-top:24px;color:var(--muted);font-size:.85rem}
 
 /* Research */
 .research-grid{display:grid;gap:16px;margin-top:24px}
@@ -266,7 +265,7 @@ body::before{
 .client-logos .runstrong-mark{width:clamp(44px,13vw,56px);height:auto}
 .runstrong-lockup span{text-align:left;font-size:.88rem;font-weight:700;line-height:1.1}
 .client-logos .byu-tile{flex-direction:column;gap:4px}
-.client-logos .byu-mark{width:3.75rem;height:auto;filter:none}
+.client-logos .byu-mark{font:900 1.55rem/.95 Barlow,sans-serif}
 .byu-tile small{color:#ddd;font-size:1.1rem;font-weight:600;line-height:1.1;text-align:center}
 .team-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);align-items:stretch;gap:16px;margin-top:20px}
 .team-intro p{font-size:1.05rem;line-height:1.45}

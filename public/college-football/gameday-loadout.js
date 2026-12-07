@@ -30,8 +30,10 @@
   ];
   for (const stage of stages) {
     const custom = settings?.[stage.key] ?? [];
+    const defaults = stage.key === 'locations' && custom.length && settings.replaceStadium
+      ? stage.defaults.slice(1) : stage.defaults;
     const labels = new Set();
-    stage.options = [...custom, ...stage.defaults].flatMap(option => {
+    stage.options = [...custom, ...defaults].flatMap(option => {
       const label = option?.label?.trim();
       const key = label?.toLowerCase();
       if (!key || labels.has(key)) return [];
@@ -82,7 +84,7 @@
   let swipeDemoCompleted = false;
   let introSeen = false;
   let press, lastTap, backTimer;
-  let marker, lastQuestionLetter, selectionDemoPending = false;
+  let marker, lastQuestionLetter, questionTimer, selectionDemoPending = false;
   let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
 
   let result;
@@ -114,6 +116,7 @@
   }
 
   function finishQuestionPresentation() {
+    clearTimeout(questionTimer);
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices');
     dots.inert = false;
     if (stages[step]) {
@@ -145,6 +148,7 @@
   }
 
   function presentQuestion() {
+    clearTimeout(questionTimer);
     if (content.inert) return;
     if (!motion.matches) {
       revealPresentedQuestion();
@@ -162,6 +166,12 @@
     }
     dots.inert = true;
     content.classList.add('is-presenting-question');
+    // A missed or cancelled title animation must never leave the items and browse controls hidden.
+    questionTimer = setTimeout(() => {
+      if (!slide.classList.contains('active') || !content.classList.contains('is-presenting-question')) return;
+      if (stages[step]) finishQuestionPresentation();
+      else revealPresentedQuestion();
+    }, 3600);
   }
 
   heading.addEventListener('animationstart', event => {
@@ -219,8 +229,8 @@
   function resetGestureHint() {
     clearTimeout(hintTimer);
     clearTimeout(hintHideTimer);
-    setGestureHint(false);
-    if (hintsStarted) hintTimer = setTimeout(showGestureHint, 4000);
+    setGestureHint(hintsStarted && step === 1);
+    if (hintsStarted && step === 0) hintTimer = setTimeout(showGestureHint, 4000);
   }
 
   function showGestureHint(locationReminder = false) {
@@ -692,7 +702,7 @@
     if (!locationDemo.hidden && !interruptSwipeDemo()) event.stopPropagation();
   }, { capture:true });
   document.addEventListener('wheel', event => {
-    if (locationDemo.hidden || interruptSwipeDemo()) return;
+    if (event.ctrlKey || locationDemo.hidden || interruptSwipeDemo()) return;
     event.preventDefault();
     event.stopPropagation();
   }, { capture:true, passive:false });
@@ -772,6 +782,8 @@
     } else {
       setAnimatedText(postTitle.children[0], 'Your Gameday');
       setAnimatedText(postTitle.children[1], 'is set!');
+      const selection = stages.map((entry, index) => entry.options[choices[index]].label);
+      postTitle.setAttribute('aria-label', `Your Gameday is set! ${selection.join(', ')}.`);
     }
     browser.hidden = !stage;
     post.hidden = resultActions.hidden = Boolean(stage);
@@ -969,7 +981,7 @@
       stopwatch.pause();
       return;
     }
-    if (!stopwatch.paused || stopwatch.ended || intro.classList.contains('is-watch-still')) return;
+    if (!stopwatch.paused || stopwatch.seeking || stopwatch.ended || intro.classList.contains('is-watch-still')) return;
     preloadStopwatch();
     if (intro.classList.contains('is-watch-waiting')) watchTimeout = setTimeout(showStopwatchStill, 850);
     stopwatch.play().catch(error => {
@@ -980,6 +992,7 @@
     clearTimeout(watchTimeout);
     intro.classList.remove('is-watch-waiting');
   });
+  stopwatch.addEventListener('seeked', syncStopwatch);
   stopwatch.addEventListener('error', showStopwatchStill);
   const watchPlayback = new MutationObserver(syncStopwatch);
   for (const target of [frame, document.documentElement]) {
@@ -1023,7 +1036,6 @@
     introContinue.disabled = false;
     intro.classList.remove('is-watch-still');
     intro.classList.toggle('is-watch-waiting', !introSeen && motion.matches);
-    if (!introSeen && stopwatch.src) stopwatch.currentTime = 0;
     intro.hidden = introSeen;
     content.inert = !introSeen;
     syncStopwatch();
@@ -1033,6 +1045,7 @@
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
     press = lastTap = null;
+    clearTimeout(questionTimer);
     stopGestureHints();
     cancelAnimationFrame(ringFrame);
     clearTimeout(backTimer);
@@ -1043,6 +1056,7 @@
     resetLocationDrag();
     intro.hidden = true;
     syncStopwatch();
+    if (stopwatch.currentTime) stopwatch.currentTime = 0;
     marker?.reset();
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
   });

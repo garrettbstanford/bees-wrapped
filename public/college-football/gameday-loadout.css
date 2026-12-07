@@ -659,6 +659,22 @@ html.is-loading .loadout-intro::before,
   cursor:grab;
 }
 .loadout-crop-preview:active {cursor:grabbing}
+.loadout-crop-controls {display:flex;justify-content:center;align-items:center;gap:10px}
+.loadout-crop-zoom {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:1px solid #ffffff70;
+  border-radius:50%;
+  background:#141016e6;
+  color:var(--team-paper);
+  font:700 1.25rem/1 Barlow,sans-serif;
+  cursor:pointer;
+  flex:none;
+}
+.loadout-crop-zoom:focus-visible {outline:2px solid var(--team-paper);outline-offset:2px}
 .loadout-dialog-actions {display:flex;justify-content:flex-end;gap:8px}
 .loadout-dialog-actions button {
   padding:9px 12px;
@@ -686,6 +702,7 @@ html.is-loading .loadout-intro::before,
   line-height:.96;
 }
 .loadout-dots {display:flex;justify-content:center}
+.loadout-choice-controls {position:relative;width:max-content;margin-inline:auto}
 .loadout-dots button {
   display:grid;
   place-items:center;
@@ -742,7 +759,8 @@ html.is-loading .loadout-intro::before,
   .loadout-intro:not([hidden]) {
     /* The hand crosses twelve between frames 49 and 50 of the 60 fps clip. */
     --watch-hit:.827s;
-    --time-beat:calc(var(--watch-hit) + 1.22s);
+    --time-exit:calc(var(--watch-hit) + 1.02s);
+    --time-beat:calc(var(--time-exit) + .44s);
   }
   .loadout-intro.is-continuing {animation:loadout-intro-fade .38s ease-in-out both}
   .loadout-intro::before {
@@ -763,7 +781,7 @@ html.is-loading .loadout-intro::before,
     animation:pack-char-flare 2.8s calc(.5s + var(--char-index) * 30ms) infinite;
   }
   .loadout-intro-time {
-    animation:loadout-time-exit .2s calc(var(--time-beat) - .2s) ease-in both;
+    animation:loadout-time-exit .2s var(--time-exit) ease-in both;
   }
   .loadout-time-words > span {--word-at:var(--watch-hit)}
   .loadout-time-words > span + span {--word-at:calc(var(--watch-hit) + .12s)}
@@ -807,12 +825,11 @@ html.is-loading .loadout-intro::before,
     animation:loadout-location-focus calc(var(--loadout-question-duration) * .25)
       var(--loadout-question-hold) cubic-bezier(.22,.72,.25,1) both;
   }
-  .is-presenting-question:not(.is-docking-question) .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
-    opacity:0;
+  .is-presenting-question:not(.is-revealing-choices) .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
+    visibility:hidden;
   }
-  .is-docking-question .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
-    animation:loadout-assemble .47s cubic-bezier(.2,.78,.25,1)
-      calc(var(--loadout-question-hold) + .08s) both;
+  .is-revealing-choices .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
+    animation:loadout-assemble .47s cubic-bezier(.2,.78,.25,1) both;
   }
   .is-presenting-question:not(.is-revealing-choices) :is(.loadout-choice-name,.loadout-dots) {visibility:hidden}
   .s-loadout.active .loadout-content.is-presenting-question:not(.is-revealing-choices) .loadout-choice-name .opening-letter {
@@ -895,4 +912,37 @@ html.is-loading .loadout-intro::before,
   .loadout-question {--loadout-question-top:65px}
   .loadout-details {bottom:64px}
   .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-prop :is(img,canvas) {height:23cqh;max-height:43cqw}
+}
+@container (max-height:490px) {
+  .loadout-result-post {
+    --loadout-post-header:32px;
+    --loadout-post-footer:34px;
+    inset:64px var(--loadout-edge) 110px;
+    place-items:center;
+  }
+  .loadout-post-card {
+    width:min(100%,calc((100cqh - 240px) * .8));
+  }
+  .loadout-post-header {padding-inline:7px;gap:6px}
+  .loadout-post-team-mark {flex-basis:22px}
+  .loadout-post-header strong {overflow-wrap:anywhere}
+  .loadout-post-actions :is(button,.loadout-post-icon) {width:25%;height:32px;flex-shrink:0}
+  .loadout-post-actions svg {width:17px;height:17px}
+  .loadout-post-cheer {font-size:clamp(.7rem,12cqw,1.25rem);pointer-events:none}
+  .loadout-face::after {content:"";position:absolute;inset:-5px}
+  .loadout-face-chip {bottom:calc(100% + 2px);font-size:clamp(.53rem,6cqw,.7rem)}
+  .loadout-face-chip::after {height:4px}
+}
+@container (max-height:460px) and (min-width:330px) {
+  .loadout-result-post {inset:60px 46% 48px 8%}
+  .loadout-post-card {width:min(100%,calc((100cqh - 174px) * .8))}
+  .loadout-result-actions:not([hidden]) {
+    inset:70px 12% 52px 58%;
+    width:auto;
+    translate:none;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+  }
+  .loadout-result-actions .pack-cta {width:100%;height:44px;font-size:1rem}
 }

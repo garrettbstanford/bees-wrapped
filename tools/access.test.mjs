@@ -18,6 +18,15 @@ const callByu = (uri = '/', options = {}) => byuHandler({ request: request(uri, 
 const callSuu = (uri = '/', options = {}) => suuHandler({ request: request(uri, 'suu.builtbyaether.com', options) });
 const callLanding = (uri = '/', options = {}) => landingHandler({ request: request(uri, 'seasonwrapped.builtbyaether.com', options) });
 
+test('BYU football serves its own hostname and rejects the donor hostname', () => {
+  const football = makeHandler('byu-football');
+  const host = 'byuwrapped.builtbyaether.com';
+  assert.equal(football({ request: request('/', host, {}) }).uri, '/');
+  assert.equal(football({ request: request('/college-football/', host, {}) }).uri, '/college-football/index.html');
+  assert.equal(football({ request: request('/', 'byuathletics.builtbyaether.com', {}) }).statusCode, 403);
+  assert.equal(football({ request: request('/college-football/implementation.html', host, {}) }).statusCode, 404);
+});
+
 test('SUU serves its recap at the root and its directory link', () => {
   assert.equal(callSuu('/').uri, '/');
   assert.equal(callSuu('/college-football/').uri, '/college-football/index.html');

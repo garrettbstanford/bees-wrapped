@@ -59,8 +59,11 @@ export const SETTINGS = {
   'championship.background': 'image',
   'championship.photo': 'cutout',
   'gamedayLoadout.enabled': 'boolean',
+  'gamedayLoadout.replaceStadium': 'boolean',
   'gamedayLoadout.fanCaveScreen': 'image',
   'introVideo': 'video',
+  'introStartsWithFilm': 'boolean',
+  'introTextOnly': 'boolean',
   'introMotionImage': 'image',
   'introFrames.image': 'image',
   'introFrames.count': 'positive-integer',
@@ -94,6 +97,7 @@ export const SETTINGS = {
   'jersey.preserveArtworkColors': 'boolean',
   'jersey.verified': 'boolean',
   'coachMessage.name': 'text',
+  'coachMessage.preview': 'coach-preview',
   'coachMessage.headshot': 'image',
   'coachMessage.video': 'video',
   'coachMessage.poster': 'image',
@@ -226,6 +230,7 @@ export function compilePacket(packet) {
       case 'positive-integer': return number(value, label, 1, 1000, true);
       case 'year': return number(value, label, 2000, 2100, true);
       case 'jersey-number': return /^\d{1,2}$/.test(value) ? value : fail(label, 'use one or two digits');
+      case 'coach-preview': return value === 'animated' ? value : fail(label, 'use animated for a sample coach call');
       case 'finale-style': return /^(cinematic|standard)$/.test(value) ? value : fail(label, 'use cinematic or standard');
       case 'position': return /^\d{1,3}% \d{1,3}%$/.test(value) && value.split(' ').every(p => parseInt(p, 10) <= 100)
         ? value : fail(label, 'use two percentages between 0% and 100%, for example 50% 75%');
@@ -263,14 +268,21 @@ export function compilePacket(packet) {
   }
   if (season.artwork.openingSkyline && season.artwork.openingSkyline.at === undefined) fail('artwork.openingSkyline.at', 'height is required when supplying a tilt');
   if (season.introFrames && (!season.introFrames.image || !season.introFrames.count)) fail('introFrames', 'supply both image and count');
-  if (!season.introVideo && (season.introFrames || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined)) {
+  if (!season.introVideo && (season.introFrames || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined || season.introStartsWithFilm)) {
     fail('introVideo', 'required when supplying a film fallback or cue');
   }
   for (const key of ['highlightTransition', 'highlightExitTransition']) {
     if (season[key] && !season[key].video) fail(`${key}.video`, 'required when supplying a transition poster or frame sheet');
   }
-  if (season.coachMessage && !(season.coachMessage.name && season.coachMessage.headshot && season.coachMessage.video)) {
-    fail('Coach message', 'supply a name, headshot, and video together');
+  if (season.coachMessage?.video) {
+    if (!season.coachMessage.name) fail('Coach message', 'supply the speaker name with the recording');
+    delete season.coachMessage.preview;
+  } else if (season.coachMessage?.preview === 'animated') {
+    season.coachMessage = { ...season.coachMessage, preview: 'animated', video: 'art/coach-sample.mp4' };
+  } else if (season.coachMessage && (season.coachMessage.poster || season.coachMessage.captions)) {
+    fail('Coach message', 'supply the recording with the poster or captions');
+  } else {
+    delete season.coachMessage;
   }
   if (season.music) {
     if (!season.music.track) fail('music.track', 'supply the approved MP3 when setting music cues');
@@ -347,11 +359,11 @@ export function compilePacket(packet) {
   for (const row of loadoutRows) {
     const label = `Loadout row ${row.row}`;
     if (!['locations', 'snacks', 'gear'].includes(row.group)) fail(label, 'group must be locations, snacks, or gear');
-    if (!row.label || !row.image) fail(label, 'supply a label and Media ID');
+    if (!row.label || (!row.image && row.group === 'locations')) fail(label, 'supply a label and a Media ID for locations');
     if (row.theme && (row.group !== 'gear' || !['foam', 'blanket'].includes(row.theme))) fail(label, 'theme may be foam or blanket for gear only');
     const entries = loadout[row.group] ??= [];
     if (entries.length >= 3 || entries.some(option => option.label.toLowerCase() === row.label.toLowerCase())) fail(label, 'use up to three distinct options per group');
-    entries.push({ label: row.label, image: asset(row.image, IMAGE, label), ...(row.theme && { theme: row.theme }) });
+    entries.push({ label: row.label, ...(row.image && { image: asset(row.image, IMAGE, label) }), ...(row.theme && { theme: row.theme }) });
   }
   season.gamedayLoadout = loadoutEnabled ? loadout : false;
   season.jersey = { defaultNumber: String(season.season).slice(-2), verified: false, ...season.jersey };

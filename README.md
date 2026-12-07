@@ -18,6 +18,8 @@ Saving any file in `public/` reloads the page. If port 3000 is taken, the server
 
 ## College football preview
 
+For signed-school onboarding, use the [single-prompt football campaign flow](docs/football-campaign-flow.md) and the [private football workspace](tools/workspace/README.md). It saves campaign drafts, collects approved media, and gives Aether separate review and fan delivery links.
+
 Open `http://localhost:3000/college-football/` for the Southern Utah concept.
 [southern-utah.js](public/college-football/southern-utah.js) holds the SUU demo identity, palette, ticket link, schedule, and sample fan data. The recap derives its totals from that data.
 
@@ -37,13 +39,35 @@ Add an `athletes` pool to enable the pack chapter. Each record has an `id`, `nam
 
 Add finished artwork under `public/college-football/` and set the corresponding filename in `artwork`. A stadium image is used on the start screen and the finale. An optional matching transparent foreground lets the fireworks sit behind the stands. The football, rivalry image, wordmark, and share-card emblem are also optional.
 
-### Opening film production
+### Football recap video production
 
-Use the [SUU shot list](tools/football-intros/southern-utah-2026.json) and [uniform references](tools/football-intros/suu-helmet-refs) to create the clips. Run `node tools/football-intro.mjs plan` to see their filenames and cut lengths. Give each new school and season a unique manifest ID and pass the new manifest as the first argument after `plan` or `assemble`.
+Start with the [BYU highlight edit](tools/football-intros/byu-2026.json) or the [SUU opening shot list](tools/football-intros/southern-utah-2026.json). Give each campaign a unique manifest ID. The `shots` array edits the opening. Optional `entryShots` and `exitShots` edit the featured-win transitions. For each shot, `id` names the cut, `source` names the MP4 without its extension (defaults to `id`), `start` is the source time in seconds, and `seconds` is the final screen time. Set `speed` to `0.8` for modest slow motion on 60 fps footage. Use `track` with ordered `{ at, x }` points to keep the ball centered on action shots. Set `at` to source seconds after the trim starts and `x` to the ball's position across the original frame from 0 to 1. Use `focus` and `endFocus` for a simple pan on non-action shots. Each transition totals 31 frames at 24 fps. Set `titleAfter` to the number of opening shots before the first athlete shot.
 
-Drop the MP4s into `.intro-media/southern-utah-2026/approved/` using the shot IDs as filenames, such as `stadium.mp4`. Each clip should contain at least the shot's `seconds` of usable footage after its optional `start` offset. With FFmpeg installed, run `node tools/football-intro.mjs assemble` to get a silent, vertical H.264 rough cut at `.intro-media/southern-utah-2026/intro.mp4`.
+```sh
+node tools/football-intro.mjs plan tools/football-intros/byu-2026.json
+node tools/football-intro.mjs preview tools/football-intros/byu-2026.json
+node tools/football-intro.mjs assemble tools/football-intros/byu-2026.json
+```
 
-Copy the finished MP4 into `public/college-football/art/` and set `introVideo` in the season config to its relative path. **Start the Recap** plays the film and advances to the “Swipe to see your stats!” prompt. The same film plays for all recipients of that school and season.
+Install FFmpeg with FFprobe, libx264 and WebP support. For local review, put source MP4s in `.intro-media/<campaign-id>/sources/`. The `preview` command writes to the private `preview/` subfolder. For approved work, place the cleared source files in `approved/` and run `assemble`. If approved masters differ from the review copies, check their timecodes and reframing before rendering. Set `coach: true` when the school records a message and include `coach.mp4` with its audio and matching `coach.vtt` captions.
+
+Ask schools for short approved original clips with the action in frame and any credits. Request 1080p or higher and 60 fps when available for slow motion. An edited opening is also welcome.
+
+The editor produces silent 1080 × 1920 H.264 game footage at 24 fps, transition posters and frame sheets, and an animated fallback for the opening. The optional coach export keeps the recording's audio and captions. Use the filenames and cues in `video-settings.json` to fill the campaign's Media IDs and Settings in the [team intake workbook](docs/team-intake.md#opening-film-and-featured-win). The featured-win player has its own approved YouTube embed. The shared stopwatch and pack clips come with the recap. A custom finale flag has its own animation and approval requirements.
+
+## BYU Football Wrapped
+
+The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The concept runs on the temporary BYU preview at `suu.builtbyaether.com/byu-preview/`. It includes fictional fan activity, the Stretch Y, illustrated snacks, a text-only opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
+
+```sh
+npm run football:build -- examples/byu-football/packet.json --demo-name "John Doe"
+npm run dev -- --site=football:byu-2026
+node tools/deploy-byu.mjs --football
+```
+
+Deployment uses the `byu-football-wrapped` stack in Aether's production account. It needs a role with access to create and update the stack, the site's Route 53 and ACM records, and the stack's S3 and CloudFront resources. The donor site continues to use the original BYU deployment command and stack.
+
+To build the local review with real athlete photos, the video and the snack cutouts, generate the BYU video preview and run the source collector against the BYU sources manifest first. Then run `node tools/football/build-byu-review.mjs` and serve it with `npm run dev -- --site=football:byu-review-2026`. See the [BYU research packet](docs/launch/byu-football-2026-research.md) for references and media status.
 
 ## BYU Athletics Wrapped (donor prototype)
 
@@ -111,15 +135,19 @@ Point `merch.catalog` to the generated JSON relative to `public/college-football
 
 ## Live deployment
 
+The Season Wrapped marketing tour uses the [Redridge State Copperheads kit](examples/redridge-state/README.md),
+including an original fictional school identity, venue art, and a buildable sample football packet.
+
 The team-neutral Season Wrapped landing page lives in `public/season-wrapped/`. Preview it at
-`/season-wrapped/` on the local dev server. It links to the Southern Utah college football demo
-and the shared quote builder. No team or recipient inputs are collected by the landing page.
+`/season-wrapped/` on the local dev server. Its walkthrough uses the fictional Redridge State recap
+and its quote buttons open the shared quote builder. No team or recipient inputs are collected by the landing page.
 
 The page is written for athletics departments and reuses the components of the SUU overview
 (`college-football/for-schools.html`): the hand-held phone hero, benefit cards, research cards, the
-how-it-works timeline, and the Aether section. It deploys on its own, so the artwork, fonts, and
-logos it uses are copies under `public/season-wrapped/assets/`. Re-copy them when the SUU originals
-change. The SUU screens, logos, and colors shown on the page are labeled demo samples and use sample fan data.
+how-it-works timeline, and the Aether section. It deploys on its own, so its artwork, fonts, and
+logos are copies under `public/season-wrapped/assets/`. Every school shown on the page is the
+fictional Redridge State, with sample fan data. Keep SUU names, marks, screens, and links off this
+page; the SUU-branded pitch stays at https://suu.builtbyaether.com/.
 `motion.js` runs the scroll reveals, the timeline line, the stadium fade, and the hero clips, and
 respects reduced-motion settings.
 
@@ -152,7 +180,7 @@ The default AWS profile is `aether-prod`; `AWS_PROFILE` can select another profi
 
 ### Access
 
-All three sites (Bees Wrapped, the tote, and BYU Football Wrapped) are public; there is
+The Bees Wrapped, tote, and BYU Athletics donor sites are public; there is
 no password. A CloudFront viewer-request function (`infra/access.js`) runs before the
 cache on each site. It accepts only that site's own host and GET/HEAD requests, and
 returns 404 for `implementation.html` (the staff implementation notes, which the deploy

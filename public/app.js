@@ -4,6 +4,7 @@
   const slides = [...frame.querySelectorAll('.slide')];
   const nav = document.getElementById('progress');
   const toast = document.getElementById('toast');
+  const announcement = frame.querySelector('.story-announcement');
   const closeButton = document.getElementById('close');
   const nextChapter = frame.querySelector('.chapter-next');
   const schoolInfo = frame.querySelector('.decision-link');
@@ -15,6 +16,7 @@
   let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shortViewport = matchMedia('(max-height:520px)');
 
   // ---------- Shared links ----------
   // Every story slide has a key, its s-… class (the intro shares the season cover). A shared link is
@@ -26,17 +28,6 @@
   const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey)
     ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
   const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
-  const portraitPrompt = document.querySelector('.portrait-prompt');
-  let resumeOnPortrait = false;
-  portraitPrompt?.addEventListener('orientationchange', () => {
-    if (portraitPrompt.open) {
-      resumeOnPortrait = !closed && !paused;
-      if (resumeOnPortrait) setPaused(true);
-    } else if (resumeOnPortrait) {
-      resumeOnPortrait = false;
-      if (!closed) setPaused(false);
-    }
-  });
   function shareUrl() {
     if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
     const key = keyOf(slides[cur]);
@@ -65,6 +56,17 @@
     return b;
   });
   const fills = segs.map(s => s.querySelector('.fill'));
+  function keepCurrentSegmentVisible() {
+    const dot = segs[cur];
+    if (dot.hidden || nav.scrollHeight <= nav.clientHeight) return;
+    if (dot.offsetTop < nav.scrollTop) nav.scrollTop = dot.offsetTop;
+    else if (dot.offsetTop + dot.offsetHeight > nav.scrollTop + nav.clientHeight) {
+      nav.scrollTop = dot.offsetTop + dot.offsetHeight - nav.clientHeight;
+    }
+  }
+  if (theme) new ResizeObserver(() => {
+    if (shortViewport.matches) keepCurrentSegmentVisible();
+  }).observe(nav);
 
   const videoOf = i => slides[i].querySelector('video:not(.hit-clip,[data-entry-clip])');
   const handoffVideoOf = i => frame.classList.contains('moment-handoff') && slides[i].querySelector('.moment-cut video');
@@ -115,7 +117,7 @@
     openingCardOverlap = card.classList.contains('opening-card-greeting') ? Math.min(2000, openingCardDuration - 1200) : 0;
     if (openingCardOverlap) cards.style.setProperty('--greeting-overlap', openingCardOverlap + 'ms');
     openingCardRemaining = openingCardDuration;
-    if (!openingFallback) video.pause();
+    if (!openingFallback) video?.pause();
     if (card.dataset.sound) sound.effect(card.dataset.sound, card);
     if (card.dataset.rollSound) sound.effect(card.dataset.rollSound, card);
     if (openingCutVideo) playOpeningCut();
@@ -156,10 +158,12 @@
   function drawCutFrame(fallback, elapsedMs) {
     const { canvas, context, image } = fallback;
     if (!image.complete || !image.naturalWidth) return;
-    // The sheets use 24 fps in rows of eight. The athlete excerpts contain 31 frames.
+    // The sheets use 24 fps. The athlete excerpts contain 31 frames.
     const index = Math.min((fallback.frameCount ?? 31) - 1, Math.floor(elapsedMs * .024));
     if (index === fallback.lastFrame) return;
-    context.drawImage(image, index % 8 * canvas.width, Math.floor(index / 8) * canvas.height,
+    const columns = Math.floor(image.naturalWidth / canvas.width);
+    if (!columns) return;
+    context.drawImage(image, index % columns * canvas.width, Math.floor(index / columns) * canvas.height,
       canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
     fallback.lastFrame = index;
     canvas.parentElement.classList.add('cut-using-frames');
@@ -174,7 +178,8 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
-    if (videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (!video || videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);
@@ -231,7 +236,9 @@
   // of its slide's entrance animation, and start loading its embeds (an Instagram post takes a moment)
   const warm = s => {
     if (!s) return;
-    s.querySelectorAll('img').forEach(img => img.decode && img.decode().catch(() => {}));
+    s.querySelectorAll('img').forEach(img => {
+      if (img.decode && !(img.loading === 'lazy' && img.closest('[hidden]'))) img.decode().catch(() => {});
+    });
     s.querySelectorAll('iframe[data-src]').forEach(f => { f.src = f.dataset.src; f.removeAttribute('data-src'); });
   };
 
@@ -285,6 +292,9 @@
     if (i < 0) { promptSlide('back'); return; }
     if (i >= slides.length) return;
     const leaving = slides[cur];
+    const sameSlide = leaving === slides[i];
+    const moveFocus = theme && (leaving.contains(document.activeElement) ||
+      (fromCover && document.activeElement?.closest('.picker')));
     frame.dispatchEvent(new CustomEvent('slideleave', { detail: slides[cur] }));   // slides.js notes where it got to
     if (!fromCover && i === cur + 1 && openingCardIndex && openingCardIndex === openingCards.length && !openingCardRemaining) {
       theme?.prepareOpeningHandoff?.(openingCards[openingCardIndex - 1], slides[i]);
@@ -342,10 +352,18 @@
     });
     // Themes style the frame by which slide is up through this attribute, not :has(.slide.active):
     // :has() on the frame makes the browser restyle every element on each slide change.
-    frame.removeAttribute('data-active-slide');
-    void frame.offsetWidth;                 // restart the slide's animations
+    if (!theme || sameSlide) {
+      frame.removeAttribute('data-active-slide');
+      void frame.offsetWidth;               // replay the animations when reopening the same slide
+    }
     slides[cur].classList.add('active');
     frame.setAttribute('data-active-slide', slides[cur].className + (slides[cur].hasAttribute('data-shared-field') ? ' shared-field' : ''));
+    if (moveFocus) {
+      slides[cur].tabIndex = -1;
+      slides[cur].focus({ preventScroll:true });
+    } else if (announcement && (fromCover || !sameSlide)) {
+      announcement.textContent = slides[cur].getAttribute('aria-label') || '';
+    }
     if (theme) bottomToolbar.inert = slides[cur].classList.contains('s-pack');
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
@@ -356,6 +374,7 @@
       else s.removeAttribute('aria-current');
       fills[k].style.setProperty('--fill', 0);
     });
+    if (theme && shortViewport.matches) keepCurrentSegmentVisible();
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
     updateNextChapter();
@@ -391,6 +410,7 @@
     setPaused(returningToVideo, false);
     if (handoff) playHandoff(handoff);
     startChapterVideo(v);
+    if (!v && openingCards.length) showOpeningCard();
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
   }
 
@@ -447,7 +467,7 @@
     if (event.target === slides[cur]) cueNextChapter(event.detail ?? 0);
   });
   frame.addEventListener('click', event => {
-    if (!videoAccept || event.detail !== 0 || !videoAccept.contains(event.target) || !waitingForVideoAccept()) return;
+    if (!videoAccept || !videoAccept.contains(event.target) || !waitingForVideoAccept()) return;
     const slide = slides[cur];
     if (closed || !slide.classList.contains('is-call-ready')) return;
     const video = videoOf(cur);
@@ -524,7 +544,7 @@
           else {
             delete slides[cur].querySelector('.opening-cards').dataset.meterLevel;
             if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
-            if (!openingFallback && !v.ended) playChapterVideo(v);
+            if (!openingFallback && !v?.ended) playChapterVideo(v);
           }
         }
       }
@@ -649,6 +669,8 @@
   // story, and a tap on the other field doesn't open it. The field is noted as the press begins, before the tap can
   // move focus. A mouse focuses on mousedown, a touch after touchend (iOS); either is stopped on the other field.
   let press = null, suppressSwipeClick = false, typedIn = null;
+  const onScrollableProgress = target => theme && shortViewport.matches &&
+    target.closest?.('.progress') && nav.scrollHeight > nav.clientHeight;
   const keepFieldClosed = e => {
     if (typedIn && e.target !== typedIn && e.target.closest?.('input')) e.preventDefault();
   };
@@ -658,7 +680,7 @@
     if (e.button !== 0 || (e.isTrusted && !e.isPrimary)) return;
     press = typedIn = null;
     suppressSwipeClick = false;
-    if (closed || (editingInput() && !theme)) return;
+    if (closed || e.target.closest('dialog') || onScrollableProgress(e.target) || (editingInput() && !theme)) return;
     const control = e.target.closest('button, a, input, label');
     // Let the jersey fields handle touch, selection and focus changes natively.
     if (control?.matches('.jersey-editor input')) return;
@@ -735,7 +757,7 @@
   // Mouse wheel / trackpad scroll
   let wheelLock = 0, wheelLast = -Infinity, wheelSum = 0;
   function scrollChapter(e) {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || e.ctrlKey || e.target.closest?.('dialog') || onScrollableProgress(e.target)) return;
     e.preventDefault();
     if (closed || (editingInput() && !theme)) return;
     if (!theme) {
@@ -774,10 +796,12 @@
   frame.addEventListener('wheel', scrollChapter, { passive:false });
   // On desktop the story occupies the middle of the page. The surrounding gutters scroll it too.
   if (theme) document.addEventListener('wheel', e => {
-    if (!closed && !frame.inert && !portraitPrompt?.open && (e.target === document.body || e.target === document.documentElement)) scrollChapter(e);
+    if (!closed && !frame.inert && !document.querySelector('dialog[open]') && (e.target === document.body || e.target === document.documentElement)) scrollChapter(e);
   }, { passive:false });
   document.addEventListener('keydown', e => {
-    if (closed || editingInput() || e.target.closest?.('input') || portraitPrompt?.open || document.documentElement.classList.contains('is-loading')) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || closed || editingInput() ||
+        e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]') ||
+        document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur + 1); }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur - 1); }
     if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
@@ -1757,7 +1781,7 @@
     document.body.classList.toggle('page-hidden', document.hidden);
     if (openingCardRemaining && !openingHoldsFilm() && !openingFallback) {
       const film = videoOf(cur);
-      if (document.hidden || paused || closed) film.pause(); else playChapterVideo(film);
+      if (document.hidden || paused || closed) film?.pause(); else playChapterVideo(film);
     }
     if (openingCutVideo) paused || closed || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);
@@ -1778,7 +1802,7 @@
     go(0);
     stopStory();
     showPicker();
-    focusPicker();
+    if (!theme) focusPicker();
   }
   requestTick();
 })();

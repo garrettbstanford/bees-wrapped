@@ -5,7 +5,7 @@
     // The keyboard can make a portrait phone's viewport wider than it is tall.
     const landscape = screen.orientation?.type?.startsWith('landscape') ?? (screen.width > screen.height);
     const sidewaysPhone = touchScreen.matches && landscape && Math.min(screen.width, screen.height) <= 540;
-    if (sidewaysPhone === portraitPrompt.open) return;
+    if (!portraitPrompt || sidewaysPhone === portraitPrompt.open) return;
     if (sidewaysPhone) {
       portraitPrompt.showModal();
       screen.orientation?.lock?.('portrait').catch(() => {});
@@ -14,11 +14,13 @@
     }
     portraitPrompt.dispatchEvent(new Event('orientationchange'));
   }
-  portraitPrompt.addEventListener('cancel', event => event.preventDefault());
-  touchScreen.addEventListener('change', syncOrientation);
-  screen.orientation?.addEventListener('change', syncOrientation);
-  window.addEventListener('resize', syncOrientation);
-  syncOrientation();
+  if (portraitPrompt) {
+    portraitPrompt.addEventListener('cancel', event => event.preventDefault());
+    touchScreen.addEventListener('change', syncOrientation);
+    screen.orientation?.addEventListener('change', syncOrientation);
+    window.addEventListener('resize', syncOrientation);
+    syncOrientation();
+  }
 
   const root = document.documentElement;
   const schoolsPath = '/college-football/for-schools.html';
@@ -79,6 +81,8 @@
     shownSince = now;
     return roll;
   }
+
+  
   const showPercent = () => {
     if (!percentWheel || !spinner) return;
     const degrees = parseFloat(getComputedStyle(spinner).getPropertyValue('--ring-fill'));

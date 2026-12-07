@@ -95,6 +95,17 @@
   .merch-bubble {width:min(33cqw,16cqh)}
   .merch-products li:first-child .merch-bubble {width:min(37cqw,18cqh)}
 }
+@container (max-height:460px) {
+  .merch-content {inset:53px max(12px,5cqw) 48px;gap:8px}
+  .merch-heading {font-size:min(13cqw,8.6cqh)}
+  .merch-products {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .merch-products li:nth-child(n) {grid-column:auto}
+  .merch-products:has(li:only-child) {grid-template-columns:1fr}
+  .merch-products:has(li:nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .merch-products li:nth-child(n) .merch-bubble {width:min(21cqw,18cqh)}
+  .merch-product-name {font-size:clamp(.7rem,3.4cqw,.88rem)}
+  .merch-shop {padding:5px 13px}
+}
 
 @media (prefers-reduced-motion:no-preference) {
   .s-merch.active .merch-heading > span > span {

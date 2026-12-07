@@ -163,9 +163,11 @@
     if (awayLogo) moment.style.setProperty('--score-away-mark', `url("${awayLogo}")`);
     function printDecal(canvas, source, direction) {
       if (!source) return;
+      canvas.style.setProperty('--decal-image', `url("${source}")`);
       const logo = new Image();
       logo.onload = () => {
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
         const size = Math.min(canvas.width * .94 / logo.naturalWidth, canvas.height * .82 / logo.naturalHeight);
         const width = logo.naturalWidth * size;
         const height = logo.naturalHeight * size;
@@ -186,6 +188,7 @@
           const sourceWidth = logo.naturalWidth / 96;
           ctx.drawImage(logo, i * sourceWidth, 0, sourceWidth, logo.naturalHeight, x, y, stripWidth, stripHeight);
         }
+        canvas.style.removeProperty('--decal-image');
       };
       logo.src = source;
     }
@@ -209,7 +212,7 @@
       const mount = moment.querySelector('.rivalry-player');
       const toggle = moment.querySelector('.rivalry-score-toggle');
       const scorePreview = moment.querySelector('.rivalry-score-preview');
-      const poster = asset(highlight.highlightsPoster);
+      const poster = asset(highlight.highlightsPoster) || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
       if (poster) play.style.setProperty('--highlights-poster', `url("${poster}")`);
       play.hidden = false;
       play.inert = true;
@@ -299,9 +302,10 @@
         if (event.detail !== moment) return;
         reset();
         if (unavailable) return;
-        // The final score holds about three seconds once its card has risen in, then turns over to the highlights.
+        scorePreview.hidden = false;
+        // Let the score settle, with the thumbnail available through the Highlights control meanwhile.
         const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
-        previewTimer = setTimeout(showPreview, 4500 + lead);
+        previewTimer = setTimeout(showPreview, 2800 + lead);
       });
       // A playing video stops at once. Otherwise the card is put back after the screen has left
       // (transitions.css), so it doesn't flip over on its way out.
@@ -401,11 +405,13 @@
     });
   } else supporterNote.remove();
 
-  if (season.introVideo) {
+  const textOpening = !season.introVideo && season.introTextOnly;
+  if (season.introVideo || (textOpening && !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     const film = document.createElement('section');
     const video = document.createElement('video');
     film.className = 'slide story opening-chapter intro-film';
-    film.setAttribute('aria-label', 'Opening film');
+    film.setAttribute('aria-label', textOpening ? 'Opening titles' : 'Opening film');
+    if (textOpening) film.dataset.duration = '1';
     film.toggleAttribute('data-no-seg', true);   // no dot on the chapter nav (app.js)
     video.preload = 'auto';
     video.playsInline = true;
@@ -421,16 +427,11 @@
     // While the loading screen is up, loading.js downloads the film once and hands this video the
     // local copy. Giving the video the address as well would download the film a second time.
     const filmUrl = asset(season.introVideo);
-    if (document.documentElement.classList.contains('is-loading')) {
-      video.dataset.src = filmUrl;
-      // If the story starts before that copy arrives (slow connection, failed download), stream it.
-      video.addEventListener('play', () => {
-        if (video.paused || video.getAttribute('src')) return;
-        video.src = filmUrl;
-        video.play().catch(() => {});
-      });
-    } else video.src = filmUrl;
-    film.append(video);
+    if (filmUrl) {
+      if (document.documentElement.classList.contains('is-loading')) video.dataset.src = filmUrl;
+      else video.src = filmUrl;
+      film.append(video);
+    }
     // Cues are in seconds of team footage. A zero cue plays before the first frame.
     const cards = document.createElement('div');
     cards.className = 'opening-cards';
@@ -440,7 +441,7 @@
       { name: 'greeting', cue: 0, duration:3200, sound: 'crowdWelcome', lines: firstName
         ? [{ word: 'Hey' }, { word: `${firstName},` }]
         : [{ word: 'Hey' }, { word: season.mascot }, { word: 'fan!' }] },
-      { name: 'games', cue: titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
+      { name: 'games', cue: textOpening ? 'next' : titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
       { name: 'moments', cue: 'next', cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments', meter: true }] },
       { name: 'story', cue: 'next', sound: 'crowdRoar', resumeSound: 'stadiumBoom', lines: [{ lead: 'The', word: 'memories', meter: true }] },
       { name: 'this', cue: titleCue === 'end' ? 'next' : 'end', duration:560, lines: [{ word: 'This' }] },
@@ -449,6 +450,7 @@
       // The pass begins as the last of 13 letters finishes its bounce (12 × 30 ms + 260 ms).
       { name: 'numbers', cue: 'next', duration:620, lines: [{ word: 'season' }, { word: 'wrapped' }] },
     ];
+    if (season.introStartsWithFilm) messages.shift();
     const phrases = messages.flatMap(({ lines }) => lines);
     cards.setAttribute('aria-label', phrases.map(({ lead, word }) => lead ? `${lead} ${word}` : word).join(' '));
     const openingWords = [];
@@ -504,7 +506,7 @@
         }
       }
       cards.append(card);
-      if (cutAfter?.video) {
+      if (!textOpening && cutAfter?.video) {
         const cut = document.createElement('div');
         cut.className = 'opening-card opening-athlete-cut';
         cut.dataset.filmCue = 'next';
@@ -801,6 +803,14 @@
         tickets.href = season.ticketsUrl;
         tickets.target = '_blank';
         tickets.rel = 'noopener';
+      }
+
+      const gear = doc.querySelector('.finale-merch');
+      if (gear && storeUrl && merchSlide && !new URLSearchParams(location.search).has('s')) {
+        gear.hidden = false;
+        gear.textContent = `See ${season.shortTeam || season.team} gear`;
+        gear.addEventListener('click', () => frame.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
       }
 
       // Forward chapter navigation across the boundary of the standalone page.

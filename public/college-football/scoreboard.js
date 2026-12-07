@@ -26,7 +26,7 @@
 
     const art = window.footballSeason.artwork;
     const emblem = new Image();
-    let panels, lines, mesh, grain, largeDots, smallDots, scale;
+    let panels, lines, mesh, grain, largeDots, smallDots, scale, layout;
     // Drawn once and reused each frame: the unlit board, and each line of lettering once fully lit.
     let base = null, litLines = [];
     // After the lighting: the finished board as projected, and the layer the sweep is drawn on
@@ -197,6 +197,9 @@
       const rw = rig.clientWidth, rh = rig.clientHeight;
       if (!fv || !fh || !rw || !rh) return;
       scale = Math.min(devicePixelRatio || 1,2);
+      const dimensions = `${fv}:${fh}:${rw}:${rh}:${scale}:${document.fonts.status}`;
+      if (layout === dimensions) return;
+      layout = dimensions;
       screen.width = Math.round(rw*scale);
       screen.height = Math.round(rh*scale);
       plate.width = letters.width = Math.round(fv*scale);
@@ -226,6 +229,7 @@
         });
       });
       end = Math.max(...lines.flat().map(glyph=>glyph.start))+FLASH;
+      if (reduced.matches) clock = end;
 
       const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = corners.map(([x,y])=>[x*rw/941,y*rh/1672]);
       const right = [x1-x2,y1-y2], bottom = [x3-x2,y3-y2], diagonal = [x0-x1+x2-x3,y0-y1+y2-y3];
@@ -580,7 +584,6 @@
     document.fonts.ready.then(setup);
     emblem.addEventListener('load',()=>{ base=null; still=null; if (mesh) dark=projected(unlit()); draw(); });
     if(art.openingEmblem||art.emblem) emblem.src=new URL(art.openingEmblem||art.emblem,document.currentScript.src).href;
-    setup();
     sync();
   }
 
@@ -736,7 +739,8 @@
     }
     confetti.append(sheet);
     resize();
-    const repaint = window.storyTheme.animateScene(slide, paint);
+    const end = Math.max(...pieces.map(piece => piece.delay + piece.fall));
+    const repaint = window.storyTheme.animateScene(slide, paint, end);
     new ResizeObserver(() => { resize(); repaint(); }).observe(sheet);
   }
 })();

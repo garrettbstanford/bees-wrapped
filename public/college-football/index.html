@@ -25,7 +25,6 @@
 <link rel="stylesheet" href="/college-football/transitions.css">
 </head>
 <body data-load-recap="true">
-<dialog class="portrait-prompt" aria-label="Turn your phone upright">Turn your phone upright to continue.</dialog>
 <div class="site-loading" role="status" aria-live="polite"><div class="site-loading-content"><span class="site-loading-mark" aria-hidden="true"><span class="site-loading-spinner"></span><img src="/college-football/art/suu-thunderbird.png" alt=""></span><span class="loading-label" aria-label="Season Wrapped"><span class="loading-character" aria-hidden="true" style="--char-index:0">S</span><span class="loading-character" aria-hidden="true" style="--char-index:1">e</span><span class="loading-character" aria-hidden="true" style="--char-index:2">a</span><span class="loading-character" aria-hidden="true" style="--char-index:3">s</span><span class="loading-character" aria-hidden="true" style="--char-index:4">o</span><span class="loading-character" aria-hidden="true" style="--char-index:5">n</span><span class="loading-character" aria-hidden="true" style="--char-index:6">&nbsp;</span><span class="loading-character" aria-hidden="true" style="--char-index:7">W</span><span class="loading-character" aria-hidden="true" style="--char-index:8">r</span><span class="loading-character" aria-hidden="true" style="--char-index:9">a</span><span class="loading-character" aria-hidden="true" style="--char-index:10">p</span><span class="loading-character" aria-hidden="true" style="--char-index:11">p</span><span class="loading-character" aria-hidden="true" style="--char-index:12">e</span><span class="loading-character" aria-hidden="true" style="--char-index:13">d</span></span><span class="loading-percent" aria-hidden="true">0%</span></div></div>
 <main class="frame football" id="frame" aria-roledescription="story">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -365,7 +364,9 @@
       <div class="loadout-details">
         <div class="loadout-browser">
           <p class="loadout-choice-name" aria-live="polite" aria-atomic="true"></p>
-          <div class="loadout-dots" role="group" aria-label="Browse choices"></div>
+          <div class="loadout-choice-controls">
+            <div class="loadout-dots" role="group" aria-label="Browse choices"></div>
+          </div>
           <p class="loadout-gesture" aria-hidden="true">Double tap to select</p>
         </div>
       </div>
@@ -429,10 +430,14 @@
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
           </button>
           <canvas class="loadout-crop-preview" tabindex="0" role="img" aria-label="Photo crop preview. Pinch to zoom, or use plus and minus to zoom and the arrow keys to move the photo."></canvas>
-          <button class="loadout-use-photo recap-action" type="submit" value="apply">
-            <span class="recap-action-face" aria-hidden="true"></span>
-            Use photo
-          </button>
+          <div class="loadout-crop-controls">
+            <button class="loadout-crop-zoom" type="button" aria-label="Zoom out">−</button>
+            <button class="loadout-use-photo recap-action" type="submit" value="apply">
+              <span class="recap-action-face" aria-hidden="true"></span>
+              Use photo
+            </button>
+            <button class="loadout-crop-zoom" type="button" aria-label="Zoom in">+</button>
+          </div>
         </form>
       </dialog>
       <dialog class="loadout-post-dialog loadout-comments" aria-labelledby="loadout-comments-title">
@@ -674,6 +679,7 @@
 
   <div class="pause-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
   <div class="toast" id="toast" role="status"></div>
+  <div class="story-announcement" role="status" aria-atomic="true"></div>
   <div class="edge-glow" aria-hidden="true"></div>   <!-- kickoff.js: the screen's edges, for a move the story doesn't take -->
   <div class="picker" id="picker">
     <div class="picker-art" aria-hidden="true">
