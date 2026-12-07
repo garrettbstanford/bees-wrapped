@@ -496,7 +496,7 @@
   animation:none;
 }
 .football .choice svg {position:absolute;right:20px;width:24px;height:24px}
-.football .choice:focus-visible {outline:2px solid var(--team-paper);outline-offset:4px}
+.football .choice:focus-visible {outline:none;text-decoration:underline;text-underline-offset:.16em}
 .football .legal {
   justify-self:center;
   max-width:43ch;
