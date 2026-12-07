@@ -49,7 +49,6 @@ export const SETTINGS = {
   'artwork.stadiumForeground': 'image',
   'artwork.football': 'image',
   'artwork.cardPack': 'image',
-  'artwork.supporterAction': 'image',
   'artwork.openingSkyline.at': 'percent',
   'artwork.openingSkyline.tilt': 'number',
   'colors.redOnDark': 'hex',

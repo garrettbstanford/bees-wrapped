@@ -584,7 +584,9 @@
   const finaleBg = frame.querySelector('.finale-bg');
   const isOn = root => root === finaleBg ? frame.classList.contains('finale') : isActive(root);
   const football = frame.classList.contains('football');
-  const animations = root => root.getAnimations({ subtree:true }).filter(a =>
+  // Loadout keeps its live scene mounted and pauses its own effects. Only the
+  // chapter's travel needs sampling here, even during a rapid reversal.
+  const animations = root => root.getAnimations({ subtree:!root.classList.contains('s-loadout') }).filter(a =>
     a.effect?.target && (football || a instanceof CSSAnimation));
   const NOT_STYLES = new Set(['offset', 'computedOffset', 'easing', 'composite']);
   const holds = new Map();

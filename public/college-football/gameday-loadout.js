@@ -92,6 +92,82 @@
   let marker, lastQuestionLetter, questionTimer, selectionDemoPending = false;
   let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
 
+  // All delays and JS-driven motion use time spent playing this chapter. A
+  // parked clock schedules no frames or timeouts while another chapter is up.
+  const clock = (() => {
+    const jobs = new Set();
+    let running = false, elapsed = 0, started = 0;
+    const now = () => elapsed + (running ? performance.now() - started : 0);
+    function arm(job) {
+      const run = () => {
+        if (!running || !jobs.delete(job)) return;
+        if (job.at === null) job.callback(now());
+        else job.callback();
+      };
+      job.id = job.at === null ? requestAnimationFrame(run) : setTimeout(run, Math.max(0, job.at - now()));
+    }
+    function disarm(job) {
+      if (job.at === null) cancelAnimationFrame(job.id);
+      else clearTimeout(job.id);
+    }
+    function schedule(callback, at) {
+      const job = {callback, at};
+      jobs.add(job);
+      if (running) arm(job);
+      return job;
+    }
+    return {
+      now,
+      frame: callback => schedule(callback, null),
+      after: (callback, delay) => schedule(callback, now() + delay),
+      whenPlaying(callback) {
+        if (running) callback();
+        else schedule(callback, now());
+      },
+      cancel(job) { if (jobs.delete(job)) disarm(job); },
+      play(enabled) {
+        if (enabled === running) return;
+        elapsed = now();
+        started = performance.now();
+        running = enabled;
+        for (const job of jobs) {
+          if (running) arm(job);
+          else disarm(job);
+        }
+      },
+    };
+  })();
+  let onChapter = false, initialized = false, nextStep = null;
+  const heldTransitions = new Set();
+  function syncPlayback() {
+    const playing = onChapter && !document.hidden && !frame.matches('.paused,.is-picking');
+    clock.play(playing);
+    const wasPaused = slide.classList.contains('is-loadout-paused');
+    slide.classList.toggle('is-loadout-paused', !playing);
+    if (playing) {
+      for (const animation of heldTransitions) if (animation.playState === 'paused') animation.play();
+      heldTransitions.clear();
+    } else if (!wasPaused) {
+      // CSS keyframes pause through the class above. Keep card swipes and
+      // in-progress focus/opacity transitions on the same frame as the artwork.
+      for (const animation of slide.getAnimations({subtree:true})) {
+        const target = animation.effect?.target;
+        if (!target || target === slide || target.classList.contains('loadout-presentation')) continue;
+        const time = animation.currentTime;
+        if (animation instanceof CSSAnimation) {
+          // Resolve the CSS pause on this tick so a reveal cannot advance one more frame.
+          if (animation.pending && animation.playState === 'paused' && time != null) animation.currentTime = time;
+          continue;
+        }
+        if (animation.playState !== 'running') continue;
+        animation.pause();
+        if (time != null) animation.currentTime = time;
+        heldTransitions.add(animation);
+      }
+    }
+    syncStopwatch();
+  }
+
   const roomUrl = new URL(fanCave.image, base).href;
   const sharedRoom = stages[0].options.find(option => option.image === roomUrl);
   const tailgateUrl = new URL(tailgate.image, base).href;
@@ -102,7 +178,9 @@
   let roomReady, tailgateReady, stadiumReady, result;
   function loadResult() {
     return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
-      setupGamedayResult(slide, season, () => {
+      setupGamedayResult(slide, season, async () => {
+        const gear = stages[2].options[choices[2]];
+        if (gear.theme) await getTeamGearArt(gear).catch(() => null);
         if (postVenue.closest('.is-stadium')) return stadiumReady;
         if (postVenue.closest('.is-shared-fan-cave')) return roomReady;
         if (postVenue.closest('.is-shared-tailgate')) return tailgateReady;
@@ -112,7 +190,7 @@
   const markerReady = import(new URL('animated-marker.js', base)).then(({createAnimatedMarker}) => {
     marker = createAnimatedMarker({
       color:'currentColor',
-      isPaused:() => document.hidden || frame.classList.contains('paused'),
+      clock,
     });
     markerSlot.append(marker.svg);
   }, () => {});
@@ -120,7 +198,7 @@
   function playQuestionMarker() {
     const letter = lastQuestionLetter;
     markerReady.then(() => {
-      if (letter !== lastQuestionLetter || !slide.classList.contains('active') || heading.hidden || content.inert) return;
+      if (letter !== lastQuestionLetter || nextStep !== null || heading.hidden || content.inert) return;
       if (!motion.matches) {
         marker?.play();
       } else if (content.classList.contains('is-presenting-question')) {
@@ -132,13 +210,14 @@
   }
 
   function finishQuestionPresentation() {
-    clearTimeout(questionTimer);
+    if (nextStep !== null) return;
+    clock.cancel(questionTimer);
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices');
     dots.inert = false;
     if (stages[step]) {
       hintsStarted = true;
       resetGestureHint();
-      if (step === 0) locationHintTimer = setTimeout(() => showGestureHint(true), 10000);
+      if (step === 0) locationHintTimer = clock.after(() => showGestureHint(true), 10000);
     }
     if (selectionDemoPending) {
       selectionDemoPending = false;
@@ -149,6 +228,7 @@
   }
 
   function revealPresentedQuestion() {
+    if (nextStep !== null) return;
     if (!stages[step]) {
       content.classList.add('is-result-ready');
       finishQuestionPresentation();
@@ -164,7 +244,7 @@
   }
 
   function presentQuestion() {
-    clearTimeout(questionTimer);
+    clock.cancel(questionTimer);
     if (content.inert) return;
     if (!motion.matches) {
       revealPresentedQuestion();
@@ -182,27 +262,36 @@
     dots.inert = true;
     content.classList.add('is-presenting-question');
     // A missed or cancelled title animation must never leave the items and browse controls hidden.
-    questionTimer = setTimeout(() => {
-      if (!slide.classList.contains('active') || !content.classList.contains('is-presenting-question')) return;
-      if (stages[step]) finishQuestionPresentation();
-      else revealPresentedQuestion();
+    questionTimer = clock.after(function recoverPresentation() {
+      if (!content.classList.contains('is-presenting-question') || nextStep !== null) return;
+      if (!stages[step]) { revealPresentedQuestion(); return; }
+      if (content.classList.contains('is-revealing-choices')) { finishQuestionPresentation(); return; }
+      if (content.classList.contains('is-docking-question')) revealPresentedQuestion();
+      else content.classList.add('is-docking-question');
+      questionTimer = clock.after(recoverPresentation, 1200);
     }, 3600);
   }
 
   heading.addEventListener('animationstart', event => {
-    if (event.animationName === 'title-letter-in' && event.target === lastQuestionLetter) playQuestionMarker();
+    if (event.animationName === 'title-letter-in' && event.target === lastQuestionLetter) clock.whenPlaying(playQuestionMarker);
   });
   heading.addEventListener('animationend', event => {
-    if (event.animationName === 'loadout-question-dock') revealPresentedQuestion();
+    if (event.animationName === 'loadout-question-dock') clock.whenPlaying(() => {
+      if (content.classList.contains('is-docking-question')) revealPresentedQuestion();
+    });
   });
   postTitle.addEventListener('animationend', event => {
-    if (event.animationName === 'loadout-result-title-dock') revealPresentedQuestion();
+    if (event.animationName === 'loadout-result-title-dock') clock.whenPlaying(() => {
+      if (!stages[step] && content.classList.contains('is-presenting-question')) revealPresentedQuestion();
+    });
   });
   dots.addEventListener('animationend', event => {
-    if (event.animationName === 'loadout-dots-reveal') finishQuestionPresentation();
+    if (event.animationName === 'loadout-dots-reveal') clock.whenPlaying(() => {
+      if (content.classList.contains('is-revealing-choices')) finishQuestionPresentation();
+    });
   });
   locationDemo.addEventListener('animationend', event => {
-    if (event.animationName === 'loadout-select-demo-out') stopLocationDemo();
+    if (event.animationName === 'loadout-select-demo-out') clock.whenPlaying(stopLocationDemo);
   });
 
   function buildTitleLetters(text, index = 0, className = 'opening-letter') {
@@ -242,28 +331,28 @@
   }
 
   function resetGestureHint() {
-    clearTimeout(hintTimer);
-    clearTimeout(hintHideTimer);
+    clock.cancel(hintTimer);
+    clock.cancel(hintHideTimer);
     setGestureHint(hintsStarted && step === 1);
-    if (hintsStarted && step === 0) hintTimer = setTimeout(showGestureHint, 4000);
+    if (hintsStarted && step === 0) hintTimer = clock.after(showGestureHint, 4000);
   }
 
   function showGestureHint(locationReminder = false) {
     if (!hintsStarted) return;
-    clearTimeout(hintTimer);
+    clock.cancel(hintTimer);
     if ((!locationReminder && press) || !locationDemo.hidden) {
-      if (locationReminder) locationHintTimer = setTimeout(() => showGestureHint(true), 250);
-      else hintTimer = setTimeout(showGestureHint, 250);
+      if (locationReminder) locationHintTimer = clock.after(() => showGestureHint(true), 250);
+      else hintTimer = clock.after(showGestureHint, 250);
       return;
     }
     if (gestureHint.classList.contains('is-visible')) return;
     setGestureHint(true);
-    hintHideTimer = setTimeout(resetGestureHint, 2600);
+    hintHideTimer = clock.after(resetGestureHint, 2600);
   }
 
   function stopGestureHints() {
     hintsStarted = false;
-    clearTimeout(locationHintTimer);
+    clock.cancel(locationHintTimer);
     resetGestureHint();
   }
 
@@ -286,10 +375,19 @@
   async function installVenue(venue, sceneArt) {
     const decorated = sceneArt && await encodeArt(sceneArt.canvas, .9);
     if (!decorated) return;
+    if (!await loadArt(decorated)) { URL.revokeObjectURL(decorated); return; }
+    if (initialized) await new Promise(resolve => clock.whenPlaying(resolve));
     const original = venue.image;
     venue.image = decorated;
     for (const image of [location, underLocation, postVenue]) {
-      if (image.src === original) image.src = decorated;
+      if (image.src !== original) continue;
+      if (motion.matches && image.complete && image.naturalWidth && image.getClientRects().length) {
+        const previous = image.cloneNode(false);
+        previous.classList.add('loadout-previous-art');
+        previous.addEventListener('animationend', () => previous.remove(), {once:true});
+        image.parentElement.append(previous);
+      }
+      image.src = decorated;
     }
     if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
   }
@@ -308,12 +406,12 @@
       request = requestAnimationFrame(tick);
     }
     function sync() {
-      let target = step === stages.length ? postVenue : location;
+      let target = content.classList.contains('is-result-ready') ? postVenue : location;
       if (step === 0 && target.src !== venue.image && !underCard.hidden) target = underLocation;
-      const visible = target.src === venue.image && motion.matches && !content.inert && slide.classList.contains('active');
+      const visible = target.src === venue.image && motion.matches && !content.inert;
       if (visible && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
       if (!visible) canvas.remove();
-      const playing = visible && !document.hidden && !frame.matches('.paused,.is-picking');
+      const playing = visible && onChapter && !document.hidden && !frame.matches('.paused,.is-picking');
       syncVideo?.(visible ? target : null, playing);
       if (playing && drawFrame) {
         if (!request) request = requestAnimationFrame(tick);
@@ -388,13 +486,11 @@
     const image = document.createElement('img');
     image.alt = '';
     image.draggable = false;
-    image.src = option.image;
+    image.addEventListener('load', () => clock.whenPlaying(() => image.classList.add('is-art-ready')), {once:true});
     image.addEventListener('error', () => image.remove(), { once:true });
     if (option.theme) {
-      getTeamGearArt(option).then(src => {
-        if (src) image.src = src;
-      });
-    }
+      getTeamGearArt(option).catch(() => null).then(src => { image.src = src || option.image; });
+    } else image.src = option.image;
     return image;
   }
 
@@ -406,10 +502,11 @@
     canvas.width = canvas.height = 480;
     canvas.getContext('2d').drawImage(uniformSource, offset, offset, size, size, 0, 0, 480, 480);
     canvas.hidden = false;
+    canvas.classList.add('is-art-ready');
   }
 
   // The chosen-item shine needs the uniform as an image URL to mask its light to the garment.
-  let uniformMask;
+  let uniformMask, uniformRefresh;
   function uniformMaskUrl(canvas) {
     return uniformMask ??= new Promise(resolve => canvas.toBlob(resolve))
       .then(blob => blob && URL.createObjectURL(blob));
@@ -418,11 +515,15 @@
   uniformSource?.addEventListener('jerseyrendered', () => {
     uniformMask?.then(url => url && URL.revokeObjectURL(url));
     uniformMask = null;
-    for (const canvas of slide.querySelectorAll('.loadout-prop canvas')) copyUniform(canvas);
-    if (step === stages.length) loadResult().then(view => view.refresh());
+    clock.cancel(uniformRefresh);
+    if (slide.querySelector('.loadout-prop canvas')) uniformRefresh = clock.frame(() => {
+      for (const canvas of slide.querySelectorAll('.loadout-prop canvas')) copyUniform(canvas);
+      if (step === stages.length) loadResult().then(view => view.refresh());
+    });
   });
 
   function setVenue(image, venue) {
+    if (image.src !== venue.image) image.parentElement.querySelector('.loadout-previous-art')?.remove();
     const surface = image.closest('.loadout-location-card,.loadout-post-art');
     surface.classList.toggle('is-shared-fan-cave', venue === sharedRoom);
     surface.classList.toggle('is-shared-tailgate', venue === sharedTailgate);
@@ -474,26 +575,26 @@
   }
 
   function settleItemRing() {
-    cancelAnimationFrame(ringFrame);
+    clock.cancel(ringFrame);
     const start = ringPosition;
     if (!motion.matches || start === ringTarget) {
       paintItemRing(ringTarget);
       return;
     }
-    const startTime = performance.now();
+    const startTime = clock.now();
     function tick(now) {
       const time = motion.matches ? Math.min(1, (now - startTime) / 580) : 1;
       const spring = 1 - Math.exp(-7 * time) * (Math.cos(13 * time) + 7 / 13 * Math.sin(13 * time));
       paintItemRing(time === 1 ? ringTarget : start + (ringTarget - start) * spring);
-      if (time < 1) ringFrame = requestAnimationFrame(tick);
+      if (time < 1) ringFrame = clock.frame(tick);
     }
-    ringFrame = requestAnimationFrame(tick);
+    ringFrame = clock.frame(tick);
   }
 
   function showItemRing(alreadyMounted) {
     const {options, key} = stages[step];
     if (!alreadyMounted) {
-      cancelAnimationFrame(ringFrame);
+      clock.cancel(ringFrame);
       items.replaceChildren(...options.map(option => createProp(option, key)));
       ringTarget = -preview;
       paintItemRing(ringTarget);
@@ -514,7 +615,7 @@
     if (step > 0 && step < stages.length) {
       showItemRing(sameStage);
     } else {
-      cancelAnimationFrame(ringFrame);
+      clock.cancel(ringFrame);
       items.replaceChildren();
       if (step === stages.length) {
         for (let index = 1; index < stages.length; index++) {
@@ -526,9 +627,25 @@
     }
   }
 
-  function showChoice({ keepName = false } = {}) {
+  function setChoiceName(text, crossfade) {
+    const previous = choiceName.lastElementChild;
+    if (previous && crossfade && motion.matches && getComputedStyle(choiceName).visibility === 'visible') {
+      previous.setAttribute('aria-hidden', 'true');
+      previous.style.setProperty('--label-opacity', choiceName.style.opacity || 1);
+      previous.classList.add('is-leaving');
+      previous.addEventListener('animationend', event => {
+        if (event.target === previous) previous.remove();
+      });
+    } else choiceName.replaceChildren();
+    const label = document.createElement('span');
+    label.className = 'loadout-choice-label';
+    setAnimatedText(label, text);
+    choiceName.append(label);
+  }
+
+  function showChoice({ keepName = false, crossfade = false } = {}) {
     const option = stages[step].options[preview];
-    if (!keepName) setAnimatedText(choiceName, option.label);
+    if (!keepName) setChoiceName(option.label, crossfade);
     hit.setAttribute('aria-label', `Lock in ${option.label}`);
     for (const [index, dot] of Array.from(dots.children).entries()) {
       dot.setAttribute('aria-pressed', String(index === preview));
@@ -537,7 +654,7 @@
   }
 
   function browse(index, direction) {
-    if (index === preview || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
+    if (nextStep !== null || index === preview || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
     resetGestureHint();
     if (step === 0) skipLocationDemo();
     lastTap = null;
@@ -546,7 +663,7 @@
       finishLocationDrag(true, false);
     } else {
       preview = index;
-      showChoice();
+      showChoice({crossfade:true});
     }
   }
 
@@ -598,8 +715,8 @@
   }
 
   function stopLocationDemo() {
-    clearTimeout(demoTimer);
-    cancelAnimationFrame(demoFrame);
+    clock.cancel(demoTimer);
+    clock.cancel(demoFrame);
     if (locationDemo.hidden) return;
     locationDemo.hidden = true;
     locationDemo.classList.remove('is-select-demo', 'is-confirming', 'is-interruptible');
@@ -620,8 +737,10 @@
   }
   demoHeart.addEventListener('animationend', () => {
     if (!locationDemo.classList.contains('is-confirming')) return;
-    stopLocationDemo();
-    commitSelection();
+    clock.whenPlaying(() => {
+      stopLocationDemo();
+      commitSelection();
+    });
   });
 
   function skipLocationDemo() {
@@ -637,8 +756,8 @@
 
   function scheduleLocationDemo(delay) {
     if (demoDismissed || !motion.matches || step !== 0 || content.inert) return;
-    clearTimeout(demoTimer);
-    demoTimer = setTimeout(() => {
+    clock.cancel(demoTimer);
+    demoTimer = clock.after(() => {
       if (!slide.classList.contains('active') || press || locationDrag) return;
       lastTap = null;
       locationDemo.classList.toggle('is-interruptible', swipeDemoCompleted);
@@ -647,9 +766,9 @@
       // Time, horizontal travel as a fraction of the card, hand opacity, and grip.
       const beats = [[0, 0, 0, 0], [160, 0, 1, 0], [390, 0, 1, 1], [820, -.14, 1, 1],
         [1430, .17, 1, 1], [1810, 0, 1, 1], [2010, 0, 0, 1]];
-      let previous = performance.now(), elapsed = 0, beat = 1;
+      let previous = clock.now(), elapsed = 0, beat = 1;
       function tick(now) {
-        const delta = document.hidden || frame.classList.contains('paused') ? 0 : Math.min(now - previous, 80);
+        const delta = Math.min(now - previous, 80);
         elapsed += delta;
         previous = now;
         while (beat < beats.length && elapsed >= beats[beat][0]) beat++;
@@ -681,28 +800,19 @@
         demoKnuckles.style.opacity = grip;
 
         dragLocation(offset, { fadeLabel:false });
-        demoFrame = requestAnimationFrame(tick);
+        demoFrame = clock.frame(tick);
       }
       locationDemo.style.opacity = 0;
-      demoFrame = requestAnimationFrame(tick);
+      demoFrame = clock.frame(tick);
     }, delay);
   }
-
-  frame.addEventListener('pointerdown', event => {
-    if (!locationDemo.hidden && !interruptSwipeDemo()) event.stopPropagation();
-  }, { capture:true });
-  document.addEventListener('wheel', event => {
-    if (event.ctrlKey || locationDemo.hidden || interruptSwipeDemo()) return;
-    event.preventDefault();
-    event.stopPropagation();
-  }, { capture:true, passive:false });
 
   function finishLocationDrag(commit, showHint = true) {
     const drag = locationDrag;
     if (!drag) return;
     lastTap = null;
     if (commit) {
-      setAnimatedText(choiceName, stages[0].options[drag.index].label);
+      setChoiceName(stages[0].options[drag.index].label, true);
       choiceName.style.removeProperty('opacity');
     }
     function finish() {
@@ -743,7 +853,7 @@
       ], timing)),
     ];
     if (!commit) locationSettle.push(choiceName.animate([{ opacity:choiceName.style.opacity }, { opacity:1 }], timing));
-    locationSettle[0].onfinish = finish;
+    locationSettle[0].onfinish = () => clock.whenPlaying(finish);
   }
 
   function render(focusHeading = false) {
@@ -822,7 +932,7 @@
   }
 
   function lockIn({ showHeart = false } = {}) {
-    if (hit.hidden || content.inert || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
+    if (nextStep !== null || hit.hidden || content.inert || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
     if (step === 0) skipLocationDemo();
     lastTap = null;
     if (showHeart) {
@@ -834,18 +944,48 @@
     commitSelection();
   }
 
-  function commitSelection() {
-    choices[step] = preview;
-    step += 1;
+  function finishStepChange() {
+    if (nextStep === null) return;
+    step = nextStep;
+    nextStep = null;
     preview = choices[step] ?? 0;
+    content.classList.remove('is-changing-step');
+    content.classList.toggle('is-arriving-step', motion.matches);
     render(true);
+  }
+
+  function changeStep(to) {
+    if (nextStep !== null) return;
+    clock.cancel(backTimer);
+    backTimer = null;
+    nextStep = to;
+    if (!motion.matches) { finishStepChange(); return; }
+    marker?.stop();
+    clock.cancel(questionTimer);
+    clock.cancel(ringFrame);
+    clock.cancel(demoTimer);
+    content.style.setProperty('--loadout-leave-opacity', getComputedStyle(content).getPropertyValue('--loadout-step-opacity'));
+    content.classList.remove('is-arriving-step');
+    content.classList.add('is-changing-step');
+  }
+
+  content.addEventListener('animationend', event => {
+    if (event.target !== content) return;
+    if (event.animationName === 'loadout-step-out') clock.whenPlaying(finishStepChange);
+    if (event.animationName === 'loadout-step-in') content.classList.remove('is-arriving-step');
+  });
+
+  function commitSelection() {
+    if (nextStep !== null || !stages[step]) return;
+    choices[step] = preview;
+    changeStep(step + 1);
   }
   hit.addEventListener('click', event => {
     if (event.detail === 0) lockIn();   // keyboard and assistive technology activation
   });
   hit.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || locationDrag) return;
-    if (step === 0) skipLocationDemo();
+    if (!event.isPrimary || event.button !== 0 || nextStep !== null || (locationDrag && !locationDemo.classList.contains('is-interruptible'))) return;
+    if (step === 0 && locationDemo.hidden) skipLocationDemo();
     press = { id:event.pointerId, x:event.clientX, y:event.clientY, time:event.timeStamp };
     hit.setPointerCapture(event.pointerId);
   });
@@ -858,12 +998,13 @@
       else if (y >= 24 && y > x * 1.15) press.axis = 'vertical';
     }
     if (press.axis !== 'horizontal') return;
+    if (!locationDemo.hidden && !interruptSwipeDemo()) return;
     event.preventDefault();
     if (step === 0) {
       dragLocation(dx);
     } else if (motion.matches) {
       press.ringStart ??= ringPosition;
-      cancelAnimationFrame(ringFrame);
+      clock.cancel(ringFrame);
       const travel = Math.max(-.88, Math.min(.88, dx / (scene.clientWidth * .36)));
       paintItemRing(press.ringStart + travel);
     }
@@ -885,6 +1026,9 @@
       distance >= Math.abs(dy) * .9 && (distance >= Math.min(52, scene.clientWidth * .13) || flick);
     const itemDragged = step > 0 && press.axis === 'horizontal';
     press = null;
+    if (locationDrag && !locationDemo.hidden) {
+      if (Math.abs(dy) > 14 || !interruptSwipeDemo()) return;
+    }
     if (locationDrag) {
       event.preventDefault();
       dragLocation(dx);
@@ -926,12 +1070,10 @@
   });
   function goBack() {
     lastTap = null;
-    step -= 1;
-    preview = choices[step];
-    render(true);
+    changeStep(step - 1);
   }
   back.addEventListener('click', () => {
-    if (back.hidden || !locationDemo.hidden || backTimer) return;
+    if (nextStep !== null || back.hidden || !locationDemo.hidden || backTimer) return;
     if (!motion.matches) {
       goBack();
       return;
@@ -939,7 +1081,7 @@
     back.classList.remove('is-nudging', 'is-tapping');
     void back.offsetWidth;
     back.classList.add('is-tapping');
-    backTimer = setTimeout(() => {
+    backTimer = clock.after(() => {
       backTimer = null;
       if (locationDemo.hidden) goBack();
     }, 140);
@@ -955,9 +1097,9 @@
     presentQuestion();
   }
   intro.addEventListener('animationend', event => {
-    if (event.target !== intro || !slide.classList.contains('active')) return;
-    if (event.animationName === 'loadout-intro-backdrop') introContinue.hidden = false;
-    else if (event.animationName === 'loadout-intro-fade') finishIntro();
+    if (event.target !== intro) return;
+    if (event.animationName === 'loadout-intro-backdrop') clock.whenPlaying(() => { introContinue.hidden = false; });
+    else if (event.animationName === 'loadout-intro-fade') clock.whenPlaying(finishIntro);
   });
   introContinue.addEventListener('click', () => {
     if (introSeen) return;
@@ -983,7 +1125,7 @@
     intro.classList.remove('is-watch-waiting');
   }
   function syncStopwatch() {
-    if (!slide.classList.contains('active') || intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
+    if (!onChapter || !slide.classList.contains('active') || intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
       document.documentElement.classList.contains('is-loading')) {
       clearTimeout(watchTimeout);
       stopwatch.pause();
@@ -1003,15 +1145,18 @@
   });
   stopwatch.addEventListener('seeked', syncStopwatch);
   stopwatch.addEventListener('error', showStopwatchStill);
-  const watchPlayback = new MutationObserver(syncStopwatch);
+  const watchPlayback = new MutationObserver(syncPlayback);
   for (const target of [frame, document.documentElement]) {
     watchPlayback.observe(target, { attributes:true, attributeFilter:['class'] });
   }
-  document.addEventListener('visibilitychange', syncStopwatch);
+  document.addEventListener('visibilitychange', syncPlayback);
 
   motion.addEventListener('change', () => {
     syncStopwatch();
     if (motion.matches) return;
+    for (const fading of slide.querySelectorAll('.loadout-choice-label.is-leaving,.loadout-previous-art')) fading.remove();
+    finishStepChange();
+    content.classList.remove('is-arriving-step');
     intro.classList.remove('is-watch-waiting');
     if (!locationDemo.classList.contains('is-confirming')) stopLocationDemo();
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
@@ -1055,45 +1200,26 @@
       }
     }
     if (event.detail !== slide) return;
+    onChapter = true;
+    syncPlayback();
+    if (initialized) return;
+    initialized = true;
     loadResult();
-    intro.classList.remove('is-continuing');
     introContinue.hidden = motion.matches;
-    introContinue.disabled = false;
-    intro.classList.remove('is-watch-still');
-    intro.classList.toggle('is-watch-waiting', !introSeen && motion.matches);
-    intro.hidden = introSeen;
-    content.inert = !introSeen;
+    intro.classList.toggle('is-watch-waiting', motion.matches);
+    intro.hidden = false;
+    content.inert = true;
     syncStopwatch();
-    if (step === stages.length && !post.hidden) return;
     render();
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
+    if (press?.ringStart !== undefined) settleItemRing();
+    if (press?.axis === 'horizontal' && locationDrag && !locationSettle.length) finishLocationDrag(false);
     press = lastTap = null;
-    clearTimeout(questionTimer);
-    hintsStarted = false;
-    clearTimeout(hintTimer);
-    clearTimeout(hintHideTimer);
-    clearTimeout(locationHintTimer);
-    clearTimeout(demoTimer);
-    cancelAnimationFrame(demoFrame);
-    cancelAnimationFrame(ringFrame);
-    clearTimeout(backTimer);
-    backTimer = null;
-    clearTimeout(watchTimeout);
-    stopwatch.pause();
-    marker?.stop();
-  });
-  frame.addEventListener('slidehidden', event => {
-    if (event.detail !== slide) return;
-    stopGestureHints();
-    back.classList.remove('is-nudging', 'is-tapping');
-    stopLocationDemo();
-    resetLocationDrag();
-    intro.hidden = true;
-    syncStopwatch();
-    if (stopwatch.currentTime) stopwatch.currentTime = 0;
-    marker?.reset();
-    content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
+    onChapter = false;
+    syncPlayback();
+    // Keep the same DOM, including partial letters, the marker stroke, the
+    // dragged card and the result. A return resumes those exact layers.
   });
 })();
