@@ -794,7 +794,7 @@
     press = typedIn = null;
     suppressSwipeClick = false;
     if (closed || e.target.closest('dialog') || onScrollableProgress(e.target) || (editingInput() && !theme)) return;
-    const control = e.target.closest('button, a, input, label');
+    const control = e.target.closest('button, a, input, label, summary');
     // Let the jersey fields handle touch, selection and focus changes natively.
     if (control?.matches('.jersey-editor input')) return;
     // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)

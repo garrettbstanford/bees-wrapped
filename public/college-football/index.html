@@ -619,9 +619,9 @@
     </div>
     <div class="heroes-fog" aria-hidden="true"></div>
     <div class="heroes-beat heroes-opening" data-heroes="opening" hidden>
-      <div class="heroes-carousel heroes-carousel-top" aria-hidden="true"><div class="heroes-track"></div></div>
+      <div class="heroes-carousel heroes-carousel-top" aria-hidden="true"></div>
       <h2>Your Game Day<br>Heroes</h2>
-      <div class="heroes-carousel heroes-carousel-bottom" aria-hidden="true"><div class="heroes-track"></div></div>
+      <div class="heroes-carousel heroes-carousel-bottom" aria-hidden="true"></div>
     </div>
     <div class="heroes-beat heroes-games" data-heroes="games" hidden>
       <div class="heroes-game-marks" aria-hidden="true"></div>
@@ -635,7 +635,12 @@
         <dl class="heroes-stats"></dl>
         <p class="heroes-highlight" hidden></p>
       </div>
-      <button class="heroes-advance recap-action" type="button"><span class="recap-action-face" aria-hidden="true"></span>Tap to continue</button>
+      <button class="heroes-advance" type="button">
+        <span class="pack-tap-hint" aria-hidden="true">
+          <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+        </span>
+        <span>Tap to continue</span>
+      </button>
     </div>
     <div class="heroes-beat heroes-summary" data-heroes="summary" hidden>
       <h2>Your Game Day<br>Heroes</h2>
@@ -1015,6 +1020,7 @@
   </div>
 </dialog>
 <script data-season-config src="/college-football/southern-utah.js"></script>
+<script data-demo-heroes src="/college-football/suu-demo-heroes.js"></script>
 <script src="/college-football/season.js"></script>
 <script src="/college-football/event-photos.js"></script>
 <script src="/college-football/social-post.js"></script>

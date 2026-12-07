@@ -46,6 +46,7 @@ function campaignHtml(html, season, mountPath, finale = false) {
   }
 
   const mark = htmlAsset(season.artwork.loadingMark || season.artwork.openingEmblem || season.artwork.emblem);
+  html = rewrite(html, /<script data-demo-heroes src="[^"]+"><\/script>\n/, '');
   html = rewrite(html, /<script data-honors-preview src="[^"]+"><\/script>\n/, '');
   html = rewrite(html, /(<span class="site-loading-spinner"><\/span>)<img src="[^"]+" alt="">/,
     `<span class="site-loading-spinner"></span><img src="${escapeHtml(mark)}" alt="">`);

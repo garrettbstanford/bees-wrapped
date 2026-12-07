@@ -122,6 +122,8 @@
 }
 .heroes-carousel {
   position:absolute;
+  display:grid;
+  gap:clamp(4px,1.2cqh,8px);
   inset-inline:0;
   translate:0 -50%;
   overflow:hidden;
@@ -139,7 +141,7 @@
 }
 .heroes-track :is(img,.heroes-monogram) {
   flex:none;
-  width:min(31cqw,18cqh,148px);
+  width:min(31cqw,calc(var(--heroes-portrait-height) * .84),148px);
   aspect-ratio:.84;
   object-fit:cover;
   object-position:50% 28%;
@@ -149,6 +151,7 @@
   box-shadow:0 3px 9px #02040a;
   filter:brightness(.84) saturate(.9);
 }
+.heroes-track .heroes-monogram {font-size:min(9cqw,calc(var(--heroes-portrait-height) * .39),36px)}
 .heroes-game-marks {position:absolute;inset:0;z-index:1;pointer-events:none}
 .heroes-game-mark {
   position:absolute;
@@ -283,7 +286,34 @@
   font:600 clamp(12px,3.7cqw,16px)/1.2 Barlow,sans-serif;
 }
 .heroes-highlight[hidden] {display:none}
-:is(.heroes-advance,.heroes-share).recap-action {
+.heroes-advance {
+  position:relative;
+  z-index:2;
+  display:grid;
+  justify-items:center;
+  align-content:end;
+  min-width:140px;
+  min-height:clamp(51px,8cqh,66px);
+  padding:0 9px 2px;
+  border:0;
+  border-radius:9px;
+  background:none;
+  color:var(--hero-ink);
+  font:800 clamp(12px,3.6cqw,16px)/1.1 Barlow,sans-serif;
+  letter-spacing:.08em;
+  text-shadow:0 2px 10px #000;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.heroes-advance .pack-tap-hint {
+  top:0;
+  left:calc(50% - 20px);
+  width:clamp(35px,11cqw,50px);
+  opacity:1;
+  visibility:visible;
+}
+.heroes-advance:focus-visible {outline:2px solid var(--hero-glow);outline-offset:3px}
+.heroes-share.recap-action {
   z-index:2;
   display:inline-flex;
   align-items:center;
@@ -298,7 +328,7 @@
   display:grid;
   align-content:center;
   justify-items:center;
-  gap:clamp(18px,4.7cqh,42px);
+  gap:clamp(14px,3.2cqh,30px);
   padding:62px var(--hero-edge) 55px;
 }
 .heroes-summary h2 {font-size:clamp(37px,11cqw,66px);text-shadow:0 5px 23px #000}
@@ -311,16 +341,32 @@
   list-style:none;
 }
 .heroes-lineup li {
-  display:grid;
-  grid-template-columns:clamp(53px,17cqw,85px) 1fr;
-  align-items:center;
-  gap:clamp(11px,3.8cqw,19px);
   border:1px solid #b5ceff54;
   border-radius:13px;
   overflow:hidden;
   background:linear-gradient(135deg,#a6c9ff22,#101523dc 65%);
   text-align:left;
 }
+.heroes-lineup summary {
+  display:grid;
+  grid-template-columns:clamp(47px, min(16cqw,9cqh), 77px) minmax(0,1fr) auto;
+  align-items:center;
+  gap:clamp(10px,3.2cqw,17px);
+  padding-inline-end:14px;
+  list-style:none;
+  cursor:pointer;
+}
+.heroes-lineup summary::-webkit-details-marker {display:none}
+.heroes-lineup summary::after {
+  content:"";
+  width:8px;
+  height:8px;
+  border:solid var(--hero-glow);
+  border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.heroes-lineup details[open] summary::after {transform:translateY(2px) rotate(225deg)}
+.heroes-lineup summary:focus-visible {outline:2px solid var(--hero-glow);outline-offset:-2px}
 .heroes-lineup :is(img,.heroes-monogram) {
   display:grid;
   width:100%;
@@ -330,13 +376,21 @@
   background:var(--hero-deep);
   font-size:25px;
 }
-.heroes-lineup span:last-child {padding:7px 7px 7px 0}
+.heroes-lineup summary span {padding-block:6px}
 .heroes-lineup small {
   display:block;
   color:var(--hero-glow);
   font:800 clamp(11px,3.5cqw,15px)/1 Barlow,sans-serif;
   text-transform:uppercase;
 }
+.heroes-summary-performance {
+  padding:10px 8px;
+  border-top:1px solid #b5ceff38;
+  text-align:center;
+  background:#080b1499;
+}
+.heroes-summary-performance dd {font-size:clamp(20px,6.3cqw,30px)}
+.heroes-summary-performance .heroes-highlight {margin-top:7px}
 .heroes-lineup strong {
   display:block;
   margin-top:3px;
@@ -349,12 +403,11 @@
   .s-heroes.active .heroes-fog::before {animation:heroes-fog 10s -2s ease-in-out infinite alternate}
   .s-heroes.active .heroes-fog::after {animation:heroes-fog 13s -5s ease-in-out infinite alternate}
   .s-heroes.active .heroes-opening:not([hidden]) {
-    animation:heroes-intro-clock 2.24s linear both;
+    animation:heroes-intro-clock var(--heroes-opening-duration,2.24s) linear both;
   }
-  .heroes-opening:not([hidden]) .heroes-track {animation:heroes-scroll 5.8s linear infinite}
-  .heroes-opening:not([hidden]) .heroes-carousel-bottom .heroes-track {
+  .heroes-opening:not([hidden]) .heroes-track {animation:heroes-scroll var(--heroes-scroll-duration,1.57s) linear infinite}
+  .heroes-opening:not([hidden]) :is(.heroes-carousel-top .heroes-track:nth-child(even),.heroes-carousel-bottom .heroes-track:nth-child(odd)) {
     animation-direction:reverse;
-    animation-delay:-.35s;
   }
   .heroes-opening:not([hidden]) h2 {
     animation:heroes-title-in .54s cubic-bezier(.15,.8,.27,1) both;
@@ -367,35 +420,37 @@
     animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both,
       heroes-magnet var(--hero-pull-time) var(--hero-pull) cubic-bezier(.38,.03,.82,.49) forwards;
   }
-  .heroes-player:not([hidden]) .heroes-unit {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-unit {
     animation:heroes-unit-in 1.06s cubic-bezier(.7,0,.17,1) both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame {
     animation:heroes-photo-arrive .47s .59s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame :is(img,.heroes-monogram) {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame :is(img,.heroes-monogram) {
     animation:heroes-photo-light .66s 1.03s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame::after {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame::after {
     animation:heroes-photo-shine .83s 1.15s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame.is-cutout::after {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame.is-cutout::after {
     inset:0;
     mask:var(--heroes-cutout-mask) center/contain no-repeat;
     background-size:230% 100%;
     animation:heroes-cutout-shine .83s 1.15s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-name {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-name {
     animation:heroes-name-in .61s 1.46s cubic-bezier(.17,.85,.23,1) both,
       heroes-name-light .7s 1.75s ease-out both,heroes-name-settle .43s 2.25s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-performance {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-performance {
     animation:heroes-details-in .49s 2.48s cubic-bezier(.18,.75,.24,1) both;
   }
-  .heroes-player:not([hidden]) .heroes-advance {
-    animation:heroes-details-in .35s 2.98s ease-out both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-advance {
+    animation:heroes-details-in .35s 3.05s ease-out both;
   }
-  .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
+  .s-heroes.active .heroes-advance .pack-tap-hint {animation:pack-tap-prompt 2.8s ease-in-out infinite both}
+  .s-heroes.active .heroes-advance .pack-tap-hint::before {animation:pack-tap-ring 2.8s ease-out infinite both}
+  .s-heroes:not([data-resumed]) .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
 }
 @keyframes heroes-fog {
   from {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
@@ -444,7 +499,13 @@
   .heroes-summary {gap:17px;padding-block:60px 45px}
   .heroes-performance {padding:8px 7px}
   .heroes-highlight {margin-top:7px}
-  :is(.heroes-advance,.heroes-share).recap-action {min-height:34px;padding-block:5px}
+  .heroes-share.recap-action {min-height:34px;padding-block:5px}
+}
+@container (max-height:510px) {
+  .heroes-summary {gap:9px;padding-block:57px 39px}
+  .heroes-summary h2 {font-size:clamp(30px,9cqw,42px)}
+  .heroes-lineup {gap:5px}
+  .heroes-summary-performance {padding-block:6px}
 }
 @container (max-width:360px) {
   .football.shared[data-active-slide~="s-heroes"] .top {flex-wrap:nowrap}
