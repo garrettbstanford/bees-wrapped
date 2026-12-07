@@ -1,6 +1,6 @@
 // Publish the SUU demo or the standalone Season Wrapped landing page to GitHub Pages.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,10 +24,6 @@ try {
     git('add', '-A', 'season-wrapped');
   } else {
     const football = join(checkout, 'college-football');
-    const home = join(checkout, 'index.html');
-    const recap = join(football, 'index.html');
-    // Update a mirrored SUU homepage while preserving a separately managed preview router.
-    const mirrorHome = !existsSync(home) || (existsSync(recap) && readFileSync(home).equals(readFileSync(recap)));
     rmSync(football, { recursive: true, force: true });
     cpSync(join(source, 'college-football'), football, {
       recursive: true,
@@ -36,7 +32,7 @@ try {
     for (const file of ['styles.css', 'slides.css', 'app.js', 'slides.js', 'sound.js', 'music.mp3']) {
       copyFileSync(join(source, file), join(checkout, file));
     }
-    if (mirrorHome) copyFileSync(recap, home);
+    copyFileSync(join(football, 'index.html'), join(checkout, 'index.html'));
     writeFileSync(join(checkout, 'CNAME'), domain + '\n');
     writeFileSync(join(checkout, '.nojekyll'), '');
     git('add', '-A');

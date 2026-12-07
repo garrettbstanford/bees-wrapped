@@ -78,13 +78,11 @@
     frame.classList.add('title-intro');
     const resize = new ResizeObserver(place);
     resize.observe(picker);
-    // The start button is hidden until its entrance, which drops the focus app.js gave it, so it gets it back.
     const choices = frame.querySelector('.choices');
     const settled = event => {
       if (event.target !== choices) return;
       choices.removeEventListener('animationend', settled);
       resize.disconnect();
-      if (document.activeElement === document.body) choices.querySelector('.choice')?.focus({ preventScroll: true });
     };
     choices?.addEventListener('animationend', settled);
     // Leaving for the story ends it for good, once the opening has faded out (.opening-leaving, below): back at the
