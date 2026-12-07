@@ -8,6 +8,17 @@ window.footballSeason = {
   venue: 'Eccles Coliseum',
   city: 'Cedar City, Utah',
   ticketsUrl: 'https://tbirdtickets.com/',
+  socialPost: {
+    platform: 'X',
+    handle: 'SUUFB_',
+    url: 'https://x.com/SUUFB_/status/2106539257301180797',
+    image: 'art/will-burns-social-post.webp',
+    imageAlt: 'Will Burns reaches the Utah Tech end zone as an official signals touchdown.',
+    caption: 'Off to the races!',
+    // X public engagement snapshot, December 7, 2026.
+    likes: 30,
+    comments: 0,
+  },
   merch: {
     storeUrl: 'https://store.suu.edu/merchandise/bestsellers-6834',
     catalog: 'art/merch/southern-utah.json',
