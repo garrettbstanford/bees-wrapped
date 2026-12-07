@@ -365,7 +365,7 @@
   .heroes-games:not([hidden]) h2 {animation:heroes-title-in .38s ease-out both}
   .heroes-games:not([hidden]) .heroes-game-mark {
     animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both,
-      heroes-magnet .34s var(--hero-pull) cubic-bezier(.45,.06,.85,.55) forwards;
+      heroes-magnet var(--hero-pull-time) var(--hero-pull) cubic-bezier(.38,.03,.82,.49) forwards;
   }
   .heroes-player:not([hidden]) .heroes-unit {
     animation:heroes-unit-in 1.06s cubic-bezier(.7,0,.17,1) both;

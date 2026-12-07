@@ -79,8 +79,10 @@
 
   const marks = find('.heroes-game-marks');
   const gameTitle = beat.games.querySelector('h2');
-  const firstPull = 1.17;
-  const pullInterval = .25;
+  const firstPull = .76;
+  const pullInterval = .19;
+  const pullDuration = .21;
+  const impactDuration = 170;
   const driftVariation = [
     { angle:-.10, radius:.91, start:.73, tilt:-8, enter:.10 },
     { angle:.09, radius:1, start:.82, tilt:7, enter:.16 },
@@ -117,16 +119,17 @@
       gameTitle.getAnimations().filter(animation => animation.id === 'heroes-impact').forEach(animation => animation.cancel());
       const hit = gameTitle.animate([
         { transform:'scale(.961)' },
-        { transform:'scale(1.045)', textShadow:'0 0 27px var(--hero-glow),0 3px 8px #000', offset:.39 },
+        { transform:'scale(1.045)', offset:.39 },
         { transform:'scale(1)' },
-      ], { duration:230, easing:'ease-out' });
+      ], { duration:impactDuration, easing:'ease-out' });
       hit.id = 'heroes-impact';
     });
     marks.append(tile);
   });
   // The chapter fade starts at 82%. Allow the last title reaction to finish first.
   const lastPull = firstPull + (games.length - 1) * pullInterval;
-  beat.games.style.setProperty('--hero-clock', ((lastPull + .34 + .23) / .82).toFixed(2) + 's');
+  beat.games.style.setProperty('--hero-pull-time', pullDuration + 's');
+  beat.games.style.setProperty('--hero-clock', ((lastPull + pullDuration + impactDuration / 1000) / .82).toFixed(2) + 's');
 
   const playerPhoto = find('.heroes-player-photo');
   const stats = find('.heroes-stats');
