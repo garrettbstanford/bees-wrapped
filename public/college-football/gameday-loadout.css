@@ -714,7 +714,6 @@ html.is-loading .loadout-intro::before,
 }
 .loadout-post-icon {pointer-events:none}
 .loadout-post-bookmark {margin-inline-start:auto}
-.loadout-result-actions {bottom:max(70px,calc(54px + env(safe-area-inset-bottom)))}
 .loadout-post-dialog {
   width:min(340px,calc(100% - 28px));
   max-height:calc(100dvh - 28px);
@@ -933,6 +932,14 @@ html.is-loading .loadout-intro::before,
   }
   .is-select-demo .loadout-demo-select-copy .pack-char::after {
     animation:pack-char-flare 2.8s calc(var(--select-tap-at) + var(--char-index) * 30ms) both;
+  }
+  .loadout-content:has(> .loadout-location-demo.is-confirming) .loadout-scene[data-stage="0"] .loadout-current-card {
+    animation:loadout-location-pop .38s ease-in-out;
+  }
+  @keyframes loadout-location-pop {
+    0%,100% {scale:1}
+    27% {scale:.96;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+    63% {scale:1.025}
   }
   /* A double-tapped item squeezes, pulses back past full size and settles as the heart pops (.65s, .is-confirming).
      A glow blooms behind it, a band of light sweeps its outline with a faint flash, and two glints twinkle. */
