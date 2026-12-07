@@ -108,12 +108,16 @@ window.footballSeason = {
     ]
   },
   "introTextOnly": true,
+  "chapters": {
+    "eventPhotos": true
+  },
   "homeGames": [
     {
       "id": "byu-2026-utah-tech",
       "date": "2026-09-05",
       "opponent": "Utah Tech",
       "completed": true,
+      "kickoffAt": "2026-09-05T18:00-06:00",
       "points": 63,
       "allowed": 7,
       "opponentLogo": "team-media/opponent-utah-tech.png"
@@ -123,6 +127,7 @@ window.footballSeason = {
       "date": "2026-09-12",
       "opponent": "Arizona",
       "completed": true,
+      "kickoffAt": "2026-09-12T13:30-06:00",
       "points": 28,
       "allowed": 17,
       "opponentLogo": "team-media/opponent-arizona.png"
@@ -132,6 +137,7 @@ window.footballSeason = {
       "date": "2026-10-09",
       "opponent": "Iowa State",
       "completed": true,
+      "kickoffAt": "2026-10-09T20:15-06:00",
       "points": 24,
       "allowed": 10,
       "opponentLogo": "team-media/opponent-iowa-state.png"
@@ -141,6 +147,7 @@ window.footballSeason = {
       "date": "2026-10-17",
       "opponent": "Notre Dame",
       "completed": true,
+      "kickoffAt": "2026-10-17T17:30-06:00",
       "points": 28,
       "allowed": 24,
       "majorWin": true,
@@ -158,6 +165,7 @@ window.footballSeason = {
       "date": "2026-10-31",
       "opponent": "Arizona State",
       "completed": true,
+      "kickoffAt": "2026-10-31T13:30-06:00",
       "points": 27,
       "allowed": 20,
       "opponentLogo": "team-media/opponent-arizona-state.png"
@@ -167,6 +175,7 @@ window.footballSeason = {
       "date": "2026-11-14",
       "opponent": "Baylor",
       "completed": true,
+      "kickoffAt": "2026-11-14T17:00-07:00",
       "points": 28,
       "allowed": 7,
       "opponentLogo": "team-media/opponent-baylor.png"
@@ -176,6 +185,7 @@ window.footballSeason = {
       "date": "2026-11-28",
       "opponent": "Cincinnati",
       "completed": true,
+      "kickoffAt": "2026-11-28T13:30-07:00",
       "points": 42,
       "allowed": 10,
       "opponentLogo": "team-media/opponent-cincinnati.png"

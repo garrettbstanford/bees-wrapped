@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/byu-preview/college-football/athlete-pack.css?v=byu-playback-review-1">
 <link rel="stylesheet" href="/byu-preview/college-football/jersey.css?v=byu-playback-review-1">
 <link rel="stylesheet" href="/byu-preview/college-football/gameday-loadout.css?v=byu-opener-2">
+<link rel="stylesheet" href="/byu-preview/college-football/event-photos.css?v=byu-fan-photos-1">
 <link rel="stylesheet" href="/byu-preview/college-football/merch.css?v=byu-playback-review-1">
 <link rel="stylesheet" href="/byu-preview/college-football/championship.css?v=byu-playback-review-1">
 <link rel="stylesheet" href="/byu-preview/college-football/transitions.css?v=byu-playback-review-1">
@@ -98,6 +99,52 @@
       <ol class="match-grid" aria-label="Home schedule"></ol>
       <p class="attendance-empty fx rise" style="--d:1.61s" hidden>No home games were scheduled.</p>
     </div>
+  </section>
+
+  <section class="slide story s-photos" data-hold aria-label="Your Gameday Photos">
+    <div class="body event-photos">
+      <header class="event-photos-header">
+        <h2>Your Gameday<br>Photos</h2>
+      </header>
+      <div class="event-photos-stage">
+        <div class="event-photos-empty" aria-hidden="true">
+          <svg width="64" height="64" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="10" width="36" height="28" rx="3"/>
+            <path d="m6 33 10-10 8 8 5-5 13 12"/><circle cx="32" cy="18" r="3"/>
+          </svg>
+        </div>
+        <figure class="event-photos-shot" hidden>
+          <img class="event-photos-image" alt="">
+          <figcaption class="event-photos-caption" aria-live="polite">
+            <span class="event-photo-game-date"></span>
+            <strong class="event-photo-opponent"></strong>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="event-photos-controls" hidden>
+        <button type="button" class="event-photos-secondary" data-photos="previous" aria-label="Previous photo">‹</button>
+        <span class="event-photos-count"></span>
+        <button type="button" class="event-photos-secondary" data-photos="next" aria-label="Next photo">›</button>
+      </div>
+      <p class="event-photos-note">Choose photos from the games you attended. They stay in this tab unless you save a photo card.</p>
+      <div class="event-photos-actions">
+        <button type="button" class="recap-action" data-photos="pick">Add gameday photos</button>
+        <button type="button" class="recap-action" data-photos="edit" hidden>Edit photos</button>
+        <button type="button" class="event-photos-secondary" data-photos="save" hidden>Save photo card</button>
+        <button type="button" class="event-photos-secondary" data-photos="continue">Skip for now</button>
+      </div>
+      <p class="event-photos-status" role="status"></p>
+    </div>
+    <dialog class="event-photos-dialog" aria-labelledby="event-photos-dialog-title">
+      <input class="event-photos-file" type="file" accept="image/*,.heic,.heif" multiple hidden aria-label="Choose gameday photos">
+      <header><h3 id="event-photos-dialog-title">Match photos to games</h3><p>Check the suggested games or choose one yourself.</p></header>
+      <div class="event-photos-list"></div>
+      <p class="event-photos-import-status" role="status"></p>
+      <footer>
+        <button type="button" class="event-photos-secondary" data-photos="more">Add more</button>
+        <button type="button" class="recap-action" data-photos="done">Done</button>
+      </footer>
+    </dialog>
   </section>
 
   <section class="slide story s-championship" data-hold data-next-cue="1.2" aria-label="Season honors">
@@ -503,11 +550,18 @@
         <button class="rivalry-score-toggle" type="button">See Scores</button>
         <b class="rivalry-preview-points" data-copy="highlightAllowed"></b>
       </div>
+      <button class="event-photos-memory" type="button" hidden>
+        <img alt=""><span>Your photo from this game</span>
+      </button>
       <div class="rivalry-team-labels" aria-hidden="true">
         <span data-copy="team"></span>
         <span data-copy="highlightOpponent"></span>
       </div>
     </div>
+    <dialog class="event-photos-dialog event-photos-memory-dialog" aria-label="Your photo from this game">
+      <img alt="Your selected gameday photo">
+      <form method="dialog"><button class="event-photos-secondary" type="submit">Close photo</button></form>
+    </dialog>
   </section>
 
   <section class="slide story s-fan fan-card" data-duration="13000" aria-label="Your fan type">
@@ -738,8 +792,9 @@
     </details>
   </div>
 </dialog>
-<script data-season-config src="/byu-preview/college-football/campaign.js?v=byu-opener-2"></script>
+<script data-season-config src="/byu-preview/college-football/campaign.js?v=byu-fan-photos-1"></script>
 <script src="/byu-preview/college-football/season.js?v=byu-opener-2"></script>
+<script src="/byu-preview/college-football/event-photos.js?v=byu-fan-photos-1"></script>
 <script src="/byu-preview/college-football/opening-lightning.js?v=byu-playback-review-1"></script>
 <script src="/byu-preview/college-football/opening-title.js?v=byu-playback-review-1"></script>
 <script src="/byu-preview/college-football/athlete-pack.js?v=byu-playback-review-1"></script>
