@@ -1,9 +1,9 @@
 .football .s-social {
-  --social-card-at:1.04s;
-  --social-impact-at:1.77s;
-  --social-details-at:2.32s;
-  --social-likes-at:2.72s;
-  --social-replies-at:4.13s;
+  --social-card-at:1.44s;
+  --social-impact-at:2.25s;
+  --social-details-at:2.98s;
+  --social-likes-at:3.23s;
+  --social-replies-at:4.64s;
   --social-roll-duration:1.02s;
   --social-count-lead:.19s;
   isolation:isolate;
@@ -47,6 +47,9 @@
 }
 .social-post h2 {
   --title-afterglow:0 3px 16px #02030e;
+  --title-from-scale:1.08;
+  position:relative;
+  z-index:2;
   margin:0;
   font:italic 900 clamp(28px,min(14.4cqw,8cqh),69px)/.82 Barlow,sans-serif;
   letter-spacing:-.018em;
@@ -67,6 +70,15 @@
   background:linear-gradient(155deg,#fffaf2,#f2ebe1);
   color:#211d1a;
   box-shadow:0 13px 37px #02040dc9,0 0 17px #ffe4c137;
+}
+.social-card::before {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:0;
+  pointer-events:none;
+  background:#000;
+  opacity:0;
 }
 .social-card::after {
   content:"";
@@ -243,15 +255,20 @@
 
 @media (prefers-reduced-motion:no-preference) {
   .s-social.active.is-social-ready::after {animation:social-dark-open 1s .2s ease-out both}
+  .s-social.active.is-social-ready h2 {
+    animation:title-settle .7s var(--social-card-at) cubic-bezier(.72,0,.22,1) both;
+  }
   .s-social.active.is-social-ready h2 .opening-letter {
     --letter-delay:calc(.29s + var(--i) * .036s);
     animation:title-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
   .s-social.active.is-social-ready .social-card {
-    animation:social-card-in 1.4s var(--social-card-at) cubic-bezier(.18,.7,.25,1) both;
+    animation:social-card-in 1.02s var(--social-card-at) cubic-bezier(.18,.7,.25,1) both,
+      social-frame-color .63s var(--social-impact-at) ease-out both;
   }
   .s-social.active.is-social-ready .social-reveal-glow {animation:social-reveal-hit 1.15s var(--social-impact-at) ease-out both}
+  .s-social.active.is-social-ready .social-card::before {animation:social-card-color .68s var(--social-impact-at) ease-out both}
   .s-social.active.is-social-ready .social-card::after {animation:social-shine .88s var(--social-impact-at) ease-out both}
   .s-social.active.is-social-ready :is(.social-toolbar,.social-caption) {
     animation:title-intro-rise .38s var(--social-details-at) ease-out both;
@@ -275,12 +292,13 @@
 }
 @keyframes social-dark-open {from {opacity:1} to {opacity:0}}
 @keyframes social-card-in {
-  0% {opacity:0;transform:perspective(760px) translateY(93px) rotateX(26deg) scale(.67);filter:brightness(.2)}
-  28% {opacity:1;transform:perspective(760px) translateY(22px) rotateX(12deg) scale(.89);filter:brightness(.5)}
-  61% {transform:perspective(760px) translateY(-9px) rotateX(-3deg) scale(1.07);filter:brightness(1.2)}
-  81% {transform:translateY(3px) scale(.985);filter:brightness(1.03)}
-  100% {opacity:1;transform:none;filter:brightness(1)}
+  0% {opacity:0;transform:perspective(760px) translateY(93px) rotateX(19deg) scale(.75)}
+  28% {opacity:1;transform:perspective(760px) translateY(22px) rotateX(10deg) scale(.89)}
+  72% {transform:perspective(760px) translateY(-6px) rotateX(-2deg) scale(1.035)}
+  100% {opacity:1;transform:none}
 }
+@keyframes social-frame-color {from {border-color:#191a23;box-shadow:0 12px 32px #000b}}
+@keyframes social-card-color {from {opacity:1} to {opacity:0}}
 @keyframes social-reveal-hit {
   from {opacity:0;transform:scale(.48)}
   19% {opacity:.65}

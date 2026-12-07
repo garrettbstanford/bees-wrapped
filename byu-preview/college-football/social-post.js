@@ -34,7 +34,8 @@
   original.setAttribute('aria-label', 'See original post on ' + post.platform);
 
   let letterIndex = 0;
-  for (const line of slide.querySelectorAll('h2 > span')) {
+  const title = find('h2');
+  for (const line of title.children) {
     line.replaceChildren(...Array.from(line.textContent, character => {
       if (character === ' ') return character;
       const letter = document.createElement('span');
@@ -44,6 +45,14 @@
       return letter;
     }));
   }
+
+  const titleLayout = new ResizeObserver(centerTitle);
+  function centerTitle() {
+    const centerOffset = (slide.clientHeight - title.offsetHeight) / 2 - title.offsetTop;
+    title.style.setProperty('--title-from-y', `${centerOffset}px`);
+  }
+  for (const target of [slide, title, find('.social-card')]) titleLayout.observe(target);
+  centerTitle();
 
   const glow = find('.social-reveal-glow');
   glow.addEventListener('animationstart', event => {
