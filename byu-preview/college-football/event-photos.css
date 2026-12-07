@@ -4,6 +4,36 @@
     linear-gradient(162deg,var(--team-background,#101321),#080b11 80%);
   color:var(--team-paper);
 }
+.event-photos-backdrop {
+  position:absolute;
+  inset:0;
+  z-index:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+.event-photos-backdrop canvas {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 38%;
+  transform:scale(1.08);
+  filter:blur(clamp(7px,2.3cqw,13px));
+  opacity:0;
+}
+.event-photos-backdrop .is-previous {opacity:1}
+.event-photos-backdrop .is-current {z-index:1;opacity:1}
+.event-photos-backdrop::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:2;
+  background:linear-gradient(180deg,#060a15ce 0%,#060a1570 34%,#060a1557 55%,#060a15df 81%,#060a15f5 100%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .event-photos-backdrop canvas {transition:opacity .85s ease-in-out}
+}
 .football .event-photos {
   display:grid;
   grid-template-rows:auto minmax(75px,1fr) auto auto auto auto;
@@ -18,6 +48,7 @@
   font:italic 900 clamp(29px,min(13cqw,7.2cqh),62px)/.84 Barlow,sans-serif;
   text-transform:uppercase;
   text-wrap:balance;
+  text-shadow:0 3px 14px #060a15e8;
 }
 .event-photos-stage {
   position:relative;
@@ -26,32 +57,6 @@
   place-items:center;
   min-height:0;
 }
-.event-photos-empty {
-  position:relative;
-  display:grid;
-  place-items:center;
-  width:min(68%,250px);
-  height:74%;
-  max-height:190px;
-  border:1px solid color-mix(in srgb,var(--team-accent) 65%,transparent);
-  border-radius:13px;
-  background:linear-gradient(138deg,color-mix(in srgb,var(--team-red) 77%,#191e2c),#101621 94%);
-  box-shadow:0 20px 42px #0008;
-  color:var(--team-accent);
-  isolation:isolate;
-}
-.event-photos-empty::before,.event-photos-empty::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  border:1px solid #ffffff31;
-  border-radius:inherit;
-  background:inherit;
-  transform:rotate(-9deg);
-}
-.event-photos-empty::after {transform:rotate(7deg) scale(.95)}
-.event-photos-empty svg {width:36%;height:auto;max-height:70%}
 .event-photos-shot {
   position:absolute;
   inset:0;
@@ -175,7 +180,6 @@
 @container (max-height:570px) {
   .football .event-photos {padding-block:62px 48px;gap:4px}
   .event-photos-header h2 {font-size:clamp(25px,6.8cqh,36px)}
-  .event-photos-empty {height:90%}
   .event-photos-caption {padding-block:6px}
   .event-photos-note {font-size:11px}
 }

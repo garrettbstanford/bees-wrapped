@@ -39,6 +39,31 @@
     return image;
   };
 
+  const backdrop = node('.event-photos-backdrop');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let backdropLoad, backdropTimer;
+  function advanceBackdrop() {
+    if (document.hidden || reducedMotion.matches || frame.classList.contains('paused') || dialog.open ||
+        document.documentElement.classList.contains('is-loading')) return;
+    const current = backdrop.querySelector('.is-current');
+    const next = current?.nextElementSibling ?? backdrop.firstElementChild;
+    if (!next || next === current) return;
+    backdrop.querySelector('.is-previous')?.classList.remove('is-previous');
+    current?.classList.replace('is-current', 'is-previous');
+    next.classList.add('is-current');
+  }
+  frame.addEventListener('slideenter', ({ detail }) => {
+    if (detail !== slide) return;
+    backdropLoad ??= import(new URL('event-photo-art.js', base))
+      .then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors))
+      .catch(() => {});
+    clearInterval(backdropTimer);
+    backdropTimer = setInterval(advanceBackdrop, 4500);
+  });
+  frame.addEventListener('slideleave', ({ detail }) => {
+    if (detail === slide) clearInterval(backdropTimer);
+  });
+
   function renderPhoto() {
     const photo = visible[current];
     if (!photo) {
@@ -62,7 +87,6 @@
     current = Math.max(0, visible.indexOf(previous));
     const hasPhotos = visible.length > 0;
     shot.hidden = !hasPhotos;
-    node('.event-photos-empty').hidden = hasPhotos;
     node('.event-photos-controls').hidden = visible.length < 2;
     node('.event-photos-note').hidden = hasPhotos;
     control('pick').hidden = photos.length > 0;
