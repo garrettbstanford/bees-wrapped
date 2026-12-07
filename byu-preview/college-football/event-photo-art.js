@@ -30,17 +30,14 @@ const alternatePaths = {
 // Each placement is a clear fabric panel at the photographed angle, measured on the 941 × 1672 source.
 const shirtEmblems = {
   group: [
-    { x:136, y:569, width:147, height:94, angle:-.17, shear:-.16 },
     { x:501, y:1178, width:177, height:116, angle:-.18, shear:.12 },
     { x:156, y:1450, width:196, height:130, angle:-.1, shear:-.15 },
   ],
   'mom-daughter': [
     { x:240, y:1162, width:218, height:143, angle:.05, shear:-.12 },
-    { x:728, y:1154, width:239, height:142, angle:.1, shear:.11 },
   ],
   friends: [
     { x:232, y:1135, width:233, height:149, angle:-.12, shear:-.14 },
-    { x:741, y:1388, width:205, height:130, angle:.13, shear:.17 },
   ],
 };
 
