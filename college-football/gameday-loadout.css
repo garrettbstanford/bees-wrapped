@@ -981,7 +981,7 @@ html.is-loading .loadout-intro::before,
       loadout-title-bob 3.2s calc(var(--bubble-delay) + .78s) ease-in-out infinite;
   }
   .loadout-intro .opening-letter,
-  .s-loadout .loadout-content:not([inert]) .opening-letter {
+  .s-loadout.active .loadout-content:not([inert]) .opening-letter {
     --letter-delay:calc(var(--word-at) + var(--i) * var(--letter-step,30ms));
     animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
@@ -1015,7 +1015,7 @@ html.is-loading .loadout-intro::before,
     animation:loadout-assemble .47s cubic-bezier(.2,.78,.25,1) both;
   }
   .is-presenting-question:not(.is-revealing-choices) :is(.loadout-choice-name,.loadout-dots) {visibility:hidden}
-  .s-loadout .loadout-content.is-presenting-question:not(.is-revealing-choices) .loadout-choice-name .opening-letter {
+  .s-loadout.active .loadout-content.is-presenting-question:not(.is-revealing-choices) .loadout-choice-name .opening-letter {
     animation:none;
   }
   .is-revealing-choices .loadout-choice-name {animation:loadout-name-reveal .25s ease-out backwards}
@@ -1128,22 +1128,4 @@ html.is-loading .loadout-intro::before,
     justify-content:center;
   }
   .loadout-result-actions .pack-cta {width:100%;height:44px;font-size:1rem}
-}
-
-/* Keep the chapter's own reveals separate from its reversible exit. */
-.s-loadout.is-loadout-paused *, .s-loadout.is-loadout-paused *::before, .s-loadout.is-loadout-paused *::after {
-  animation-play-state:paused!important;
-}
-@property --loadout-step-opacity {syntax:"<number>";inherits:true;initial-value:1}
-@media (prefers-reduced-motion:no-preference) {
-  .loadout-presentation {position:absolute;inset:0;transition:opacity .3s ease-out}
-  .s-loadout:not(.active) .loadout-presentation {opacity:0}
-  .loadout-content.is-changing-step {animation:loadout-step-out .16s ease-in both}
-  .loadout-content.is-arriving-step {animation:loadout-step-in .2s ease-out both}
-  .loadout-content:is(.is-changing-step,.is-arriving-step)
-    :is(.loadout-question,.loadout-items,.loadout-details,.loadout-back,.loadout-result-post,.loadout-result-actions) {
-    filter:opacity(var(--loadout-step-opacity));
-  }
-  @keyframes loadout-step-out {from {--loadout-step-opacity:1} to {--loadout-step-opacity:0}}
-  @keyframes loadout-step-in {from {--loadout-step-opacity:0} to {--loadout-step-opacity:1}}
 }

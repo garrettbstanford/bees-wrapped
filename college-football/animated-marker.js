@@ -16,7 +16,6 @@ export function createAnimatedMarker({
   color = '#080808',
   duration = 650,
   isPaused = () => false,
-  clock = {now:() => performance.now(), frame:callback => requestAnimationFrame(callback), cancel:id => cancelAnimationFrame(id)},
 } = {}) {
   const svg = element('svg', {
     viewBox: '0 0 192 39',
@@ -89,7 +88,7 @@ export function createAnimatedMarker({
   }
 
   function stop() {
-    clock.cancel(frame);
+    cancelAnimationFrame(frame);
   }
   function reset() {
     stop();
@@ -104,17 +103,17 @@ export function createAnimatedMarker({
       return;
     }
 
-    let previous = clock.now();
+    let previous = performance.now();
     let elapsed = 0;
     function tick(now) {
       if (!isPaused()) elapsed += Math.min(now - previous, 80);
       previous = now;
       const progress = elapsed / duration;
       seek(progress);
-      if (progress < 1) frame = clock.frame(tick);
+      if (progress < 1) frame = requestAnimationFrame(tick);
       else onComplete?.();
     }
-    frame = clock.frame(tick);
+    frame = requestAnimationFrame(tick);
   }
 
   seek(0);
