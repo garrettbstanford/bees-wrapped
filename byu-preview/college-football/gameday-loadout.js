@@ -981,7 +981,7 @@
       stopwatch.pause();
       return;
     }
-    if (!stopwatch.paused || stopwatch.ended || intro.classList.contains('is-watch-still')) return;
+    if (!stopwatch.paused || stopwatch.seeking || stopwatch.ended || intro.classList.contains('is-watch-still')) return;
     preloadStopwatch();
     if (intro.classList.contains('is-watch-waiting')) watchTimeout = setTimeout(showStopwatchStill, 850);
     stopwatch.play().catch(error => {
@@ -992,6 +992,7 @@
     clearTimeout(watchTimeout);
     intro.classList.remove('is-watch-waiting');
   });
+  stopwatch.addEventListener('seeked', syncStopwatch);
   stopwatch.addEventListener('error', showStopwatchStill);
   const watchPlayback = new MutationObserver(syncStopwatch);
   for (const target of [frame, document.documentElement]) {
@@ -1035,7 +1036,6 @@
     introContinue.disabled = false;
     intro.classList.remove('is-watch-still');
     intro.classList.toggle('is-watch-waiting', !introSeen && motion.matches);
-    if (!introSeen && stopwatch.src) stopwatch.currentTime = 0;
     intro.hidden = introSeen;
     content.inert = !introSeen;
     syncStopwatch();
@@ -1056,6 +1056,7 @@
     resetLocationDrag();
     intro.hidden = true;
     syncStopwatch();
+    if (stopwatch.currentTime) stopwatch.currentTime = 0;
     marker?.reset();
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
   });

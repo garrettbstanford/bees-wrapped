@@ -117,7 +117,7 @@
     openingCardOverlap = card.classList.contains('opening-card-greeting') ? Math.min(2000, openingCardDuration - 1200) : 0;
     if (openingCardOverlap) cards.style.setProperty('--greeting-overlap', openingCardOverlap + 'ms');
     openingCardRemaining = openingCardDuration;
-    if (!openingFallback) video.pause();
+    if (!openingFallback) video?.pause();
     if (card.dataset.sound) sound.effect(card.dataset.sound, card);
     if (card.dataset.rollSound) sound.effect(card.dataset.rollSound, card);
     if (openingCutVideo) playOpeningCut();
@@ -178,7 +178,7 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
-    if (videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (!video || videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
     if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
     video.play().catch(error => {
       if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
@@ -410,6 +410,7 @@
     setPaused(returningToVideo, false);
     if (handoff) playHandoff(handoff);
     startChapterVideo(v);
+    if (!v && openingCards.length) showOpeningCard();
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
   }
 
@@ -543,7 +544,7 @@
           else {
             delete slides[cur].querySelector('.opening-cards').dataset.meterLevel;
             if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
-            if (!openingFallback && !v.ended) playChapterVideo(v);
+            if (!openingFallback && !v?.ended) playChapterVideo(v);
           }
         }
       }
@@ -1780,7 +1781,7 @@
     document.body.classList.toggle('page-hidden', document.hidden);
     if (openingCardRemaining && !openingHoldsFilm() && !openingFallback) {
       const film = videoOf(cur);
-      if (document.hidden || paused || closed) film.pause(); else playChapterVideo(film);
+      if (document.hidden || paused || closed) film?.pause(); else playChapterVideo(film);
     }
     if (openingCutVideo) paused || closed || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);

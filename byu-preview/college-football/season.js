@@ -163,9 +163,11 @@
     if (awayLogo) moment.style.setProperty('--score-away-mark', `url("${awayLogo}")`);
     function printDecal(canvas, source, direction) {
       if (!source) return;
+      canvas.style.setProperty('--decal-image', `url("${source}")`);
       const logo = new Image();
       logo.onload = () => {
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
         const size = Math.min(canvas.width * .94 / logo.naturalWidth, canvas.height * .82 / logo.naturalHeight);
         const width = logo.naturalWidth * size;
         const height = logo.naturalHeight * size;
@@ -186,6 +188,7 @@
           const sourceWidth = logo.naturalWidth / 96;
           ctx.drawImage(logo, i * sourceWidth, 0, sourceWidth, logo.naturalHeight, x, y, stripWidth, stripHeight);
         }
+        canvas.style.removeProperty('--decal-image');
       };
       logo.src = source;
     }
@@ -402,11 +405,13 @@
     });
   } else supporterNote.remove();
 
-  if (season.introVideo) {
+  const textOpening = !season.introVideo && season.introTextOnly;
+  if (season.introVideo || (textOpening && !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     const film = document.createElement('section');
     const video = document.createElement('video');
     film.className = 'slide story opening-chapter intro-film';
-    film.setAttribute('aria-label', 'Opening film');
+    film.setAttribute('aria-label', textOpening ? 'Opening titles' : 'Opening film');
+    if (textOpening) film.dataset.duration = '1';
     film.toggleAttribute('data-no-seg', true);   // no dot on the chapter nav (app.js)
     video.preload = 'auto';
     video.playsInline = true;
@@ -422,9 +427,11 @@
     // While the loading screen is up, loading.js downloads the film once and hands this video the
     // local copy. Giving the video the address as well would download the film a second time.
     const filmUrl = asset(season.introVideo);
-    if (document.documentElement.classList.contains('is-loading')) video.dataset.src = filmUrl;
-    else video.src = filmUrl;
-    film.append(video);
+    if (filmUrl) {
+      if (document.documentElement.classList.contains('is-loading')) video.dataset.src = filmUrl;
+      else video.src = filmUrl;
+      film.append(video);
+    }
     // Cues are in seconds of team footage. A zero cue plays before the first frame.
     const cards = document.createElement('div');
     cards.className = 'opening-cards';
@@ -434,7 +441,7 @@
       { name: 'greeting', cue: 0, duration:3200, sound: 'crowdWelcome', lines: firstName
         ? [{ word: 'Hey' }, { word: `${firstName},` }]
         : [{ word: 'Hey' }, { word: season.mascot }, { word: 'fan!' }] },
-      { name: 'games', cue: titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
+      { name: 'games', cue: textOpening ? 'next' : titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
       { name: 'moments', cue: 'next', cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments', meter: true }] },
       { name: 'story', cue: 'next', sound: 'crowdRoar', resumeSound: 'stadiumBoom', lines: [{ lead: 'The', word: 'memories', meter: true }] },
       { name: 'this', cue: titleCue === 'end' ? 'next' : 'end', duration:560, lines: [{ word: 'This' }] },
@@ -499,7 +506,7 @@
         }
       }
       cards.append(card);
-      if (cutAfter?.video) {
+      if (!textOpening && cutAfter?.video) {
         const cut = document.createElement('div');
         cut.className = 'opening-card opening-athlete-cut';
         cut.dataset.filmCue = 'next';

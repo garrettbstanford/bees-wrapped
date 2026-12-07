@@ -759,7 +759,8 @@ html.is-loading .loadout-intro::before,
   .loadout-intro:not([hidden]) {
     /* The hand crosses twelve between frames 49 and 50 of the 60 fps clip. */
     --watch-hit:.827s;
-    --time-beat:calc(var(--watch-hit) + 1.22s);
+    --time-exit:calc(var(--watch-hit) + 1.02s);
+    --time-beat:calc(var(--time-exit) + .44s);
   }
   .loadout-intro.is-continuing {animation:loadout-intro-fade .38s ease-in-out both}
   .loadout-intro::before {
@@ -780,7 +781,7 @@ html.is-loading .loadout-intro::before,
     animation:pack-char-flare 2.8s calc(.5s + var(--char-index) * 30ms) infinite;
   }
   .loadout-intro-time {
-    animation:loadout-time-exit .2s calc(var(--time-beat) - .2s) ease-in both;
+    animation:loadout-time-exit .2s var(--time-exit) ease-in both;
   }
   .loadout-time-words > span {--word-at:var(--watch-hit)}
   .loadout-time-words > span + span {--word-at:calc(var(--watch-hit) + .12s)}

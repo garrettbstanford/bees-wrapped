@@ -1596,7 +1596,7 @@
 .attendance-heading {
   /* The three lines' sizes, shared so the gap under the intro can match the gap under the total */
   --intro-size:min(6.4cqw,4.1cqh);
-  --total-size:min(44cqw,21cqh);
+  --total-size:min(41cqw,21cqh);
   --label-size:min(8cqw,4.2cqh);
   margin:0;
   color:var(--team-paper);
@@ -1860,6 +1860,7 @@
 }
 .double-digit-schedule .attendance-heading {--total-size:min(32cqw,18cqh)}
 .attendance-total .wheel-digit {padding-inline:.045em}
+.attendance-total > [data-copy="homeGameCount"] {padding-inline:.04em .1em}
 .attendance-of {
   position:relative;
   font-size:.39em;
@@ -2345,6 +2346,7 @@
   translate:-50% -50%;
   opacity:.91;
   filter:brightness(.89) contrast(.94);
+  background:var(--decal-image) center / 94% auto no-repeat;
 }
 .rivalry-decal.rivalry-away {left:87.7%;width:21.5%}
 /* Reflected light stays registered to the field photograph as it moves. */

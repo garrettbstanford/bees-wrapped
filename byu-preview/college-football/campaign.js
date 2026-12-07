@@ -84,8 +84,6 @@ window.footballSeason = {
     "headshot": "team-media/kalani-sitake.webp",
     "video": "art/coach-sample.mp4"
   },
-  "introVideo": "team-media/stadium-opening.mp4",
-  "introMotionImage": "team-media/stadium-opening-motion.webp",
   "gamedayLoadout": {
     "replaceStadium": true,
     "locations": [
@@ -109,7 +107,7 @@ window.footballSeason = {
       }
     ]
   },
-  "introStartsWithFilm": true,
+  "introTextOnly": true,
   "homeGames": [
     {
       "id": "byu-2026-utah-tech",
@@ -356,7 +354,7 @@ window.footballSeason = {
       "name": "Cade Uluave",
       "number": "4",
       "position": "LB",
-      "action": "team-media/cade-uluave-feature.jpg",
+      "action": "team-media/cade-uluave-game-action.jpg",
       "stats": [
         [
           "76",
@@ -371,13 +369,14 @@ window.footballSeason = {
           "Sacks"
         ]
       ],
+      "portrait": "team-media/cade-uluave-portrait.jpg",
       "focus": [
-        0.5,
-        0.35
+        0.37,
+        0.5
       ],
       "cardZoom": 1,
       "profile": "https://byucougars.com/sports/football/roster/player/cade-uluave",
-      "actionSource": "https://byucougars.com/sports/football/roster/player/cade-uluave"
+      "actionSource": "https://www.deseret.com/sports/2026/11/25/byu-football-cade-uluave-decision-nil-fifth-year-senior-cal-transfer/"
     },
     {
       "id": "faletau-satuala",
@@ -408,7 +407,7 @@ window.footballSeason = {
       "name": "Matthias Dunn",
       "number": "97",
       "position": "K",
-      "action": "team-media/matthias-dunn-feature.jpg",
+      "action": "team-media/matthias-dunn-game-action.jpg",
       "stats": [
         [
           "12/15",
@@ -423,13 +422,14 @@ window.footballSeason = {
           "Points"
         ]
       ],
+      "portrait": "team-media/matthias-dunn-portrait.jpg",
       "focus": [
-        0.5,
-        0.35
+        0.65,
+        0.5
       ],
       "cardZoom": 1,
       "profile": "https://byucougars.com/sports/football/roster/player/matthias-dunn",
-      "actionSource": "https://byucougars.com/sports/football/roster/player/matthias-dunn"
+      "actionSource": "https://sports.yahoo.com/articles/watch-game-changing-moments-utah-173000420.html"
     }
   ],
   "finalePage": "finale/index.html",
@@ -468,20 +468,6 @@ window.footballSeason = {
       "source": "",
       "license": "",
       "licenseUrl": ""
-    },
-    {
-      "label": "Animated crop of LaVell Edwards Stadium on gameday, 2016",
-      "author": "Aehlert95",
-      "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
-      "license": "CC BY-SA 4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-    },
-    {
-      "label": "Animated crop of LaVell Edwards Stadium on gameday, 2016",
-      "author": "Aehlert95",
-      "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
-      "license": "CC BY-SA 4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
     },
     {
       "label": "BYU Stretch Y padded to a square for the tab icon",
@@ -643,12 +629,26 @@ window.footballSeason = {
       "source": "https://byucougars.com/sports/football/roster/player/matthias-dunn",
       "license": "",
       "licenseUrl": ""
+    },
+    {
+      "label": "Matthias Dunn attempting a field goal against Utah",
+      "author": "Erin Hooley, Deseret News",
+      "source": "https://sports.yahoo.com/articles/watch-game-changing-moments-utah-173000420.html",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Cade Uluave reaching for Arizona State running back Cardae Mack",
+      "author": "Lukas Katilius, Deseret News",
+      "source": "https://www.deseret.com/sports/2026/11/25/byu-football-cade-uluave-decision-nil-fifth-year-senior-cal-transfer/",
+      "license": "",
+      "licenseUrl": ""
     }
   ]
 };
 window.footballFan = {
   "id": "demo-fan",
-  "name": "Alex Taylor",
+  "name": "John Doe",
   "attended": [
     "byu-2026-utah-tech",
     "byu-2026-iowa-state",
