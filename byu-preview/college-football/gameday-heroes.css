@@ -23,6 +23,8 @@
   width:max(100%,56.28cqh);
   aspect-ratio:941 / 1672;
   background:url("art/gameday-heroes-locker-room.webp") center/100% 100% no-repeat;
+  filter:blur(clamp(3px,1.4cqw,7px));
+  scale:1.025;
 }
 .heroes-locker-panels,.heroes-locker-lights,.heroes-atmosphere::after {
   position:absolute;
@@ -74,6 +76,7 @@
   z-index:1;
   inset:auto 0 -10%;
   height:46cqh;
+  opacity:.5;
   overflow:hidden;
   pointer-events:none;
   mask-image:linear-gradient(transparent 4%,#000 39%,#000 84%,transparent);
