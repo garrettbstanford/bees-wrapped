@@ -824,12 +824,11 @@ html.is-loading .loadout-intro::before,
     animation:loadout-location-focus calc(var(--loadout-question-duration) * .25)
       var(--loadout-question-hold) cubic-bezier(.22,.72,.25,1) both;
   }
-  .is-presenting-question:not(.is-docking-question) .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
-    opacity:.45;
+  .is-presenting-question:not(.is-revealing-choices) .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
+    visibility:hidden;
   }
-  .is-docking-question .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
-    animation:loadout-assemble .47s cubic-bezier(.2,.78,.25,1)
-      calc(var(--loadout-question-hold) + .08s) both;
+  .is-revealing-choices .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
+    animation:loadout-assemble .47s cubic-bezier(.2,.78,.25,1) both;
   }
   .is-presenting-question:not(.is-revealing-choices) :is(.loadout-choice-name,.loadout-dots) {visibility:hidden}
   .s-loadout.active .loadout-content.is-presenting-question:not(.is-revealing-choices) .loadout-choice-name .opening-letter {

@@ -229,8 +229,8 @@
   function resetGestureHint() {
     clearTimeout(hintTimer);
     clearTimeout(hintHideTimer);
-    setGestureHint(false);
-    if (hintsStarted) hintTimer = setTimeout(showGestureHint, 4000);
+    setGestureHint(hintsStarted && step === 1);
+    if (hintsStarted && step === 0) hintTimer = setTimeout(showGestureHint, 4000);
   }
 
   function showGestureHint(locationReminder = false) {

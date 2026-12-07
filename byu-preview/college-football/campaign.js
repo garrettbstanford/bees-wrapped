@@ -232,7 +232,7 @@ window.footballSeason = {
       "name": "Bear Bachmeier",
       "number": "47",
       "position": "QB",
-      "action": "team-media/card-qb-47.webp",
+      "action": "team-media/bear-bachmeier-feature.jpg",
       "stats": [
         [
           "2,631",
@@ -247,14 +247,16 @@ window.footballSeason = {
           "Rushing TDs"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
+      "portrait": "team-media/bear-bachmeier-portrait.jpg",
+      "profile": "https://byucougars.com/sports/football/roster/player/bear-bachmeier",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/bear-bachmeier"
     },
     {
       "id": "legend-glasker",
       "name": "Legend Glasker",
       "number": "1",
       "position": "WR",
-      "action": "team-media/card-wr-1.webp",
+      "action": "team-media/legend-glasker-feature.jpg",
       "stats": [
         [
           "55",
@@ -269,14 +271,16 @@ window.footballSeason = {
           "Receiving TDs"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/legend-glasker"
+      "portrait": "team-media/legend-glasker-portrait.jpg",
+      "profile": "https://byucougars.com/sports/football/roster/player/legend-glasker",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/legend-glasker"
     },
     {
       "id": "lj-martin",
       "name": "LJ Martin",
       "number": "4",
       "position": "RB",
-      "action": "team-media/card-rb-4.webp",
+      "action": "team-media/lj-martin-feature.jpg",
       "stats": [
         [
           "655",
@@ -291,14 +295,16 @@ window.footballSeason = {
           "Yards per carry"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/lj-martin"
+      "portrait": "team-media/lj-martin-portrait.jpg",
+      "profile": "https://byucougars.com/sports/football/roster/player/lj-martin",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/lj-martin"
     },
     {
       "id": "kyler-kasper",
       "name": "Kyler Kasper",
       "number": "3",
       "position": "WR",
-      "action": "team-media/card-wr-3.webp",
+      "action": "team-media/kyler-kasper-feature.jpg",
       "stats": [
         [
           "42",
@@ -313,14 +319,20 @@ window.footballSeason = {
           "Receiving TDs"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/kyler-kasper"
+      "focus": [
+        0.5,
+        0.35
+      ],
+      "cardZoom": 1,
+      "profile": "https://byucougars.com/sports/football/roster/player/kyler-kasper",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/kyler-kasper"
     },
     {
       "id": "walker-lyons",
       "name": "Walker Lyons",
       "number": "7",
       "position": "TE",
-      "action": "team-media/card-te-7.webp",
+      "action": "team-media/walker-lyons-feature.jpg",
       "stats": [
         [
           "43",
@@ -335,14 +347,16 @@ window.footballSeason = {
           "Receiving TDs"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/walker-lyons"
+      "portrait": "team-media/walker-lyons-portrait.jpg",
+      "profile": "https://byucougars.com/sports/football/roster/player/walker-lyons",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/walker-lyons"
     },
     {
       "id": "cade-uluave",
       "name": "Cade Uluave",
       "number": "4",
       "position": "LB",
-      "action": "team-media/card-lb-4.webp",
+      "action": "team-media/cade-uluave-feature.jpg",
       "stats": [
         [
           "76",
@@ -357,14 +371,20 @@ window.footballSeason = {
           "Sacks"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/cade-uluave"
+      "focus": [
+        0.5,
+        0.35
+      ],
+      "cardZoom": 1,
+      "profile": "https://byucougars.com/sports/football/roster/player/cade-uluave",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/cade-uluave"
     },
     {
       "id": "faletau-satuala",
       "name": "Faletau Satuala",
       "number": "11",
       "position": "S",
-      "action": "team-media/card-s-11.webp",
+      "action": "team-media/faletau-satuala-feature.jpg",
       "stats": [
         [
           "61",
@@ -379,14 +399,16 @@ window.footballSeason = {
           "Interception"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/faletau-satuala"
+      "portrait": "team-media/faletau-satuala-portrait.jpg",
+      "profile": "https://byucougars.com/sports/football/roster/player/faletau-satuala",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/faletau-satuala"
     },
     {
       "id": "matthias-dunn",
       "name": "Matthias Dunn",
       "number": "97",
       "position": "K",
-      "action": "team-media/card-k-97.webp",
+      "action": "team-media/matthias-dunn-feature.jpg",
       "stats": [
         [
           "12/15",
@@ -401,7 +423,13 @@ window.footballSeason = {
           "Points"
         ]
       ],
-      "profile": "https://byucougars.com/sports/football/roster/player/matthias-dunn"
+      "focus": [
+        0.5,
+        0.35
+      ],
+      "cardZoom": 1,
+      "profile": "https://byucougars.com/sports/football/roster/player/matthias-dunn",
+      "actionSource": "https://byucougars.com/sports/football/roster/player/matthias-dunn"
     }
   ],
   "finalePage": "finale/index.html",
@@ -419,62 +447,6 @@ window.footballSeason = {
       "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
       "license": "CC BY-SA 4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-    },
-    {
-      "label": "Bear Bachmeier jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "Legend Glasker jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "LJ Martin jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "Kyler Kasper jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "Walker Lyons jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "Cade Uluave jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "Faletau Satuala jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
-    },
-    {
-      "label": "Matthias Dunn jersey-number illustration",
-      "author": "Aether",
-      "source": "",
-      "license": "",
-      "licenseUrl": ""
     },
     {
       "label": "Original illustration of a maple-glazed Cougar Tail",
@@ -578,6 +550,97 @@ window.footballSeason = {
       "label": "Cincinnati athletics mark",
       "author": "Cincinnati",
       "source": "https://a.espncdn.com/i/teamlogos/ncaa/500/2132.png",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Bear Bachmeier on-field photo",
+      "author": "BYU Athletics",
+      "source": "https://byucougars.com/sports/football/roster/player/bear-bachmeier",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Bear Bachmeier roster portrait",
+      "author": "Olivia Taylor/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/bear-bachmeier",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Legend Glasker on-field photo",
+      "author": "BYU Athletics",
+      "source": "https://byucougars.com/sports/football/roster/player/legend-glasker",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Legend Glasker roster portrait",
+      "author": "Ellie Alder/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/legend-glasker",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "LJ Martin on-field photo",
+      "author": "BYU Athletics",
+      "source": "https://byucougars.com/sports/football/roster/player/lj-martin",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "LJ Martin roster portrait",
+      "author": "Ellie Alder/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/lj-martin",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Kyler Kasper roster portrait",
+      "author": "Ellie Alder/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/kyler-kasper",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Walker Lyons on-field photo",
+      "author": "BYU Athletics",
+      "source": "https://byucougars.com/sports/football/roster/player/walker-lyons",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Walker Lyons roster portrait",
+      "author": "Ellie Alder/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/walker-lyons",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Cade Uluave roster portrait",
+      "author": "Ellie Alder/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/cade-uluave",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Faletau Satuala on-field photo",
+      "author": "BYU Athletics",
+      "source": "https://byucougars.com/sports/football/roster/player/faletau-satuala",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Faletau Satuala roster portrait",
+      "author": "Ellie Alder/BYU Photo",
+      "source": "https://byucougars.com/sports/football/roster/player/faletau-satuala",
+      "license": "",
+      "licenseUrl": ""
+    },
+    {
+      "label": "Matthias Dunn roster portrait",
+      "author": "Christi Norris/BYU",
+      "source": "https://byucougars.com/sports/football/roster/player/matthias-dunn",
       "license": "",
       "licenseUrl": ""
     }
