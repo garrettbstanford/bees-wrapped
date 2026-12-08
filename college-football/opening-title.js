@@ -99,7 +99,7 @@
   if (!picker) return;
   const tag = picker.querySelector('.opening-team');
   const glintClock = window.storyTheme.createChapterClock();
-  const syncGlint = () => glintClock.play(frame.matches('.is-picking:not(.show-pause-controls)') && !document.hidden);
+  const syncGlint = () => glintClock.play(frame.classList.contains('is-picking') && !document.hidden);
   document.addEventListener('visibilitychange', syncGlint);
   syncGlint();
   const SWAP = /^opening-team-(label|strike|ball|fill)$/, SWAP_ENDS = .14;   // the swap's keyframes are done by 14%

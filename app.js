@@ -167,19 +167,19 @@
     if (!theme) return;
     const reveal = frame.classList.contains('show-pause-controls');
     const cover = frame.classList.contains('is-picking');
-    closeButton.disabled = !reveal && (cover || shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next'));
+    closeButton.disabled = cover || (!reveal && (shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next')));
     const soundOnly = !reveal && (slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe'));
     // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
     // pack's outgoing slide to clear before revealing the toolbar behind it.
-    bottomToolbar.toggleAttribute('inert', !reveal && (cover ||
-      frame.dataset.memberCard === 'open' || slides[cur] === packSlide || departures.has(packSlide) ||
-      Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'))));
+    const chapterHidesToolbar = frame.dataset.memberCard === 'open' || slides[cur] === packSlide ||
+      departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
+    bottomToolbar.toggleAttribute('inert', cover || (!reveal && chapterHidesToolbar));
     shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter') ||
       (!reveal && (soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'))));
     pauseBtn.toggleAttribute('inert', soundOnly);
     if (scenePlayback) {
-      scenePlayback.toggleAttribute('inert', !cover && (closed || (!paused && !bottomToolbar.inert && !soundOnly)));
-      const label = (cover ? reveal : paused) ? 'Resume recap' : 'Pause recap';
+      scenePlayback.toggleAttribute('inert', closed || cover || (!paused && !bottomToolbar.inert && !soundOnly));
+      const label = paused ? 'Resume recap' : 'Pause recap';
       if (scenePlayback.getAttribute('aria-label') !== label) scenePlayback.setAttribute('aria-label', label);
     }
     updateNextChapter();
@@ -764,9 +764,6 @@
   const heldChapterMotion = new Set();
   function togglePlayback() {
     if (!closed) setPaused(!paused, true, true);
-    else if (theme && frame.classList.contains('is-picking') && !document.documentElement.classList.contains('is-loading')) {
-      frame.classList.toggle('show-pause-controls');
-    }
   }
   function setPaused(p, updateMedia = true, fromViewer = false) {
     if (theme && p && fromViewer) {
@@ -1126,7 +1123,7 @@
     if (e.button !== 0 || (e.isTrusted && !e.isPrimary)) return;
     press = typedIn = null;
     suppressSwipeClick = false;
-    if ((closed && !(theme && frame.classList.contains('is-picking'))) || e.target.closest('dialog') ||
+    if (closed || e.target.closest('dialog') ||
         onScrollableProgress(e.target) || (editingInput() && !theme)) return;
     const control = e.target.closest('button, a, input, label, summary, select, textarea, [contenteditable], video[controls], [role="button"], [role="slider"]');
     // Let the jersey fields handle touch, selection and focus changes natively.
@@ -1254,8 +1251,7 @@
     if (!closed && !frame.inert && !document.querySelector('dialog[open]') && (e.target === document.body || e.target === document.documentElement)) scrollChapter(e);
   }, { passive:false });
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
-        (closed && !(theme && e.key === ' ' && frame.classList.contains('is-picking'))) || editingInput() ||
+    if (closed || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || editingInput() ||
         e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]') ||
         document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur + 1); }
@@ -2243,14 +2239,7 @@
   });
   addEventListener('pagehide', finishInterruptedClose);
   closeButton.addEventListener('click', () => {
-    if (closeButton.disabled) return;
-    if (closed) {
-      if (theme && frame.matches('.is-picking.show-pause-controls')) {
-        togglePlayback();
-        focusPicker();
-      }
-      return;
-    }
+    if (closed || closeButton.disabled) return;
     if (theme && shared) {
       const coverUrl = new URL(location.href);
       coverUrl.searchParams.delete('s');
