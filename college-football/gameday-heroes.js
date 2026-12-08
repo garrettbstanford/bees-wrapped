@@ -138,7 +138,8 @@
   const playerPhoto = find('.heroes-player-photo');
   const stats = find('.heroes-stats');
   const highlight = find('.heroes-highlight');
-  const next = find('.heroes-advance');
+  const reveal = find('.heroes-reveal');
+  const next = find('.heroes-continue');
   const share = find('.heroes-share');
   const lineup = find('.heroes-lineup');
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
@@ -213,6 +214,23 @@
   });
   reduce.addEventListener('change', () => { if (reduce.matches) finishCount(); });
 
+  function renderTeaser() {
+    const { label } = heroes[heroIndex];
+    const heading = beat.teaser.querySelector('.heroes-unit');
+    let index = 0;
+    heading.replaceChildren(...label.split(' ').flatMap((text, wordIndex) => {
+      const word = element('span', 'loadout-letter-word');
+      word.append(...Array.from(text, character => {
+        const letter = element('span', 'opening-letter', character);
+        letter.style.setProperty('--i', index++);
+        return letter;
+      }));
+      return wordIndex ? [' ', word] : [word];
+    }));
+    heading.setAttribute('aria-label', label);
+    reveal.setAttribute('aria-label', 'Tap to reveal your ' + label + ' hero');
+  }
+
   function renderPlayer() {
     const hero = heroes[heroIndex];
     const cutout = hero.art?.cutout;
@@ -224,9 +242,10 @@
       return portrait(hero.name, headshot);
     } : undefined));
     playerPhoto.replaceChildren(picture);
-    find('.heroes-unit').textContent = hero.label;
+    beat.player.querySelector('.heroes-unit').textContent = hero.label;
     find('.heroes-name').textContent = hero.name;
-    next.setAttribute('aria-label', heroIndex + 1 < heroes.length ? 'Tap to continue to ' + heroes[heroIndex + 1].label : 'Tap to continue to your heroes summary');
+    const destination = heroes[heroIndex + 1]?.label ?? 'your heroes summary';
+    next.setAttribute('aria-label', 'Swipe right or activate to continue to ' + destination);
     counters = renderPerformance(stats, highlight, hero, !reduce.matches);
   }
 
@@ -259,6 +278,7 @@
     for (const node of Object.values(beat)) node.hidden = true;
     phase = name;
     slide.dataset.phase = name;
+    if (name === 'teaser') renderTeaser();
     if (name === 'player') renderPlayer();
     if (name === 'summary') renderSummary();
     // The same panel is reused between players and its entrance needs a fresh CSS animation.
@@ -271,9 +291,9 @@
 
   function advance() {
     if (phase === 'opening') show('games');
-    else if (phase === 'games') show('player');
+    else if (phase === 'games') show('teaser');
     else if (phase === 'player') {
-      if (++heroIndex < heroes.length) show('player');
+      if (++heroIndex < heroes.length) show('teaser');
       else show('summary');
     }
   }
@@ -283,19 +303,24 @@
       if (event.target === beat[name] && event.animationName === 'heroes-intro-clock' && phase === name) advance();
     });
   }
+  reveal.addEventListener('click', () => { if (phase === 'teaser') show('player'); });
   next.addEventListener('click', advance);
-
-  slide.addEventListener('storymove', event => {
-    if (!phase || phase === 'summary' || (event.detail < 0 && (phase !== 'player' || !heroIndex))) return;
+  slide.addEventListener('storyswiperight', event => {
+    if (phase !== 'teaser' && phase !== 'player') return;
     event.preventDefault();
-    if (event.detail > 0) advance();
-    else { heroIndex--; show('player'); }
+    if (phase === 'player') advance();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowRight' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+        !slide.classList.contains('active') || phase !== 'player') return;
+    event.preventDefault();
+    advance();
   });
 
   function start() {
     if (root.classList.contains('is-loading') || !slide.classList.contains('active')) return;
     if (!phase) show('opening');
-    else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('player');
+    else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('teaser');
   }
   const loading = new MutationObserver(() => {
     if (root.classList.contains('is-loading')) return;
