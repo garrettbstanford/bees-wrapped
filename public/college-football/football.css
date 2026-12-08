@@ -2440,6 +2440,11 @@ html[data-perf="low"] .stadium-optics.is-lit::after {animation:none;opacity:.66}
 /* Once scoreboard.js draws the board, the lettering here is unseen and only keeps its place for the reader: it
    needn't flicker, glow or carry its bulbs, each one a layer of its own to paint and blend while the board lights */
 .scoreboard-face.is-projected .scoreboard-glyph {animation:none;filter:none;background:none}
+/* nor its panels carry their grain, gradients, shadows and emblem, or the panel power up (a moving shadow, worked
+   out and painted again every frame): unseen, they only cost the chapter's entry its style and paint */
+.scoreboard-face.is-projected :is(.scoreboard-brand,.scoreboard-mark,.scoreboard-main,.scoreboard-ticker) {background:none;box-shadow:none}
+.scoreboard-face.is-projected .scoreboard-main {animation:none}
+.scoreboard-face.is-projected .scoreboard-main::before,.scoreboard-face.is-projected .scoreboard-main::after {display:none}
 @keyframes scoreboard-cross-zoom {
   from {transform:scale(.84);opacity:0;filter:blur(9px)}
   64% {opacity:1;filter:blur(1px)}
@@ -3595,25 +3600,26 @@ html[data-perf="low"] :is(.coach-hint-finger .tutorial-hand,.coach-answer-hint::
 .coach-pause .ic-play,.frame.paused .coach-pause .ic-pause {display:none}   /* bars while playing, a triangle paused */
 .frame.paused .coach-pause .ic-play {display:inline}
 .coach-pause:focus-visible {outline:2px solid #fffaf4;outline-offset:3px}
+/* The film's playback bar fills the way a progress dot does: a bar slid along a rounded track, carried by an animation
+   of its own while the film plays (app.js, showBar). The track is the two coats of #fff6 a <progress> laid down. */
 .coach-progress {
-  appearance:none;
   flex:1;
   min-width:0;
   height:4px;
-  border:0;
   border-radius:5px;
   overflow:hidden;
-  color:#fffaf4;
-  background:#fff6;
+  background:#ffffffa3;
   box-shadow:0 1px 6px #0009;
 }
-.coach-progress::-webkit-progress-bar {background:#fff6}
-.coach-progress::-webkit-progress-value {background:#fffaf4;border-radius:5px}
-.coach-progress::-moz-progress-bar {background:#fffaf4;border-radius:5px}
+.coach-progress-fill {display:block;height:100%;border-radius:5px;background:#fffaf4;translate:-100%}
 .s-coach.has-video-started .coach-bubble {opacity:1;visibility:inherit}
 .s-coach.has-video-started .coach-playback {opacity:1;visibility:visible;transition-delay:.32s}   /* once the bubble has grown */
 .s-coach.was-watching .coach-playback {transition:none}
 .football[data-active-slide~="s-coach"] .progress {opacity:0;visibility:hidden}
+/* The chapter's dot runs on with the film under them (app.js, showFill). Left hidden with them, its animation never
+   started off the page, and Chrome drew every frame waiting for it; it stays visible, under their opacity, and
+   takes no taps. */
+.football[data-active-slide~="s-coach"] .progress .fill {visibility:visible;pointer-events:none}
 @media (prefers-reduced-motion:reduce) {
   .s-coach.active:not(.was-watching) :is(h2,.coach-portrait),
   .s-coach.active :is(.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}

@@ -143,16 +143,18 @@
     // The field's pixel map is only used in the rivalry chapter. Preparing it while the
     // scoreboard opens competes with the first shells, especially on a direct chapter link.
     // The slowest phones leave the light out (goDark) and never come back up a level: they skip it all.
+    // The pictures are looked up once the chapter change has been drawn: asked for during it, their styles had the
+    // browser work out the whole story's style and layout there and then.
     const chapter = scene.closest('.slide'), frame = chapter.closest('.frame');
     function prepare({detail}) {
       if (detail !== chapter && detail !== chapter.previousElementSibling) return;
       frame.removeEventListener('slideenter', prepare);
       if (window.storyPerf.low) return;
-      Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
+      requestAnimationFrame(() => setTimeout(() => Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
         ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
         [photo,...masks] = images;
         new ResizeObserver(fit).observe(scene);
-      });
+      })));
     }
     frame.addEventListener('slideenter', prepare);
     prepare({detail:frame.querySelector('.slide.active')});

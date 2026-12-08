@@ -372,9 +372,13 @@
     // The board is built once its lettering's font and its emblem are in, or sooner if the chapter is up, and
     // again if the font comes in after that
     const typeset = () => ['700','800','900'].every(weight => document.fonts.check(`${weight} 16px Barlow`));
+    // The face's size and the rig's as last laid out, kept by a ResizeObserver (sizer), where reading them costs
+    // nothing. Read on the way into the chapter, they had the browser lay out the whole story there and then, in the
+    // middle of the chapter change, only to find the board already built for them.
+    let sizes = null;
+    const measured = () => [face.clientWidth, face.clientHeight, rig.clientWidth, rig.clientHeight];
     function setup() {
-      const fv = face.clientWidth, fh = face.clientHeight;
-      const rw = rig.clientWidth, rh = rig.clientHeight;
+      const [fv, fh, rw, rh] = sizes || measured();
       if (!fv || !fh || !rw || !rh) return;
       const lettered = typeset();
       if (!mesh && !(lettered && emblem.complete) && !slide.classList.contains('active')) return;
@@ -937,38 +941,59 @@
       clock+=performance.now()-napFrom;
     }
     const wake = () => { napOver(); raf=requestAnimationFrame(tick); };
+    // The board draws a frame at most every STEP ms, and asks for the frame only when it is nearly due (pace): a
+    // frame asked for and skipped still has the page restyle everything that moves on it (the confetti) and hand
+    // the compositor a new picture. The frame comes at the screen's first refresh past the timer, so the board
+    // draws on the same refreshes as before: every third at 60 Hz, every fifth at 120. A phone too busy to run the
+    // timer on time (late) would have the next frame under way before the board asked for it, and the board would
+    // fall behind: until its frames come on time again, it asks for every one and draws those that are due.
+    const STEP = 41;
+    let pace = 0, late = false;
+    function frameAt(due, callback) {
+      const wait = due-4-performance.now();
+      if (late || wait <= 4) { raf=requestAnimationFrame(callback); return; }
+      pace=setTimeout(() => {
+        pace=0;
+        late=performance.now()-due > 12;
+        raf=requestAnimationFrame(callback);
+      }, wait);
+    }
     // Stops the board's clock where it is, in a frame or a nap
     function halt() {
       cancelAnimationFrame(raf);
       raf=0;
+      clearTimeout(pace);
+      pace=0;
       if (nap) napOver();
       previous=0;
     }
 
     function tick(time) {
       raf=0;
-      if(previous && time-previous<41) { raf=requestAnimationFrame(tick); return; }
+      if(previous && time-previous<STEP) { frameAt(previous+STEP,tick); return; }
+      if(previous && time-previous<STEP+12) late=false;
       clock+=previous?Math.min(100,time-previous):0;
       previous=time;
       draw();
-      if(clock<end) raf=requestAnimationFrame(tick);
+      if(clock<end) frameAt(time+STEP,tick);
       else if(!resting()) {
         const gap=lull();
         if(gap>80) {
           napFrom=performance.now();
           nap=setTimeout(wake,gap-30);
           previous=0;
-        } else raf=requestAnimationFrame(tick);
+        } else frameAt(time+STEP,tick);
       }
     }
 
-    // The power-down plays out whatever the story's pause, while the screen travels away
+    // The power-down plays out whatever the story's pause, while the screen travels away: a frame for each of the
+    // glitch's steps
     function fade(time) {
       raf=0;
       offClock+=previous?Math.min(100,time-previous):0;
       previous=time;
       draw();
-      if(offClock<offEnd) raf=requestAnimationFrame(fade);
+      if(offClock<offEnd) frameAt(time+GLITCH.step-offClock%GLITCH.step,fade);
       else mend();   // dark now, and the parts aren't needed again
     }
 
@@ -1017,9 +1042,11 @@
         draw();
       }
       if(frame.classList.contains('paused')||document.hidden) halt();
-      else if(!raf && !nap && (clock<end || !resting())) raf=requestAnimationFrame(tick);
+      else if(!raf && !nap && !pace && (clock<end || !resting())) raf=requestAnimationFrame(tick);
     }
-    new ResizeObserver(setup).observe(rig);
+    const sizer = new ResizeObserver(() => { sizes = measured(); setup(); });
+    sizer.observe(rig);
+    sizer.observe(face);
     const updates=new MutationObserver(sync);
     for(const element of [slide,frame]) updates.observe(element,{attributeFilter:['class']});
     document.addEventListener('visibilitychange',sync);
@@ -1139,10 +1166,13 @@
     }
     function build() {
       if (flights) return;
-      const styles = getComputedStyle(frame);   // the team colours are set on the frame by season.js
+      // The team colours are set on the frame by season.js. They're all read before any paper is made: each motion
+      // made has the page's style worked out again for the next read.
+      const styles = getComputedStyle(frame);
+      const colors = new Map(palette.map(color => [color, color.startsWith('--') ? styles.getPropertyValue(color).trim() || '#d7dce7' : color]));
       const sprites = new Map();
       flights = pieces.map(piece => {
-        const color = piece.color.startsWith('--') ? styles.getPropertyValue(piece.color).trim() || '#d7dce7' : piece.color;
+        const color = colors.get(piece.color);
         const size = piece.size < 10 ? 8 : 12;   // two sprite sizes keep the perspective close for small paper
         const key = color + '/' + size;
         if (!sprites.has(key)) sprites.set(key, confettiSprite(color, size));

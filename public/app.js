@@ -13,10 +13,6 @@
   let ignoreSwipeUntil = -Infinity, wheelBlockedUntil = -Infinity;
   let tickRaf = 0, tickTimer = 0;
   let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
-  // How wide each film's playback bar is (tick), kept as it changes rather than measured while the clock runs
-  const barWidths = new WeakMap();
-  const barSizes = new ResizeObserver(entries => entries.forEach(entry => barWidths.set(entry.target, entry.contentRect.width)));
-  frame.querySelectorAll('[data-video-progress]').forEach(bar => barSizes.observe(bar));
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shortViewport = matchMedia('(max-height:520px)');
@@ -106,6 +102,38 @@
   // Paused, hidden or closed, the story's clock stops, and the current fill with it, where it is
   function holdFill() {
     if (fillRun) setFill(fillRun.k, fillNow(fillRun.k));
+  }
+  // A film's playback bar (the coach's message, [data-video-progress]) fills the way a dot does, a bar slid along its
+  // rounded track. While the film plays, one linear animation paced to it carries the bar without the page, and the
+  // clock only checks that the two haven't come apart. Stalled, sought, paused or over, the bar rests where the film is.
+  // Screen readers have its value a whole percent at a time, a change no style depends on.
+  let barRun = null;   // the playing film's: its bar's animation, and where and when that set out
+  const barPose = prog => ({ translate: `${+((prog - 1) * 100).toFixed(3)}%` });
+  function showBar(bar, prog, pace = 0, now = 0) {
+    const pill = bar.firstElementChild, percent = String(Math.round(prog * 100));
+    if (bar.getAttribute('aria-valuenow') !== percent) bar.setAttribute('aria-valuenow', percent);
+    if (pace && barRun?.bar === bar && barRun.pace === pace && Math.abs(barRun.prog + (now - barRun.at) / pace - prog) < .004) return;
+    barRun?.anim.cancel();
+    barRun = null;
+    if (pace && prog < 1) {
+      const anim = pill.animate([barPose(0), barPose(1)], { duration: pace, fill: 'both' });
+      anim.startTime = now - prog * pace;   // on the story's clock, like a dot's (showFill)
+      barRun = { bar, film: videoOf(cur), anim, pace, prog, at: now };
+    } else if (pill.style.translate !== barPose(prog).translate) pill.style.translate = barPose(prog).translate;
+  }
+  function holdBar() {
+    if (!barRun) return;
+    const { bar, film, anim } = barRun;
+    showBar(bar, film && !film.error && film.duration > 0 ? (film.ended ? 1 : film.currentTime / film.duration) :
+      anim.effect.getComputedTiming().progress ?? 1);
+  }
+  // Between the clock's looks the film can stall, be sought or be paused (by the story, or the phone): the bar stops
+  // with it, and the clock looks in as it goes on again
+  for (const type of ['waiting', 'seeking', 'pause']) {
+    frame.addEventListener(type, event => { if (event.target === barRun?.film) holdBar(); }, true);
+  }
+  for (const type of ['playing', 'seeked']) {
+    frame.addEventListener(type, event => { if (videoProgress && event.target === videoOf(cur)) requestTick(); }, true);
   }
   function keepCurrentSegmentVisible() {
     const dot = segs[cur];
@@ -613,9 +641,10 @@
     const returningToVideo = slides[cur].classList.contains('has-video-started');
     videoIntro = reduceMotion || returningToVideo ? 0 : Number(v?.dataset.videoIntro) || 0;
     videoEndElapsed = 0;
+    holdBar();
     videoProgress = slides[cur].querySelector('[data-video-progress]');
     videoAccept = slides[cur].querySelector('[data-video-accept]');
-    if (videoProgress) videoProgress.value = returningToVideo ? v.currentTime / v.duration || 0 : 0;
+    if (videoProgress) showBar(videoProgress, returningToVideo ? v.currentTime / v.duration || 0 : 0);
     // a phone that won't play it with sound still shows it, silently
     if (v) {
       if (!returningToVideo) v.currentTime = 0;
@@ -699,6 +728,7 @@
     tickRaf = tickTimer = 0;
     last = null;
     holdFill();
+    holdBar();
   }
   frame.addEventListener('slideholdchange', event => {
     if (event.target !== slides[cur]) return;
@@ -881,7 +911,7 @@
       const activeCard = openingCardRemaining > 0 ? openingCards[openingCardIndex - 1] : null;
       sound.openingDrumroll(slides[cur], rollProgress, activeCard?.dataset.rollSound, openingCardRemaining / 1000);
     }
-    if (videoProgress) videoProgress.value = Math.min(1, prog);
+    if (videoProgress) showBar(videoProgress, Math.min(1, prog), pace, t);
     if (prog >= 1 && !openingCardRemaining && openingCardIndex >= openingCards.length) {
       prog = 1;
       const hold = Number(v?.dataset.videoEndHold) || 0;
@@ -922,12 +952,9 @@
     // times a second on the same timer, so the phone isn't made to work out the page for every refresh of the lead.
     const slowLead = openingLeadRemaining > 0 && !(window.storyPerf?.high ?? true);
     if (slowLead) wait = Math.min(wait, 33);
-    // A film's playback bar (the coach's message) is moved along by the clock, each move a restyle and repaint of the
-    // bar. At the top level the clock looks in as the bar comes to move a pixel and a half, from every other frame
-    // for a short film to ten times a second; below it, as often as the clock looks in.
-    if (videoProgress && pace && (window.storyPerf?.high ?? true)) {
-      wait = Math.min(wait, Math.max(16, Math.min(100, 1.5 * pace / (barWidths.get(videoProgress) || 300))));
-    }
+    // A film with a playback bar holds on its last frame for a set time (data-video-end-hold): the clock looks in as
+    // the film ends, so the hold counts from there
+    if (videoProgress && pace && prog < 1) wait = Math.min(wait, Math.max(16, (1 - prog) * pace));
     const everyFrame = (!slowLead && (openingDraws || (!openingCardRemaining && openingCards[openingCardIndex]))) ||
       (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden');
     requestTick(everyFrame ? 0 : Math.max(4, wait));
