@@ -534,7 +534,9 @@
       impactClock = null;
       heading = visibleOnLeave && slide.classList.contains('is-exiting') && !reduce.matches ? 1 : 0;
       last = null;
-      if (heading) {
+      // Only the move on to the attendance fades the kickoff out with an animation of its own (transitions.css).
+      // Looking for it on any other move had the browser lay out the chapter coming in, in the middle of the change.
+      if (heading && frame.classList.contains('attendance-handoff')) {
         departureFade = slide.getAnimations().find(a => a.animationName === 'kickoff-fade-out');
         if (departureFade) {
           departureFade.pause();
@@ -628,6 +630,18 @@
     if (ready() && !reduce.matches) raf = requestAnimationFrame(animate);   // a ball that was left at rest
   });
 
+  // Out of sight at the end of its travel away (app.js), the kickoff takes a pass still flying out of it to where it
+  // was going, and stops drawing it: on a slow phone the flight can outlast the travel. A quick return ends the
+  // travel too, before the kickoff is back up (by the time this looks): that turns the pass around instead (update).
+  function travelled() {
+    queueMicrotask(() => {
+      if (heading <= 0 || slide.classList.contains('active')) return;
+      out = 1;
+      heading = 0;
+      update();
+    });
+  }
+
   const observer = new MutationObserver(update);
   const resize = new ResizeObserver(() => {
     measure();
@@ -636,6 +650,7 @@
   observer.observe(frame, { attributes: true, attributeFilter: ['class'] });
   observer.observe(slide, { attributes: true, attributeFilter: ['class'] });
   frame.addEventListener('slideleave', sampleDeparture);
+  slide.addEventListener('slidehidden', travelled);
   resize.observe(canvas);
   reduce.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
@@ -646,6 +661,7 @@
     observer.disconnect();
     resize.disconnect();
     frame.removeEventListener('slideleave', sampleDeparture);
+    slide.removeEventListener('slidehidden', travelled);
     reduce.removeEventListener('change', update);
     document.removeEventListener('visibilitychange', update);
     slide.classList.remove('has-kickoff-scene');

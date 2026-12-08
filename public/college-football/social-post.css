@@ -291,8 +291,9 @@ html[data-perf="low"] .social-card::after {
   width:calc(var(--heart-size) * 1.25);
   opacity:0;
 }
-/* a weak phone sends up every other heart */
-html[data-perf="low"] .social-heart-stream img:nth-child(2n) {display:none}
+/* a weak phone sends up every third heart: each heart running has the phone work out its style again on every frame
+   the page draws, and while the likes count up that was most of the phone's work */
+html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:none}
 
 @media (prefers-reduced-motion:no-preference) {
   .s-social.active.is-social-ready::after {animation:social-dark-open 1s .2s ease-out both}

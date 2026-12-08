@@ -2527,8 +2527,9 @@ html[data-perf="low"] .scoreboard.active .scoreboard-rig {animation-name:scorebo
   background:var(--decal-image) center / 94% auto no-repeat;
 }
 .rivalry-decal.rivalry-away {left:87.7%;width:21.5%}
-/* Reflected light stays registered to the field photograph as it moves. */
-.rivalry-glints {position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
+/* Reflected light stays registered to the field photograph as it moves. It falls only on the field and the
+   helmets: scoreboard-fireworks.js sets the canvas's height to that band, up from the bottom. */
+.rivalry-glints {position:absolute;inset:auto 0 0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
 .rivalry-shadows {position:absolute;inset:auto 0 0;width:100%;height:25%;mix-blend-mode:multiply;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
   .rivalry-layout {

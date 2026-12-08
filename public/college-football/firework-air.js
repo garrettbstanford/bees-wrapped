@@ -29,15 +29,16 @@
   // light(air), when given, adds soft light that needs no more detail than the vapor (a shell's glow in the
   // sky) to the same picture, and returns the top and bottom it reached in scene pixels; the picture is then
   // laid over the sky once instead of each glow being drawn at full size. haze false leaves the vapor out and
-  // keeps that light. The picture is redrawn 30 times a second and laid over only the rows it covers. Returns
-  // false when nothing could be drawn yet (the vapor isn't loaded).
+  // keeps that light. The picture is redrawn 30 times a second, or on every call while fresh is true (a flash
+  // that would lag at that rate), and laid over only the rows it covers. Returns false when nothing could be
+  // drawn yet (the vapor isn't loaded).
   function createFireworkAir(cloudTop = 0) {
     const buffer = document.createElement('canvas');
     const air = buffer.getContext('2d');
     const puffByBurst = new WeakMap();
     let nextPuff = 0;
     let lastFrame = -1, firstRow = 0, usedRows = 0;
-    function drawAir(ctx, clock, width, height, skyHeight, bursts, opacity = 1, light = null, haze = true) {
+    function drawAir(ctx, clock, width, height, skyHeight, bursts, opacity = 1, light = null, haze = true, fresh = false) {
       if (!air || !width || !skyHeight || (haze && (!vapor.complete || !vapor.naturalWidth))) return false;
       // The slowest phones redraw it at about a third of the detail, 10 times a second: it is soft and slow
       const low = window.storyPerf?.low;
@@ -51,7 +52,7 @@
         lastFrame = -1;
         firstRow = usedRows = 0;
       }
-      if (frame !== lastFrame) {
+      if (frame !== lastFrame || fresh) {
         lastFrame = frame;
         air.setTransform(scale, 0, 0, scale, 0, 0);
         air.clearRect(0, firstRow / scale, width, (usedRows - firstRow) / scale);

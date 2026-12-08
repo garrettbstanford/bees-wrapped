@@ -246,6 +246,13 @@
     55% {opacity:1}
     to {transform:scale(.86);filter:blur(5px);opacity:0}
   }
+  /* The slowest phones let the board go sharp, as it came in (football.css): a blur over the whole screen, every
+     frame of the pull, is more than they can */
+  html[data-perf="low"] .football.field-handoff .scoreboard:not(.active) .scoreboard-rig {animation-name:scoreboard-pull-away-sharp}
+  @keyframes scoreboard-pull-away-sharp {
+    55% {opacity:1}
+    to {transform:scale(.86);opacity:0}
+  }
 
   /* Card pack: the sealed pack gives a slight wind-up, the other way, then is flung right off the screen the way the
      story is going, ahead of the page carrying it (translate and rotate, so its own tilt stays); an opened hand of

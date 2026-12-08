@@ -23,18 +23,20 @@
     { time:7.04, x:.16, y:.1, size:.44, kind:'chrysanthemum', color:2, pistil:0, finish:'strobe' },
   ];
 
-  function shells(canvas, show, repeat, reflect) {
+  // rate paces the drawing (perf.js, pacer)
+  function shells(canvas, show, repeat, reflect, rate) {
     const scene = window.createStadiumFireworks(canvas, show, {
       colors:window.footballSeason.colors.fireworks, repeat, reflect,
       distant:canvas.classList.contains('rivalry-fireworks'),
     });
     if (!scene) return;
+    reflect?.ahead?.(scene.bursts, scene.whiteGlow);
     const playCue = ({effect, pan, strength}) => window.sound?.effect(effect, canvas, {pan, strength});
     const chapter = canvas.closest('.slide');
     scene.resize();
     const repaint = window.storyTheme.animateScene(chapter, (clock, before) => {
       scene.paint(clock, before, playCue);
-    }, scene.end);
+    }, scene.end, rate);
     new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
     scene.ready.then(repaint);
     const motion = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -79,40 +81,73 @@
       return image.decode().then(() => image, () => null);
     }
     const shells = [...scene.querySelectorAll('.rivalry-shell')];
-    let photo, masks = [], field, lastFrame = -1;
+    // The light falls only on the field, from FIELD of the scene's height down, and on the helmets: this canvas and
+    // the light built for each shell cover just that band. full is the scene's height and top the band's, in the
+    // light's pixels.
+    const FIELD = .46;
+    let photo, masks = [], boxes = [], field, full = 0, top = 0, lastFrame = -1;
+    // The part of a helmet's mask that shows anything, a little generous, in the light's pixels, with a scratch
+    // layer that size for working out its light: the helmets fill a small part of the scene
+    function box(mask, w, h) {
+      const probe = document.createElement('canvas').getContext('2d', { willReadFrequently:true });
+      probe.canvas.width = 48;
+      probe.canvas.height = 72;
+      probe.drawImage(mask,0,0,48,72);
+      const alpha = probe.getImageData(0,0,48,72).data;
+      let left = 48, upper = 72, right = -1, lower = -1;
+      for (let i=0; i<48*72; i++) {
+        if (!alpha[i*4+3]) continue;
+        const x = i%48, y = Math.floor(i/48);
+        left = Math.min(left,x); right = Math.max(right,x); upper = Math.min(upper,y); lower = Math.max(lower,y);
+      }
+      if (right < 0) return null;
+      const x = Math.floor(Math.max(0,left-2)/48*w), y = Math.floor(Math.max(0,upper-2)/72*h);
+      const width = Math.ceil(Math.min(48,right+3)/48*w)-x, height = Math.ceil(Math.min(72,lower+3)/72*h)-y;
+      const scratch = document.createElement('canvas').getContext('2d');
+      scratch.canvas.width = width;
+      scratch.canvas.height = height;
+      return { x, y, width, height, scratch };
+    }
     const maps = new Map();
     function fit() {
       if (!scene.clientWidth || !scene.clientHeight) return;
-      canvas.width = Math.min(384,scene.clientWidth);
-      canvas.height = Math.round(canvas.width * scene.clientHeight / scene.clientWidth);
-      const w = canvas.width, h = canvas.height;
+      const w = canvas.width = Math.min(384,scene.clientWidth);
+      full = Math.round(w * scene.clientHeight / scene.clientWidth);
+      boxes = masks.map(mask => mask && box(mask,w,full));
+      top = Math.min(Math.floor(full*FIELD),...boxes.map(b => b ? b.y : full));
+      const h = canvas.height = full-top;
+      canvas.style.height = h/full*100+'%';
       if (ground) {
         ground.canvas.width = w;
-        ground.canvas.height = Math.round(h*.25);
+        ground.canvas.height = Math.round(full*.25);
       }
       field = layer();
       // The stadium lights, yard stripe and grass blades return more light than the
       // shadows between them. Sample the plate only when the scene size changes.
-      if (photo) field.drawImage(photo,0,0,w,h);
+      if (photo) field.drawImage(photo,0,-top,w,full);
       const pixels = field.getImageData(0,0,w,h);
       for (let i=0; i<pixels.data.length; i+=4) {
-        const y = Math.floor(i/4/w)/h;
+        const y = (Math.floor(i/4/w)+top)/full;
         const luminance = (.21*pixels.data[i]+.72*pixels.data[i+1]+.07*pixels.data[i+2])/255;
-        const surface = Math.min(1,Math.max(0,(y-.46)/.09));
+        const surface = Math.min(1,Math.max(0,(y-FIELD)/.09));
         pixels.data[i+3] = 255*surface*(.09+.75*Math.sqrt(luminance));
       }
       field.putImageData(pixels,0,0);
       field.globalCompositeOperation = 'destination-out';
-      for (const mask of masks) if (mask) field.drawImage(mask,0,0,w,h);
+      for (const mask of masks) if (mask) field.drawImage(mask,0,-top,w,full);
       maps.clear();
+      building = null;
       lastFrame = -1;
+      bakeAhead();
     }
     // The field's pixel map is only used in the rivalry chapter. Preparing it while the
     // scoreboard opens competes with the first shells, especially on a direct chapter link.
+    // The slowest phones leave the light out (goDark) and never come back up a level: they skip it all.
     const chapter = scene.closest('.slide'), frame = chapter.closest('.frame');
     function prepare({detail}) {
       if (detail !== chapter && detail !== chapter.previousElementSibling) return;
       frame.removeEventListener('slideenter', prepare);
+      if (window.storyPerf.low) return;
       Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
         ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
         [photo,...masks] = images;
@@ -122,19 +157,23 @@
     frame.addEventListener('slideenter', prepare);
     prepare({detail:frame.querySelector('.slide.active')});
 
+    // A shell's light, in steps, so that built while the phone is idle none holds up a frame for long. The last
+    // step leaves it in maps.
     function bake(burst, glow) {
-      const w=canvas.width, h=canvas.height, map=layer();
+      const w=canvas.width, h=full, map=layer();
       const shadow=layer(Math.round(h*.25));
       const groundTop=h-shadow.canvas.height, contact=.774*h;
-      // Long pool from the stands toward the viewer. The material mask keeps the
-      // stripe, stands, and individual blades visible through the colored spill.
-      const spread=(.55+burst.size*.48)*w;
-      map.drawImage(glow,burst.x*w-spread,-.02*h,spread*2,1.55*h);
-      map.globalCompositeOperation='destination-in';
-      map.drawImage(field.canvas,0,0);
-      map.globalCompositeOperation='lighter';
-      masks.forEach((mask,i) => {
-        if (!mask) return;
+      return [() => {
+        // Long pool from the stands toward the viewer. The material mask keeps the
+        // stripe, stands, and individual blades visible through the colored spill.
+        const spread=(.55+burst.size*.48)*w;
+        map.drawImage(glow,burst.x*w-spread,-.02*h-top,spread*2,1.55*h);
+        map.globalCompositeOperation='destination-in';
+        map.drawImage(field.canvas,0,0);
+        map.globalCompositeOperation='lighter';
+      }, ...masks.map((mask,i) => () => {
+        const part=boxes[i];
+        if (!mask || !part) return;
         const cx=i===0?.195:.804;
         // The fireworks are beyond the far stands. Their screen bearing dominates
         // the direction; the two nearby domes add a small amount of parallax.
@@ -163,57 +202,79 @@
           shadow.resetTransform();
           shadow.drawImage(soft.canvas,0,0,w,shadow.canvas.height);
         }
-        const rim=layer();
-        rim.drawImage(mask,0,0,w,h);
-        rim.globalCompositeOperation='destination-out';
-        rim.drawImage(mask,-nx*.018*w,-ny*.018*w,w,h);
-        const glint=layer();
-        const x=(cx+.147*nx)*w, y=(.655+.107*ny)*h;
-        glint.drawImage(glow,x-.12*w,y-.066*h,.24*w,.132*h);
-        glint.globalCompositeOperation='destination-in';
-        glint.drawImage(mask,0,0,w,h);
+        // The helmet's edge facing the burst, then the glint on its crown, each worked out on the helmet's own scratch
+        const {x:left,y:upper,width,height,scratch}=part;
+        scratch.globalCompositeOperation='source-over';
+        scratch.clearRect(0,0,width,height);
+        scratch.drawImage(mask,-left,-upper,w,h);
+        scratch.globalCompositeOperation='destination-out';
+        scratch.drawImage(mask,-left-nx*.018*w,-upper-ny*.018*w,w,h);
         map.globalAlpha=.7*near;
-        map.drawImage(rim.canvas,0,0);
+        map.drawImage(scratch.canvas,left,upper-top);
+        const x=(cx+.147*nx)*w, y=(.655+.107*ny)*h;
+        scratch.globalCompositeOperation='source-over';
+        scratch.clearRect(0,0,width,height);
+        scratch.drawImage(glow,x-.12*w-left,y-.066*h-upper,.24*w,.132*h);
+        scratch.globalCompositeOperation='destination-in';
+        scratch.drawImage(mask,-left,-upper,w,h);
         map.globalAlpha=near;
-        map.drawImage(glint.canvas,0,0);
-      });
-      shadow.resetTransform();
-      shadow.filter='none';
-      shadow.globalAlpha=1;
-      const fade=shadow.createLinearGradient(0,contact-groundTop,0,contact-groundTop+.105*h);
-      fade.addColorStop(0,'#111824');
-      fade.addColorStop(.55,'#111824be');
-      fade.addColorStop(1,'#11182400');
-      shadow.globalCompositeOperation='source-in';
-      shadow.fillStyle=fade;
-      shadow.fillRect(0,0,w,shadow.canvas.height);
-      map.globalAlpha=1;
-      map.globalCompositeOperation='destination-out';
-      map.drawImage(shadow.canvas,0,groundTop);
-      map.globalCompositeOperation='source-in';
-      map.fillStyle='rgb(255,246,232)';
-      map.fillRect(0,0,w,h);
-      const tint=layer();
-      tint.drawImage(map.canvas,0,0);
-      tint.globalCompositeOperation='source-in';
-      tint.fillStyle='rgb('+burst.layers[0].color+')';
-      tint.fillRect(0,0,w,h);
-      return {flash:map.canvas,tint:tint.canvas,shadow:shadow.canvas,rgb:burst.layers[0].color.split(',').map(Number)};
+        map.drawImage(scratch.canvas,left,upper-top);
+      }), () => {
+        shadow.resetTransform();
+        shadow.filter='none';
+        shadow.globalAlpha=1;
+        const fade=shadow.createLinearGradient(0,contact-groundTop,0,contact-groundTop+.105*h);
+        fade.addColorStop(0,'#111824');
+        fade.addColorStop(.55,'#111824be');
+        fade.addColorStop(1,'#11182400');
+        shadow.globalCompositeOperation='source-in';
+        shadow.fillStyle=fade;
+        shadow.fillRect(0,0,w,shadow.canvas.height);
+        map.globalAlpha=1;
+        map.globalCompositeOperation='destination-out';
+        map.drawImage(shadow.canvas,0,groundTop-top);
+        map.globalCompositeOperation='source-in';
+        map.fillStyle='rgb(255,246,232)';
+        map.fillRect(0,0,w,map.canvas.height);
+        const tint=layer();
+        tint.drawImage(map.canvas,0,0);
+        tint.globalCompositeOperation='source-in';
+        tint.fillStyle='rgb('+burst.layers[0].color+')';
+        tint.fillRect(0,0,w,tint.canvas.height);
+        maps.set(burst,{flash:map.canvas,tint:tint.canvas,shadow:shadow.canvas,rgb:burst.layers[0].color.split(',').map(Number)});
+      }];
     }
 
-    // Each shell's light is built ahead, one at a time when the phone is idle, rather than as the shell breaks
-    let baking=0;
-    function bakeAhead(bursts, whiteGlow) {
-      const next=bursts.find(burst => !maps.has(burst));
-      if (baking || !next) return;
-      const work=() => {
+    // Each shell's light is built ahead, a step at a time when the phone is idle, as soon as the field is ready (on
+    // the chapter before), rather than as the shell breaks. Without motion there are no shells to light it.
+    let baking=0, show=null, building=null;
+    const motion=matchMedia('(prefers-reduced-motion: no-preference)');
+    function bakeAhead() {
+      if (baking || !show || !field || dark || !motion.matches) return;
+      const work=deadline => {
         baking=0;
-        if (field && !maps.has(next)) maps.set(next,bake(next,whiteGlow));
-        bakeAhead(bursts,whiteGlow);
+        if (!field || dark || !motion.matches) return;
+        do {
+          if (!building) {
+            const next=show.bursts.find(burst => !maps.has(burst));
+            if (!next) return;
+            building={ burst:next, steps:bake(next,show.whiteGlow) };
+          }
+          building.steps.shift()();
+          if (!building.steps.length) building=null;
+        } while (deadline?.timeRemaining() > 12);
+        bakeAhead();
       };
-      baking=window.requestIdleCallback ? requestIdleCallback(work,{timeout:2000}) : setTimeout(work,100);
+      baking=window.requestIdleCallback ? requestIdleCallback(work,{timeout:250}) : setTimeout(work,100);
     }
-    // The rim on the lettering is set only when it changes: each change restyles everything under the layout
+    // A shell that breaks before the phone had a moment to build its light has the rest of it built at once
+    function bakeNow(burst) {
+      if (building?.burst!==burst) building={ burst, steps:bake(burst,show.whiteGlow) };
+      while (building.steps.length) building.steps.shift()();
+      building=null;
+    }
+    // The rim on the lettering is set only when it changes: each change restyles everything under the layout.
+    // Below the top level football.css leaves the rim off, and it is left transparent here.
     const rims=['',''];
     function rim(i, color) {
       if (rims[i]===color) return;
@@ -234,21 +295,27 @@
       lastFrame=-1;
     }
 
-    return (clock, bursts, whiteGlow) => {
+    function reflect(clock, bursts) {
       goDark(window.storyPerf.low);
       const frame=Math.floor(clock*30);
       if (!field || dark || frame===lastFrame) return;
       lastFrame=frame;
-      bakeAhead(bursts,whiteGlow);
+      bakeAhead();
       light.clearRect(0,0,canvas.width,canvas.height);
       if (ground) ground.clearRect(0,0,ground.canvas.width,ground.canvas.height);
       light.globalCompositeOperation='lighter';
       const sides=[[0,0,0,0],[0,0,0,0]];
+      let baked=false;
       for (const burst of bursts) {
         const elapsed=clock-burst.time;
         const age=elapsed<0 ? elapsed : elapsed%repeat;
         if (age<0 || age>=burst.kind.life) continue;
-        if (!maps.has(burst)) maps.set(burst,bake(burst,whiteGlow));
+        // One a frame at most
+        if (!maps.has(burst)) {
+          if (baked) continue;
+          bakeNow(burst);
+          baked=true;
+        }
         const {flash,tint,shadow,rgb}=maps.get(burst);
         const embers=(1-age/burst.kind.life)**2, ignition=Math.exp(-age*9);
         const color=.19*embers, white=.08*ignition;
@@ -267,13 +334,21 @@
         }
       }
       light.globalAlpha=1;
+      const rimmed=window.storyPerf.high;
       sides.forEach(([r,g,b,power],i) => {
-        rim(i,power ? 'rgba('+[r,g,b].map(v=>Math.round(v/power)).join(',')+','+Math.min(.95,power).toFixed(2)+')' : 'transparent');
+        rim(i,rimmed && power ? 'rgba('+[r,g,b].map(v=>Math.round(v/power)).join(',')+','+Math.min(.95,power).toFixed(2)+')' : 'transparent');
       });
+    }
+    // The show's shells, from the start, so their light can be built before the chapter
+    reflect.ahead=(bursts, whiteGlow) => {
+      show={ bursts, whiteGlow };
+      bakeAhead();
     };
+    return reflect;
   }
 
   const RIVALRY_REPEAT = 7.5;
   const rivalry = document.querySelector('.rivalry-fireworks');
-  if (rivalry) shells(rivalry, RIVALRY_SHOW, RIVALRY_REPEAT, rivalryReflections(document.querySelector('.rivalry-glints'), RIVALRY_REPEAT));
+  // The rivalry's shells are the backdrop to its score and highlights: below the top level they are drawn 30 times a second
+  if (rivalry) shells(rivalry, RIVALRY_SHOW, RIVALRY_REPEAT, rivalryReflections(document.querySelector('.rivalry-glints'), RIVALRY_REPEAT), 'ambient');
 })();

@@ -524,6 +524,12 @@
     finishCount();
     if (phase) slide.setAttribute('data-resumed', '');
   });
+  // Left during the opening, its strips of faces would scroll on out of sight for as long as the story stays away.
+  // Coming back goes on to the teaser (start), so the opening is put away once the chapter has finished travelling
+  // off the screen (app.js), or at once on a quick return, which ends that travel.
+  slide.addEventListener('slidehidden', () => {
+    if (phase === 'opening' && !slide.classList.contains('active')) beat.opening.hidden = true;
+  });
   start();
 
   async function prepareShare() {

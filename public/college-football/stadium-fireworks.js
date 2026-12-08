@@ -58,9 +58,10 @@
         return { x: Math.cos(turn) * ring * speed, y: Math.sin(turn) * ring * speed, life: life * random(.8, 1.08), seed: Math.random() };
       });
     }
-    // Slower phones get sparser shells, each with its shape and timing; a shell is filled again if the level drops
+    // Slower phones get sparser shells, each with its shape and timing; a shell is filled again if the level drops.
+    // Far-off shells are small on screen, so the slowest phones thin them out further.
     let level = perf?.level;
-    const starCount = n => perf ? perf.count(n, .8, .6) : n;
+    const starCount = n => perf ? perf.count(n, .8, distant ? .45 : .6) : n;
     function fill(burst) {
       const { kind } = burst;
       burst.layers = [{ stars: sphere(starCount(kind.stars), 1, kind.life), life: kind.life, color: burst.color }];
@@ -102,26 +103,50 @@
       return [reach * spread, reach * kind.sink * (a - spread / kind.drag), reach * WIND * a];
     }
 
-    // The sky lights up in a burst's colour while its stars burn. The smoke they leave hangs and drifts, dimly
-    // lit, until it thins out. Both are soft, so they are drawn into the air's picture at its resolution (and its
-    // 30 frames a second) rather than each at full size here. Returns the rows they reached.
+    // The sky flashes white the instant a shell breaks, then lights up in its colour while its stars burn, and the
+    // smoke they leave hangs and drifts, dimly lit, until it thins out. All of it is soft, so it is drawn small, a
+    // quarter of the scene's size each way, and that picture is laid once into the air's (or onto the sky until the
+    // air is ready) rather than each glow at full size. Returns the rows it reached.
+    const lightCanvas = document.createElement('canvas'), light = lightCanvas.getContext('2d');
+    let litFrom = 0, litTo = 0;
     function skyLight(target) {
+      const w = Math.max(1, Math.ceil(width / 4)), h = Math.max(1, Math.ceil((skyHeight - skyTop) / 4));
+      if (lightCanvas.width !== w || lightCanvas.height !== h) {
+        lightCanvas.width = w;
+        lightCanvas.height = h;
+      } else if (litTo > litFrom) {
+        light.setTransform(1, 0, 0, 1, 0, 0);
+        light.clearRect(0, litFrom, w, litTo - litFrom);
+      }
+      litFrom = litTo = 0;
+      const across = w / width, down = h / (skyHeight - skyTop);
+      light.setTransform(across, 0, 0, down, 0, -skyTop * down);
+      light.globalCompositeOperation = 'lighter';
       let top = Infinity, bottom = -Infinity;
       const reached = (y, radius) => { top = Math.min(top, y - radius); bottom = Math.max(bottom, y + radius); };
       for (const burst of bursts) {
         const { age, kind } = burst;
         if (age < 0 || age > burst.gone) continue;
         const ox = burst.x * width, oy = burst.y * height, reach = burst.size * unit;
+        if (glow(white.glow, ox, oy, reach * 1.5, .34 * Math.exp(-age * 10), light)) reached(oy, reach * 1.5);
         const lit = Math.max(0, 1 - age / (kind.life * 1.1));
         const y = oy + placeOf(burst, age)[1] * .5, radius = reach * (.7 + .6 * (1 - Math.exp(-kind.drag * age)));
-        if (glow(burst.light, ox, y, radius, .2 * lit * lit, target)) reached(y, radius);
+        if (glow(burst.light, ox, y, radius, .2 * lit * lit, light)) reached(y, radius);
         const smoke = Math.min(1, age / .8) * Math.max(0, 1 - age / burst.gone);
-        if (glow(burst.light, ox + reach * WIND * age * 1.5, oy + reach * .18, reach * 1.15, .05 * smoke, target)) {
+        if (glow(burst.light, ox + reach * WIND * age * 1.5, oy + reach * .18, reach * 1.15, .05 * smoke, light)) {
           reached(oy + reach * .18, reach * 1.15);
         }
       }
-      return top <= bottom ? [top, bottom] : null;
+      if (top > bottom) return null;
+      litFrom = Math.max(0, Math.floor((top - skyTop) * down) - 1);
+      litTo = Math.min(h, Math.ceil((bottom - skyTop) * down) + 1);
+      if (litTo <= litFrom) return null;
+      target.globalAlpha = 1;
+      target.drawImage(lightCanvas, 0, litFrom, w, litTo - litFrom, 0, skyTop + litFrom / down, width, (litTo - litFrom) / down);
+      return [skyTop + litFrom / down, skyTop + litTo / down];
     }
+    // How long after a shell breaks its flash is bright enough that the air is redrawn on every frame for it
+    const FLASH = .19;
 
     // The shell climbs on a fading gold tail, slowing to a stop where it breaks
     function climb(burst, age) {
@@ -145,11 +170,8 @@
 
     function open(burst, age) {
       const { kind } = burst;
-      const ox = burst.x * width, oy = burst.y * height, reach = burst.size * unit;
+      const ox = burst.x * width, oy = burst.y * height;
       const place = a => placeOf(burst, a);
-
-      // The sky flashes white the instant the shell breaks (its colour and smoke are in skyLight)
-      glow(white.glow, ox, oy, reach * 1.5, .34 * Math.exp(-age * 10));
       if (age > burst.done) return;
 
       // The slowest phones draw each trail in about half as many strokes
@@ -237,7 +259,8 @@
         if (repeat && age > repeat - burst.rise) age -= Math.floor((age + burst.rise) / repeat) * repeat;
         burst.age = age;
       });
-      if (!drawAir(ctx, clock, width, height, skyHeight, smoke, 1, skyLight, !plain())) skyLight(ctx);
+      const flashing = bursts.some(({ age }) => age >= 0 && age < FLASH);
+      if (!drawAir(ctx, clock, width, height, skyHeight, smoke, 1, skyLight, !plain(), flashing)) skyLight(ctx);
       if (reflections) reflect?.(clock, bursts, white.glow);
       for (const burst of bursts) {
         const { age } = burst;
@@ -284,8 +307,9 @@
         edges.addColorStop(1, '#000');
       }
       ctx.globalCompositeOperation = 'lighter';
-      // Square ends are much quicker to draw; the round ones fill the joins along a trail more smoothly
-      ctx.lineCap = perf?.low ? 'butt' : 'round';
+      // Square ends are much quicker to draw; the round ones fill the joins along a trail more smoothly, which only
+      // the top level keeps
+      ctx.lineCap = perf && !perf.high ? 'butt' : 'round';
     }
 
     const cues = bursts.flatMap(burst => {
@@ -317,6 +341,7 @@
       draw(bursts[0].time + .18, false);
       draw(0, false);
     }
-    return { paint, resize, warm, ready:drawAir.ready, end };
+    // bursts and whiteGlow are for light a page builds ahead from the show (the rivalry's reflections)
+    return { paint, resize, warm, ready:drawAir.ready, end, bursts, whiteGlow:white.glow };
   };
 })();
