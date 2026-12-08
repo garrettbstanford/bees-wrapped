@@ -10,6 +10,7 @@
 
   const base = document.currentScript.src;
   const shared = (label, filename) => ({ label, image: 'art/loadout/' + filename + '.webp' });
+  const stadiumLabel = season.venue?.trim() || 'Stadium';
   const fanCave = shared('Fan Cave', 'fan-cave');
   const tailgate = shared('Tailgate', 'tailgate');
   const stages = [
@@ -39,7 +40,8 @@
       ? stage.defaults.slice(1) : stage.defaults;
     const labels = new Set();
     stage.options = [...custom, ...defaults].flatMap(option => {
-      const label = option?.label?.trim();
+      const name = option?.label?.trim();
+      const label = stage.key === 'locations' && name?.toLowerCase() === 'stadium' ? stadiumLabel : name;
       const key = label?.toLowerCase();
       if (!key || labels.has(key)) return [];
       labels.add(key);
@@ -85,12 +87,10 @@
   let locationDrag;
   let locationSettle = [];
   let ringPosition = 0, ringTarget = 0, ringFrame;
-  let demoTimer, demoFrame, demoDismissed = false, selectDemoSeen = false;
-  let swipeDemoCompleted = false;
+  let demoFrame, tutorialSeen = false;
   let introSeen = false;
   let press, lastTap, backTimer;
-  let marker, lastQuestionLetter, questionTimer, selectionDemoPending = false;
-  let hintTimer, hintHideTimer, locationHintTimer, hintsStarted = false;
+  let marker, lastQuestionLetter, questionTimer;
 
   // All delays and JS-driven motion use time spent playing this chapter. A
   // parked clock schedules no frames or timeouts while another chapter is up.
@@ -172,7 +172,7 @@
   const sharedRoom = stages[0].options.find(option => option.image === roomUrl);
   const tailgateUrl = new URL(tailgate.image, base).href;
   const sharedTailgate = stages[0].options.find(option => option.image === tailgateUrl);
-  const stadium = stages[0].options.find(option => option.label.toLowerCase() === 'stadium')
+  const stadium = stages[0].options.find(option => option.label.toLowerCase() === stadiumLabel.toLowerCase())
     ?? (settings?.replaceStadium && settings.locations?.length && stages[0].options.find(option =>
       option !== sharedRoom && option !== sharedTailgate && option.label === settings.locations[0].label?.trim()));
   let roomReady, tailgateReady, stadiumReady, result;
@@ -213,17 +213,10 @@
     if (nextStep !== null) return;
     clock.cancel(questionTimer);
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices');
-    dots.inert = false;
-    if (stages[step]) {
-      hintsStarted = true;
-      resetGestureHint();
-      if (step === 0) locationHintTimer = clock.after(() => showGestureHint(true), 10000);
-    }
-    if (selectionDemoPending) {
-      selectionDemoPending = false;
-      showSelectionDemo();
+    if (step === 0 && !tutorialSeen && motion.matches) {
+      showSwipeDemo();
     } else {
-      scheduleLocationDemo(240);
+      finishLocationTutorial();
     }
   }
 
@@ -246,6 +239,8 @@
   function presentQuestion() {
     clock.cancel(questionTimer);
     if (content.inert) return;
+    dots.inert = true;
+    setGestureHint(false);
     if (!motion.matches) {
       revealPresentedQuestion();
       return;
@@ -259,7 +254,6 @@
       const offset = bounds.top + bounds.height * .46 - (title.top + title.height / 2);
       postTitle.style.setProperty('--loadout-result-title-shift', `${offset}px`);
     }
-    dots.inert = true;
     content.classList.add('is-presenting-question');
     // A missed or cancelled title animation must never leave the items and browse controls hidden.
     questionTimer = clock.after(function recoverPresentation() {
@@ -291,7 +285,7 @@
     });
   });
   locationDemo.addEventListener('animationend', event => {
-    if (event.animationName === 'loadout-select-demo-out') clock.whenPlaying(stopLocationDemo);
+    if (event.animationName === 'loadout-select-demo-out') clock.whenPlaying(finishLocationTutorial);
   });
 
   function buildTitleLetters(text, index = 0, className = 'opening-letter') {
@@ -329,35 +323,6 @@
     gestureHint.classList.toggle('is-visible', visible);
     gestureHint.setAttribute('aria-hidden', String(!visible));
   }
-
-  function resetGestureHint() {
-    clock.cancel(hintTimer);
-    clock.cancel(hintHideTimer);
-    setGestureHint(hintsStarted && step === 1);
-    if (hintsStarted && step === 0) hintTimer = clock.after(showGestureHint, 4000);
-  }
-
-  function showGestureHint(locationReminder = false) {
-    if (!hintsStarted) return;
-    clock.cancel(hintTimer);
-    if ((!locationReminder && press) || !locationDemo.hidden) {
-      if (locationReminder) locationHintTimer = clock.after(() => showGestureHint(true), 250);
-      else hintTimer = clock.after(showGestureHint, 250);
-      return;
-    }
-    if (gestureHint.classList.contains('is-visible')) return;
-    setGestureHint(true);
-    hintHideTimer = clock.after(resetGestureHint, 2600);
-  }
-
-  function stopGestureHints() {
-    hintsStarted = false;
-    clock.cancel(locationHintTimer);
-    resetGestureHint();
-  }
-
-  content.addEventListener('pointerdown', resetGestureHint);
-  content.addEventListener('pointerup', resetGestureHint);
 
   async function loadArt(path) {
     if (!path) return null;
@@ -654,13 +619,11 @@
   }
 
   function browse(index, direction) {
-    if (nextStep !== null || index === preview || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
-    resetGestureHint();
-    if (step === 0) skipLocationDemo();
+    if (nextStep !== null || index === preview || dots.inert || !locationDemo.hidden || locationDrag) return;
     lastTap = null;
     if (step === 0 && motion.matches) {
       dragLocation(-direction, {index, fadeLabel:false});
-      finishLocationDrag(true, false);
+      finishLocationDrag(true);
     } else {
       preview = index;
       showChoice({crossfade:true});
@@ -715,25 +678,19 @@
   }
 
   function stopLocationDemo() {
-    clock.cancel(demoTimer);
     clock.cancel(demoFrame);
     if (locationDemo.hidden) return;
     locationDemo.hidden = true;
-    locationDemo.classList.remove('is-select-demo', 'is-confirming', 'is-interruptible');
+    locationDemo.classList.remove('is-select-demo', 'is-confirming');
     locationDemo.style.removeProperty('opacity');
     resetLocationDrag();
   }
 
-  function showSelectionDemo() {
-    if (selectDemoSeen || step !== 0 || !motion.matches || !slide.classList.contains('active')) return;
-    if (content.classList.contains('is-presenting-question')) {
-      selectionDemoPending = true;
-      return;
-    }
-    selectDemoSeen = true;
-    lastTap = null;
-    locationDemo.classList.add('is-select-demo');
-    locationDemo.hidden = false;
+  function finishLocationTutorial() {
+    stopLocationDemo();
+    tutorialSeen = true;
+    dots.inert = false;
+    setGestureHint(Boolean(stages[step]));
   }
   demoHeart.addEventListener('animationend', () => {
     if (!locationDemo.classList.contains('is-confirming')) return;
@@ -743,71 +700,53 @@
     });
   });
 
-  function skipLocationDemo() {
-    demoDismissed = true;
-    stopLocationDemo();
-  }
-
-  function interruptSwipeDemo() {
-    if (!locationDemo.classList.contains('is-interruptible')) return false;
-    skipLocationDemo();
-    return true;
-  }
-
-  function scheduleLocationDemo(delay) {
-    if (demoDismissed || !motion.matches || step !== 0 || content.inert) return;
-    clock.cancel(demoTimer);
-    demoTimer = clock.after(() => {
-      if (!slide.classList.contains('active') || press || locationDrag) return;
-      lastTap = null;
-      locationDemo.classList.toggle('is-interruptible', swipeDemoCompleted);
-      locationDemo.hidden = false;
-      const width = scene.clientWidth;
-      // Time, horizontal travel as a fraction of the card, hand opacity, and grip.
-      const beats = [[0, 0, 0, 0], [160, 0, 1, 0], [390, 0, 1, 1], [820, -.14, 1, 1],
-        [1430, .17, 1, 1], [1810, 0, 1, 1], [2010, 0, 0, 1]];
-      let previous = clock.now(), elapsed = 0, beat = 1;
-      function tick(now) {
-        const delta = Math.min(now - previous, 80);
-        elapsed += delta;
-        previous = now;
-        while (beat < beats.length && elapsed >= beats[beat][0]) beat++;
-        if (beat === beats.length) {
-          swipeDemoCompleted = true;
-          stopLocationDemo();
-          scheduleLocationDemo(3000);
-          return;
-        }
-        const [start, from, fromOpacity, fromGrip] = beats[beat - 1];
-        const [end, to, toOpacity, toGrip] = beats[beat];
-        const fraction = (elapsed - start) / (end - start);
-        const eased = fraction * fraction * (3 - 2 * fraction);
-        const mix = (a, b) => a + (b - a) * eased;
-        const offset = width * mix(from, to);
-        const opacity = mix(fromOpacity, toOpacity);
-        const grip = mix(fromGrip, toGrip);
-        demoHand.style.transform = `translateX(${offset}px) rotate(${offset / width * 22}deg)`;
-        locationDemo.style.opacity = opacity;
-        const fingerTop = 4.75 + 9.5 * grip;
-        const thumbX = 5.5 + 3.75 * grip;
-        const thumbY = 22.7 + 1.6 * grip;
-        const thumbRadius = 2.4 - .8 * grip;
-        demoOutline.setAttribute('d', `M12 19 V${fingerTop + 2.25}
-          C12 ${fingerTop - .75} ${16.5 + 1.4 * grip} ${fingerTop - .75} ${16.5 + .75 * grip} ${fingerTop + 2.25}
-          L16.5 16 l2.4-.8 3.4 1 2.9.3 a3 3 0 0 1 2.6 3.2 l-.5 5.4 a11 11 0 0 1-2.7 6.3
-          l-.4 1.3h-12l-.4-2.1 L${thumbX} ${thumbY}
-          A${thumbRadius} ${thumbRadius} 0 0 1 ${9 + 2 * grip} ${19.5 + 2.4 * grip} L12 ${22.1 - 1.9 * grip} Z`);
-        demoKnuckles.style.opacity = grip;
-
-        dragLocation(offset, { fadeLabel:false });
-        demoFrame = clock.frame(tick);
+  function showSwipeDemo() {
+    locationDemo.hidden = false;
+    const width = scene.clientWidth;
+    // Time, horizontal travel as a fraction of the card, hand opacity, and grip.
+    const beats = [[0, 0, 0, 0], [160, 0, 1, 0], [390, 0, 1, 1], [820, -.14, 1, 1],
+      [1430, .17, 1, 1], [1810, 0, 1, 1], [2010, 0, 0, 1]];
+    let previous = clock.now(), elapsed = 0, beat = 1;
+    function tick(now) {
+      const delta = Math.min(now - previous, 80);
+      elapsed += delta;
+      previous = now;
+      while (beat < beats.length && elapsed >= beats[beat][0]) beat++;
+      if (beat === beats.length) {
+        resetLocationDrag();
+        locationDemo.style.removeProperty('opacity');
+        locationDemo.classList.add('is-select-demo');
+        return;
       }
-      locationDemo.style.opacity = 0;
+      const [start, from, fromOpacity, fromGrip] = beats[beat - 1];
+      const [end, to, toOpacity, toGrip] = beats[beat];
+      const fraction = (elapsed - start) / (end - start);
+      const eased = fraction * fraction * (3 - 2 * fraction);
+      const mix = (a, b) => a + (b - a) * eased;
+      const offset = width * mix(from, to);
+      const opacity = mix(fromOpacity, toOpacity);
+      const grip = mix(fromGrip, toGrip);
+      demoHand.style.transform = `translateX(${offset}px) rotate(${offset / width * 22}deg)`;
+      locationDemo.style.opacity = opacity;
+      const fingerTop = 4.75 + 9.5 * grip;
+      const thumbX = 5.5 + 3.75 * grip;
+      const thumbY = 22.7 + 1.6 * grip;
+      const thumbRadius = 2.4 - .8 * grip;
+      demoOutline.setAttribute('d', `M12 19 V${fingerTop + 2.25}
+        C12 ${fingerTop - .75} ${16.5 + 1.4 * grip} ${fingerTop - .75} ${16.5 + .75 * grip} ${fingerTop + 2.25}
+        L16.5 16 l2.4-.8 3.4 1 2.9.3 a3 3 0 0 1 2.6 3.2 l-.5 5.4 a11 11 0 0 1-2.7 6.3
+        l-.4 1.3h-12l-.4-2.1 L${thumbX} ${thumbY}
+        A${thumbRadius} ${thumbRadius} 0 0 1 ${9 + 2 * grip} ${19.5 + 2.4 * grip} L12 ${22.1 - 1.9 * grip} Z`);
+      demoKnuckles.style.opacity = grip;
+
+      dragLocation(offset, { fadeLabel:false });
       demoFrame = clock.frame(tick);
-    }, delay);
+    }
+    locationDemo.style.opacity = 0;
+    demoFrame = clock.frame(tick);
   }
 
-  function finishLocationDrag(commit, showHint = true) {
+  function finishLocationDrag(commit) {
     const drag = locationDrag;
     if (!drag) return;
     lastTap = null;
@@ -829,10 +768,7 @@
         preview = drag.index;
       }
       resetLocationDrag();
-      if (commit) {
-        showChoice({ keepName:true });
-        if (showHint) showSelectionDemo();
-      }
+      if (commit) showChoice({ keepName:true });
     }
     if (!motion.matches) {
       finish();
@@ -862,13 +798,10 @@
 
   function render(focusHeading = false) {
     const stage = stages[step];
-    stopGestureHints();
     slide.classList.toggle('has-loadout', !stage);
     heading.hidden = !stage;
     marker?.reset();
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices', 'is-result-ready');
-    selectionDemoPending = false;
-    dots.inert = false;
     if (stage) {
       const lines = stage.heading.split('\n');
       heading.setAttribute('aria-label', lines.join(' '));
@@ -936,8 +869,7 @@
   }
 
   function lockIn({ showHeart = false } = {}) {
-    if (nextStep !== null || hit.hidden || content.inert || (!locationDemo.hidden && !interruptSwipeDemo()) || locationDrag) return;
-    if (step === 0) skipLocationDemo();
+    if (nextStep !== null || hit.hidden || content.inert || dots.inert || !locationDemo.hidden || locationDrag) return;
     lastTap = null;
     if (showHeart) {
       if (step > 0) celebrateChoice();
@@ -967,7 +899,6 @@
     marker?.stop();
     clock.cancel(questionTimer);
     clock.cancel(ringFrame);
-    clock.cancel(demoTimer);
     content.style.setProperty('--loadout-leave-opacity', getComputedStyle(content).getPropertyValue('--loadout-step-opacity'));
     content.classList.remove('is-arriving-step');
     content.classList.add('is-changing-step');
@@ -988,8 +919,7 @@
     if (event.detail === 0) lockIn();   // keyboard and assistive technology activation
   });
   hit.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || nextStep !== null || (locationDrag && !locationDemo.classList.contains('is-interruptible'))) return;
-    if (step === 0 && locationDemo.hidden) skipLocationDemo();
+    if (!event.isPrimary || event.button !== 0 || nextStep !== null || dots.inert || !locationDemo.hidden || locationDrag) return;
     press = { id:event.pointerId, x:event.clientX, y:event.clientY, time:event.timeStamp };
     hit.setPointerCapture(event.pointerId);
   });
@@ -1002,7 +932,6 @@
       else if (y >= 24 && y > x * 1.15) press.axis = 'vertical';
     }
     if (press.axis !== 'horizontal') return;
-    if (!locationDemo.hidden && !interruptSwipeDemo()) return;
     event.preventDefault();
     if (step === 0) {
       dragLocation(dx);
@@ -1030,9 +959,6 @@
       distance >= Math.abs(dy) * .9 && (distance >= Math.min(52, scene.clientWidth * .13) || flick);
     const itemDragged = step > 0 && press.axis === 'horizontal';
     press = null;
-    if (locationDrag && !locationDemo.hidden) {
-      if (Math.abs(dy) > 14 || !interruptSwipeDemo()) return;
-    }
     if (locationDrag) {
       event.preventDefault();
       dragLocation(dx);
@@ -1162,7 +1088,7 @@
     finishStepChange();
     content.classList.remove('is-arriving-step');
     intro.classList.remove('is-watch-waiting');
-    if (!locationDemo.classList.contains('is-confirming')) stopLocationDemo();
+    if (!locationDemo.hidden && !locationDemo.classList.contains('is-confirming')) finishLocationTutorial();
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
     if (intro.hidden) return;
     if (introSeen) finishIntro();

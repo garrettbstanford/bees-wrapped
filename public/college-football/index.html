@@ -611,10 +611,13 @@
 
   <section class="slide story s-heroes" data-hold aria-label="Your Game Day Heroes">
     <div class="heroes-atmosphere" aria-hidden="true">
-      <div class="heroes-locker-room">
-        <div class="heroes-locker-panels"></div>
-        <div class="heroes-locker-lights"></div>
-        <img class="heroes-locker-emblem" alt="" hidden>
+      <div class="heroes-backdrop">
+        <div class="heroes-locker-room">
+          <div class="heroes-locker-panels"></div>
+          <div class="heroes-locker-lights"></div>
+          <img class="heroes-locker-emblem" alt="" hidden>
+        </div>
+        <canvas class="heroes-sparks" hidden></canvas>
       </div>
     </div>
     <div class="heroes-fog" aria-hidden="true"></div>
@@ -627,9 +630,17 @@
       <div class="heroes-game-marks" aria-hidden="true"></div>
       <h2>From the games<br>you saw</h2>
     </div>
-    <div class="heroes-beat heroes-teaser" data-heroes="teaser" hidden>
-      <h2 class="heroes-unit"></h2>
-      <button class="heroes-reveal" type="button">
+    <div class="heroes-beat heroes-player" data-heroes="player" hidden>
+      <h2 class="heroes-unit"><span></span></h2>
+      <div class="heroes-player-photo" aria-hidden="true"></div>
+      <h3 class="heroes-name"></h3>
+      <div class="heroes-performance">
+        <dl class="heroes-stats"></dl>
+        <p class="heroes-highlight" hidden></p>
+      </div>
+      <div class="heroes-reveal-flash" aria-hidden="true"></div>
+      <div class="heroes-shade" aria-hidden="true"></div>
+      <button class="heroes-reveal" type="button" disabled>
         <span class="heroes-action">
           <span class="pack-tap-hint" aria-hidden="true">
             <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
@@ -637,18 +648,11 @@
           <span>Tap to reveal</span>
         </span>
       </button>
-    </div>
-    <div class="heroes-beat heroes-player" data-heroes="player" hidden>
-      <h2 class="heroes-unit"></h2>
-      <div class="heroes-player-photo"></div>
-      <h3 class="heroes-name"></h3>
-      <div class="heroes-performance">
-        <dl class="heroes-stats"></dl>
-        <p class="heroes-highlight" hidden></p>
-      </div>
-      <button class="heroes-action heroes-continue" type="button">
-        <svg class="heroes-swipe-arrow" viewBox="0 0 48 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h39m-8-7 8 7-8 7"/></svg>
-        <span>Swipe right</span>
+      <button class="heroes-action heroes-continue" type="button" disabled>
+        <span class="heroes-swipe-gesture" aria-hidden="true">
+          <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+        </span>
+        <span>Swipe left</span>
       </button>
     </div>
     <div class="heroes-beat heroes-summary" data-heroes="summary" hidden>
