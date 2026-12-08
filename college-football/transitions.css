@@ -415,13 +415,13 @@
   /* Pressing on the sealed pack (a finger or the mouse: .is-pack-pressed, athlete-pack.js) pushes it in: it shrinks hard
      and tilts away from the press, the side pressed going back (--press-x and --press-y, -1 to 1 across the pack), and
      leans. The foil and its torn seal spring back together even as their opening animations start. */
-  .football .s-pack .pack-film-matte,.football .s-pack .pack-foil-press,
+  .football .s-pack .pack-film-face,.football .s-pack .pack-foil-press,
   .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-mount,
   .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-shades > .pack-card-mount {
     transition:transform .4s cubic-bezier(.34,1.45,.6,1);
   }
   .is-card-press {--pack-press-scale:.9}
-  .football .s-pack.is-pack-pressed.has-pack-film:not(.is-opening,.is-revealed) .pack-film-matte,
+  .football .s-pack.is-pack-pressed.has-pack-film:not(.is-opening,.is-revealed) .pack-film-face,
   .football .s-pack.is-pack-pressed:not(.has-pack-film,.is-opening,.is-revealed) .pack-foil-press,
   .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-mount[aria-hidden="false"],
   .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-shades > .is-current {

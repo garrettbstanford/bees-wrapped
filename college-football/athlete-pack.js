@@ -693,15 +693,16 @@
     if (await show(shopPicture, canvas, { opaque:true })) shop.classList.add('is-baked');
   }
 
-  // Keep an ordinary, decoded image on screen until the film presents a moving frame.
-  // Its foil cutout and shadow come from the first film frame and its matte.
-  const sealedImage = filmMatte.querySelector('.pack-film-still');
-  sealedImage.decode().then(() => {
-    if (phase === 'sealed') slide.classList.add('has-pack-still');
-  }).catch(() => {}); // The video poster and matte also show the sealed pack.
+  // The sealed face stays in the same place even if the phone drops its video decoder.
+  const sealedImage = filmLayer.querySelector('.pack-film-still');
+  const showSealedImage = () => slide.classList.add('has-pack-still');
+  sealedImage.addEventListener('load', showSealedImage, {once:true});
+  if (sealedImage.complete && sealedImage.naturalWidth) showSealedImage();
+  slide.classList.add('has-pack-film');
   later(bakeShop);
 
   let phase = 'sealed', focusReveal = false, filmCallback = 0, filmGuard = 0;
+  let matteReady = false;
   const hasVideoFrameCallback = typeof film.requestVideoFrameCallback === 'function';
   const foilTearFrame = 6; // The foil first splits here, 250 ms into the 24 fps clip.
   const lastTrackedFrame = 45;
@@ -843,15 +844,26 @@
   }
 
   function scheduleFilmFrame() {
+    if (filmCallback) return;
     filmCallback = hasVideoFrameCallback
       ? film.requestVideoFrameCallback(tickFilm)
       : requestAnimationFrame(tickFilm);
   }
 
   function tickFilm(_now, metadata) {
+    filmCallback = 0;
+    if (!slide.matches('.active.is-filming')) return;
     const index = metadata ? Math.round(metadata.mediaTime * 24) : Math.floor(film.currentTime * 24 + .08);
+    if (index < 1 || film.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      scheduleFilmFrame();
+      return;
+    }
+    if (filmPrint.parentElement !== filmMatte) {
+      filmMatte.append(filmPrint);
+      slide.classList.add('has-moving-foil');
+    }
+    if (index !== lastFilmFrame) clearTimeout(filmGuard);
     if (lastFilmFrame < foilTearFrame && index >= foilTearFrame) window.sound?.effect('foilRip', wrapper);
-    if (index > 0) slide.classList.remove('has-pack-still');   // the film itself is showing now
     paintFilm(Math.min(lastTrackedFrame, index));
     scheduleFilmFrame();
   }
@@ -859,12 +871,14 @@
   function stopFilm() {
     if (hasVideoFrameCallback) film.cancelVideoFrameCallback(filmCallback);
     else cancelAnimationFrame(filmCallback);
+    filmCallback = 0;
     film.pause();
     clearTimeout(filmGuard);
   }
 
   function revealFilmDeck() {
     if (!slide.matches('.active.is-filming')) return;
+    if (lastFilmFrame < 1) { filmFailed(); return; }
     stopFilm();
     paintFilm(lastTrackedFrame);
     flight.style.clipPath = '';
@@ -891,24 +905,33 @@
   }
 
   function filmFailed() {
-    if (phase === 'revealed' || (phase === 'opening' && !slide.classList.contains('active'))) return;
+    if (!slide.matches('.active.is-filming')) return;
     stopFilm();
-    slide.classList.remove('has-pack-still');
-    slide.classList.remove('has-pack-film', 'has-film-card', 'is-filming');
+    slide.classList.remove('has-pack-film', 'has-film-card', 'has-moving-foil', 'is-filming');
     flight.style.clipPath = '';
   }
 
   film.addEventListener('error', filmFailed);
   film.addEventListener('ended', revealFilmDeck);
-  film.addEventListener('playing', () => clearTimeout(filmGuard));
+  function armFilmGuard() {
+    clearTimeout(filmGuard);
+    filmGuard = setTimeout(filmFailed, 4500);
+  }
+  film.addEventListener('waiting', () => {
+    if (slide.matches('.active.is-filming') && !film.paused) armFilmGuard();
+  });
+  function playFilm() {
+    armFilmGuard();
+    film.play().catch(error => { if (error.name !== 'AbortError') filmFailed(); });
+    scheduleFilmFrame();
+  }
   const syncFilmPlayback = () => {
     if (!slide.classList.contains('is-filming')) return;
-    if (!slide.classList.contains('active') || document.hidden || frame.classList.contains('paused')) film.pause();
-    else if (film.paused && !film.ended) film.play().catch(filmFailed);
+    if (!slide.classList.contains('active') || document.hidden || frame.classList.contains('paused')) stopFilm();
+    else if (film.paused && !film.ended) playFilm();
   };
   new MutationObserver(syncFilmPlayback).observe(frame, { attributeFilter:['class'] });
   document.addEventListener('visibilitychange', syncFilmPlayback);
-  if (!film.error) slide.classList.add('has-pack-film');
 
   const swipeDistance = 20; // CSS pixels of sideways travel to turn one page in the deck
   let cardDrag = null, skipTurnClick = false;
@@ -1089,7 +1112,6 @@
     settleTitle?.();
     settleTitle = null;
     stopFilm();
-    slide.classList.remove('has-pack-still');
     // The film has played its one time: let go of its decoder, which phones have few of
     film.removeAttribute('src');
     film.load();
@@ -1140,7 +1162,8 @@
     wrapper.setAttribute('aria-disabled','true');
     if (!reduce.matches) {
       // The pack comes to rest from wherever it is: flying in (the film's own box) or bobbing and rattling (its sway)
-      const filmed = slide.classList.contains('has-pack-film');
+      const filmed = matteReady && !film.error;
+      slide.classList.toggle('has-pack-film', filmed);
       const pieces = filmed ? [filmLayer, filmSway] : [wrapper];
       const poses = pieces.map(piece => {
         const { translate, rotate } = getComputedStyle(piece);
@@ -1153,13 +1176,7 @@
     }
     slide.classList.add('is-opening');
     if (reduce.matches) { finish(); return; }
-    if (slide.classList.contains('is-filming')) {
-      film.play().catch(filmFailed);
-      filmGuard = setTimeout(() => {
-        if (slide.classList.contains('is-filming')) filmFailed();
-      }, 4500);
-      scheduleFilmFrame();
-    }
+    if (slide.classList.contains('is-filming')) playFilm();
   }
 
   // A finger or the mouse pressing on the sealed pack pushes it in where it's pressed (.is-pack-pressed, --press-x/-y,
@@ -1417,6 +1434,7 @@
   let visited = false;
   frame.addEventListener('slideenter', event => {
     if (event.detail !== slide) return;
+    if (!visited && !reduce.matches) loadImage('art/pack-opening-mask.webp').then(image => { matteReady = Boolean(image); });
     actions.hidden = phase !== 'revealed';
     slide.classList.toggle('is-returning', phase === 'revealed');
     slide.classList.toggle('is-first-visit', !visited);
