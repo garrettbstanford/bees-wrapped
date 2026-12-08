@@ -60,10 +60,12 @@
   const markerSlot = heading.querySelector('.loadout-marker');
   const choiceName = slide.querySelector('.loadout-choice-name');
   const scene = slide.querySelector('.loadout-scene');
-  let currentCard = scene.querySelector('.loadout-current-card');
-  let underCard = scene.querySelector('.loadout-under-card');
-  let location = currentCard.querySelector('img');
-  let underLocation = underCard.querySelector('img');
+  const track = scene.querySelector('.loadout-venue-stack');
+  const locationGap = parseFloat(getComputedStyle(track).getPropertyValue('--location-gap'));
+  const firstCard = track.firstElementChild;
+  const locationCards = stages[0].options.map((option, index) =>
+    index === 0 ? firstCard : track.appendChild(firstCard.cloneNode(true)));
+  const locationImages = locationCards.map(card => card.querySelector('.loadout-location'));
   const items = slide.querySelector('.loadout-items');
   const browser = slide.querySelector('.loadout-browser');
   const dots = slide.querySelector('.loadout-dots');
@@ -81,6 +83,13 @@
   const [demoOutline, demoKnuckles] = demoHand.children;
   const uniformSource = frame.querySelector('.jersey-uniform');
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  // The scene's size, kept by an observer: a drag reads it every frame, just after moving things, where asking the
+  // page would make it lay itself out again first.
+  let measuredWidth = 0;
+  new ResizeObserver(([{contentRect}]) => {
+    measuredWidth = contentRect.width;
+  }).observe(scene);
+  const sceneWidth = () => measuredWidth || scene.clientWidth;
   const choices = [0, 0, 0];
   let step = 0;
   let preview = 0;
@@ -137,35 +146,38 @@
       },
     };
   })();
-  let onChapter = false, initialized = false, nextStep = null;
-  const heldTransitions = new Set();
-  function syncPlayback() {
-    const playing = onChapter && !document.hidden && !frame.matches('.paused,.is-picking');
-    clock.play(playing);
-    const wasPaused = slide.classList.contains('is-loadout-paused');
-    slide.classList.toggle('is-loadout-paused', !playing);
-    if (playing) {
-      for (const animation of heldTransitions) if (animation.playState === 'paused') animation.play();
-      heldTransitions.clear();
-    } else if (!wasPaused) {
-      // CSS keyframes pause through the class above. Keep card swipes and
-      // in-progress focus/opacity transitions on the same frame as the artwork.
-      for (const animation of slide.getAnimations({subtree:true})) {
-        const target = animation.effect?.target;
-        if (!target || target === slide || target.classList.contains('loadout-presentation')) continue;
-        const time = animation.currentTime;
-        if (animation instanceof CSSAnimation) {
-          // Resolve the CSS pause on this tick so a reveal cannot advance one more frame.
-          if (animation.pending && animation.playState === 'paused' && time != null) animation.currentTime = time;
-          continue;
-        }
-        if (animation.playState !== 'running') continue;
-        animation.pause();
-        if (time != null) animation.currentTime = time;
-        heldTransitions.add(animation);
-      }
+  let onChapter = false, initialized = false, nextStep = null, playing = false;
+  // Animations held still for a while, each set to start again together: everything in the chapter while it is
+  // paused or off screen, the intro while its stopwatch clip loads, and the questions while one step fades out.
+  // Held one by one, where a class on the chapter pausing everything under it would restyle every element.
+  function holdAnimations(animations, held, except = () => false) {
+    for (const animation of animations) {
+      const target = animation.effect?.target;
+      if (!target || except(target) || animation.playState !== 'running') continue;
+      // Keep the frame showing now, so a reveal cannot advance one more frame.
+      const time = animation.currentTime;
+      animation.pause();
+      if (time != null) animation.currentTime = time;
+      held.add(animation);
     }
+  }
+  function releaseAnimations(held) {
+    for (const animation of held) if (animation.playState === 'paused') animation.play();
+    held.clear();
+  }
+  const heldForPause = new Set(), heldForWatch = new Set(), heldForStep = new Set();
+  // The presentation's fade and the slide's own travel belong to the recap.
+  const notHeld = target => target === slide || target.classList.contains('loadout-presentation');
+  function syncPlayback() {
+    const wasPlaying = playing;
+    playing = onChapter && !document.hidden && !frame.matches('.paused,.is-picking') &&
+      !document.documentElement.classList.contains('is-loading');
+    clock.play(playing);
+    artModule?.setLocationMoving(Boolean(playing && locationDrag));
+    if (playing && !wasPlaying) releaseAnimations(heldForPause);
+    else if (!playing && wasPlaying) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);
     syncStopwatch();
+    syncVenues();
   }
 
   const roomUrl = new URL(fanCave.image, base).href;
@@ -176,14 +188,32 @@
     ?? (settings?.replaceStadium && settings.locations?.length && stages[0].options.find(option =>
       option !== sharedRoom && option !== sharedTailgate && option.label === settings.locations[0].label?.trim()));
   let roomReady, tailgateReady, stadiumReady, result;
+  function prepareVenue(venue) {
+    if (venue === stadium) {
+      return stadiumReady ??= import(new URL('loadout-stadium.js', base)).then(async ({prepareStadiumLighting, setupStadiumAir}) => {
+        const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadPixels).catch(() => null);
+        venueSyncs.add(setupStadiumAir(slide, season.colors, lighting, venueDrawing));
+        syncVenues();
+        return lighting;
+      }).catch(() => null);
+    }
+    if (venue === sharedRoom) {
+      return roomReady ??= import(new URL('fan-cave.js', base))
+        .then(({renderFanCave}) => renderFanCave(season, roomUrl, stadium?.image, loadPixels))
+        .then(art => installVenue(sharedRoom, art)).catch(() => {});
+    }
+    if (venue === sharedTailgate) {
+      return tailgateReady ??= import(new URL('loadout-tailgate.js', base))
+        .then(({renderTailgate}) => renderTailgate(season, tailgateUrl, loadPixels))
+        .then(art => installVenue(sharedTailgate, art)).catch(() => {});
+    }
+  }
   function loadResult() {
     return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
       setupGamedayResult(slide, season, async () => {
         const gear = stages[2].options[choices[2]];
         if (gear.theme) await getTeamGearArt(gear).catch(() => null);
-        if (postVenue.closest('.is-stadium')) return stadiumReady;
-        if (postVenue.closest('.is-shared-fan-cave')) return roomReady;
-        if (postVenue.closest('.is-shared-tailgate')) return tailgateReady;
+        return prepareVenue(stages[0].options[choices[0]]);
       }));
   }
 
@@ -267,7 +297,10 @@
   }
 
   heading.addEventListener('animationstart', event => {
-    if (event.animationName === 'title-letter-in' && event.target === lastQuestionLetter) clock.whenPlaying(playQuestionMarker);
+    // A weak phone lands the letters with intro-letter-in (gameday-loadout.css).
+    if (/^(title|intro)-letter-in$/.test(event.animationName) && event.target === lastQuestionLetter) {
+      clock.whenPlaying(playQuestionMarker);
+    }
   });
   heading.addEventListener('animationend', event => {
     if (event.animationName === 'loadout-question-dock') clock.whenPlaying(() => {
@@ -332,21 +365,82 @@
     return image.decode().then(() => image, () => null);
   }
 
+  // Pictures the venues are built from are read as pixels. Fetched as a file and decoded from that, they are
+  // decoded off the page's own thread; an <img> drawn to a canvas is decoded on it, at that moment.
+  function loadPixels(path) {
+    if (!path) return Promise.resolve(null);
+    if (!window.createImageBitmap) return loadArt(path);
+    return fetch(new URL(path, base))
+      .then(response => response.ok ? response.blob() : Promise.reject(response.status))
+      .then(picture => createImageBitmap(picture))
+      .catch(() => loadArt(path));
+  }
+
+  let artModule;
+  const artTools = () => import(new URL('loadout-art.js', base)).then(module => artModule = module);
+
   async function encodeArt(canvas, quality) {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
     return blob ? URL.createObjectURL(blob) : null;
   }
 
+  // ---------- The venues in motion ----------
+  const postView = postVenue.parentElement;
+  const views = [...locationImages.map(image => image.parentElement), postView];
+  const venueSyncs = new Set();
+  function syncVenues() {
+    for (const sync of venueSyncs) sync();
+  }
+  // The venue shows through the intro once its backdrop starts to clear.
+  let sceneShown = false;
+  function viewShown(view) {
+    if (view === postView) return content.classList.contains('is-result-ready');
+    return (sceneShown || intro.hidden) && view.parentElement.matches('.loadout-current-card,[data-side]');
+  }
+  // The location is in focus under its docked question and in the finished post.
+  function viewSharp(view) {
+    if (view === postView) return true;
+    return step === 0 && !content.inert &&
+      (!content.classList.contains('is-presenting-question') || content.classList.contains('is-docking-question'));
+  }
+  // Hidden views skip drawing. Reduced motion uses a still, and 0 holds the
+  // current frame during a swipe. Positive values set the animation frame rate.
+  function venueDrawing(view) {
+    if (!motion.matches) return 'still';
+    if (!viewShown(view)) return false;
+    const perf = window.storyPerf;
+    if (!playing || perf?.low || locationDrag) return 0;
+    return !perf || perf.high ? 30 : viewSharp(view) ? 20 : 0;
+  }
+
   async function installVenue(venue, sceneArt) {
-    const decorated = sceneArt && await encodeArt(sceneArt.canvas, .9);
+    if (!sceneArt) return;
+    // The encoder copies the finished picture back from where it was drawn, a large copy, in a moment of its own. It
+    // takes that copy at once, so the venue can start to move straight after.
+    const art = await artTools();
+    await art.spareTime();
+    const encoded = encodeArt(sceneArt.canvas, .9);
+    if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
+    const decorated = await encoded;
     if (!decorated) return;
-    if (!await loadArt(decorated)) { URL.revokeObjectURL(decorated); return; }
+    // The dressed picture, decoded away from the page's thread, is also what its soft edges are made from.
+    const [still, pixels] = await Promise.all([loadArt(decorated), loadPixels(decorated)]);
+    if (!still) { URL.revokeObjectURL(decorated); return; }
     if (initialized) await new Promise(resolve => clock.whenPlaying(resolve));
+    await art.spareTime();
+    if (pixels) {
+      edgeSources.set(venue, pixels);
+      for (const view of views) paintEdge(view);
+    }
     const original = venue.image;
     venue.image = decorated;
-    for (const image of [location, underLocation, postVenue]) {
+    venueByImage.set(decorated, venue);
+    for (const image of [...locationImages, postVenue]) {
       if (image.src !== original) continue;
-      if (motion.matches && image.complete && image.naturalWidth && image.getClientRects().length) {
+      // The moving venue covers its picture; a still one crossfades to its dressed copy.
+      const covered = image.parentElement.querySelector('.loadout-venue-motion');
+      if (motion.matches && !locationDrag && viewShown(image.parentElement) &&
+          !covered && image.complete && image.naturalWidth) {
         const previous = image.cloneNode(false);
         previous.classList.add('loadout-previous-art');
         previous.addEventListener('animationend', () => previous.remove(), {once:true});
@@ -354,16 +448,16 @@
       }
       image.src = decorated;
     }
-    if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
   }
 
   function playVenue(venue, {canvas, drawFrame, syncVideo}) {
     // The image behind this canvas is also the still used by the PNG exporter.
     canvas.className = 'loadout-venue-motion ' + (venue === sharedRoom ? 'loadout-room-motion' : 'loadout-tailgate-motion');
     canvas.setAttribute('aria-hidden', 'true');
-    let request = 0, last = null, elapsed = 0;
+    const homeImage = locationImages[stages[0].options.indexOf(venue)];
+    let request = 0, last = null, elapsed = 0, rate = 0;
     function tick(now) {
-      if (last === null || now - last >= 32) {
+      if (last === null || now - last >= 1000 / rate - 2.5) {
         elapsed += last === null ? 0 : Math.min(now - last, 100) / 1000;
         drawFrame(elapsed);
         last = now;
@@ -371,14 +465,14 @@
       request = requestAnimationFrame(tick);
     }
     function sync() {
-      let target = content.classList.contains('is-result-ready') ? postVenue : location;
-      if (step === 0 && target.src !== venue.image && !underCard.hidden) target = underLocation;
-      const visible = target.src === venue.image && motion.matches && !content.inert;
-      if (visible && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
-      if (!visible) canvas.remove();
-      const playing = visible && onChapter && !document.hidden && !frame.matches('.paused,.is-picking');
-      syncVideo?.(visible ? target : null, playing);
-      if (playing && drawFrame) {
+      const target = content.classList.contains('is-result-ready') && isVenue(postVenue, venue) ? postVenue : homeImage;
+      const mode = venueDrawing(target.parentElement);
+      const mounted = mode !== 'still' && !content.inert;
+      if (mounted && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
+      if (!mounted) canvas.remove();
+      rate = mounted && typeof mode === 'number' ? mode : 0;
+      syncVideo?.(mounted ? target : null, rate > 0);
+      if (rate && drawFrame) {
         if (!request) request = requestAnimationFrame(tick);
       } else {
         cancelAnimationFrame(request);
@@ -386,17 +480,92 @@
         last = null;
       }
     }
-    const observer = new MutationObserver(sync);
-    for (const target of [slide, frame, content, currentCard, underCard]) {
-      observer.observe(target, {attributes:true, attributeFilter:['class','hidden','inert']});
-    }
-    for (const image of [location, underLocation, postVenue]) {
-      observer.observe(image, {attributes:true, attributeFilter:['src']});
-    }
-    motion.addEventListener('change', sync);
-    document.addEventListener('visibilitychange', sync);
+    venueSyncs.add(sync);
     sync();
   }
+  const venueByImage = new Map(stages[0].options.filter(option => option.image).map(option => [option.image, option]));
+  const isVenue = (image, venue) => venueByImage.get(image.src) === venue;
+  const venueWatch = new MutationObserver(records => {
+    syncVenues();
+    for (const {target} of records) if (target.localName === 'img') paintEdge(target.parentElement);
+  });
+  for (const target of [slide, content, scene, ...locationCards]) {
+    venueWatch.observe(target, {attributes:true, attributeFilter:['class','data-side','inert']});
+  }
+  for (const image of [...locationImages, postVenue]) {
+    venueWatch.observe(image, {attributes:true, attributeFilter:['src']});
+  }
+  motion.addEventListener('change', syncVenues);
+  window.storyPerf?.onChange(syncVenues);
+
+  // ---------- Soft edges ----------
+  // The venue goes a little soft toward the sides of its frame (loadout-art.js, softEdge): a small blurred copy of
+  // it, faded in toward the edges, lies over each view.
+  const edgeSources = new Map();   // venue → a small copy of its dressed picture
+  const edgeCache = new Map();     // what an edge was made from → the edge, once made
+  const edges = new Map(views.map(view => {
+    const edge = document.createElement('canvas');
+    edge.className = 'loadout-venue-edge';
+    edge.setAttribute('aria-hidden', 'true');
+    edge.hidden = true;
+    view.append(edge);
+    return [view, edge];
+  }));
+  function edgeGeometry(view) {
+    // A card's frame is the scene; a view can be zoomed past it and anchored off its left edge.
+    const frameBox = view === postView ? view.parentElement : scene;
+    const style = getComputedStyle(view);
+    const zoom = parseFloat(style.getPropertyValue('--venue-zoom')) || 1;
+    const anchor = parseFloat(style.getPropertyValue('--venue-anchor-x')) || 0;
+    const frameWidth = frameBox.clientWidth, frameHeight = frameBox.clientHeight;
+    return {frameWidth, frameHeight, frameX:(1 - zoom) * anchor * frameWidth, frameY:0,
+      viewWidth:frameWidth * zoom, viewHeight:frameHeight * zoom};
+  }
+  function paintEdge(view) {
+    const edge = edges.get(view), image = view.querySelector('img');
+    const venue = venueByImage.get(image.src);
+    const geometry = artModule && image.getAttribute('src') && !image.hidden && edgeGeometry(view);
+    if (!geometry?.frameWidth || !geometry.frameHeight) {
+      edge.hidden = true;
+      delete edge.dataset.made;
+      return;
+    }
+    const style = getComputedStyle(image);
+    const align = style.objectPosition.split(' ').map(value => parseFloat(value) / 100);
+    // A venue already dressed draws its edge from the dressed picture, which is never dimmed.
+    const source = edgeSources.get(venue);
+    const dim = !source && /brightness\(([\d.]+)\)/.exec(style.filter)?.[1];
+    const key = [source ? venue.label : image.src, align, dim, Object.values(geometry).map(Math.round)].join();
+    if (edge.dataset.made === key) return;
+    // The same venue keeps its old edge until the new one is ready; another venue goes without meanwhile.
+    if (edge.dataset.venue !== venue?.label) edge.hidden = true;
+    edge.dataset.made = key;
+    edge.dataset.venue = venue?.label ?? '';
+    if (!edgeCache.has(key)) edgeCache.set(key, makeEdge(source ?? image, geometry, align, dim));
+    edgeCache.get(key).then(made => {
+      if (!made || edge.dataset.made !== key) return;
+      edge.width = made.width;
+      edge.height = made.height;
+      edge.getContext('2d').drawImage(made, 0, 0);
+      edge.hidden = false;
+    });
+  }
+  async function makeEdge(source, geometry, [alignX = .5, alignY = .5], dim) {
+    if (source instanceof HTMLImageElement && !(source.complete && source.naturalWidth)) source = await loadArt(source.src);
+    if (!source) return null;
+    await artModule.spareTime();
+    return artModule.softEdge((ink, width, height) => {
+      artModule.drawCover(ink, source, 0, 0, width, height, alignX, alignY);
+      if (!dim) return;
+      // The plain room shows dimmed until it is lit (gameday-loadout.css).
+      ink.globalCompositeOperation = 'multiply';
+      ink.fillStyle = `rgb(${[dim, dim, dim].map(value => value * 255).join(' ')})`;
+      ink.fillRect(0, 0, width, height);
+    }, geometry.viewWidth, geometry.viewHeight, geometry);
+  }
+  const edgeResize = new ResizeObserver(() => { for (const view of views) paintEdge(view); });
+  edgeResize.observe(scene);
+  edgeResize.observe(postView.parentElement);
 
   const gearArt = new Map();
 
@@ -406,8 +575,10 @@
   }
 
   async function renderTeamGear(option) {
-    const art = await loadArt(option.image);
+    const [art, {slicer}] = await Promise.all([loadPixels(option.image), artTools()]);
     if (!art) return null;
+    const pause = slicer();
+    await pause();
     const canvas = document.createElement('canvas');
     canvas.width = art.width;
     canvas.height = art.height;
@@ -425,6 +596,7 @@
     const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
     const midtone = foam ? .24 : .42;
     for (let i = 0; i < pixels.data.length; i += 4) {
+      if (i % 65536 === 0) await pause();
       if (!pixels.data[i + 3]) continue;
       const light = (.2126 * pixels.data[i] + .7152 * pixels.data[i + 1] + .0722 * pixels.data[i + 2]) / 255;
       const tone = light < midtone ? 0 : 1;
@@ -451,7 +623,10 @@
     const image = document.createElement('img');
     image.alt = '';
     image.draggable = false;
-    image.addEventListener('load', () => clock.whenPlaying(() => image.classList.add('is-art-ready')), {once:true});
+    image.addEventListener('load', () => clock.whenPlaying(() => {
+      image.classList.add('is-art-ready');
+      image.parentElement?.classList.add('has-art');
+    }), {once:true});
     image.addEventListener('error', () => image.remove(), { once:true });
     if (option.theme) {
       getTeamGearArt(option).catch(() => null).then(src => { image.src = src || option.image; });
@@ -468,6 +643,7 @@
     canvas.getContext('2d').drawImage(uniformSource, offset, offset, size, size, 0, 0, 480, 480);
     canvas.hidden = false;
     canvas.classList.add('is-art-ready');
+    canvas.parentElement?.classList.add('has-art');
   }
 
   // The chosen-item shine needs the uniform as an image URL to mask its light to the garment.
@@ -573,8 +749,10 @@
   }
 
   function showScene() {
-    const venue = stages[0].options[step === 0 ? preview : choices[0]];
-    setVenue(location, venue);
+    const index = step === 0 ? preview : choices[0];
+    const venue = stages[0].options[index];
+    locationCards.forEach((card, i) => card.classList.toggle('loadout-current-card', i === index));
+    prepareVenue(venue);
     const sameStage = scene.dataset.stage === String(step);
     scene.dataset.stage = step;
     if (step > 0 && step < stages.length) {
@@ -619,10 +797,15 @@
   }
 
   function browse(index, direction) {
-    if (nextStep !== null || index === preview || dots.inert || !locationDemo.hidden || locationDrag) return;
+    if (nextStep !== null || dots.inert || !locationDemo.hidden) return;
+    if (locationDrag) {
+      if (locationSettle.length) locationDrag.next = {index, direction};
+      return;
+    }
+    if (index === preview) return;
     lastTap = null;
     if (step === 0 && motion.matches) {
-      dragLocation(-direction, {index, fadeLabel:false});
+      dragLocation(-(direction ?? Math.sign(index - preview)), {index, fadeLabel:false});
       finishLocationDrag(true);
     } else {
       preview = index;
@@ -632,49 +815,57 @@
 
   function swipe(direction) {
     const length = stages[step].options.length;
-    browse((preview + direction + length) % length, direction);
+    const from = locationDrag?.next?.index ?? (locationDrag?.committing ? locationDrag.index : preview);
+    browse((from + direction + length) % length, direction);
   }
 
   function resetLocationDrag() {
     if (!locationDrag) return;
     for (const animation of locationSettle) animation.cancel();
     locationSettle = [];
+    locationCards[preview].style.removeProperty('transform');
+    locationCards[locationDrag.index].style.removeProperty('transform');
+    locationCards[locationDrag.index].removeAttribute('data-side');
     locationDrag = null;
+    artModule?.setLocationMoving(false);
     scene.classList.remove('is-location-dragging');
-    currentCard.style.removeProperty('transform');
-    currentCard.style.removeProperty('border-radius');
-    underCard.style.removeProperty('transform');
-    underCard.hidden = true;
+    track.style.removeProperty('transform');
     choiceName.style.removeProperty('opacity');
-    for (const dot of dots.children) dot.style.removeProperty('--loadout-dot-focus');
   }
 
-  function locationCardTransform(offset, width, scale) {
-    const tilt = motion.matches ? Math.max(-6, Math.min(6, offset / width * 14)) : 0;
-    return `translateX(${offset}px) rotate(${tilt}deg) scale(${scale})`;
+  // Both cards lift most halfway across. Each leans toward its own side and
+  // meets the track upright at either end, including when a drag is reversed.
+  function cardPose(side, progress) {
+    const lift = 4 * progress * (1 - progress);
+    return `rotate(${side * 2.5 * lift}deg) scale(${1 - .075 * lift})`;
   }
 
   function dragLocation(distance, { index, fadeLabel = true } = {}) {
-    const width = scene.clientWidth;
-    const offset = Math.max(-width, Math.min(width, distance));
+    const width = sceneWidth();
+    if (!width || stages[0].options.length < 2) return;
+    const stride = width + locationGap;
+    const offset = Math.max(-stride, Math.min(stride, distance));
     const venues = stages[0].options;
-    index ??= (preview + (offset < 0 ? 1 : -1) + venues.length) % venues.length;
-    if (locationDrag?.index !== index) {
-      setVenue(underLocation, venues[index]);
-      underCard.hidden = false;
+    const direction = offset === 0 ? locationDrag?.direction ?? 1 : -Math.sign(offset);
+    index ??= (preview + direction + venues.length) % venues.length;
+    if (!locationDrag || locationDrag.index !== index || locationDrag.direction !== direction) {
+      if (locationDrag) {
+        const previous = locationCards[locationDrag.index];
+        previous.removeAttribute('data-side');
+        previous.style.removeProperty('transform');
+      }
+      locationCards[index].dataset.side = direction === 1 ? 'right' : 'left';
+      locationDrag = {index, direction};
+      artModule?.setLocationMoving(playing);
       scene.classList.add('is-location-dragging');
     }
-    const progress = Math.abs(offset) / width;
-    const lift = motion.matches ? Math.min(1, progress / .42) : 0;
-    const scale = 1 - .11 * lift;
-    locationDrag = { offset, index, width, scale };
-    currentCard.style.transform = locationCardTransform(offset, width, scale);
-    currentCard.style.borderRadius = `${30 * lift}px`;
-    if (fadeLabel) choiceName.style.opacity = Math.max(0, 1 - Math.abs(offset) / Math.min(84, width * .23));
-    const dotProgress = Math.min(1, progress / .7);
-    for (const [dotIndex, dot] of Array.from(dots.children).entries()) {
-      dot.style.setProperty('--loadout-dot-focus', dotIndex === preview ? 1 - dotProgress : dotIndex === index ? dotProgress : 0);
+    track.style.transform = `translate3d(${offset / width * 100}%,0,0)`;
+    locationDrag.progress = Math.abs(offset) / stride;
+    if (motion.matches) {
+      locationCards[preview].style.transform = cardPose(-direction, locationDrag.progress);
+      locationCards[index].style.transform = cardPose(direction, locationDrag.progress);
     }
+    if (fadeLabel) choiceName.style.opacity = Math.max(0, 1 - Math.abs(offset) / Math.min(84, width * .23));
   }
 
   function stopLocationDemo() {
@@ -702,11 +893,11 @@
 
   function showSwipeDemo() {
     locationDemo.hidden = false;
-    const width = scene.clientWidth;
+    const width = sceneWidth();
     // Time, horizontal travel as a fraction of the card, hand opacity, and grip.
     const beats = [[0, 0, 0, 0], [160, 0, 1, 0], [390, 0, 1, 1], [820, -.14, 1, 1],
       [1430, .17, 1, 1], [1810, 0, 1, 1], [2010, 0, 0, 1]];
-    let previous = clock.now(), elapsed = 0, beat = 1;
+    let previous = clock.now(), elapsed = 0, beat = 1, shownGrip;
     function tick(now) {
       const delta = Math.min(now - previous, 80);
       elapsed += delta;
@@ -728,16 +919,19 @@
       const grip = mix(fromGrip, toGrip);
       demoHand.style.transform = `translateX(${offset}px) rotate(${offset / width * 22}deg)`;
       locationDemo.style.opacity = opacity;
-      const fingerTop = 4.75 + 9.5 * grip;
-      const thumbX = 5.5 + 3.75 * grip;
-      const thumbY = 22.7 + 1.6 * grip;
-      const thumbRadius = 2.4 - .8 * grip;
-      demoOutline.setAttribute('d', `M12 19 V${fingerTop + 2.25}
-        C12 ${fingerTop - .75} ${16.5 + 1.4 * grip} ${fingerTop - .75} ${16.5 + .75 * grip} ${fingerTop + 2.25}
-        L16.5 16 l2.4-.8 3.4 1 2.9.3 a3 3 0 0 1 2.6 3.2 l-.5 5.4 a11 11 0 0 1-2.7 6.3
-        l-.4 1.3h-12l-.4-2.1 L${thumbX} ${thumbY}
-        A${thumbRadius} ${thumbRadius} 0 0 1 ${9 + 2 * grip} ${19.5 + 2.4 * grip} L12 ${22.1 - 1.9 * grip} Z`);
-      demoKnuckles.style.opacity = grip;
+      if (grip !== shownGrip) {
+        shownGrip = grip;
+        const fingerTop = 4.75 + 9.5 * grip;
+        const thumbX = 5.5 + 3.75 * grip;
+        const thumbY = 22.7 + 1.6 * grip;
+        const thumbRadius = 2.4 - .8 * grip;
+        demoOutline.setAttribute('d', `M12 19 V${fingerTop + 2.25}
+          C12 ${fingerTop - .75} ${16.5 + 1.4 * grip} ${fingerTop - .75} ${16.5 + .75 * grip} ${fingerTop + 2.25}
+          L16.5 16 l2.4-.8 3.4 1 2.9.3 a3 3 0 0 1 2.6 3.2 l-.5 5.4 a11 11 0 0 1-2.7 6.3
+          l-.4 1.3h-12l-.4-2.1 L${thumbX} ${thumbY}
+          A${thumbRadius} ${thumbRadius} 0 0 1 ${9 + 2 * grip} ${19.5 + 2.4 * grip} L12 ${22.1 - 1.9 * grip} Z`);
+        demoKnuckles.style.opacity = grip;
+      }
 
       dragLocation(offset, { fadeLabel:false });
       demoFrame = clock.frame(tick);
@@ -749,6 +943,8 @@
   function finishLocationDrag(commit) {
     const drag = locationDrag;
     if (!drag) return;
+    drag.committing = commit;
+    drag.finish = finish;
     lastTap = null;
     if (commit) {
       setChoiceName(stages[0].options[drag.index].label, true);
@@ -756,44 +952,49 @@
     }
     function finish() {
       if (locationDrag !== drag) return;
-      if (commit) {
-        // Keep the revealed card at its final size as it becomes the active layer.
-        currentCard.classList.replace('loadout-current-card', 'loadout-under-card');
-        underCard.classList.replace('loadout-under-card', 'loadout-current-card');
-        [currentCard, underCard] = [underCard, currentCard];
-        [location, underLocation] = [underLocation, location];
-        location.className = 'loadout-location';
-        underLocation.className = 'loadout-location-under';
-        underCard.style.removeProperty('border-radius');
-        preview = drag.index;
-      }
       resetLocationDrag();
-      if (commit) showChoice({ keepName:true });
+      if (commit) {
+        preview = drag.index;
+        showChoice({ keepName:true });
+      }
+      if (drag.next) browse(drag.next.index, drag.next.direction);
     }
     if (!motion.matches) {
       finish();
       return;
     }
-    const timing = { duration:commit ? 250 : 210, easing:'cubic-bezier(.22,.72,.25,1)', fill:'forwards' };
-    // Allow the tilted corners to clear the viewport before swapping the cards.
-    const end = commit ? Math.sign(drag.offset) * (drag.width + scene.clientHeight * .055) : 0;
-    const { transform, borderRadius } = currentCard.style;
+    const timing = { duration:commit ? 300 : 180, easing:'cubic-bezier(.22,.72,.25,1)', fill:'forwards' };
+    const end = commit ? `calc(var(--location-stride) * ${-drag.direction})` : '0%';
     locationSettle = [
-      currentCard.animate([
-        { transform, borderRadius },
-        { transform:locationCardTransform(end, drag.width, commit ? drag.scale : 1), borderRadius:commit ? borderRadius : '0px' },
+      track.animate([
+        { transform:track.style.transform },
+        { transform:`translate3d(${end},0,0)` },
       ], timing),
-      ...Array.from(dots.children, (dot, index) => {
-        const from = dot.style.getPropertyValue('--loadout-dot-focus');
-        const to = index === (commit ? drag.index : preview) ? 1 : 0;
-        // Settle onto the end value already set underneath, so the dots' transition has nothing to fade back from
-        // when the drag styles come off.
-        dot.style.setProperty('--loadout-dot-focus', to);
-        return dot.animate([{ '--loadout-dot-focus':from }, { '--loadout-dot-focus':to }], timing);
-      }),
     ];
+    // Sample the same curve as the gesture so the compositor can finish the
+    // slide, tilt and scale together after the finger lifts.
+    for (const [card, side] of [[locationCards[preview], -drag.direction], [locationCards[drag.index], drag.direction]]) {
+      const poses = [0, .25, .5, .75, 1].map(fraction => {
+        const progress = drag.progress + ((commit ? 1 : 0) - drag.progress) * fraction;
+        return {transform:cardPose(side, progress)};
+      });
+      locationSettle.push(card.animate(poses, timing));
+    }
     if (!commit) locationSettle.push(choiceName.animate([{ opacity:choiceName.style.opacity }, { opacity:1 }], timing));
     locationSettle[0].onfinish = () => clock.whenPlaying(finish);
+  }
+
+  // Catch a moving card where the finger finds it. Read its position only on
+  // that first touch, then follow the finger without measuring the page again.
+  function grabLocation() {
+    if (!locationSettle.length) return 0;
+    const card = locationCards[locationDrag.committing ? locationDrag.index : preview];
+    const box = scene.getBoundingClientRect();
+    const bounds = card.getBoundingClientRect();
+    const offset = ((bounds.left + bounds.width / 2) - (box.left + box.width / 2)) * sceneWidth() / box.width;
+    delete locationDrag.next;
+    locationDrag.finish();
+    return offset;
   }
 
   function render(focusHeading = false) {
@@ -836,7 +1037,7 @@
         const dot = document.createElement('button');
         dot.type = 'button';
         dot.setAttribute('aria-label', `Preview ${option.label}`);
-        dot.addEventListener('click', () => browse(index, Math.sign(index - preview)));
+        dot.addEventListener('click', () => browse(index));
         dots.append(dot);
       });
       showChoice();
@@ -886,6 +1087,7 @@
     nextStep = null;
     preview = choices[step] ?? 0;
     content.classList.remove('is-changing-step');
+    releaseAnimations(heldForStep);
     content.classList.toggle('is-arriving-step', motion.matches);
     render(true);
   }
@@ -900,6 +1102,8 @@
     clock.cancel(questionTimer);
     clock.cancel(ringFrame);
     content.style.setProperty('--loadout-leave-opacity', getComputedStyle(content).getPropertyValue('--loadout-step-opacity'));
+    // The step fades out as it stands: its letters, items and hints stop where they are.
+    holdAnimations(content.getAnimations({subtree:true}), heldForStep, target => target === content);
     content.classList.remove('is-arriving-step');
     content.classList.add('is-changing-step');
   }
@@ -919,7 +1123,7 @@
     if (event.detail === 0) lockIn();   // keyboard and assistive technology activation
   });
   hit.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || nextStep !== null || dots.inert || !locationDemo.hidden || locationDrag) return;
+    if (!event.isPrimary || event.button !== 0 || nextStep !== null || dots.inert || !locationDemo.hidden) return;
     press = { id:event.pointerId, x:event.clientX, y:event.clientY, time:event.timeStamp };
     hit.setPointerCapture(event.pointerId);
   });
@@ -934,19 +1138,20 @@
     if (press.axis !== 'horizontal') return;
     event.preventDefault();
     if (step === 0) {
-      dragLocation(dx);
+      press.locationOffset ??= grabLocation();
+      dragLocation(press.locationOffset + dx);
     } else if (motion.matches) {
       press.ringStart ??= ringPosition;
       clock.cancel(ringFrame);
-      const travel = Math.max(-.88, Math.min(.88, dx / (scene.clientWidth * .36)));
+      const travel = Math.max(-.88, Math.min(.88, dx / (sceneWidth() * .36)));
       paintItemRing(press.ringStart + travel);
     }
   });
   function cancelPress(event) {
     if (press?.id !== event.pointerId) return;
     if (press.ringStart !== undefined) settleItemRing();
+    if (press.locationOffset !== undefined) finishLocationDrag(false);
     press = lastTap = null;
-    finishLocationDrag(false);
   }
   hit.addEventListener('pointercancel', cancelPress);
   hit.addEventListener('lostpointercapture', cancelPress);
@@ -956,21 +1161,20 @@
     const distance = Math.abs(dx);
     const flick = distance >= 22 && distance >= (event.timeStamp - press.time) * .32;
     const pickerSwipe = press.axis !== 'vertical' &&
-      distance >= Math.abs(dy) * .9 && (distance >= Math.min(52, scene.clientWidth * .13) || flick);
+      distance >= Math.abs(dy) * .9 && (distance >= Math.min(52, sceneWidth() * .13) || flick);
     const itemDragged = step > 0 && press.axis === 'horizontal';
+    const startOffset = press.locationOffset;
     press = null;
-    if (locationDrag) {
+    if (step === 0 && (startOffset !== undefined || pickerSwipe)) {
       event.preventDefault();
-      dragLocation(dx);
-      finishLocationDrag(pickerSwipe);
+      dragLocation((startOffset ?? grabLocation()) + dx);
+      finishLocationDrag(pickerSwipe && locationDrag?.direction === -Math.sign(dx));
       return;
     }
+    if (locationDrag) return;
     if (pickerSwipe) {
       event.preventDefault();
-      if (step === 0) {
-        dragLocation(dx);
-        finishLocationDrag(true);
-      } else swipe(dx < 0 ? 1 : -1);
+      swipe(dx < 0 ? 1 : -1);
       return;
     }
     if (itemDragged) {
@@ -1026,6 +1230,11 @@
     heading.focus({ preventScroll:true });
     presentQuestion();
   }
+  intro.addEventListener('animationstart', event => {
+    if (event.target !== intro || event.animationName !== 'loadout-intro-backdrop') return;
+    sceneShown = true;
+    syncVenues();
+  });
   intro.addEventListener('animationend', event => {
     if (event.target !== intro) return;
     if (event.animationName === 'loadout-intro-backdrop') clock.whenPlaying(() => { introContinue.hidden = false; });
@@ -1052,7 +1261,17 @@
     clearTimeout(watchTimeout);
     stopwatch.pause();
     intro.classList.add('is-watch-still');
-    intro.classList.remove('is-watch-waiting');
+    setWatchWaiting(false);
+  }
+  // The intro waits on its stopwatch clip: its words and backdrop hold until the clip plays, or its still stands in.
+  function setWatchWaiting(waiting) {
+    intro.classList.toggle('is-watch-waiting', waiting);
+    if (waiting) holdAnimations(intro.getAnimations({subtree:true}), heldForWatch);
+    else if (playing) releaseAnimations(heldForWatch);
+    else {
+      for (const animation of heldForWatch) heldForPause.add(animation);
+      heldForWatch.clear();
+    }
   }
   function syncStopwatch() {
     if (!onChapter || !slide.classList.contains('active') || intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
@@ -1071,7 +1290,7 @@
   stopwatch.addEventListener('playing', () => {
     if (!slide.classList.contains('active')) return;
     clearTimeout(watchTimeout);
-    intro.classList.remove('is-watch-waiting');
+    setWatchWaiting(false);
   });
   stopwatch.addEventListener('seeked', syncStopwatch);
   stopwatch.addEventListener('error', showStopwatchStill);
@@ -1084,63 +1303,53 @@
   motion.addEventListener('change', () => {
     syncStopwatch();
     if (motion.matches) return;
+    if (locationSettle.length) locationDrag.finish();
+    else if (locationDrag) for (const card of locationCards) card.style.removeProperty('transform');
     for (const fading of slide.querySelectorAll('.loadout-choice-label.is-leaving,.loadout-previous-art')) fading.remove();
     finishStepChange();
     content.classList.remove('is-arriving-step');
-    intro.classList.remove('is-watch-waiting');
+    setWatchWaiting(false);
     if (!locationDemo.hidden && !locationDemo.classList.contains('is-confirming')) finishLocationTutorial();
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
     if (intro.hidden) return;
     if (introSeen) finishIntro();
     else introContinue.hidden = false;
   });
-  for (const image of [location, underLocation]) {
+  for (const image of locationImages) {
     image.addEventListener('error', () => { image.hidden = true; });
   }
   slide.addEventListener('dragstart', event => {
     if (step === stages.length) event.preventDefault();
   });
-  let warmed = false;
   frame.addEventListener('slideenter', event => {
-    if (!introSeen && (event.detail === slide || event.detail === slide.previousElementSibling)) preloadStopwatch();
-    if (!warmed && (event.detail === slide || event.detail === slide.previousElementSibling)) {
-      warmed = true;
-      if (stadium) {
-        stadiumReady = import(new URL('loadout-stadium.js', base)).then(async ({prepareStadiumLighting, setupStadiumAir}) => {
-          const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadArt).catch(() => null);
-          setupStadiumAir(slide, season.colors, lighting);
-          return lighting;
-        });
-      }
-      if (sharedRoom) {
-        roomReady = import(new URL('fan-cave.js', base))
-          .then(({renderFanCave}) => renderFanCave(season, roomUrl, stadium?.image, loadArt))
-          .then(art => installVenue(sharedRoom, art)).catch(() => {});
-      }
-      if (sharedTailgate) {
-        tailgateReady = import(new URL('loadout-tailgate.js', base))
-          .then(({renderTailgate}) => renderTailgate(season, tailgateUrl, loadArt))
-          .then(art => installVenue(sharedTailgate, art)).catch(() => {});
-      }
-      for (const {options} of stages) {
-        for (const option of options) {
-          if (option.theme) getTeamGearArt(option);
-          else if (option.image) new Image().src = option.image;
-        }
-      }
-    }
     if (event.detail !== slide) return;
+    artTools().then(module => module.hurry());
+    if (!introSeen) preloadStopwatch();
     onChapter = true;
     syncPlayback();
     if (initialized) return;
     initialized = true;
-    loadResult();
     introContinue.hidden = motion.matches;
-    intro.classList.toggle('is-watch-waiting', motion.matches);
     intro.hidden = false;
     content.inert = true;
+    for (const [i, venue] of stages[0].options.entries()) {
+      const image = locationImages[i];
+      setVenue(image, venue);
+      if (venue.image) image.decode().catch(() => {});
+    }
+    setWatchWaiting(motion.matches);
     syncStopwatch();
     render();
+    artTools().then(async art => {
+      for (const view of views) paintEdge(view);
+      // Decode each location in its own card before the first swipe. Build the
+      // lit versions in turn so their setup doesn't compete for the same frame.
+      for (const venue of stages[0].options) {
+        await art.spareTime();
+        await prepareVenue(venue);
+      }
+    });
+    if (!playing) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;

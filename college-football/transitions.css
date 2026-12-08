@@ -34,7 +34,8 @@
 .numbers-break {display:none}
 .football .slide {--away:1;--from:1;opacity:0;transition:none}
 .football .slide.before {--away:-1}
-.football.story-back .slide {--from:-1}
+/* Only the screen coming in reads --from. Set on every screen, a change of direction restyled all of them. */
+.football.story-back .slide.active {--from:-1}
 .football .slide.active {opacity:1}
 .football .slide:not(.active) {pointer-events:none}
 .football.field-handoff .slide[data-shared-field] {transform:none}
@@ -68,7 +69,7 @@
   .football.coach-finale-handoff .s-next.active {transition:none}
 
   .football.film-handoff .kickoff.breaking-numbers.active {animation:none}
-  .football.film-handoff:not(.is-picking):has(> .breaking-numbers.active) .story-lockup {
+  .football.film-handoff:not(.is-picking)[data-active-slide~="breaking-numbers"] .story-lockup {
     transition:color .3s,opacity .32s ease .78s,visibility 0s .78s;
   }
   /* Let the stadium mask paint below the ball canvas and the title above its ground shadow. */
@@ -84,15 +85,29 @@
   .kickoff.breaking-numbers .numbers-break .opening-card-text {
     animation:numbers-jolt .18s .28s ease-out;
   }
-  @keyframes numbers-afterglow {
-    from {text-shadow:var(--title-afterglow)}
-    to {text-shadow:.012em .018em 0 #555,0 .025em .045em #000}
-  }
   .kickoff.breaking-numbers .numbers-break .opening-letter {
-    position:relative;
-    animation:numbers-letter-away .73s var(--hit-at) linear forwards,
-      numbers-afterglow .64s var(--hit-at) cubic-bezier(.18,.65,.42,1) both;
+    position:relative;z-index:0;text-shadow:none;
+    animation:numbers-letter-away .73s var(--hit-at) linear forwards;
   }
+  /* A letter stands in the title's glow and flies off with a plain shadow. Each shadow is cast by its own copy of
+     the glyph under the letter (kickoff.js), and one fades into the other. As a change to the letter's own shadow,
+     every frame drew its wide blur again for each letter in the air. The glow is out in .4s, while its letter is
+     still near the size it had in the title: a letter nearing the camera is drawn again larger, and so is its glow
+     for as long as any of it is left. */
+  .numbers-break :is(.letter-glow,.letter-cast) {
+    position:absolute;inset:0;z-index:-1;text-box:inherit;color:transparent;text-shadow:var(--title-afterglow);
+    animation:numbers-afterglow .4s var(--hit-at) cubic-bezier(.2,.45,.55,.9) both;
+  }
+  .numbers-break .letter-cast {
+    text-shadow:.012em .018em 0 #555,0 .025em .045em #000;
+    animation:numbers-cast .64s var(--hit-at) cubic-bezier(.18,.65,.42,1) both;
+  }
+  @keyframes numbers-afterglow {to {opacity:0}}
+  @keyframes numbers-cast {from {opacity:0}}
+  /* A phone short of power flies the letters without the soft edge of their shadow, the one blur left to draw again
+     as they grow. On a weak one the glow is also out before its letter has grown at all. */
+  html:not([data-perf="high"]) .numbers-break .letter-cast {text-shadow:.012em .018em 0 #555}
+  html[data-perf="low"] .numbers-break .letter-glow {animation-duration:.24s}
   .numbers-break .opening-letter::before,.numbers-break .opening-letter::after {
     content:attr(data-glyph);position:absolute;inset:0;text-box:inherit;text-shadow:none;
     color:#999;transform:translateZ(-.055em);
@@ -214,6 +229,7 @@
      the board itself leaves with the screen, its glow on the frame flickering out with it. Going back the camera
      pulls away from a board that stays lit. */
   .scoreboard:not(.active) :is(.stadium-optics,.scoreboard-confetti) {animation:story-fade-out .24s ease-in both}
+  .football.story-back .scoreboard.is-exiting[data-scoreboard-settled] .scoreboard-spill {opacity:.7}
   .football:not(.story-back) .scoreboard:not(.active) .scoreboard-spill {animation:scoreboard-spill-glitch .27s step-end both}
   @keyframes scoreboard-spill-glitch {   /* in the glitch's 45ms frames */
     0% {opacity:.7}
@@ -230,6 +246,13 @@
   @keyframes scoreboard-pull-away {
     55% {opacity:1}
     to {transform:scale(.86);filter:blur(5px);opacity:0}
+  }
+  /* The slowest phones let the board go sharp, as it came in (football.css): a blur over the whole screen, every
+     frame of the pull, is more than they can */
+  html[data-perf="low"] .football.field-handoff .scoreboard:not(.active) .scoreboard-rig {animation-name:scoreboard-pull-away-sharp}
+  @keyframes scoreboard-pull-away-sharp {
+    55% {opacity:1}
+    to {transform:scale(.86);opacity:0}
   }
 
   /* Card pack: the sealed pack gives a slight wind-up, the other way, then is flung right off the screen the way the
@@ -265,8 +288,6 @@
   .s-jersey:not(.active) .jersey-spotlights i {opacity:0;transform:rotate(12deg);--beam-spread:12deg}
   .s-jersey:not(.active) .jersey-spotlights::before {opacity:1}
   .s-jersey:not(.active) .jersey-spotlights::after,.s-jersey:not(.active) .jersey-glare {opacity:0}
-  .s-jersey:not(.active) .jersey-glare::before {scale:.1}
-  .s-jersey:not(.active) .jersey-glare::after {scale:.1 1}
   .s-jersey:not(.active) .jersey-tap {animation:story-fade-out .16s ease-in both}
   .s-jersey:not(.active) .jersey-case {animation:jersey-case-out .32s var(--exit) .04s both}
   @keyframes jersey-case-out {to {opacity:0;transform:translateY(calc(var(--away) * 4cqh)) scale(.9)}}
@@ -348,6 +369,25 @@
   .s-pack.active:not(.is-revealed) .pack-char::after {
     animation:pack-char-flare 2.8s calc(var(--pack-tap-at) + var(--char-index) * 30ms) infinite;
   }
+  /* Once the pack is opened the instruction is blown away and then unseen: its float, its pulse and its letters stop
+     where they are, rather than run on unseen through the opening for the phone to keep in step with. */
+  .s-pack.active.is-opening .pack-instruction {animation-play-state:running,paused,paused,running}
+  .s-pack.active.is-opening .pack-char,.s-pack.active.is-opening .pack-char::after {animation-play-state:paused}
+  /* Below full quality it goes without the blur, which is drawn afresh on the phone's main thread for every frame,
+     just as the film starts. */
+  html:not([data-perf="high"]) .s-pack.active.is-opening .pack-instruction {
+    animation-name:pack-instruction-in,pack-instruction-float,pack-instruction-pulse,pack-instruction-off;
+  }
+  /* A weak phone keeps the pulse with each tap, and leaves out the float and the scrawl through the letters: with
+     those, something on the screen moves on every frame for as long as the pack waits. */
+  html[data-perf="low"] .s-pack.active:not(.is-revealed) .pack-instruction {
+    animation-name:pack-instruction-in,none,pack-instruction-pulse;
+  }
+  html[data-perf="low"] .s-pack.active.is-opening .pack-instruction {
+    animation-name:pack-instruction-in,none,pack-instruction-pulse,pack-instruction-off;
+  }
+  html[data-perf="low"] .s-pack.active:not(.is-revealed) .pack-char,
+  html[data-perf="low"] .s-pack.active:not(.is-revealed) .pack-char::after {animation:none}
   /* Transforms and opacity only, which phones run on the GPU: the glow at the pop is in the letters' flares */
   @keyframes pack-instruction-pulse {
     0%,22% {transform:none;animation-timing-function:cubic-bezier(.5,0,.75,0)}
@@ -376,12 +416,14 @@
      and tilts away from the press, the side pressed going back (--press-x and --press-y, -1 to 1 across the pack), and
      leans. The foil and its torn seal spring back together even as their opening animations start. */
   .football .s-pack .pack-film-matte,.football .s-pack .pack-foil-press,
-  .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-mount {
+  .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-mount,
+  .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-shades > .pack-card-mount {
     transition:transform .4s cubic-bezier(.34,1.45,.6,1);
   }
   .football .s-pack.is-pack-pressed.has-pack-film:not(.is-opening,.is-revealed) .pack-film-matte,
   .football .s-pack.is-pack-pressed:not(.has-pack-film,.is-opening,.is-revealed) .pack-foil-press,
-  .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-mount[aria-hidden="false"] {
+  .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-mount[aria-hidden="false"],
+  .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-shades > .is-current {
     transform:perspective(700px) scale(.8) rotateY(calc(var(--press-x,0) * 26deg))
               rotateX(calc(var(--press-y,0) * -22deg)) rotateZ(calc(var(--press-x,0) * -5deg));
     transition:transform var(--press-in) var(--press-in-ease);
@@ -390,9 +432,17 @@
     from {visibility:visible}
     to {visibility:hidden;opacity:0;scale:1.25;filter:blur(5px)}
   }
+  @keyframes pack-instruction-off {
+    from {visibility:visible}
+    to {visibility:hidden;opacity:0;scale:1.25}
+  }
+  /* The filmed pack arrives in its own box and bobs and rattles in the sway inside it (athlete-pack.css), so each
+     element has one animation of each kind and all of them run on the GPU */
   .football .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {
-    animation:pack-arrive .62s linear var(--pack-in) backwards,
-              pack-bob 3.6s ease-in-out calc(var(--pack-in) + .62s) infinite,
+    animation:pack-arrive .62s linear var(--pack-in) backwards;
+  }
+  .football .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {
+    animation:pack-bob 3.6s ease-in-out calc(var(--pack-in) + .62s) infinite,
               pack-film-rattle 6.4s ease-in-out calc(var(--pack-in) + .62s) infinite;
   }
   .football .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) :is(.pack-wrapper,.pack-guide) {
@@ -400,7 +450,16 @@
               pack-bob 3.6s ease-in-out calc(var(--pack-in) + .62s) infinite,
               pack-rattle 6.5s ease-in-out calc(var(--pack-in) + .62s) infinite;
   }
-  .football .s-pack.active:not(.is-opening,.is-revealed) .pack-film-matte::after,
+  /* On a weak phone the pack lands and rattles but doesn't bob: bobbing, it is drawn again on every frame for as
+     long as it waits, and a phone saving power is given nothing to rest on. */
+  html[data-perf="low"] .football .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {
+    animation-name:none,pack-film-rattle;
+  }
+  html[data-perf="low"] .football .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) :is(.pack-wrapper,.pack-guide) {
+    animation-name:pack-arrive,none,pack-rattle;
+  }
+  .football .s-pack.active:not(.is-opening,.is-revealed) .pack-film-shine,
+  .football .s-pack.active:not(.is-opening,.is-revealed) .pack-film-shine::after,
   .football .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) .pack-shell::after {
     animation-delay:calc(var(--pack-in) + .5s);
   }
@@ -438,14 +497,17 @@
      fainter ray on its own, out of step; each breathes in strength and width, and the glare at the lamp breathes
      with the main beam. The pool on the case slides with the
      sway and brightens and dims with the beam, and the light sweeps through dust hanging in the air (jersey-dust.js). */
-  .s-jersey {--idle-at:1.2s}
+  .s-jersey {--idle-at:1.2s;--idle-play:running}
   .s-jersey.is-first-visit {--idle-at:1.7s}
+  /* A weak phone lights the room and then holds the light still: swaying it has the whole screen drawn again
+     every frame for as long as the viewer stays, where a still room costs nothing. */
+  html[data-perf="low"] .s-jersey {--idle-play:paused}
   .jersey-spotlights i {--sway-time:8.5s;--breathe-time:6.2s;--light-at:.2s;--light-again-at:.2s}
   .jersey-spotlights i + i {--sway-time:11s;--breathe-time:7.4s;--light-at:.24s;--light-again-at:.34s}
   .s-jersey.active.is-first-visit .jersey-spotlights i {
     animation:jersey-light-on 1.5s linear var(--light-at) backwards,
-              jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
-              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
+              jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite var(--idle-play),
+              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   @keyframes jersey-light-on {
     0% {opacity:0;--beam-spread:20deg;transform:rotate(-38deg)}
@@ -455,7 +517,7 @@
     100% {--beam-spread:34deg;transform:rotate(0deg)}
   }
   .s-jersey.active.is-first-visit .jersey-glare {
-    animation:jersey-glare-on 1.5s linear .2s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
+    animation:jersey-glare-on 1.5s linear .2s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   @keyframes jersey-glare-on {
     0% {opacity:0}
@@ -464,25 +526,17 @@
     72% {opacity:.3}
   }
   .s-jersey.active.is-first-visit .jersey-glare::before {animation:jersey-bloom-on 1.5s linear .2s backwards}
-  .s-jersey.active.is-first-visit .jersey-glare::after {animation:jersey-flare-on 1.5s linear .2s backwards}
   @keyframes jersey-bloom-on {
-    0% {scale:.1}
-    14% {scale:.3;animation-timing-function:cubic-bezier(.5,0,.7,1)}
-    34% {scale:3.2;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
-    80% {scale:.24}
-  }
-  @keyframes jersey-flare-on {
-    0% {scale:.1 1}
-    14% {scale:.4 1;animation-timing-function:cubic-bezier(.5,0,.7,1)}
-    34% {scale:1.15 1.6;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
-    80% {scale:.32 1}
+    0%,14% {opacity:0;animation-timing-function:cubic-bezier(.5,0,.7,1)}
+    34% {opacity:1;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
+    80%,100% {opacity:0}
   }
   .s-jersey.active.is-first-visit .jersey-spotlights::before {animation:jersey-room-up .7s ease-out .62s backwards}
   @keyframes jersey-room-up {from {opacity:1}}
   .s-jersey.active.is-first-visit .jersey-spotlights::after {
     animation:jersey-pool 1.5s ease-out .95s backwards,
-              jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite,
-              jersey-pool-breathe 6.2s ease-in-out 2.45s infinite;
+              jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite var(--idle-play),
+              jersey-pool-breathe 6.2s ease-in-out 2.45s infinite var(--idle-play);
   }
   @keyframes jersey-pool {
     0% {opacity:0}
@@ -490,13 +544,13 @@
   }
   /* On return, the room is already lit once the jersey has been revealed. */
   .s-jersey.active:not(.is-first-visit) .jersey-spotlights i {
-    animation:jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
-              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
+    animation:jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite var(--idle-play),
+              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   .s-jersey.active:not(.is-first-visit,.has-seen-jersey-reveal) .jersey-spotlights i {
     animation:jersey-light .95s ease-out var(--light-again-at) both,
-              jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite,
-              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite;
+              jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite var(--idle-play),
+              jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   @keyframes jersey-light {
     0% {opacity:0;transform:rotate(-13deg)}
@@ -504,14 +558,14 @@
     100% {transform:rotate(0)}
   }
   .s-jersey.active:not(.is-first-visit) .jersey-glare {
-    animation:jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
+    animation:jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   .s-jersey.active:not(.is-first-visit,.has-seen-jersey-reveal) .jersey-glare {
-    animation:fx-fade .6s ease-out .3s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite;
+    animation:fx-fade .6s ease-out .3s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   .s-jersey.active:not(.is-first-visit) .jersey-spotlights::after {
-    animation:jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite,
-              jersey-pool-breathe 6.2s ease-in-out var(--idle-at) infinite;
+    animation:jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite var(--idle-play),
+              jersey-pool-breathe 6.2s ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   /* each starts where the light rests, so the hand-over from the entrance doesn't jump */
   @keyframes jersey-beam-sway {
@@ -546,6 +600,5 @@
   :is(html.is-loading,.football.paused) .s-jersey.active :is(.jersey-spotlights i,.jersey-glare),
   :is(html.is-loading,.football.paused) .s-jersey.active .jersey-spotlights::before,
   :is(html.is-loading,.football.paused) .s-jersey.active .jersey-spotlights::after,
-  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::before,
-  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::after {animation-play-state:paused}
+  :is(html.is-loading,.football.paused) .s-jersey.active .jersey-glare::before {animation-play-state:paused}
 }

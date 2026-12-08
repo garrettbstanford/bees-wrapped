@@ -2,73 +2,39 @@
   --hero-ink:var(--team-paper,#f5f8ff);
   --hero-glow:color-mix(in srgb,var(--team-accent,#96bcff) 82%,white);
   --hero-deep:color-mix(in srgb,var(--team-red,#18479a) 24%,#050711);
-  --heroes-fog-image:url("art/gameday-heroes-smoke.webp");
   isolation:isolate;
   background:#04060c;
   color:var(--hero-ink);
 }
-.heroes-atmosphere,.heroes-backdrop,.heroes-beat {position:absolute;inset:0}
+.heroes-atmosphere,.heroes-beat {position:absolute;inset:0}
 .heroes-atmosphere {
   z-index:-1;
   overflow:hidden;
   background:#080b14;
 }
-.heroes-backdrop {
-  filter:blur(clamp(3px,1.4cqw,7px));
-  scale:1.025;
-}
 .heroes-sparks {position:absolute;inset:0;width:100%;height:100%}
 .heroes-locker-room {
   /* Keep the branding aligned to the original image, including when a narrow phone crops the sides. */
   position:absolute;
-  isolation:isolate;
   top:50%;
   left:50%;
   translate:-50% -50%;
   width:max(100%,56.28cqh);
   aspect-ratio:941 / 1672;
-  background:url("art/gameday-heroes-locker-room.webp") center/100% 100% no-repeat;
+  scale:1.025;
 }
-.heroes-locker-panels,.heroes-locker-lights,.heroes-atmosphere::after {
+/* gameday-heroes.js paints the room, already blurred, with its emblem lit and dimmed */
+.heroes-locker-room canvas {
   position:absolute;
   inset:0;
+  width:100%;
+  height:100%;
 }
-.heroes-locker-panels::before,.heroes-locker-panels::after,
-.heroes-locker-lights::before,.heroes-locker-lights::after {
-  position:absolute;
-  inset:0;
-  content:"";
-}
-.heroes-locker-panels {
-  --locker-panel:color-mix(in srgb,var(--team-red,#18479a) 88%,var(--hero-glow));
-  mix-blend-mode:color;
-}
-.heroes-locker-panels::before,.heroes-locker-panels::after {
-  background:var(--locker-panel);
-  clip-path:polygon(0 14.8%,21.25% 26.25%,21.25% 30.85%,0 23.2%);
-}
-.heroes-locker-panels::after {transform:scaleX(-1)}
-.heroes-locker-lights {
-  color:var(--hero-glow);
-  filter:drop-shadow(0 0 .8cqw currentColor);
-}
-.heroes-locker-lights::before,.heroes-locker-lights::after {
-  background:currentColor;
-  clip-path:polygon(0 8%,22% 22.85%,21.65% 23.1%,0 8.6%);
-}
-.heroes-locker-lights::after {transform:scaleX(-1)}
-.heroes-locker-emblem {
-  position:absolute;
-  top:32.35%;
-  left:50%;
-  translate:-50% -50%;
-  width:28%;
-  height:9.8%;
-  object-fit:contain;
-  filter:drop-shadow(0 2px 2px #000c) drop-shadow(0 0 19px var(--hero-glow));
-}
-.s-heroes[data-phase="summary"] .heroes-locker-emblem {opacity:.45}
+.s-heroes:not([data-phase="summary"]) .heroes-locker-dim,
+.s-heroes[data-phase="summary"] .heroes-locker-lit {visibility:hidden}
 .heroes-atmosphere::after {
+  position:absolute;
+  inset:0;
   content:"";
   background:
     radial-gradient(ellipse at 50% 31%,transparent 9%,var(--hero-deep) 109%),
@@ -80,23 +46,27 @@
   z-index:1;
   inset:auto 0 -10%;
   height:46cqh;
-  opacity:.5;
   overflow:hidden;
   pointer-events:none;
-  mask-image:linear-gradient(transparent 4%,#000 39%,#000 84%,transparent);
 }
-.heroes-fog::before,.heroes-fog::after {
+/* The two sheets of smoke (gameday-heroes.js paints them, faded toward the top). The opacities are each sheet's
+   share of the half-strength pair they used to be blended into. */
+.heroes-fog canvas {
   position:absolute;
-  inset:0 -39%;
-  content:"";
-  background:var(--heroes-fog-image) center bottom/cover no-repeat;
-  opacity:.34;
+  top:0;
+  left:-39%;
+  width:178%;
+  height:100%;
+  opacity:.17;
 }
-.heroes-fog::after {
+.heroes-fog canvas + canvas {
   --smoke-from:20%;
   --smoke-to:-12%;
-  inset:15% -30% -7%;
-  opacity:.19;
+  top:15%;
+  left:-30%;
+  width:160%;
+  height:92%;
+  opacity:.095;
   scale:-1 1;
 }
 .heroes-beat[hidden] {display:none}
@@ -132,6 +102,9 @@
   padding-block:5px;
   mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
 }
+/* On a weak phone the strips run off the screen's edges unfaded: the fade is cut again on every frame of the
+   scroll. */
+html[data-perf="low"] .heroes-carousel {mask-image:none}
 .heroes-carousel-top {top:26%}
 .heroes-carousel-bottom {top:74%}
 .heroes-track {
@@ -151,6 +124,8 @@
   border-radius:9px;
   background:var(--hero-deep);
   box-shadow:0 3px 9px #02040a;
+  /* Dimmed card by card, still inside their moving strip, so each is drawn dim once rather than the strip being
+     dimmed again on every frame of its scroll. */
   filter:brightness(.84) saturate(.9);
 }
 .heroes-track .heroes-monogram {font-size:min(9cqw,36px)}
@@ -163,11 +138,13 @@
   place-items:center;
   width:clamp(45px,15cqw,74px);
   aspect-ratio:1;
-  filter:drop-shadow(0 0 2px #cbdcff5c) drop-shadow(0 3px 6px #000b);
   opacity:0;
   font:900 15px Barlow,sans-serif;
 }
-.heroes-game-mark img {width:100%;height:100%;object-fit:contain}
+.heroes-game-pull {display:grid;place-items:center;width:100%;height:100%}
+/* the shadow is cast by the still logo inside the moving mark, so it is drawn once */
+.heroes-game-pull > * {filter:drop-shadow(0 0 2px #cbdcff5c) drop-shadow(0 3px 6px #000b)}
+.heroes-game-pull img {width:100%;height:100%;object-fit:contain}
 .heroes-games h2 {font-size:clamp(35px,11cqw,58px)}
 .heroes-player {
   --hero-top:clamp(69px,10cqh,108px);
@@ -246,7 +223,11 @@
   content:"";
   pointer-events:none;
   opacity:0;
-  background:linear-gradient(115deg,transparent 43%,#e1eeff35 48%,#eff6ffba 50%,#adc9ff4d 52%,transparent 58%);
+  background:linear-gradient(115deg,transparent 43%,#f0fcff32 48%,#f7feffb4 50%,#d2f5ff3f 52%,transparent 58%);
+}
+/* over a cutout it is clipped to the player's outline, and blended as it was */
+.heroes-image-frame.is-cutout::after {
+  background-image:linear-gradient(115deg,transparent 43%,#e1eeff35 48%,#eff6ffba 50%,#adc9ff4d 52%,transparent 58%);
   mix-blend-mode:screen;
 }
 .heroes-monogram {
@@ -267,6 +248,7 @@
 .s-heroes:not([data-phase="player"]) :is(.heroes-name,.heroes-performance,.heroes-continue) {visibility:hidden}
 .s-heroes:not([data-phase="ready"]) .heroes-reveal {display:none}
 .heroes-beat .heroes-name {
+  position:relative;
   z-index:2;
   margin-inline:-4px;
   color:var(--hero-ink);
@@ -274,6 +256,16 @@
   text-wrap:balance;
   overflow-wrap:anywhere;
   text-shadow:0 2px 0 #223052,0 4px 18px #000;
+}
+/* The name lit up: a copy laid over it that flashes in and out as the name lands. Fading a finished picture of
+   the glow is all the phone has to do; changing the name's own color and shadows redrew its wide blur every frame. */
+.heroes-name-lit {
+  position:absolute;
+  inset:0;
+  color:white;
+  text-shadow:0 0 14px var(--hero-glow),0 0 38px var(--hero-glow),0 4px 18px #000;
+  opacity:0;
+  pointer-events:none;
 }
 .heroes-performance {
   position:relative;
@@ -295,6 +287,7 @@
 .heroes-stats div {display:flex;flex-direction:column}
 .heroes-stats div + div {border-inline-start:1px solid #c7dbfe32}
 .heroes-stats dd {
+  position:relative;
   order:-1;
   margin:0 0 4px;
   color:var(--hero-ink);
@@ -338,6 +331,17 @@
   translate:-44.5% 0;
   opacity:1;
   visibility:visible;
+  /* The hand casts the hints' glow (football.css) itself, once, and the ring has a glow of its own. Cast from
+     the two together, it was blurred again on every frame the hand tapped or the ring grew. */
+  filter:none;
+}
+.heroes-action .pack-tap-hint svg {
+  filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
+}
+.heroes-action .pack-tap-hint::before {
+  --ring-glow:color-mix(in srgb,var(--team-accent) 50%,transparent);
+  --ring-haze:color-mix(in srgb,var(--team-red) 30%,transparent);
+  box-shadow:0 0 3px var(--ring-glow),inset 0 0 3px var(--ring-glow),0 0 9px var(--ring-haze),inset 0 0 9px var(--ring-haze);
 }
 .heroes-reveal {
   position:absolute;
@@ -483,14 +487,19 @@
   font:italic 900 clamp(18px,5.9cqw,29px)/.94 Barlow,sans-serif;
   text-transform:uppercase;
 }
-.football:has(.s-heroes.active:not([data-phase="summary"])) .chapter-next {visibility:hidden}
 .frame.paused .s-heroes *,.frame.paused .s-heroes *::before,.frame.paused .s-heroes *::after {animation-play-state:paused!important}
 :is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *,
 :is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *::before,
 :is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *::after {animation-play-state:paused!important}
 @media (prefers-reduced-motion:no-preference) {
-  .s-heroes.active .heroes-fog::before {animation:heroes-fog 10s -2s ease-in-out infinite alternate}
-  .s-heroes.active .heroes-fog::after {animation:heroes-fog 13s -5s ease-in-out infinite alternate}
+  .s-heroes.active .heroes-fog canvas {animation:heroes-fog 10s -2s linear infinite alternate}
+  .s-heroes.active .heroes-fog canvas + canvas {animation-duration:13s;animation-delay:-5s}
+  /* Short of power the smoke moves on 30 times a second, which smoke this slow shows no differently: each tenth of
+     the drift in steps of a thirtieth of a second, falling together for both sheets, so the screen is drawn again
+     half as often while the viewer reads. On a weak phone it hangs still. */
+  html[data-perf="mid"] .s-heroes.active .heroes-fog canvas {animation-timing-function:steps(30)}
+  html[data-perf="mid"] .s-heroes.active .heroes-fog canvas + canvas {animation-timing-function:steps(39)}
+  html[data-perf="low"] .s-heroes.active .heroes-fog canvas {animation:none}
   .s-heroes.active .heroes-opening:not([hidden]) {
     animation:heroes-intro-clock 2.24s linear both;
   }
@@ -506,8 +515,10 @@
   }
   .heroes-games:not([hidden]) h2 {animation:heroes-title-in .38s ease-out both}
   .heroes-games:not([hidden]) .heroes-game-mark {
-    animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both,
-      heroes-magnet var(--hero-pull-time) var(--hero-pull) cubic-bezier(.38,.03,.82,.49) forwards;
+    animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both;
+  }
+  .heroes-games:not([hidden]) .heroes-game-pull {
+    animation:heroes-magnet var(--hero-pull-time) var(--hero-pull) cubic-bezier(.38,.03,.82,.49) forwards;
   }
   .s-heroes[data-phase="teaser"] .heroes-unit {
     animation:heroes-unit-dock 1.52s both;
@@ -537,8 +548,10 @@
   .s-heroes[data-phase="player"] .heroes-image-frame .heroes-monogram {animation:heroes-details-in .42s .39s ease-out both}
   .s-heroes[data-phase="player"] .heroes-reveal-flash {animation:heroes-reveal-flash .68s .4s ease-out both}
   .s-heroes[data-phase="player"] .heroes-name {
-    animation:heroes-name-in .53s .69s cubic-bezier(.17,.85,.23,1) both,
-      heroes-name-light .7s .91s ease-out both,heroes-name-settle .43s 1.36s ease-out both;
+    animation:heroes-name-in 1.10s .69s both;
+  }
+  .s-heroes[data-phase="player"] .heroes-name-lit {
+    animation:heroes-name-light .7s .91s ease-out both;
   }
   .s-heroes[data-phase="player"] .heroes-performance {
     animation:heroes-details-in .4s .93s cubic-bezier(.18,.75,.24,1) both;
@@ -554,9 +567,19 @@
   .s-heroes[data-phase="player"] .heroes-swipe-gesture::before {animation:heroes-swipe-trail 1.8s 2.15s ease-in-out infinite}
   .s-heroes:not([data-resumed]) .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
 }
+/* An ease in and out, as ten straight stretches: the same drift, which a phone short of power can take in steps */
 @keyframes heroes-fog {
-  from {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
-  to {transform:translate3d(var(--smoke-to,16%),-5%,0) scale(1.12)}
+  0% {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
+  10% {transform:translate3d(calc(var(--smoke-from,-18%) * .98 + var(--smoke-to,16%) * .02),.88%,0) scale(1.022)}
+  20% {transform:translate3d(calc(var(--smoke-from,-18%) * .918 + var(--smoke-to,16%) * .082),.508%,0) scale(1.0282)}
+  30% {transform:translate3d(calc(var(--smoke-from,-18%) * .813 + var(--smoke-to,16%) * .187),-.122%,0) scale(1.0387)}
+  40% {transform:translate3d(calc(var(--smoke-from,-18%) * .668 + var(--smoke-to,16%) * .332),-.992%,0) scale(1.0532)}
+  50% {transform:translate3d(calc(var(--smoke-from,-18%) * .5 + var(--smoke-to,16%) * .5),-2%,0) scale(1.07)}
+  60% {transform:translate3d(calc(var(--smoke-from,-18%) * .332 + var(--smoke-to,16%) * .668),-3.008%,0) scale(1.0868)}
+  70% {transform:translate3d(calc(var(--smoke-from,-18%) * .187 + var(--smoke-to,16%) * .813),-3.878%,0) scale(1.1013)}
+  80% {transform:translate3d(calc(var(--smoke-from,-18%) * .082 + var(--smoke-to,16%) * .918),-4.508%,0) scale(1.1118)}
+  90% {transform:translate3d(calc(var(--smoke-from,-18%) * .02 + var(--smoke-to,16%) * .98),-4.88%,0) scale(1.118)}
+  100% {transform:translate3d(var(--smoke-to,16%),-5%,0) scale(1.12)}
 }
 @keyframes heroes-scroll {to {transform:translateX(-50%)}}
 @keyframes heroes-intro-clock {0% {opacity:0} 11%,82% {opacity:1} to {opacity:0}}
@@ -573,13 +596,15 @@
     transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y))) rotate(var(--hero-tilt)) scale(1);
   }
 }
+/* The pull to the title, from where the drift left the mark: back along its offset, out of its tilt. */
 @keyframes heroes-magnet {
-  from {
-    opacity:1;
-    transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y))) rotate(var(--hero-tilt)) scale(1);
-  }
+  from {opacity:1;transform:rotate(0deg) translate(0,0) rotate(0deg) scale(1)}
   72% {opacity:1}
-  to {opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--hero-tilt) * -.25)) scale(.24)}
+  to {
+    opacity:0;
+    transform:rotate(calc(var(--hero-tilt) * -1)) translate(calc(var(--hero-x) * -1),calc(var(--hero-y) * -1))
+      rotate(calc(var(--hero-tilt) * -.25)) scale(.24);
+  }
 }
 @keyframes heroes-unit-dock {
   0%,43% {font-size:var(--hero-large-unit);color:var(--hero-ink);translate:0 var(--hero-center)}
@@ -608,11 +633,15 @@
 @keyframes heroes-swipe-shade {0% {opacity:.77} 18%,84% {opacity:0}}
 @keyframes heroes-photo-shine {from {opacity:0;transform:translateX(-55%)} 37% {opacity:.75} to {opacity:0;transform:translateX(55%)}}
 @keyframes heroes-cutout-shine {from {opacity:0;background-position:100% 0} 37% {opacity:.75} to {opacity:0;background-position:0 0}}
-@keyframes heroes-name-in {from {opacity:0;translate:0 33px;scale:.88}}
-@keyframes heroes-name-light {
-  42% {color:white;text-shadow:0 0 14px var(--hero-glow),0 0 38px var(--hero-glow),0 4px 18px #000}
+/* The name rises in over the first half (.61s), rests, then settles up 4px over the last .43s: one move, so the
+   phone can run it without redrawing the name. */
+@keyframes heroes-name-in {
+  from {opacity:0;transform:translateY(33px) scale(.88);animation-timing-function:cubic-bezier(.17,.85,.23,1)}
+  50% {opacity:1;transform:translateY(0) scale(1);animation-timing-function:linear}
+  64.75% {opacity:1;transform:translateY(0) scale(1);animation-timing-function:ease-out}
+  to {opacity:1;transform:translateY(-4px) scale(1)}
 }
-@keyframes heroes-name-settle {to {transform:translateY(-4px)}}
+@keyframes heroes-name-light {from,to {opacity:0} 42% {opacity:1}}
 @keyframes heroes-details-in {from {opacity:0;visibility:hidden;transform:translateY(13px) scale(.98)}}
 @keyframes heroes-swipe-cue-in {from {opacity:0;visibility:hidden;transform:translateY(10px)}}
 @keyframes heroes-tap {

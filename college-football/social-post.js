@@ -62,6 +62,26 @@
   }
   for (const target of [slide, title, card]) titleLayout.observe(target);
   centerTitle();
+  const root = document.documentElement;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let visited = false;
+  let postRevealed = false;
+  function prepareEntrance() {
+    if (!slide.classList.contains('active') || root.classList.contains('is-loading')) return;
+    if (reducedMotion.matches) postRevealed = true;
+    slide.classList.toggle('is-revealing-post', !postRevealed);
+  }
+  card.addEventListener('animationend', event => {
+    // Let the first visit's shine and counts finish even after the card has landed.
+    if (event.target === card && event.animationName === 'social-card-in') postRevealed = true;
+  });
+  frame.addEventListener('slideenter', ({detail}) => {
+    if (detail !== slide) return;
+    slide.classList.toggle('is-social-return', visited);
+    visited = true;
+    prepareEntrance();
+  });
+  reducedMotion.addEventListener('change', prepareEntrance);
 
   for (const event of ['pointerdown', 'click', 'wheel']) {
     caption.addEventListener(event, e => {
@@ -71,13 +91,12 @@
 
   if (post.video) {
     const video = document.createElement('video');
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const defaultDuration = Number(slide.dataset.duration);
     let resumeOnUnpause = false;
+    let resumeOnReturn = true;
     // The card starts its own media after the reveal. Keep it out of the chapter video clock.
     video.setAttribute('data-entry-clip', '');
     video.setAttribute('aria-label', post.imageAlt);
-    video.hidden = true;
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
@@ -91,12 +110,14 @@
       // Leave time for the 3.13-second reveal and a beat after the clip.
       if (Number.isFinite(video.duration)) slide.dataset.duration = Math.max(defaultDuration, Math.ceil(video.duration * 1000) + 4500);
     });
+    // The clip waits unseen over the picture (social-post.css) rather than out of the page, so the page sets out its
+    // player once, as it loads, and not in the middle of the reveal, where that held up the hearts and the counts.
     image.after(video);
 
     function showVideo() {
       if (video.error || !slide.classList.contains('active')) return;
-      video.hidden = false;
-      if (!reducedMotion.matches) {
+      video.classList.add('is-shown');
+      if (resumeOnReturn && !video.ended && !reducedMotion.matches) {
         if (frame.classList.contains('paused')) resumeOnUnpause = true;
         else video.play().catch(() => {});
       }
@@ -105,17 +126,17 @@
       if (event.animationName === 'social-shine') showVideo();
     });
     frame.addEventListener('slideenter', event => {
-      if (event.detail === slide && reducedMotion.matches) showVideo();
+      if (event.detail === slide && (postRevealed || reducedMotion.matches)) showVideo();
     });
+    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) showVideo(); });
     frame.addEventListener('slideleave', event => {
       if (event.detail !== slide) return;
+      if (video.classList.contains('is-shown')) resumeOnReturn = !video.paused || resumeOnUnpause;
       resumeOnUnpause = false;
       video.pause();
-      video.currentTime = 0;
-      video.hidden = true;
     });
     new MutationObserver(() => {
-      if (video.hidden || !slide.classList.contains('active')) return;
+      if (video.hidden || !video.classList.contains('is-shown') || !slide.classList.contains('active')) return;
       if (frame.classList.contains('paused')) {
         if (!video.paused) {
           resumeOnUnpause = true;
@@ -133,19 +154,40 @@
     if (event.animationName === 'social-reveal-hit') window.sound?.effect('stadiumHit', glow);
   });
 
+  // The hearts that float up both sides are pictures, each red's heart drawn here once with its shadow, which the
+  // phone moves and fades as they are. SVG hearts with a shadow filter were moved on its main thread and redrawn,
+  // shadow and all, on every frame.
   const hearts = find('.social-hearts');
+  const heartShape = new Path2D(document.querySelector('#recap-reaction-heart path').getAttribute('d'));
+  const heartScale = 31 * Math.min(3, window.devicePixelRatio || 1) / 24;   // the largest heart, in pixels a unit
+  const heartArt = ['#ff708f', '#f42c54', '#ff365b'].map(color => {
+    // the heart's 24 units and 3 more each side for its shadow, which is the size it has on a middling heart
+    const art = document.createElement('canvas');
+    art.width = art.height = Math.ceil(30 * heartScale);
+    const ctx = art.getContext('2d');
+    ctx.shadowColor = '#31081385';
+    ctx.shadowOffsetY = 1.1 * heartScale;
+    ctx.shadowBlur = 2.2 * heartScale;
+    ctx.fillStyle = color;
+    ctx.scale(heartScale, heartScale);
+    ctx.translate(3, 3);
+    ctx.fill(heartShape);
+    return art.toDataURL();
+  });
   const streams = ['left', 'right'].map(side => {
     const stream = document.createElement('div');
     stream.className = 'social-heart-stream social-hearts-' + side;
-    for (let i = 0; i < 17; i++) {
-      const heart = find('.social-toolbar-heart').cloneNode(true);
-      heart.removeAttribute('class');
+    for (let i = 0; i < 12; i++) {
+      const heart = new Image();
+      heart.alt = '';
+      heart.src = heartArt[i % 3];
       heart.style.setProperty('--heart-x', (i * 37 % 67) + '%');
-      heart.style.setProperty('--heart-delay', (i * .115 + (side === 'right' ? .06 : 0)) + 's');
+      heart.style.setProperty('--heart-delay', (i * .27 + (side === 'right' ? .14 : 0)) + 's');
       heart.style.setProperty('--heart-size', (13 + (i * 7 % 19)) + 'px');
-      heart.style.setProperty('--heart-life', (1.85 + (i % 5) * .18) + 's');
+      heart.style.setProperty('--heart-life', (3.05 + (i % 5) * .19) + 's');
       heart.style.setProperty('--heart-height', (46 + (i * 7 % 22)) + 'cqh');
       heart.style.setProperty('--drift', (-15 + (i * 13 % 29)) + 'px');
+      heart.style.setProperty('--sway', ((i % 2 ? -1 : 1) * (5 + i % 5)) + 'px');
       stream.append(heart);
     }
     return stream;
@@ -153,11 +195,10 @@
   hearts.append(...streams);
 
   // Let the shared reel clock see the reveal start after the loading curtain clears.
-  const root = document.documentElement;
   const loading = new MutationObserver(ready);
   function ready() {
     if (root.classList.contains('is-loading')) return;
-    slide.classList.add('is-social-ready');
+    prepareEntrance();
     loading.disconnect();
   }
   loading.observe(root, { attributes:true, attributeFilter:['class'] });

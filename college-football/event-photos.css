@@ -11,15 +11,15 @@
   overflow:hidden;
   pointer-events:none;
 }
+/* event-photo-art.js lays each photo out over the frame and blurs it once, with a margin all round where the blur
+   fades past the frame's edges, so the canvas covers the frame and that margin. */
 .event-photos-backdrop canvas {
   position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  object-fit:cover;
-  object-position:center 38%;
+  left:calc(-1 * var(--margin,0px));
+  top:calc(-1 * var(--margin,0px));
+  width:calc(100% + 2 * var(--margin,0px));
+  height:calc(100% + 2 * var(--margin,0px));
   transform:scale(1.08);
-  filter:blur(clamp(5px,1.65cqw,9px));
   visibility:hidden;
 }
 .event-photos-backdrop :is(.is-previous,.is-current) {visibility:visible}
@@ -35,7 +35,7 @@
   .event-photos-backdrop .is-sliding {animation:event-photos-slide-in .8s cubic-bezier(.22,.72,.22,1) both}
 }
 @keyframes event-photos-slide-in {
-  from {transform:translateX(108%) scale(1.08)}
+  from {transform:translateX(calc((100% - 2 * var(--margin,0px)) * 1.08)) scale(1.08)}   /* 108% of the frame */
 }
 .football .event-photos {
   display:grid;
@@ -125,7 +125,7 @@
 }
 .event-photos button:disabled,.event-photos-dialog button:disabled {opacity:.45;cursor:default}
 .event-photos [hidden],.event-photos-dialog [hidden],.event-photos-memory[hidden] {display:none}
-.football[data-active-slide~="s-photos"] :is(#share,#share-tip),.football[data-active-slide~="s-photos"] .shared-pill {display:none}
+.football[data-active-slide~="s-photos"] .shared-pill {display:none}
 
 .event-photos-dialog {
   box-sizing:border-box;
@@ -141,6 +141,8 @@
   overscroll-behavior:contain;
 }
 .event-photos-dialog::backdrop {background:#02040bdd;backdrop-filter:blur(6px)}
+/* Behind a tint this deep the blur barely shows, and it is drawn again for every frame the chapter moves behind it */
+html:not([data-perf="high"]) .event-photos-dialog::backdrop {backdrop-filter:none;background:#02040be8}
 .event-photos-dialog header h3 {margin:0 0 5px;font:italic 900 26px/1 Barlow,sans-serif;text-transform:uppercase}
 .event-photos-dialog footer {justify-content:flex-end;margin-top:12px}
 .event-photos-list {display:grid;gap:6px;margin-block:12px}

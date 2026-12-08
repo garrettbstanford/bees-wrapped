@@ -57,19 +57,38 @@
 }
 .football .chapter-next {margin-inline-end:auto}
 .football .chapter-arrow[hidden] {display:none}
-.football .chapter-arrow svg {
+.football .chapter-arrow > :is(svg,.chapter-arrow-icon) {
   filter:drop-shadow(0 2px 4px #0009);
   transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
 }
-.football .chapter-arrow.is-pressed svg {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
-.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
+.football .chapter-arrow.is-pressed > :is(svg,.chapter-arrow-icon) {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
+/* The next-chapter arrow is drawn in pieces (index.html) laid over one another on the arrow's 24px square. Each side of
+   the head is a line from the point, turned to the side's angle, and its rounded end. The square keeps what's drawn
+   inside it, as the drawing it replaces did: with its shadow's edge free to follow the pieces, the page worked the
+   arrow out again every frame of the nudge. */
+.chapter-arrow-icon {position:relative;display:block;width:24px;height:24px;contain:paint}
+.chapter-arrow-icon svg {position:absolute;inset:0;fill:currentColor;stroke:currentColor;stroke-width:2.2px}
+.chapter-arrow-icon circle {stroke:none}
+.chapter-arrow-wing {transform:rotate(-135deg)}
+.chapter-arrow-icon .is-mirrored {scale:-1 1}
+.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-wing,.chapter-arrow-end) {transform-origin:12px 19.25px}
 .chapter-arrow.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
 .chapter-arrow.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
-.football .chapter-arrow.is-tapping svg {filter:drop-shadow(0 0 6px var(--team-accent))}
-.chapter-arrow:is(.is-nudging,.is-tapping) svg {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
+.football .chapter-arrow.is-tapping > :is(svg,.chapter-arrow-icon) {filter:drop-shadow(0 0 6px var(--team-accent))}
+.chapter-arrow:is(.is-nudging,.is-tapping) > :is(svg,.chapter-arrow-icon) {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
-.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(svg,path) {animation-play-state:paused}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-cap {animation:chapter-arrow-cap var(--arrow-time) var(--arrow-delay) both}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-wing {animation:chapter-arrow-wing var(--arrow-time) var(--arrow-delay) both}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-end {animation:chapter-arrow-end var(--arrow-time) var(--arrow-delay) both}
+/* Named by class: a tag here (svg, path) had every drawing in the recap restyled each time the story paused or went on.
+   The loadout's back arrow holds with the rest of its chapter (slides.css). */
+.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(.chapter-arrow-icon,.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation-play-state:paused}
+/* The squash and stretch keeps the lines' width as they stretch. The next-chapter arrow's pieces are only moved, turned
+   and drawn out along their lines, which the compositor does by itself; the loadout's back arrow is one drawing, which
+   the page redraws frame by frame while it plays. Below the high level the arrows keep the bounce, which is only
+   moved. */
+html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation:none}
 @keyframes chapter-arrow-bounce {
   0%,100% {transform:none;animation-timing-function:cubic-bezier(.3,.04,.5,1)}
   22% {transform:translateY(-7px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
@@ -92,10 +111,33 @@
   67% {transform:scale(1.07,1.14);animation-timing-function:ease-out}
   82% {transform:scale(.98,.94);animation-timing-function:ease-out}
 }
+/* The pieces follow the stem and head above: the stem's rounded top stays on the stem's end, and each side of the head
+   turns and draws out to where the scaled head puts its end */
+@keyframes chapter-arrow-cap {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:translateY(6.6px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:translateY(-3.45px);animation-timing-function:ease-out}
+  67% {transform:translateY(2.25px);animation-timing-function:ease-out}
+  82% {transform:translateY(-.9px);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-wing {
+  0%,100% {transform:rotate(-135deg) scaleX(1);animation-timing-function:ease-out}
+  22% {transform:rotate(-130.88deg) scaleX(1.2532);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:rotate(-142.04deg) scaleX(.8161);animation-timing-function:ease-out}
+  67% {transform:rotate(-133.19deg) scaleX(1.1056);animation-timing-function:ease-out}
+  82% {transform:rotate(-136.19deg) scaleX(.9602);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-end {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:translate(-1px,-2.125px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:translate(.5625px,1.8125px);animation-timing-function:ease-out}
+  67% {transform:translate(-.4375px,-.875px);animation-timing-function:ease-out}
+  82% {transform:translate(.125px,.375px);animation-timing-function:ease-out}
+}
 @media (prefers-reduced-motion:reduce) {
-  .football .chapter-arrow svg {transition:none}
-  .football .chapter-arrow.is-pressed svg {scale:none}
-  .chapter-arrow:is(.is-nudging,.is-tapping) :is(svg,path) {animation:none}
+  .football .chapter-arrow > :is(svg,.chapter-arrow-icon) {transition:none}
+  .football .chapter-arrow.is-pressed > :is(svg,.chapter-arrow-icon) {scale:none}
+  .chapter-arrow:is(.is-nudging,.is-tapping) :is(svg,path,.chapter-arrow-icon) {animation:none}
 }
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
@@ -162,8 +204,8 @@
   0%,100% {opacity:0}
   28.57%,60.71% {opacity:1}
 }
-/* The curtain supplies the fade here. The picker must fully cover the old slide underneath. */
-.football.is-picking:has(.recap-curtain:not([hidden])) .picker {transition:none}
+/* The curtain supplies the fade here (.is-curtain-up, app.js). The picker must fully cover the old slide underneath. */
+.football.is-picking.is-curtain-up .picker {transition:none}
 .football:not(.is-picking) .picker {pointer-events:none}
 /* The opening's night sky. The school's colors glow faintly along the top edge, as wine and coral light drifting
    across it. Below that the sky stays dark, with only a whisper of color over the stands and two faint light shafts
@@ -238,22 +280,24 @@
   background:color-mix(in srgb,var(--team-background) 55%,black);
 }
 .sky-above-shade {
+  /* A star is a speck, drawn in four pixels of its own (--star). Each used to be a gradient the size of the whole
+     sky: the same ten specks, with every pixel of the night worked out ten times over when Start tilts up into it. */
+  --star:4px 4px no-repeat;
   background:
-    var(--grain),   /* over the rest, as in the ::after */
-    radial-gradient(circle at 14% 22%,#fff8 0 .6px,#fff0 1.4px),
-    radial-gradient(circle at 31% 9%,#fff6 0 .5px,#fff0 1.2px),
-    radial-gradient(circle at 46% 37%,#fff5 0 .5px,#fff0 1.2px),
-    radial-gradient(circle at 63% 15%,#fff9 0 .7px,#fff0 1.5px),
-    radial-gradient(circle at 78% 31%,#fff5 0 .5px,#fff0 1.2px),
-    radial-gradient(circle at 89% 6%,#fff7 0 .6px,#fff0 1.3px),
-    radial-gradient(circle at 7% 48%,#fff4 0 .5px,#fff0 1.1px),
-    radial-gradient(circle at 24% 61%,#fff3 0 .5px,#fff0 1.1px),
-    radial-gradient(circle at 55% 54%,#fff4 0 .5px,#fff0 1.1px),
-    radial-gradient(circle at 93% 47%,#fff4 0 .5px,#fff0 1.1px),
+    var(--grain) 0 0 / 160px,   /* over the rest, as in the ::after */
+    radial-gradient(circle,#fff8 0 .6px,#fff0 1.4px) 14% 22% / var(--star),
+    radial-gradient(circle,#fff6 0 .5px,#fff0 1.2px) 31% 9% / var(--star),
+    radial-gradient(circle,#fff5 0 .5px,#fff0 1.2px) 46% 37% / var(--star),
+    radial-gradient(circle,#fff9 0 .7px,#fff0 1.5px) 63% 15% / var(--star),
+    radial-gradient(circle,#fff5 0 .5px,#fff0 1.2px) 78% 31% / var(--star),
+    radial-gradient(circle,#fff7 0 .6px,#fff0 1.3px) 89% 6% / var(--star),
+    radial-gradient(circle,#fff4 0 .5px,#fff0 1.1px) 7% 48% / var(--star),
+    radial-gradient(circle,#fff3 0 .5px,#fff0 1.1px) 24% 61% / var(--star),
+    radial-gradient(circle,#fff4 0 .5px,#fff0 1.1px) 55% 54% / var(--star),
+    radial-gradient(circle,#fff4 0 .5px,#fff0 1.1px) 93% 47% / var(--star),
     linear-gradient(#020103e6,#02010300 85%),
     linear-gradient(90deg,#08060980,#0806095f 12.5%,#08060944 25%,#08060933 37.5%,#0806092d 50%,
       #08060933 62.5%,#08060944 75%,#0806095f 87.5%,#08060980);
-  background-size:160px,auto,auto,auto,auto,auto,auto,auto,auto,auto,auto,auto,auto;
 }
 /* A soft wedge of light pointing up from the bottom of its box, which turns about that point */
 .sky-beam {
@@ -291,6 +335,18 @@
   .sky-beam+.sky-beam {animation-duration:15s;animation-delay:-7s}
   .field-haze {animation:haze-roll 26s ease-in-out infinite alternate}
   .field-haze+.field-haze {animation-duration:19s;animation-delay:-9s;animation-direction:alternate-reverse}
+  /* The sky moves a few pixels a second, and every frame of it has the whole screen put together again. A phone
+     short of power takes it in ten steps a second, too fine to see in light this soft, and so draws the opening
+     ten times a second while it is left up, not sixty. The times above are whole seconds, so the layers step on
+     the same frames. A weak phone's sky holds still. */
+  html[data-perf="mid"] .sky-bloom {animation-timing-function:steps(130)}
+  html[data-perf="mid"] .sky-wine {animation-timing-function:steps(230)}
+  html[data-perf="mid"] .sky-flare {animation-timing-function:steps(170)}
+  html[data-perf="mid"] .sky-beam {animation-timing-function:steps(120)}
+  html[data-perf="mid"] .sky-beam+.sky-beam {animation-timing-function:steps(150)}
+  html[data-perf="mid"] .field-haze {animation-timing-function:steps(260)}
+  html[data-perf="mid"] .field-haze+.field-haze {animation-timing-function:steps(190)}
+  html[data-perf="low"] .picker-art>i {animation:none}
   .football:not(.is-picking,.opening-leaving) .picker-art>i {animation-play-state:paused}
   /* Start: the camera tilts gently up off the stands into the night above them (.sky-above) while the cover fades
      out. The sky's glows reach up past its top edge. The move eases in slowly and is still under way when the cover
@@ -362,7 +418,9 @@
 }
 /* Now and then a faint glint of light crosses the name (opening-name-glint): a band in a background three times the name's
    width, clipped to the letters, slid from off its left to off its right. The title's shadow would paint over letters
-   drawn this way, so the name takes it as a filter instead. */
+   drawn this way, so the name takes it as a filter instead. Sliding a background has the letters painted again for
+   every frame of it, so the animation is one crossing, which opening-title.js plays again every 9 s: between
+   crossings nothing is running. */
 @supports (background-clip:text) or (-webkit-background-clip:text) {
   .opening-name {
     color:transparent;
@@ -384,8 +442,18 @@
   color:var(--white);
 }
 /* "Year in Review" pulses now and then (opening-title-pulse): each line swells a touch from its left edge as a faint
-   glow in the accent color comes up behind it and fades. The lines hug their words, so the glow sits behind them. */
-.opening-title {--pulse:4.6s var(--pulse-delay,2.2s) infinite}
+   glow in the accent color comes up behind it and fades. The lines hug their words, so the glow sits behind them.
+   --drift and --glint are the lines' idle drift and the name's glint, less their delays, which each line adds. The
+   drift is three pixels over three seconds: a phone short of power takes it in ten steps a second (as it does the
+   sky, above; the delays are whole tenths of a second too), and a weak one, which is to be left at rest between
+   the title's pulses, has neither. */
+.opening-title {
+  --pulse:4.6s var(--pulse-delay,2.2s) infinite;
+  --drift:opening-drift 6s ease-in-out infinite;
+  --glint:opening-name-glint 1.62s forwards;   /* kept once it has played, for opening-title.js to play again */
+}
+html[data-perf="mid"] .opening-title {--drift:opening-drift 6s steps(30) infinite}
+html[data-perf="low"] .opening-title {--drift:none;--glint:none}
 .opening-title-lead,.opening-title strong {
   position:relative;
   isolation:isolate;
@@ -425,6 +493,13 @@
   font:800 clamp(15px,4.6cqw,19px)/1 Barlow,sans-serif;
   letter-spacing:.12em;
   text-shadow:none;
+}
+/* Blurring what is behind the tag is a pass over that part of the picture for every frame the tag or the sky
+   moves. A phone short of power gets a more solid fill in its place, which over the dark sky reads the same. */
+html:not([data-perf="high"]) .opening-team {
+  background:#120b0dc7;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
 }
 .opening-team-label {display:flex;align-items:center;gap:9px;min-width:0}
 .opening-team-strike {   /* the football and its lightning, waiting off the tag's left edge */
@@ -528,7 +603,6 @@
   .football .opening-title {font-size:min(17cqw,10.2cqh)}
   .football .choices {margin-bottom:8px}
   .football .choice {min-height:48px;padding-block:4px}
-  .football .bottom {padding-block:7px}
 }
 .media-credits {
   width:min(27rem,calc(100% - 32px));
@@ -572,6 +646,15 @@
   border:1px solid #f8efe266;border-radius:50%;background:#120b0d99;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
 }
+/* Frosting these circles has the browser copy and blur the screen behind each one, again on every frame anything
+   there moves. Below the top tier they are a shade more solid instead, and the same shared pill (styles.css). */
+html:not([data-perf="high"]) .header-actions,
+html:not([data-perf="high"]) .football #intro-skip,
+html:not([data-perf="high"]) .football #mute::before {
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:#120b0dbd;
+}
+html:not([data-perf="high"]) .football .shared-pill {-webkit-backdrop-filter:none;backdrop-filter:none}
+html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba(0,0,0,.6)}
 .header-actions:has(:is(#close,.decision-link):is(:active,.is-pressed)) {
   scale:.9;
   transition:opacity .42s ease,visibility 0s,scale var(--press-in) var(--press-in-ease);
@@ -632,11 +715,11 @@
   /* Keep the opening animation clocks running through the fade after Start (.opening-leaving, opening-title.js). */
   .football:is(.is-picking,.opening-leaving) .opening-kicker {animation:opening-rise .55s .08s both}
   /* Each line comes in, then idles (opening-drift, opening-name-glint, below) */
-  .football:is(.is-picking,.opening-leaving) .opening-name {animation:opening-rise .58s .16s both,opening-name-glint 9s 2.4s infinite,opening-drift 6s 1.2s ease-in-out infinite}
-  .football:is(.is-picking,.opening-leaving) .opening-title-lead {animation:opening-rise .62s .24s both,opening-drift 6s 1.6s ease-in-out infinite,opening-title-pulse var(--pulse)}
-  .football:is(.is-picking,.opening-leaving) .opening-title strong {animation:opening-rise .68s .33s both,opening-drift 6s 2s ease-in-out infinite,opening-title-pulse var(--pulse)}
+  .football:is(.is-picking,.opening-leaving) .opening-name {animation:opening-rise .58s .16s both,var(--glint) 2.4s,var(--drift) 1.2s}
+  .football:is(.is-picking,.opening-leaving) .opening-title-lead {animation:opening-rise .62s .24s both,var(--drift) 1.6s,opening-title-pulse var(--pulse)}
+  .football:is(.is-picking,.opening-leaving) .opening-title strong {animation:opening-rise .68s .33s both,var(--drift) 2s,opening-title-pulse var(--pulse)}
   .football:is(.is-picking,.opening-leaving) :is(.opening-title-lead,.opening-title strong)::before {animation:opening-title-glow var(--pulse)}
-  .football:is(.is-picking,.opening-leaving) .opening-team {animation:opening-rise .6s .42s both,opening-drift 6s 2.4s ease-in-out infinite}
+  .football:is(.is-picking,.opening-leaving) .opening-team {animation:opening-rise .6s .42s both,var(--drift) 2.4s}
   /* The team tag's swap: four parts on one timing (--strike); opening-lightning.js reads its lightning and the
      ball's spiral off the same clock. Leaving, opening-title.js holds a swap that hasn't begun (it takes their
      keyframes to be done by 14%). */
@@ -698,10 +781,10 @@
   7.4% {translate:0 0;animation-timing-function:cubic-bezier(.55,0,.75,.35)}
   10.5%,to {translate:calc(100% + 1em) 0}
 }
-/* The glint, over 9 s: a soft band of light crosses the name in about 1.6 s, then a long rest */
+/* The glint: a soft band of light crosses the name in about 1.6 s. Its long rest is opening-title.js's to keep. */
 @keyframes opening-name-glint {
   from {background-position:100% 0;animation-timing-function:cubic-bezier(.4,0,.4,1)}
-  18%,to {background-position:0 0}
+  to {background-position:0 0}
 }
 /* The button's call, over 5 s: up in about .45 s, held a moment, back down by 1.25 s, then a rest */
 @keyframes opening-button-grow {
@@ -724,6 +807,8 @@
 /* Paint the italic glyphs inline in padded lines. Per-letter transforms give mobile compositors
    tight rectangular layers that can cut into the neighboring ink. The title moves as one layer. */
 .title-letter {text-shadow:none}
+/* The times go on the opening and the header, the two places that use them: on the frame, every element of every
+   chapter would be styled again as the intro comes on and goes. */
 .football.title-intro :is(.picker,.top) {
   --title-letter:.26s;
   --title-settle-at:calc(.1s + var(--title-letters,12) * var(--title-step,30ms) + var(--title-letter) + .08s);
@@ -735,8 +820,8 @@
     transform-origin:0 0;
     animation:title-settle .62s var(--title-settle-at) cubic-bezier(.72,0,.22,1) both;
   }
-  .football.title-intro:is(.is-picking,.opening-leaving) .opening-title-lead {animation:opening-drift 6s calc(var(--title-reveal-at) + 1.4s) ease-in-out infinite,opening-title-pulse var(--pulse)}
-  .football.title-intro:is(.is-picking,.opening-leaving) .opening-title strong {animation:opening-drift 6s calc(var(--title-reveal-at) + 1.8s) ease-in-out infinite,opening-title-pulse var(--pulse)}
+  .football.title-intro:is(.is-picking,.opening-leaving) .opening-title-lead {animation:var(--drift) calc(var(--title-reveal-at) + 1.4s),opening-title-pulse var(--pulse)}
+  .football.title-intro:is(.is-picking,.opening-leaving) .opening-title strong {animation:var(--drift) calc(var(--title-reveal-at) + 1.8s),opening-title-pulse var(--pulse)}
   .football.title-intro .opening-title {--pulse-delay:calc(var(--title-reveal-at) + 1.9s)}
   .football.title-intro .opening-team {--strike-delay:calc(var(--title-reveal-at) + 4s)}
   .football.title-intro:is(.is-picking,.opening-leaving) .title-letter {
@@ -744,10 +829,12 @@
   }
   .football.title-intro:is(.is-picking,.opening-leaving) .picker .picker-art {transition:none;animation:title-intro-in 1.1s var(--title-reveal-at) ease both,var(--opening-camera-in) var(--title-reveal-at) both}
   .football.title-intro.opening-leaving:not(.is-picking) .picker .picker-art {animation:title-intro-in 1.1s var(--title-reveal-at) ease both,var(--opening-camera)}
-  .football.title-intro:is(.is-picking,.opening-leaving) .opening-name {animation:title-intro-rise .5s calc(var(--title-settle-at) + .42s) both,opening-name-glint 9s calc(var(--title-reveal-at) + 2.2s) infinite,opening-drift 6s calc(var(--title-reveal-at) + 1s) ease-in-out infinite}
-  .football.title-intro:is(.is-picking,.opening-leaving) .opening-team {animation:title-intro-rise .5s calc(var(--title-settle-at) + .55s) both,opening-drift 6s calc(var(--title-reveal-at) + 2.2s) ease-in-out infinite}
+  .football.title-intro:is(.is-picking,.opening-leaving) .opening-name {animation:title-intro-rise .5s calc(var(--title-settle-at) + .42s) both,var(--glint) calc(var(--title-reveal-at) + 2.2s),var(--drift) calc(var(--title-reveal-at) + 1s)}
+  .football.title-intro:is(.is-picking,.opening-leaving) .opening-team {animation:title-intro-rise .5s calc(var(--title-settle-at) + .55s) both,var(--drift) calc(var(--title-reveal-at) + 2.2s)}
   .football.title-intro .choice {--call-delay:calc(var(--title-reveal-at) + 2.3s)}
-  .football.title-intro.is-picking .story-lockup > * {animation:title-intro-in .5s calc(var(--title-reveal-at) + .15s) both}
+  /* The lockup's two marks by name. Asked for as "> *", the rule made every element in the story a candidate, and
+     the browser went through them all each time the intro, the cover or its fade began or ended. */
+  .football.title-intro.is-picking .story-lockup > :is(.story-team-mark,.story-wrapped-mark) {animation:title-intro-in .5s calc(var(--title-reveal-at) + .15s) both}
   .football.title-intro:is(.is-picking,.opening-leaving) .choices {animation:title-intro-rise .5s calc(var(--title-reveal-at) + .2s) both}
   .football.title-intro.is-picking .header-actions {animation:title-intro-in .5s calc(var(--title-reveal-at) + .28s) both}
   .football.title-intro:is(.is-picking,.opening-leaving) .legal {animation:title-intro-in .5s calc(var(--title-reveal-at) + .36s) both}
@@ -797,10 +884,10 @@
 .football.light .seg.done::before {background:var(--black)}
 /* The current dot is a 35px pill, with the same room around it, so the gaps down the column stay even */
 .football .seg.current {height:calc(35px + var(--seg-room))}
-/* The fill runs down the pill from empty: a pill of its own reaching down from above the top, so its leading edge is
-   round, cut to the dot's own rounded shape (border-radius). A dot ahead of the current one has run back to empty, and
-   one behind it is white already, so only the current one's shows. */
-.football .seg .fill {clip-path:inset(calc(-1 * var(--seg-size)) 0 calc((1 - var(--fill,0)) * 100%) round 99px)}
+/* The fill runs down the pill from empty: a pill of its own sliding down from above the top (styles.css), so its
+   leading edge is round, cut to the dot's own rounded shape (border-radius). A dot ahead of the current one has run
+   back to empty, and one behind it is white already, so only the current one's shows. */
+.football .fill-pill {translate:0 calc((var(--fill,0) - 1) * 100%)}
 @media (prefers-reduced-motion:no-preference) {
   .football .seg::before {transition:background-color .3s ease}
 }
@@ -831,11 +918,12 @@
   }
 }
 /* Sound occupies the pause button's slot until the rest of the toolbar arrives with the chapter dots. */
-.football .bottom[inert] {opacity:0}
-@media (prefers-reduced-motion:no-preference) {
-  .football .bottom {transition:opacity .4s ease-in-out}
+.football .bottom {--toolbar-fade:.36s;transition:opacity var(--toolbar-fade) ease-in-out}
+.football .bottom[inert],.football .bottom > .btn[inert],.football.is-picking .bottom {opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce) {
+  .football .bottom {--toolbar-fade:.16s}
+  .football .bottom > .btn {transition:opacity var(--toolbar-fade) ease}
 }
-.football.is-picking .bottom {visibility:hidden;opacity:0;transition:none}
 .football #mute {position:relative;z-index:1}
 .football #mute::before {
   content:"";position:absolute;inset:4px;z-index:-1;pointer-events:none;opacity:0;
@@ -847,8 +935,6 @@
   visibility:hidden;pointer-events:none;
 }
 .sound-char {display:inline-block}   /* app.js splits the label into letters */
-.football:is(.is-picking,[data-active-slide~="opening-chapter"]) .bottom > :not(#mute),
-.football.awaiting-swipe .bottom > :not(#mute,.chapter-next) {visibility:hidden}
 .football.shared .bottom > #pause {display:grid}
 .story-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
@@ -866,21 +952,20 @@
     transform:translateY(4px) scale(.65);
     transition:background .18s,scale .12s,opacity .24s ease-in,transform .24s ease-in,visibility 0s .24s;
   }
-  .football:not(.is-picking) .intro-film.active:has(.opening-cards.is-leading) ~ .bottom #mute {
+  /* Through the opening's lead (.is-opening-lead, app.js). Asked whether the film :has() its cards leading, the end
+     of the lead restyled most of the page. */
+  .football.is-opening-lead:not(.is-picking) .bottom #mute {
     animation:sound-button-in .48s calc(.45s + var(--opening-lead-offset)) both paused;
   }
-  .football:not(.is-picking) .intro-film.active:has(.opening-cards.is-leading) ~ .bottom .sound-char {
+  .football.is-opening-lead:not(.is-picking) .bottom .sound-char {
     animation:sound-char-scrawl var(--opening-lead-duration)
       calc(var(--opening-lead-offset) + var(--char-index) * 30ms) both paused;
   }
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"],.shared) #mute {
-    animation:sound-join-toolbar .5s .45s cubic-bezier(.2,.8,.2,1) backwards;
+  .football #mute:not(:active,.is-pressed) {
+    transition:translate .45s cubic-bezier(.2,.8,.2,1),transform .4s ease,opacity .4s ease,background .3s,color .3s;
   }
   .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute::before {
     transition:opacity .45s ease .45s;
-  }
-  .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"],.shared) .bottom > .btn:not(#mute) {
-    animation:toolbar-button-in .5s .45s ease backwards;
   }
 }
 @keyframes sound-button-in {
@@ -900,8 +985,6 @@
   47%,76% {visibility:visible;opacity:1;transform:none;color:var(--white);text-shadow:none;animation-timing-function:ease-in}
   80%,100% {visibility:hidden;opacity:0;transform:translateY(-6px);color:var(--team-accent);text-shadow:none}
 }
-@keyframes sound-join-toolbar {from {translate:calc(100% + var(--control-gap)) 0} to {translate:0 0}}
-@keyframes toolbar-button-in {from {opacity:0;visibility:hidden} to {opacity:1;visibility:visible}}
 @keyframes progress-in {from {opacity:0;transform:translateX(10px)}}
 
 .football .intro-film {background:#000}
@@ -909,7 +992,9 @@
 /* The black behind the cards is a layer of its own, so the greeting can reveal the film by fading it (opacity runs
    on the GPU; a background-color fade repaints the whole screen every frame on phones) */
 .opening-cards::before {content:"";position:absolute;inset:0;background:#050304;opacity:0}
-.opening-cards.is-leading::before,.opening-cards:has(> .opening-card.is-showing)::before {opacity:1}
+/* app.js marks on the holder what it is showing (markOpeningCards): a card up (.has-card), the greeting
+   (.has-greeting), the last of a run of metered headlines (.meters-leave) */
+.opening-cards:is(.is-leading,.has-card)::before {opacity:1}
 .opening-card {
   --upper-arc-y:15%;
   --lower-arc-y:83%;
@@ -917,7 +1002,7 @@
 }
 .opening-card.is-showing {visibility:visible}
 .opening-card-greeting {background:transparent}
-.opening-cards:has(> .opening-card-greeting.is-showing)::before {
+.opening-cards.has-greeting::before {
   animation:greeting-reveal-film calc(var(--greeting-overlap) * .72) ease-in-out calc(var(--card-duration) - var(--greeting-overlap)) both;
 }
 @keyframes greeting-reveal-film {from {opacity:1} to {opacity:0}}
@@ -952,6 +1037,12 @@
     radial-gradient(circle at var(--light-distant,82% 28%),#ffd7b64a 0 1.4%,transparent 3%),
     radial-gradient(circle at var(--light-near,74% 77%),var(--team-deep) 0 2.6%,transparent 5%),
     radial-gradient(ellipse at var(--light-wash,22% 88%),var(--team-deep),transparent 43%);
+}
+/* A card can't start until its backdrop is drawn, and each of the five lights is a gradient worked out across more
+   than the whole screen. A weak phone keeps the wash of team color and leaves out the four small lights, so its
+   headline isn't held up behind them. */
+html[data-perf="low"] .opening-card:is(.opening-card-games,.opening-card-moments,.opening-card-story)::before {
+  background:radial-gradient(ellipse at var(--light-wash,22% 88%),var(--team-deep),transparent 43%);
 }
 
 .opening-card-games {
@@ -1023,13 +1114,13 @@
   grid-template-rows:1fr 1fr;
   justify-items:center;
 }
-.opening-cards[data-meter-level="games"] {
+.opening-cards[data-meter-level="games"] .opening-meters {
   --meter-low:3;--meter-mid:4;--meter-high:5;--meter-peak:6;--meter-tempo:1.1;
 }
-.opening-cards[data-meter-level="moments"] {
+.opening-cards[data-meter-level="moments"] .opening-meters {
   --meter-low:5;--meter-mid:6;--meter-high:8;--meter-peak:9;--meter-tempo:.9;
 }
-.opening-cards[data-meter-level="story"] {
+.opening-cards[data-meter-level="story"] .opening-meters {
   --meter-low:10;--meter-mid:11;--meter-high:12;--meter-peak:13;--meter-tempo:.72;
 }
 .opening-phrase {
@@ -1082,15 +1173,28 @@
   .opening-card-numbers {--shake:min(2.25cqw,12px);--aftershock:.8}
   /* The kickoff copies this title at its settled scale for the letter breakup. */
   .opening-card-numbers > .opening-card-text {scale:1.065}
+  /* The flare is over a third of the way into the card and ends there (opening-type-flare). While it runs the
+     words are drawn again for every frame, in their new shadow: a phone short of power takes it in eight steps, and
+     a weak one lands its words without it. */
   .opening-card.is-showing > .opening-card-text {
     --rebound:calc(var(--shake) * var(--aftershock,0));
     animation:opening-type-shake var(--card-duration) ease-out both,
               opening-type-build var(--card-duration) cubic-bezier(.18,.72,.25,1) both,
-              opening-type-flare var(--card-duration) ease-out both;
+              opening-type-flare calc(var(--card-duration) * .36) ease-out both;
   }
+  html[data-perf="mid"] .opening-card.is-showing > .opening-card-text {
+    animation-timing-function:ease-out,cubic-bezier(.18,.72,.25,1),steps(4);
+  }
+  html[data-perf="low"] .opening-card.is-showing > .opening-card-text {
+    animation-name:opening-type-shake,opening-type-build;
+  }
+  /* A phrase sways (.62s a swing) and swells (.43s) while its card is up. One round of each animation holds eight
+     swings, rather than one swing played back and forth: the motion is the same, but the browser tells the page
+     each time an animation comes round, and the page then works out frames of its own. That was some forty times
+     a second across a card's phrases, and is now a few times a card. */
   .opening-card.is-showing .opening-phrase {
-    animation:opening-text-wiggle .62s ease-in-out var(--wiggle-phase,-.08s) infinite alternate,
-              opening-text-pulse .43s ease-in-out var(--pulse-phase,-.15s) infinite alternate;
+    animation:opening-text-wiggle 4.96s ease-in-out var(--wiggle-phase,-.08s) infinite,
+              opening-text-pulse 3.44s ease-in-out var(--pulse-phase,-.15s) infinite;
   }
   .opening-line:nth-child(2),.opening-card-moments {--wiggle-phase:-.40s;--pulse-phase:-.32s}
   .opening-line:nth-child(3),.opening-card-story {--wiggle-phase:-.21s;--pulse-phase:-.57s}
@@ -1106,6 +1210,16 @@
     animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
               review-letter-bloom .26s ease-out var(--letter-delay) both;
   }
+  /* A letter's bloom is a wide soft glow, drawn again for each frame of it. A phone short of power blooms each
+     letter in four steps. On a weak one the letters land white, already in the glow they settle to, and only scale
+     and fade (intro-letter-in), which the phone does without redrawing them. */
+  html[data-perf="mid"] .opening-card-numbers.is-showing .opening-letter {
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+  }
+  html[data-perf="low"] .opening-card-numbers.is-showing .opening-letter {
+    animation-name:intro-letter-in;
+    text-shadow:var(--title-afterglow);
+  }
 }
 @keyframes review-letter-bloom {
   from {text-shadow:none}
@@ -1119,15 +1233,18 @@
   78%,100% {scale:1.065}
 }
 @keyframes opening-type-flare {
-  0%,36%,100% {text-shadow:.012em .018em 0 var(--team-deep),0 .025em .045em #000}
-  18% {text-shadow:0 0 .035em color-mix(in srgb,white var(--flare),transparent),
+  0%,100% {text-shadow:.012em .018em 0 var(--team-deep),0 .025em .045em #000}
+  50% {text-shadow:0 0 .035em color-mix(in srgb,white var(--flare),transparent),
     0 0 .12em color-mix(in srgb,var(--team-accent) var(--flare),transparent)}
 }
 @keyframes opening-text-wiggle {
-  from {transform:translateX(-.1cqw) rotate(-.3deg)}
-  to {transform:translateX(.1cqw) rotate(.3deg)}
+  0%,25%,50%,75%,100% {transform:translateX(-.1cqw) rotate(-.3deg)}
+  12.5%,37.5%,62.5%,87.5% {transform:translateX(.1cqw) rotate(.3deg)}
 }
-@keyframes opening-text-pulse {from {scale:.98} to {scale:1.028}}
+@keyframes opening-text-pulse {
+  0%,25%,50%,75%,100% {scale:.98}
+  12.5%,37.5%,62.5%,87.5% {scale:1.028}
+}
 .opening-line:nth-child(2) .opening-word {color:color-mix(in srgb,var(--team-accent) 12%,white)}
 /* Move each phrase as a unit, keeping its qualifier with the word it introduces. */
 .opening-card.is-showing .opening-line {animation:opening-line-flight var(--card-duration) cubic-bezier(.16,.8,.22,1) both}
@@ -1157,6 +1274,9 @@
   .opening-card-story.is-showing .opening-line.has-meter {
     animation:memories-meter-shadow var(--card-duration) ease-in-out both;
   }
+  /* The shadow is a blur of the whole headline, worked out again every frame of the card. The words' dark outline
+     already parts them from the LEDs, and anything short of a strong phone leaves it at that. */
+  html:not([data-perf="high"]) .opening-card-story.is-showing .opening-line.has-meter {animation:none}
 }
 @keyframes memories-meter-shadow {
   0%,30%,100% {filter:drop-shadow(0 1px 2px #000a)}
@@ -1209,12 +1329,14 @@
 .opening-cards[data-meter-level] .opening-meters {
   visibility:visible;
   opacity:1;
-  animation:opening-meter-in var(--meter-fade) ease-in-out both,
-    var(--meter-exit,none) var(--meter-fade) ease-in-out calc(var(--card-duration) - var(--meter-fade) - 40ms) forwards;
+  animation:opening-meter-in var(--meter-fade) ease-in-out both;
 }
-/* Adjacent metered headlines share the bars when the optional athlete clip is omitted. */
-.opening-card.is-showing[data-meter-level]:has(+ :not([data-meter-level])) ~ .opening-meters {
-  --meter-exit:opening-meter-out;
+/* Adjacent metered headlines share the bars when the optional athlete clip is omitted: the bars fade out with the
+   last of them. They fade in on their holder and out on the two meters, so each fade is an element's only animation
+   of its opacity. Two on one element can't be handed to the phone's compositor, and are worked out a frame at a
+   time by the page. */
+.opening-cards.meters-leave .opening-meter {
+  animation:opening-meter-out var(--meter-fade) ease-in-out calc(var(--card-duration) - var(--meter-fade) - 40ms) forwards;
 }
 @keyframes opening-meter-in {from {opacity:0} to {opacity:1}}
 @keyframes opening-meter-out {from {opacity:1} to {opacity:0}}
@@ -1239,6 +1361,9 @@
 .opening-cards[data-meter-level] .opening-meter i {
   animation:opening-meter-level calc(var(--period,.88s) * var(--meter-tempo,1)) var(--phase,-.08s) infinite;
 }
+/* Each LED that lights or goes out has the page restyle and redraw its bar, some thirty times a second across the
+   four. On a weak phone the bars hold at the headline's peak, higher from one headline to the next. */
+html[data-perf="low"] .opening-cards[data-meter-level] .opening-meter i {animation:none;--meter-lit:var(--meter-peak)}
 .opening-meter i:nth-child(2) {--period:.71s;--phase:-.35s}
 .opening-meter:last-child i:first-child {--period:1.03s;--phase:-.19s}
 .opening-meter:last-child i:last-child {--period:.79s;--phase:-.56s}
@@ -1306,94 +1431,121 @@
     var(--art-recapField,url("art/kickoff-night-stadium.webp")) center/cover no-repeat,
     #081510;
 }
+/* The field is only ever seen out of focus. season.js draws it once, already soft and shaded, into a canvas that
+   takes this picture's place (.is-soft). Until it has, and where it can't, the blur filters further down do the
+   same job, frame by frame. */
+.shared-field.is-soft {background:#081510}
+.shared-field > canvas {position:absolute;inset:0;width:100%;height:100%}
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) :is(.shared-field,.field-air,.field-flare) {opacity:1}
 /* The stadium's air (index.html): dust over the field and under the screens on it (.field-air), and a lens flare
    off the far floodlight over the screens, as the scoreboard's is over its board (.field-flare, under the header
    and controls). Both take the field's camera, so the flare stays on its lamp: they're up from the kickoff into
    the games, pushing in with the field, and they zoom and fade with it on to the scoreboard. In the games, where
    the field softens for the schedule, the flare and dust fade back and the dust goes out of focus, on the field's
-   timing both ways. Neither takes a filter: a blur over drifting dust would be redrawn every frame, so the dust
-   softens itself instead (--focus). Off these screens, and while the story is paused, it all holds still. */
-@property --focus {syntax:"<number>";inherits:true;initial-value:1}
+   timing both ways. Every piece is drawn once and from then on only moved or faded, which the browser does
+   without laying out or painting anything again. Off these screens, and while the story is paused, it all holds
+   still. */
 .field-flare {z-index:1;mix-blend-mode:screen}
-.field-flare > i,.field-motes {
-  position:absolute;
-  inset:0;
-  transition:opacity .42s ease,--focus .42s ease;
-}
-.football[data-active-slide~="s-games"] :is(.field-flare > i,.field-motes) {opacity:.35;--focus:0}
-.football.field-handoff[data-active-slide~="scoreboard"] .field-motes {--focus:0}
-.football.field-handoff :is(.field-flare > i,.field-motes) {transition:opacity .8s ease,--focus .8s ease}
-.football.attendance-handoff :is(.field-flare > i,.field-motes) {
-  transition:opacity 1s cubic-bezier(.33,.1,.25,1),--focus 1s cubic-bezier(.33,.1,.25,1);
-}
+/* Screen blending keeps the flare from tinting anything white it crosses. It also has the browser draw the whole
+   recap a second time to blend against, every frame, so only the top tier pays for it. */
+html:not([data-perf="high"]) .field-flare {mix-blend-mode:normal}
+/* The flare's two parts fade back one by one, each a single picture: dimmed as a pair, they would have to be
+   flattened into one first, every frame. */
+.field-flare > i,.field-motes {position:absolute;inset:0}
+.field-flare > i {transition:opacity .42s ease}
+.football[data-active-slide~="s-games"] .field-flare > i {opacity:.35}
+.football.field-handoff .field-flare > i {transition:opacity .8s ease}
+.football.attendance-handoff .field-flare > i {transition:opacity 1s cubic-bezier(.33,.1,.25,1)}
 /* The scoreboard's flare (.stadium-optics), set on the kickoff photo's right-hand floodlight, which is 94.7% across
    and 20.9% down art/kickoff-night-stadium.webp: the streak and halo on the lamp, and the ghosts strung from it
-   through the middle of the screen, as a lens throws them */
-.field-flare > i::before,.field-flare > i::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  transform-origin:94.7% 20.9%;
-}
-.field-flare > i::before {
+   through the middle of the screen, as a lens throws them. Each is a box no bigger than its light (the lamp's
+   runs off the right edge, the ghosts' is the band they cross), so the phone keeps and moves two small pictures,
+   not two the size of the screen. The lamp, and every gradient, is placed as a share of its own box. */
+.field-flare > i::before {content:"";position:absolute}
+.flare-lamp::before {
+  inset:4% -4% 62% 64%;
+  transform-origin:76.75% 49.71%;
   background:
-    radial-gradient(ellipse 27% .55% at 94.7% 20.9%,#eff5ff9c,transparent 93%),
-    radial-gradient(ellipse 31% 16% at 95.7% 20.9%,#9bbcfb54,transparent 86%);
+    radial-gradient(ellipse 67.5% 1.618% at 76.75% 49.71%,#eff5ff9c,transparent 93%),
+    radial-gradient(ellipse 77.5% 47.06% at 79.25% 49.71%,#9bbcfb54,transparent 86%);
 }
-.field-flare > i::after {
+.flare-ghosts::before {
+  inset:26% 12% 32% 22%;
+  transform-origin:110.15% -12.14%;
   background:
-    radial-gradient(ellipse 8% 4.4% at 78.2% 31.7%,#c1dfff12 39%,#bad6ff3e 59%,transparent 86%),
-    radial-gradient(ellipse 4% 2.3% at 63.4% 41.3%,#79baff37,transparent 82%),
-    radial-gradient(ellipse 10% 5.4% at 44.6% 53.5%,transparent 27%,#77bfa92a 53%,transparent 77%),
-    radial-gradient(ellipse 4% 2.25% at 27.7% 64.6%,#f09f8a2b,transparent 73%);
+    radial-gradient(ellipse 12.121% 10.476% at 85.152% 13.571%,#c1dfff12 39%,#bad6ff3e 59%,transparent 86%),
+    radial-gradient(ellipse 6.061% 5.476% at 62.727% 36.429%,#79baff37,transparent 82%),
+    radial-gradient(ellipse 15.152% 12.857% at 34.242% 65.476%,transparent 27%,#77bfa92a 53%,transparent 77%),
+    radial-gradient(ellipse 6.061% 5.357% at 8.636% 91.905%,#f09f8a2b,transparent 73%);
 }
 /* Dust: soft white discs like the Memories card's lights (.opening-card-story). Each mote (index.html) has its own
    place, size, strength and pace: far specks are small and clearest, near ones out of focus, bigger and fainter.
-   Each sways on one axis and rises on the other on its own clock, so they wander on smooth, never-repeating
-   paths, and each twinkles on its own. The nearer they are, the further they wander (--reach), so the near ones
-   sweep across the screen while the far ones drift. Out of focus (--focus 0), each disc loses its edge and spreads. */
+   Each sways on one axis (transform) and rises on the other (translate) on its own clock, so they wander on smooth,
+   never-repeating paths, and each twinkles on its own. The nearer they are, the further they wander (--reach), so
+   the near ones sweep across the screen while the far ones drift. A mote is one moving piece carrying two discs:
+   in focus, one with a solid core (::before); out of focus, a wider one that has lost its edge (::after). The
+   field's focus crossfades them, and in the games the wider one is fainter too. */
 .field-motes i {
-  --spread:calc(var(--size) * (1.5 - .5 * var(--focus)));
   position:absolute;
   left:var(--x);
   top:var(--y);
-  width:var(--spread);
-  height:var(--spread);
-  margin:calc(var(--spread) / -2);
+  width:var(--size);
+  height:var(--size);
+  margin:calc(var(--size) / -2);
 }
-.field-motes i::before {
+.field-motes i::before,.field-motes i::after {
   content:"";
   position:absolute;
   inset:0;
-  background:radial-gradient(closest-side,
-    rgb(255 255 255 / var(--alpha)) calc(var(--core,40%) * var(--focus)),rgb(255 255 255 / 0));
+  background:radial-gradient(closest-side,rgb(255 255 255 / var(--alpha)) var(--core,40%),rgb(255 255 255 / 0));
+  transition:opacity .42s ease;
 }
+.field-motes i::after {
+  inset:-25%;
+  background:radial-gradient(closest-side,rgb(255 255 255 / var(--alpha)),rgb(255 255 255 / 0));
+  opacity:0;
+}
+.football:is([data-active-slide~="s-games"],.field-handoff[data-active-slide~="scoreboard"]) .field-motes i::before {opacity:0}
+.football[data-active-slide~="s-games"] .field-motes i::after {opacity:.35}
+.football.field-handoff[data-active-slide~="scoreboard"] .field-motes i::after {opacity:1}
+.football.field-handoff .field-motes i::before,.football.field-handoff .field-motes i::after {transition:opacity .8s ease}
+.football.attendance-handoff .field-motes i::before,.football.attendance-handoff .field-motes i::after {
+  transition:opacity 1s cubic-bezier(.33,.1,.25,1);
+}
+/* Twelve layers adrift over the field are the first thing a struggling phone does without. A middling one keeps two
+   in three, and the flare holds still on the slowest. */
+html[data-perf="mid"] .field-motes i:nth-child(3n),html[data-perf="low"] .field-air {display:none}
+html[data-perf="low"] .flare-lamp::before {opacity:.83}
+html[data-perf="low"] .flare-ghosts::before {opacity:.66}
 @media (prefers-reduced-motion:no-preference) {
-  .field-flare > i::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
-  .field-flare > i::after {animation:scoreboard-flare-drift 4.7s ease-in-out infinite alternate}
+  .flare-lamp::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
+  .flare-ghosts::before {animation:field-flare-drift 4.7s ease-in-out infinite alternate}
+  html[data-perf="low"] .field-flare > i::before {animation:none}
   .field-motes i {
     animation:
       mote-sway var(--sway) var(--from) ease-in-out infinite alternate,
+      mote-rise var(--rise) var(--from) ease-in-out infinite alternate,
       mote-glint var(--glint) var(--from) ease-in-out infinite alternate;
   }
-  .field-motes i::before {animation:mote-rise var(--rise) var(--from) ease-in-out infinite alternate}
-  .field-motes i,.field-motes i::before,.field-flare > i::before,.field-flare > i::after {animation-play-state:paused}
+  .field-motes i,.field-flare > i::before {animation-play-state:paused}
   .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-motes i,
-  .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-motes i::before,
-  .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-flare > i::before,
-  .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-flare > i::after {
+  .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-flare > i::before {
     animation-play-state:running;
   }
 }
+/* The scoreboard's drift (scoreboard-flare-drift), with its slide measured against the ghosts' own box */
+@keyframes field-flare-drift {
+  from {opacity:.44;scale:.87;translate:1.515% -2.381%}
+  to {opacity:.89;scale:1.10;translate:-1.212% 1.667%}
+}
 @keyframes mote-sway {from {transform:translateX(calc(var(--reach,1) * -5cqw))} to {transform:translateX(calc(var(--reach,1) * 5cqw))}}
-@keyframes mote-rise {from {transform:translateY(calc(var(--reach,1) * 7cqh))} to {transform:translateY(calc(var(--reach,1) * -7cqh))}}
+@keyframes mote-rise {from {translate:0 calc(var(--reach,1) * 7cqh)} to {translate:0 calc(var(--reach,1) * -7cqh)}}
 @keyframes mote-glint {from {opacity:.55}}
 /* Scale past the viewport so the kickoff blur never exposes the photo edges. */
 .football[data-active-slide~="kickoff"] :is(.shared-field,.field-air,.field-flare) {
   transform:scale(1.07);
 }
-.football[data-active-slide~="kickoff"] .shared-field {
+.football[data-active-slide~="kickoff"] .shared-field:not(.is-soft) {
   filter:blur(clamp(5px,1.8cqw,9px));
 }
 .kickoff .bg {
@@ -1407,10 +1559,10 @@
   transition:opacity .74s ease,transform 1.10s cubic-bezier(.38,.10,.22,1),filter .8s ease;
 }
 .football.field-handoff[data-active-slide~="scoreboard"] :is(.shared-field,.field-air,.field-flare) {transform:scale(1.24)}
-.football.field-handoff[data-active-slide~="scoreboard"] .shared-field {filter:blur(6px)}
+.football.field-handoff[data-active-slide~="scoreboard"] .shared-field:not(.is-soft) {filter:blur(6px)}
 /* The schedule reads over a softer stadium. The slight push in keeps the blur's soft edges off the screen. */
 .football[data-active-slide~="s-games"] :is(.shared-field,.field-air,.field-flare) {transform:scale(1.08)}
-.football[data-active-slide~="s-games"] .shared-field {filter:blur(clamp(6px,2cqw,10px))}
+.football[data-active-slide~="s-games"] .shared-field:not(.is-soft) {filter:blur(clamp(6px,2cqw,10px))}
 /* The scoreboard's backdrop is its own layer under everything. Changing the frame's own background
    instead makes the browser restyle every element in the story (the frame is a size container). */
 .football::before {
@@ -1543,7 +1695,8 @@
   to {transform:translateY(0) scale(1)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .football :is(.shared-field,.field-air,.field-flare,.field-flare > i,.field-motes) {transition:none}
+  .football :is(.shared-field,.field-air,.field-flare,.field-flare > i) {transition:none}
+  .football .field-motes i::before,.football .field-motes i::after {transition:none}
   .kickoff .pigskin {animation-name:none!important}
 }
 
@@ -1593,7 +1746,10 @@
    beam run one animation (swipe-hint-swipe), moving the same distance, so the beam can't get ahead of the finger. The
    beam slides up rather than stretching, so its rounded top and its glow keep their shape. That top stays tucked
    under the fingertip, and the beam is cut off where the touch was. Hand and beam fade out as one layer
-   (.swipe-hint-gesture). */
+   (.swipe-hint-gesture).
+   The hand's glow and the beam's are each on a piece that holds still inside the one that moves (the icon inside
+   .swipe-hint-hand, the beam's ::before), so the phone blurs each glow once and then moves the finished picture.
+   On the moving piece itself, the glow was blurred again for every frame of the loop. */
 .swipe-hint {
   --hint-x:77%;          /* where the fingertip touches down: well to the right (the palm runs off the edge, as a
                             real hand would), clear of the cue, */
@@ -1623,20 +1779,24 @@
   left:0;
   top:0;
   width:var(--hint-hand);
-  overflow:visible;
   translate:-44.5% -14%;        /* the fingertip (44.5% across the icon, 14% down) on the spot, */
   transform-origin:44.5% 14%;   /* and it turns and scales about the fingertip */
   opacity:0;
 }
+.swipe-hint-hand .tutorial-hand {display:block;width:100%}
 .tutorial-hand {overflow:visible}
-.pack-tap-hint,.swipe-hint-hand,.coach-hint-finger .tutorial-hand,.loadout-demo-hand,.loadout-demo-pointer,
+.pack-tap-hint,.swipe-hint-hand .tutorial-hand,.coach-hint-finger .tutorial-hand,.loadout-demo-hand,.loadout-demo-pointer,
 .swipe-hint::after,.coach-answer-hint::before {
   color:var(--hint-ink);
   filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
 }
-.swipe-hint-trail {   /* the screen above the touch, the only place the beam shows, fading in from the touch */
+/* The screen above the touch, the only place the beam shows, fading in from the touch: a strip no wider than the
+   beam's glow, since the fade is a mask the phone applies to all of it on every frame the beam moves. */
+.swipe-hint-trail {
   position:absolute;
-  inset:0 0 auto;
+  top:0;
+  left:calc(var(--hint-x) - 48px);
+  width:96px;
   height:var(--hint-from);
   overflow:hidden;
   mask-image:linear-gradient(to top,transparent,#000 calc(var(--hint-travel) / 6));
@@ -1646,12 +1806,22 @@
                                                kept a tenth of the hand's width below the fingertip, deep enough
                                                that neither the beam nor its glow ever shows ahead of the finger.
                                                With no motion it never comes up at all */
+  left:50%;
   width:clamp(10px,3.2cqw,14px);
   translate:-50% 0;
+}
+.swipe-hint-beam::before {
+  content:"";
+  position:absolute;
+  inset:0;
   border-radius:999px;
   background:linear-gradient(to top,transparent,color-mix(in srgb,var(--team-accent) 45%,#fff) 55%,#fff);
   filter:drop-shadow(0 0 6px var(--team-accent)) drop-shadow(0 0 14px color-mix(in srgb,var(--team-accent) 60%,transparent));
 }
+/* The slowest phones show the hand, the beam and the touch without their glows, and the beam without its fade:
+   each is a blur or a mask over something that moves. */
+html[data-perf="low"] :is(.swipe-hint-hand .tutorial-hand,.swipe-hint-beam::before,.swipe-hint::after) {filter:none}
+html[data-perf="low"] .swipe-hint-trail {mask-image:none}
 .swipe-hint::after {   /* the touch, left behind as the hand moves off */
   content:"";
   position:absolute;
@@ -1847,6 +2017,9 @@
   letter-spacing:.14em;
   text-shadow:0 2px 12px #000;
 }
+/* On a weak phone the count holds still once it has landed. Its drift is slight, but while any of it moves the phone
+   puts that part of the stadium on the screen again for every frame, for as long as the chapter is up. */
+html[data-perf="low"] .s-games .fx {--idle:none}
 .attendance-empty {text-align:center;font-weight:700}
 .match-grid {display:grid;gap:var(--row-gap)}
 .wide-schedule .match-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1860,8 +2033,10 @@
   color:var(--team-paper);
   gap:clamp(4px,1.6cqw,9px);
   isolation:isolate;
-  filter:drop-shadow(0 2px 3px #0008);
 }
+/* The row's shadow is its plate's own, drawn once with the plate. As a drop-shadow filter on the row it was worked
+   out again for every row on every frame anything moved across the schedule. (A box-shadow's blur is twice a
+   drop-shadow's for the same softness.) */
 .match-row::before {
   content:"";
   position:absolute;
@@ -1870,20 +2045,29 @@
   transform:skewX(-8deg);
   border:1px solid color-mix(in srgb,var(--team-accent) 49%,transparent);
   background:var(--grain),linear-gradient(100deg,#0e0c14f4,color-mix(in srgb,var(--team-deep) 50%,#0a090e) 100%);
+  box-shadow:0 2px 6px #0008;
 }
-.match-row.attended::after {
-  content:"";
+/* A band of light crosses an attended row as its check lands (season.js adds .match-sweep). The band is a picture
+   two and a half rows wide that slides across the row's window and fades, which the browser does without drawing
+   the row again; its ends are out of sight under the row's two slanted panels. */
+.match-sweep {
   position:absolute;
   inset:1px 3px;
   z-index:-1;
-  transform:skewX(-8deg);
+  overflow:hidden;
   pointer-events:none;
-  opacity:0;
-  background:
-    linear-gradient(106deg,transparent 39%,color-mix(in srgb,var(--team-red) 39%,transparent) 47%,
-      color-mix(in srgb,var(--team-accent) 57%,transparent) 52%,transparent 62%) 100% 0/250% 100% no-repeat;
 }
-.s-games.is-showing-schedule .match-row.attended::after {
+.match-sweep::before {
+  content:"";
+  position:absolute;
+  inset:0 auto 0 0;
+  width:250%;
+  transform:skewX(-8deg);
+  opacity:0;
+  background:linear-gradient(106deg,transparent 39%,color-mix(in srgb,var(--team-red) 39%,transparent) 47%,
+    color-mix(in srgb,var(--team-accent) 57%,transparent) 52%,transparent 62%);
+}
+.s-games.is-showing-schedule .match-sweep::before {
   animation:attendance-sweep .54s var(--attendance-sweep) ease-out both;
   animation-play-state:var(--match-play,running);
 }
@@ -1950,7 +2134,26 @@
   animation:attendance-check .43s calc(var(--attendance-sweep) + .20s) ease-out both;
   animation-play-state:var(--match-play,running);
 }
-.s-games.is-showing-schedule .match-row.attended .match-status::before {
+/* The panel under the check flashes as the check lands: a lit copy of the panel with its glow (season.js adds
+   .match-glow) is laid over it and faded in and out. Fading a finished picture is all the browser has to do, where
+   brightening the panel itself had it draw the row again for every frame of the flash. */
+.match-glow {
+  position:absolute;
+  inset:1px 0;
+  z-index:-1;
+  opacity:0;
+  pointer-events:none;
+}
+.match-glow::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  transform:skewX(-8deg);
+  background:linear-gradient(135deg,var(--team-red),var(--team-deep));
+  filter:brightness(1.72);
+  box-shadow:0 0 13px color-mix(in srgb,var(--team-accent) 63%,transparent);
+}
+.s-games.is-showing-schedule .match-glow {
   animation:attendance-stamp-glow .52s calc(var(--attendance-sweep) + .20s) ease-out both;
   animation-play-state:var(--match-play,running);
 }
@@ -1962,11 +2165,11 @@
   .match-row time {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 }
 @keyframes match-entry {from {opacity:0;translate:0 calc(var(--match-from,1) * 1.5em);scale:.98}}
-@keyframes attendance-sweep {
-  from {opacity:0;background-position:100% 0}
+@keyframes attendance-sweep {   /* from the band's right end in the row's window to its left */
+  from {opacity:0;transform:translateX(-60%) skewX(-8deg)}
   17% {opacity:1}
   72% {opacity:.85}
-  to {opacity:0;background-position:0 0}
+  to {opacity:0;transform:skewX(-8deg)}
 }
 @keyframes attendance-check {
   0% {opacity:0;scale:1.67;rotate:-17deg}
@@ -1974,14 +2177,10 @@
   63% {opacity:1;scale:1.14;rotate:-4deg}
   100% {opacity:1;scale:1;rotate:0deg}
 }
-@keyframes attendance-stamp-glow {
-  0% {filter:brightness(1);box-shadow:none}
-  28% {filter:brightness(1.72);box-shadow:0 0 13px color-mix(in srgb,var(--team-accent) 63%,transparent)}
-  100% {filter:brightness(1);box-shadow:none}
-}
+@keyframes attendance-stamp-glow {28% {opacity:1}}
 @media (prefers-reduced-motion:reduce) {
-  .s-games.is-showing-schedule .match-row.attended::after,
-  .s-games.is-showing-schedule .match-row.attended .match-status::before,
+  .s-games.is-showing-schedule .match-sweep::before,
+  .s-games.is-showing-schedule .match-glow,
   .s-games.is-showing-schedule .match-row.attended .match-status::after {animation:none!important}
 }
 .scoreboard-rig {
@@ -2005,28 +2204,38 @@
   pointer-events:none;
   mix-blend-mode:screen;
 }
+/* The streak and halo on the right-hand floodlight (89% across, 12.8% down the photo), and the ghosts strung from
+   it, as a lens throws them. Each is a box no bigger than its light (the lamp's runs to the right and top edges, as
+   the screen cuts it), so the phone keeps, moves and blends two small pictures, not two the size of the screen. The
+   lamp, and every gradient, is placed as a share of its own box. */
 .stadium-optics::before,.stadium-optics::after {
   content:"";
   position:absolute;
-  inset:0;
 }
 .stadium-optics::before {
-  transform-origin:89% 12.8%;
+  inset:0 0 72% 62%;
+  transform-origin:71.053% 45.714%;
   background:
-    radial-gradient(ellipse 27% .55% at 89% 12.8%,#eff5ff9c,transparent 93%),
-    radial-gradient(ellipse 31% 16% at 90% 12.8%,#9bbcfb54,transparent 86%);
+    radial-gradient(ellipse 71.053% 1.964% at 71.053% 45.714%,#eff5ff9c,transparent 93%),
+    radial-gradient(ellipse 81.579% 57.143% at 73.684% 45.714%,#9bbcfb54,transparent 86%);
 }
 .stadium-optics::after {
-  transform-origin:89% 12.8%;
+  inset:21% 20% 32% 21%;
+  transform-origin:115.254% -17.447%;
   background:
-    radial-gradient(ellipse 8% 4.4% at 72% 26%,#c1dfff12 39%,#bad6ff3e 59%,transparent 86%),
-    radial-gradient(ellipse 4% 2.3% at 58% 37%,#79baff37,transparent 82%),
-    radial-gradient(ellipse 10% 5.4% at 41% 51%,transparent 27%,#77bfa92a 53%,transparent 77%),
-    radial-gradient(ellipse 4% 2.25% at 25% 65%,#f09f8a2b,transparent 73%);
+    radial-gradient(ellipse 13.559% 9.362% at 86.441% 10.638%,#c1dfff12 39%,#bad6ff3e 59%,transparent 86%),
+    radial-gradient(ellipse 6.78% 4.894% at 62.712% 34.043%,#79baff37,transparent 82%),
+    radial-gradient(ellipse 16.949% 11.489% at 33.898% 63.83%,transparent 27%,#77bfa92a 53%,transparent 77%),
+    radial-gradient(ellipse 6.78% 4.787% at 6.78% 93.617%,#f09f8a2b,transparent 73%);
 }
 .scoreboard.active .stadium-optics {animation:scoreboard-flare-settle 1.35s ease-out both}
 .stadium-optics.is-lit::before {animation:scoreboard-lamp-bloom 3.9s ease-in-out infinite alternate}
 .stadium-optics.is-lit::after {animation:scoreboard-flare-drift 4.7s ease-in-out infinite alternate}
+/* The slowest phones keep the flare still, halfway through its swell, and laid on without blending: over the dark
+   sky it reads the same, and only the lamp's white core takes a faint blue cast. */
+html[data-perf="low"] .stadium-optics {mix-blend-mode:normal}
+html[data-perf="low"] .stadium-optics.is-lit::before {animation:none;opacity:.83}
+html[data-perf="low"] .stadium-optics.is-lit::after {animation:none;opacity:.66}
 .scoreboard-fireworks {
   position:absolute;
   inset:0 0 auto;
@@ -2041,7 +2250,10 @@
     13.6% 50.9%,12% 47.1%,8% 44.3%,4.2% 47.4%,3.7% 55.9%,0 59.1%);
 }
 .scoreboard-confetti {position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.scoreboard-confetti canvas {position:absolute;inset:0;width:100%;height:100%}
+/* A piece of paper, its picture stretched over it (scoreboard.js). In older browsers it's two: the outer one falls
+   and the inner one, carrying the picture, tumbles. */
+.scoreboard-confetti i {position:absolute;left:0;top:0;background:0 0/100% 100% no-repeat}
+.scoreboard-confetti i i {inset:0;transform-origin:inherit}
 @media (prefers-reduced-motion:reduce) {
   .scoreboard-confetti,.scoreboard-fireworks,.scoreboard-reflections {display:none}
   .slide.active .stadium-optics,
@@ -2050,7 +2262,8 @@
 .scoreboard-reflections {mix-blend-mode:screen}
 .scoreboard-screen,.scoreboard-spill,.scoreboard-reflections {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* The board's warm glow on its own steel (scoreboard.js): it comes up as the score lights, flaring as its digits
-   flash on, and settles. Going on, it dies with the bulbs; going back, it stays with the lit board (transitions.css) */
+   flash on, and settles. Going on, it dies with the bulbs; going back, it stays with the lit board (transitions.css).
+   The baked mask puts the warm light only on the steel. */
 .scoreboard-spill {mix-blend-mode:screen;opacity:0}
 .scoreboard.active .scoreboard-spill {opacity:.7}
 @media (prefers-reduced-motion:no-preference) {
@@ -2215,6 +2428,14 @@
 .scoreboard.active .scoreboard-face:not(.is-projected) .scoreboard-glyph {
   animation:scoreboard-glyph-on .31s calc(var(--line-start) + var(--glyph-index)*var(--glyph-step)) linear both;
 }
+/* Once scoreboard.js draws the board, the lettering here is unseen and only keeps its place for the reader: it
+   needn't flicker, glow or carry its bulbs, each one a layer of its own to paint and blend while the board lights */
+.scoreboard-face.is-projected .scoreboard-glyph {animation:none;filter:none;background:none}
+/* nor its panels carry their grain, gradients, shadows and emblem, or the panel power up (a moving shadow, worked
+   out and painted again every frame): unseen, they only cost the chapter's entry its style and paint */
+.scoreboard-face.is-projected :is(.scoreboard-brand,.scoreboard-mark,.scoreboard-main,.scoreboard-ticker) {background:none;box-shadow:none}
+.scoreboard-face.is-projected .scoreboard-main {animation:none}
+.scoreboard-face.is-projected .scoreboard-main::before,.scoreboard-face.is-projected .scoreboard-main::after {display:none}
 @keyframes scoreboard-cross-zoom {
   from {transform:scale(.84);opacity:0;filter:blur(9px)}
   64% {opacity:1;filter:blur(1px)}
@@ -2222,9 +2443,10 @@
 }
 /* Skip the full-frame animated blur while the first rocket climbs on a touchscreen. */
 @media (pointer:coarse) {
-  .scoreboard.active .scoreboard-rig {animation-name:scoreboard-touch-zoom}
+  .scoreboard.active .scoreboard-rig {animation-name:scoreboard-cross-zoom-sharp}
 }
-@keyframes scoreboard-touch-zoom {
+html[data-perf="low"] .scoreboard.active .scoreboard-rig {animation-name:scoreboard-cross-zoom-sharp}
+@keyframes scoreboard-cross-zoom-sharp {
   from {transform:scale(.84);opacity:0}
   64% {opacity:1}
   to {transform:none;opacity:1}
@@ -2238,9 +2460,9 @@
   from {opacity:.66;scale:.93}
   to {opacity:1;scale:1.10}
 }
-@keyframes scoreboard-flare-drift {
-  from {opacity:.44;scale:.87;translate:1% -1%}
-  to {opacity:.89;scale:1.10;translate:-.8% .7%}
+@keyframes scoreboard-flare-drift {   /* its slide (1% and .8% of the screen's width, 1% and .7% of its height) measured against the ghosts' own box */
+  from {opacity:.44;scale:.87;translate:1.695% -2.128%}
+  to {opacity:.89;scale:1.10;translate:-1.356% 1.489%}
 }
 @keyframes scoreboard-power {
   0%,36% {box-shadow:inset 0 0 22px #0009}
@@ -2259,6 +2481,10 @@
 .fan-card .moment-content {background:#0c0b14}
 .football .slide.has-current-cut {background:#080b11}
 .football .s-moment.has-current-cut {--moment-lead:1s}
+/* The cross from the cut to its chapter is written on these two layers each frame (app.js, paintHandoff). Kept to
+   the layer they are set on, they restyle just it, not everything in the chapter under it. */
+@property --cut-content-opacity {syntax:"<number>";inherits:false;initial-value:0}
+@property --cut-clip-opacity {syntax:"<number>";inherits:false;initial-value:0}
 .has-current-cut .moment-content {
   opacity:var(--cut-content-opacity,0);
   visibility:var(--cut-content-visibility,hidden);
@@ -2301,14 +2527,15 @@
     radial-gradient(ellipse 15% 24% at 50% 52%,#000 50%,transparent);
 }
 /* The night sky over the stadium, from the top of the screen down to the stands' roofline. The photo is
-   2:3 and full width along the bottom, and the roofline is 50.75% down it: 73.875cqw from the bottom. */
+   2:3 and full width along the bottom, and the roofline is 50.75% down it: 73.875cqw from the bottom.
+   Laid straight over the sky, not screened onto it: over a sky this near black the two look the same, and a
+   blend had the screen under the whole canvas read back and mixed on every frame. */
 .rivalry-fireworks {
   position:absolute;
   inset:0 0 auto;
   width:100%;
   height:calc(100% - 73.875cqw);
   opacity:.9;
-  mix-blend-mode:screen;
 }
 .rivalry-shell {
   position:absolute;
@@ -2337,14 +2564,20 @@
   background:var(--decal-image) center / 94% auto no-repeat;
 }
 .rivalry-decal.rivalry-away {left:87.7%;width:21.5%}
-/* Reflected light stays registered to the field photograph as it moves. */
-.rivalry-glints {position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
+/* Reflected light stays registered to the field photograph as it moves. It falls only on the field and the
+   helmets: scoreboard-fireworks.js sets the canvas's height to that band, up from the bottom. */
+.rivalry-glints {position:absolute;inset:auto 0 0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
 .rivalry-shadows {position:absolute;inset:auto 0 0;width:100%;height:25%;mix-blend-mode:multiply;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
   .rivalry-layout {
     --burst-left:transparent;--burst-right:transparent;
     --type-rim:-1px -1px 2px var(--burst-left),1px -1px 2px var(--burst-right);
   }
+  /* Below the top drawing level the lettering keeps its shadows but not the fireworks' light on its edges: each
+     change of that light restyled, laid out and repainted all of the lettering laid over the fireworks. */
+  html:not([data-perf="high"]) .rivalry-layout {--type-rim:0 0 transparent,0 0 transparent}
+  html:not([data-perf="high"]) .rivalry-media::after {content:none}
+  html:not([data-perf="high"]) .rivalry-score-toggle {box-shadow:none}
   .rivalry-layout .rivalry-heading h2 {
     text-shadow:var(--type-rim),0 .055em color-mix(in srgb,var(--team-red) 75%,#000),0 .15em .75em #000;
   }
@@ -2366,6 +2599,13 @@
 .rivalry-focus i:nth-child(1) {backdrop-filter:blur(.65cqw);mask-image:linear-gradient(transparent,#000 35%)}
 .rivalry-focus i:nth-child(2) {backdrop-filter:blur(1.35cqw);mask-image:linear-gradient(transparent 25%,#000 65%)}
 .rivalry-focus i:nth-child(3) {backdrop-filter:blur(2.6cqw);mask-image:linear-gradient(transparent 55%,#000 95%)}
+/* season.js draws the scene above into one picture (.rivalry-picture) with the same blurs, masks, recolouring and
+   fade, then these layers rest (.is-baked): keep the two in step. The photo stays named on the scene, drawn at no
+   size, for the light the fireworks cast on it (scoreboard-fireworks.js). */
+.rivalry-picture {position:absolute;inset:0;width:100%;height:100%}
+.rivalry-scene.is-baked {background-size:0 0;mask-image:none;isolation:isolate}
+.rivalry-scene.is-baked::before {content:none}
+.is-baked :is(.rivalry-shell,.rivalry-decal,.rivalry-focus) {visibility:hidden}
 .football .rivalry-layout {
   align-items:stretch;
   justify-content:flex-start;
@@ -2613,6 +2853,13 @@
     linear-gradient(180deg,#080911bc 0%,#0c0a14a6 35%,#100a1439 64%,#0a0913b3 100%);
 }
 .s-fan[data-fan-phase="result"] .fan-sky::before {filter:blur(clamp(11px,3.25cqw,17px)) saturate(.75) brightness(.67)}
+/* Below the top level the picture only dims behind the result, keeping its blur and colour: changing those had the
+   phone blur the whole picture again on every frame of the change, and the card came in stuttering. */
+html:is([data-perf="mid"],[data-perf="low"]) .fan-sky::before {transition:opacity .58s ease}
+html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fan-sky::before {
+  filter:blur(clamp(7px,2.25cqw,12px)) saturate(.87) brightness(.95);
+  opacity:.7;
+}
 .s-fan {
   --fan-wheel-size:min(136cqw,88cqh,650px);
 }
@@ -2663,10 +2910,25 @@
   height:calc(var(--fan-wheel-size) / 2);
   translate:-50%;
   overflow:hidden;
-  filter:drop-shadow(0 -7px 34px #100518ae);
+}
+/* The wheel's shadow, from a half disc the size of its rim's outer edge behind it. A turning wheel's outline never
+   changes, so the shadow is painted once; cast from the window itself, it was blurred again for every frame of the
+   spin. */
+.fan-wheel-stage::before {
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:0;
+  width:calc(var(--fan-wheel-size) * .996);
+  height:calc(var(--fan-wheel-size) * .498);
+  translate:-50%;
+  border-radius:50% 50% 0 0 / 100% 100% 0 0;
+  box-shadow:0 -7px 34px #100518ae;
+  pointer-events:none;
 }
 .fan-wheel {display:block;width:100%;height:auto;aspect-ratio:1;will-change:rotate}
-.fan-wheel-rim {position:absolute;inset:0 auto auto 0;width:100%;height:auto;pointer-events:none}
+.fan-wheel-shine,.fan-wheel-rim {position:absolute;height:auto;pointer-events:none}
+.fan-wheel-rim {inset:0 auto auto 0;width:100%}
 .fan-pointer {
   position:absolute;
   z-index:3;
@@ -2730,10 +2992,19 @@
 .fan-drum i::after {inset:5% 0 5% 87%;border-radius:50%}
 /* Mirror the stroke about the opposite grip so both tips swing down toward the head. */
 .fan-drum i:last-child {left:96%;scale:-1 1;--strike-delay:-.095s}
-.s-fan[data-fan-phase="spinning"] .fan-drum {animation:fan-drum-shake .19s .55s ease-in-out infinite}
-.s-fan[data-fan-phase="spinning"] .fan-drum i {animation:fan-drum-strike .19s calc(.55s + var(--strike-delay,0s)) ease-in-out infinite}
-@keyframes fan-drum-shake {0%,100% {transform:translateX(-1.5%)} 50% {transform:translate(1.5%,-3%)}}
-@keyframes fan-drum-strike {0%,100% {transform:rotate(3deg)} 45% {transform:rotate(30deg)}}
+.s-fan[data-fan-phase="spinning"] .fan-drum {animation:fan-drum-shake 1.9s .55s ease-in-out infinite}
+.s-fan[data-fan-phase="spinning"] .fan-drum i {animation:fan-drum-strike 1.9s calc(.55s + var(--strike-delay,0s)) ease-in-out infinite}
+.s-fan .fan-drum.is-held,.s-fan .fan-drum.is-held i {animation-play-state:paused}
+/* Ten beats to each turn of these animations: one that came round every fifth of a second had the browser stop and
+   restyle the page at every turn, all through the spin. */
+@keyframes fan-drum-shake {
+  0%,10%,20%,30%,40%,50%,60%,70%,80%,90%,100% {transform:translateX(-1.5%)}
+  5%,15%,25%,35%,45%,55%,65%,75%,85%,95% {transform:translate(1.5%,-3%)}
+}
+@keyframes fan-drum-strike {
+  0%,10%,20%,30%,40%,50%,60%,70%,80%,90%,100% {transform:rotate(3deg)}
+  4.5%,14.5%,24.5%,34.5%,44.5%,54.5%,64.5%,74.5%,84.5%,94.5% {transform:rotate(30deg)}
+}
 .s-fan[data-fan-phase="result"] .fan-wheel-stage {
   opacity:0;
   translate:0 6%;
@@ -2762,10 +3033,18 @@
 .s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-result :is(.eyebrow,.fan-copy) {animation:fan-reveal .5s var(--fan-detail-delay,.2s) ease-out backwards}
 .s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-share-button {animation:moment-arrive .42s var(--fan-detail-delay) ease-out backwards}
 @media (prefers-reduced-motion:no-preference) {
+  /* The slowest phones fade the words up without the wipe across them: a moving mask is painted again every frame */
+  html[data-perf="low"] .s-fan[data-fan-phase] .fan-result :is(h2,.eyebrow,.fan-copy) {animation-name:fan-rise}
+  /* The sweep as it arrives moves the shine by translate, the idle shine after it by transform: two animations of
+     transform on it kept the browser from handing either to the compositor, and the page redrew the card on every
+     frame for as long as it was up. */
   .s-fan.active[data-fan-phase="result"]:not(.is-fan-returning) .fan-share-button .recap-action-face::before {
-    animation:recap-action-sweep .62s var(--fan-detail-delay) ease-out backwards,recap-action-shine 5s 2.6s infinite;
+    animation:fan-share-sweep .62s var(--fan-detail-delay) ease-out backwards,
+      recap-action-shine 5s 2.6s var(--recap-shine-turns,infinite);   /* a few turns at the low level (recap-action.css) */
   }
 }
+@keyframes fan-share-sweep {to {translate:220% 0}}
+@keyframes fan-rise {from {opacity:0;translate:0 .22em}}
 .fan-result .eyebrow {   /* about twice the other labels: it introduces the reveal */
   color:color-mix(in srgb,var(--team-paper) 70%,var(--team-accent));
   font-size:clamp(.95rem,4.9cqw,1.35rem);
@@ -2834,13 +3113,17 @@
 .fan-share-button {
   display:inline-flex;
   align-items:center;
-  gap:8px;
-  min-height:44px;
-  padding:0 19px;
-  --action-size:clamp(1rem,4.6cqw,1.35rem);
+  justify-content:center;
+  gap:clamp(8px,2.5cqw,12px);
+  min-height:clamp(52px,7cqh,60px);
+  min-width:min(100%,16rem);
+  max-width:100%;
+  padding:8px clamp(14px,5cqw,24px);
+  --action-size:clamp(1.12rem,5.5cqw,1.55rem);
   pointer-events:auto;
   --fan-detail-delay:.49s;
 }
+.fan-share-button > svg {width:1.05em;height:1.05em;flex:none}
 .fan-share-button:focus-visible {outline:2px solid var(--team-accent);outline-offset:3px}
 @media (prefers-reduced-motion:reduce) {
   .fan-wheel-stage {display:none}
@@ -2906,12 +3189,11 @@
 }
 
 .football .s-next.has-custom-finale {background:#101012}
-.has-custom-finale iframe {display:block;width:100%;height:100%;border:0}
+.has-custom-finale iframe {position:absolute;inset:0;display:block;width:100%;height:100%;border:0}
 .has-custom-finale iframe[inert] {pointer-events:none}
 .football.hold:is([data-active-slide~="s-next"],[data-active-slide~="kickoff"]):not(.shared,.awaiting-swipe,.is-picking) .progress {opacity:1;visibility:visible}
-.football[data-active-slide~="has-custom-finale"] .bottom {
-  bottom:0;
-  height:var(--finale-toolbar-height);
+.football .bottom {
+  height:var(--recap-toolbar-height);
   padding-block:0;
 }
 .next-ticket-availability {text-align:center;color:var(--team-paper);font-size:.85rem;font-weight:700}
@@ -2928,6 +3210,7 @@
 }
 .football .s-coach {
   --coach-copy-fade:.26s ease;
+  --coach-call-foot:clamp(83px,11.7cqh,111px);   /* the call's distance from the foot of the screen */
   isolation:isolate;
   background:#13151c;
   color:#fffaf4;
@@ -2963,8 +3246,10 @@
   scale:1.44;
   transform-origin:61% 0;
 }
+/* The color comes up to no filter at all: brightness(1) held on afterwards had the photo's round frame drawn again
+   for every frame of its ring. */
 .s-coach.active:not(.was-watching) .coach-portrait {
-  animation:coach-photo-in .72s .5s both ease-out,coach-photo-color .8s 1.6s both ease-out;
+  animation:coach-photo-in .72s .5s both ease-out,coach-photo-color .8s 1.6s backwards ease-out;
 }
 .s-coach.has-video-started .coach-portrait {visibility:hidden;transition:visibility 0s .42s}
 @keyframes coach-photo-in {from {opacity:0;transform:translateY(calc(var(--from,1) * 5cqh))}}
@@ -3028,20 +3313,27 @@
   width:67%;
   mask-image:linear-gradient(#000 64%,transparent 89.5%);
 }
-.coach-sample-portrait::before {
+.coach-sample-outline {
   --avatar-mask:url("art/coach-sample-avatar.webp");
   --outline-width:.24cqw;
-  content:"";
   position:absolute;
   inset:0;
-  background:linear-gradient(115deg,#fff 37%,var(--team-accent) 46%,var(--team-red) 52%,#fff 62%)
-    100% 50% / 300% 100% no-repeat;
+  overflow:hidden;
   /* The shifted masks extend the silhouette by the width of the outline. */
   mask-image:var(--avatar-mask),var(--avatar-mask),var(--avatar-mask),var(--avatar-mask);
   mask-position:var(--outline-width) 0,calc(-1 * var(--outline-width)) 0,
     0 var(--outline-width),0 calc(-1 * var(--outline-width));
   mask-size:100% 100%;
   mask-repeat:no-repeat;
+}
+/* The light runs along the outline as a strip three times its width sliding across under the mask: moved, not
+   repainted, where sliding the gradient's position had the page paint the four masks again on every frame. */
+.coach-sample-outline i {
+  position:absolute;
+  inset:0 auto 0 0;
+  width:300%;
+  background:linear-gradient(115deg,#fff 37%,var(--team-accent) 46%,var(--team-red) 52%,#fff 62%);
+  transform:translateX(-66.6667%);
 }
 .coach-sample-portrait img {
   position:relative;
@@ -3068,16 +3360,19 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .coach-sample-portrait {animation:coach-sample-enter 1.2s .12s both paused cubic-bezier(.22,.61,.36,1)}
-  .coach-sample-portrait::before {animation:coach-sample-outline 3s linear infinite paused}
+  .coach-sample-outline i {animation:coach-sample-outline 3s linear infinite paused}
   .coach-sample-copy > * {animation:coach-sample-word .7s var(--sample-delay) both paused ease-out}
   .coach-sample-copy > :nth-child(1) {--sample-delay:.95s}
   .coach-sample-copy > :nth-child(2) {--sample-delay:1.4s}
   .coach-sample-copy > :nth-child(3) {--sample-delay:1.64s}
   .coach-sample-copy > :nth-child(4) {--sample-delay:2.32s}
   .coach-sample-copy > :nth-child(5) {--sample-delay:2.56s}
+  .coach-sample.is-playing :is(.coach-sample-portrait,.coach-sample-outline i,.coach-sample-copy > *) {animation-play-state:running}
+  /* The slowest phones keep the outline white and still: the light along it is a mask over something moving */
+  html[data-perf="low"] .coach-sample-outline i {animation:none}
 }
 @keyframes coach-sample-enter {from {opacity:0;transform:translate(-29%,14%)}}
-@keyframes coach-sample-outline {to {background-position:0 50%}}
+@keyframes coach-sample-outline {to {transform:none}}
 @keyframes coach-sample-word {from {opacity:0;transform:translateY(4cqw)}}
 .s-coach h2 {
   position:absolute;
@@ -3108,7 +3403,7 @@
 .coach-call {
   position:absolute;
   z-index:2;
-  inset:clamp(105px,calc(22cqh - 20px),168px) 0 clamp(83px,11.7cqh,111px);
+  inset:clamp(105px,calc(22cqh - 20px),168px) 0 var(--coach-call-foot);
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -3161,8 +3456,6 @@
   border-radius:999px;
   padding:0 calc(var(--coach-thumb-size) + 11px);
   background:linear-gradient(165deg,#d7e6f340,#7885981c 35%,#18213351 72%,#b9d0e02c),#151a2599;
-  -webkit-backdrop-filter:blur(18px) saturate(1.35);
-  backdrop-filter:blur(18px) saturate(1.35);
   color:#fffaf4;
   font:550 clamp(.94rem,4.6cqw,1.17rem)/1 system-ui,sans-serif;
   box-shadow:0 8px 28px #07060b7d,inset 0 1px 2px #fff9,inset 0 -2px 5px #cbeaff3d;
@@ -3171,6 +3464,29 @@
   pointer-events:auto;
 }
 .coach-accept:focus-visible {outline:2px solid #fffaf4;outline-offset:5px}
+/* Frosted glass under the track: the chapter's own backdrop (.s-coach::before, the photo blurred 3px), lined up
+   behind the track and blurred again as the glass would blur it (18px on 3px is 18.25px, and the two saturations
+   multiply). The photo holds still, so this is drawn once; a backdrop-filter blurred it afresh for every frame the
+   arrow or the hint moved over it. It sits below the track's own fill: z-index -1, and the track makes no stacking
+   context. */
+.coach-accept-glass {
+  position:absolute;
+  inset:-1px;
+  z-index:-1;
+  overflow:hidden;
+  border-radius:inherit;
+  pointer-events:none;
+}
+.coach-accept-glass::before {
+  content:"";
+  position:absolute;
+  left:calc(50% - 50cqw - 5px);   /* the track is centred, and its foot sits --coach-call-foot above the screen's */
+  bottom:calc(-5px - var(--coach-call-foot));
+  width:calc(100cqw + 10px);
+  height:calc(100cqh + 10px);
+  background:var(--art-openingStadium,var(--art-stadium,none)) center/cover no-repeat;
+  filter:blur(18.25px) brightness(.42) saturate(.972);
+}
 .coach-accept.is-dragging {
   cursor:grabbing;
   border-color:#edfbff8c;
@@ -3211,7 +3527,8 @@
   color:#ffdde4;
 }
 .is-call-ready .coach-accept:not(.is-dragging) .coach-accept-arrow {animation:coach-slide-cue 2s .6s ease-in-out infinite}
-@keyframes coach-slide-cue {0%,45%,100% {translate:none} 22% {translate:4px}}
+/* transform rather than translate: Chrome moves an <svg> without the page's help only by its transform */
+@keyframes coach-slide-cue {0%,45%,100% {transform:none} 22% {transform:translateX(4px)}}
 /* The fingertip travels between the two thumb centers along the answer track. */
 .coach-answer-hint {
   position:absolute;z-index:2;pointer-events:none;
@@ -3223,20 +3540,26 @@
   width:18px;aspect-ratio:1;border:1px solid currentColor;border-radius:50%;opacity:0;
 }
 .coach-hint-finger {position:absolute;inset:0}
-.coach-hint-finger svg {
+/* The hand turns and scales as a piece (.coach-hint-hand) around its icon, which holds still inside it and casts the
+   hints' glow (football.css, above), so the glow is blurred once rather than on every frame the hand turns. */
+.coach-hint-hand {
   display:block;width:clamp(38px,12cqw,50px);
   translate:-44.5% -14%;transform-origin:44.5% 14%;transform:rotate(-14deg);
 }
+.coach-hint-hand svg {display:block;width:100%}
 .coach-hint-beam {
   position:absolute;inset:-2px 0 auto;height:4px;border-radius:4px;
   background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--team-accent) 45%,white) 55%,white);
   filter:drop-shadow(0 0 4px var(--team-accent));transform-origin:left;transform:scaleX(0);
 }
+/* The slowest phones show the hand, the touch and the trail without their glows: the touch and the trail grow, and
+   their glows were blurred again for each frame of it. */
+html[data-perf="low"] :is(.coach-hint-finger .tutorial-hand,.coach-answer-hint::before,.coach-hint-beam) {filter:none}
 @media (prefers-reduced-motion:no-preference) {
   .coach-answer-hint:not([hidden]) {animation:swipe-hint-gone 2.2s infinite both}
   .coach-answer-hint::before {animation:swipe-hint-touch 2.2s infinite both}
   .coach-hint-finger {animation:coach-hint-slide 2.2s infinite both}
-  .coach-hint-finger svg {animation:swipe-hint-hand 2.2s infinite both}
+  .coach-hint-hand {animation:swipe-hint-hand 2.2s infinite both}
   .coach-hint-beam {animation:coach-hint-trail 2.2s infinite both}
 }
 @keyframes coach-hint-slide {
@@ -3274,25 +3597,26 @@
 .coach-pause .ic-play,.frame.paused .coach-pause .ic-pause {display:none}   /* bars while playing, a triangle paused */
 .frame.paused .coach-pause .ic-play {display:inline}
 .coach-pause:focus-visible {outline:2px solid #fffaf4;outline-offset:3px}
+/* The film's playback bar fills the way a progress dot does: a bar slid along a rounded track, carried by an animation
+   of its own while the film plays (app.js, showBar). The track is the two coats of #fff6 a <progress> laid down. */
 .coach-progress {
-  appearance:none;
   flex:1;
   min-width:0;
   height:4px;
-  border:0;
   border-radius:5px;
   overflow:hidden;
-  color:#fffaf4;
-  background:#fff6;
+  background:#ffffffa3;
   box-shadow:0 1px 6px #0009;
 }
-.coach-progress::-webkit-progress-bar {background:#fff6}
-.coach-progress::-webkit-progress-value {background:#fffaf4;border-radius:5px}
-.coach-progress::-moz-progress-bar {background:#fffaf4;border-radius:5px}
+.coach-progress-fill {display:block;height:100%;border-radius:5px;background:#fffaf4;translate:-100%}
 .s-coach.has-video-started .coach-bubble {opacity:1;visibility:inherit}
 .s-coach.has-video-started .coach-playback {opacity:1;visibility:visible;transition-delay:.32s}   /* once the bubble has grown */
 .s-coach.was-watching .coach-playback {transition:none}
 .football[data-active-slide~="s-coach"] .progress {opacity:0;visibility:hidden}
+/* The chapter's dot runs on with the film under them (app.js, showFill). Left hidden with them, its animation never
+   started off the page, and Chrome drew every frame waiting for it; it stays visible, under their opacity, and
+   takes no taps. */
+.football[data-active-slide~="s-coach"] .progress .fill {visibility:visible;pointer-events:none}
 @media (prefers-reduced-motion:reduce) {
   .s-coach.active:not(.was-watching) :is(h2,.coach-portrait),
   .s-coach.active :is(.coach-accept-arrow,.coach-caller,.coach-portrait img) {animation:none}

@@ -36,7 +36,7 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 .bg{position:absolute;inset:0}
 .bg *{animation-play-state:paused}
 .slide.active .bg *{animation-play-state:running}
-.frame.paused .slide .bg *{animation-play-state:paused}
+.slide[data-paused] .bg *{animation-play-state:paused}   /* app.js marks the slides showing while paused */
 .page-hidden *,.page-hidden *::before,.page-hidden *::after{animation-play-state:paused!important}
 
 .frame{container-type:size}
@@ -50,7 +50,7 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 .hey>span,.name>span{font-size:16cqw}
 
 /* While the intro plays: black screen, no UI */
-.frame.intro .top,.frame.intro .progress,.frame.intro .bottom>:not(#mute){visibility:hidden}   /* only the mute button stays up through the intro */
+.frame.intro .top,.frame.intro .progress,.frame.intro .bottom>:is(.btn,.share-tip):not(#mute){visibility:hidden}   /* only the mute button stays up through the intro */
 .frame.intro .word>span{opacity:0;color:var(--gold)}
 
 /* Intro, part two: the batter clip, then the baseball. All hidden until app.js animates them in. */
@@ -129,18 +129,17 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 .seg.done{background:var(--white)}
 .seg.current{height:46px}
 /* the elapsed part of the current segment (--fill, 0 to 1), a pill of its own inside it: from a dot in its top end at
-   the start, never shorter than it is wide, so it keeps its round ends at any length */
-.seg .fill{position:absolute;inset:0;background:var(--white);clip-path:inset(0 0 calc((100% - var(--seg-size)) * (1 - var(--fill,0))) round 99px)}
-@media (prefers-reduced-motion:no-preference){
-  .seg:not(.current) .fill{transition:clip-path .35s cubic-bezier(.7,0,.2,1)}
-  /* a skipped timed chapter's bubble fills the rest of the way (stepping back, empties) before it hands over (app.js) */
-  .seg.is-finishing .fill{transition:clip-path .24s cubic-bezier(.3,0,.2,1)}
-}
+   the start, never shorter than it is wide, so it keeps its round ends at any length. The pill (.fill-pill) is as
+   long as the segment and slides down into it from above, cut to the segment's rounded box: only its position
+   changes, which app.js animates (setFill, showFill) without the page being laid out or painted again. */
+.seg .fill{position:absolute;inset:0;border-radius:99px;overflow:hidden}
+.fill-pill{position:absolute;inset:0;border-radius:99px;background:var(--white);
+           translate:0 calc((var(--fill,0) - 1) * (100% - var(--seg-size)))}
 
 .frame.light .logo{color:var(--black)}
 .frame.light .btn{color:var(--black)}
 .frame.light .seg{background:rgba(0,0,0,.25)}
-.frame.light .seg.done,.frame.light .seg .fill{background:var(--black)}
+.frame.light .seg.done,.frame.light .fill-pill{background:var(--black)}
 
 .pause-glyph{position:absolute;left:50%;top:50%;z-index:6;width:76px;height:76px;margin:-38px;border-radius:50%;
              background:rgba(0,0,0,.55);display:grid;place-items:center;opacity:0;scale:.8;pointer-events:none;

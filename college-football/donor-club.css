@@ -8,6 +8,8 @@
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:transform .2s ease,opacity .2s ease;
 }
 .football .donor-preview:is(:active,.is-pressed) {transform:scale(.95);opacity:.7}
+/* Below the top level, a deeper tint in place of the blur of the moving cover behind it */
+html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:none;backdrop-filter:none;background:#0b0709b3}
 
 /* ---------- The thank-you ---------- */
 /* Plain words on black, every line in the one clean face, upright and in sentence case so it reads at a glance */
@@ -23,19 +25,24 @@
 .supporter-beat h2 {margin:0;font:800 min(10cqw,5.8cqh)/1.08 Barlow,sans-serif;letter-spacing:-.02em;text-wrap:balance}
 .supporter-psst h2 {font-size:min(14cqw,8cqh);line-height:1}
 /* "This part's just for you", once written, shrinks and rises above center, and the lines after it swap in there,
-   at that size. Each line there scrawls back out the way it came in, and the next starts in behind it
-   (--scrawl-from) as the last of its letters lift away. */
+   at that size. Each line there scrawls back out the way it came in, and the next starts in behind it as the last
+   of its letters lift away (donor-club.js). */
 .supporter-note {--line-up:-24cqh;--line-small:.7}
-.supporter-beat:is(.supporter-thanks,.supporter-saved) {--scrawl-from:.45s}
 .supporter-beat:is(.supporter-thanks,.supporter-saved) h2 {
   font-size:calc(min(10cqw,5.8cqh) * var(--line-small));translate:0 var(--line-up);
 }
-/* Each word holds together on its line; its letters scrawl in (donor-club.js) */
+/* Each word holds together on its line; its letters scrawl in and out (donor-club.js) */
 .supporter-word {display:inline-block;white-space:nowrap}
-.supporter-char {display:inline-block}
+.supporter-char {position:relative;display:inline-block}
+/* The letter lit in the accent, with its glow, laid over it: the scrawl moves this copy in and out over the letter
+   rather than turning the letter's own color and glow, which had the phone work out, lay out and repaint every
+   letter on every frame of its line. At rest it is out of sight. */
+.supporter-lit {
+  position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;-webkit-user-select:none;user-select:none;
+  color:var(--team-accent);text-shadow:0 0 .22em var(--team-accent);opacity:0;
+}
 .supporter-said {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-.frame.paused .supporter-note * {animation-play-state:paused}
 @media (prefers-reduced-motion:no-preference) {
   .supporter-beat {transition:opacity .28s ease,visibility 0s .28s}
   .supporter-beat.is-showing {transition-delay:0s}
@@ -48,18 +55,13 @@
     animation:supporter-psst .7s cubic-bezier(.2,.9,.25,1.2) .1s both,
       supporter-whisper 2.2s ease-in-out .3s infinite;
   }
-  /* A letter rises in lit in the accent, with a glow, and settles to the line's own color. Leaving, the line runs
-     it backwards in the same word-by-word order, twice as fast: each letter lights up again and lifts away. */
-  .supporter-note.active .supporter-beat.is-showing .supporter-char {
-    animation:supporter-scrawl .5s ease-out calc(var(--scrawl-from,.12s) + var(--at)) both;
-  }
-  /* A written line's letters make its whole entrance and exit, so its card shows and hides at once: a fade would
-     bring back its letters, unanimated and in their resting place, once it stops leaving */
+  /* Fading out, it holds still where it is: it is gone in a moment, and the wiggle would go on unseen through the
+     whole next line */
+  .supporter-note.active .supporter-psst.is-leaving h2 {animation-play-state:running,paused}
+  /* A written line's letters make its whole entrance and exit (donor-club.js), so its card shows and hides at once:
+     a fade would bring back its letters, unanimated and in their resting place, once it stops leaving */
   .supporter-beat:not(.supporter-psst) {transition:none}
   .supporter-note.active .supporter-beat:not(.supporter-psst).is-leaving {opacity:1;visibility:visible}
-  .supporter-note.active .supporter-beat.is-leaving .supporter-char {
-    animation:supporter-scrawl-out .35s ease-in calc(var(--at) * .4) both;
-  }
   @keyframes supporter-psst {
     0% {opacity:0;transform:scale(.55) rotate(-7deg)}
     55% {opacity:1;transform:scale(1.07) rotate(2deg)}
@@ -71,14 +73,6 @@
     8% {translate:-.2em 0}
     16% {translate:.2em 0}
     24% {translate:-.1em 0}
-  }
-  @keyframes supporter-scrawl {
-    0% {opacity:0;transform:translateY(.16em);color:var(--team-accent);text-shadow:0 0 .2em var(--team-red)}
-    35% {opacity:1;transform:none;color:var(--team-accent);text-shadow:0 0 .22em var(--team-accent)}
-  }
-  @keyframes supporter-scrawl-out {
-    45% {opacity:1;transform:none;color:var(--team-accent);text-shadow:0 0 .22em var(--team-accent)}
-    100% {opacity:0;transform:translateY(-.16em);color:var(--team-accent);text-shadow:0 0 .2em var(--team-red)}
   }
 }
 
@@ -99,7 +93,7 @@
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s;
 }
 .football[data-member-card="open"] .member-card-backdrop {opacity:1;visibility:visible;transition-delay:0s}
-.football[data-member-card="open"] :is(.top,.bottom,.progress) {opacity:0;visibility:hidden}
+.football[data-member-card="open"] :is(.top,.progress) {opacity:0;visibility:hidden}
 .supporter-card {
   --club-metal:#c9a45c;
   position:absolute;left:0;right:0;top:calc(46cqh - min(58.3cqw,33cqh));margin-inline:auto;
@@ -154,7 +148,17 @@
   visibility:hidden;opacity:0;
 }
 .supporter-note.shows-card:not(.has-turned-card) .supporter-card-label {visibility:visible;opacity:1}
-.frame.paused :is(.supporter-card,.supporter-card *,.supporter-card *::before,.supporter-card *::after) {animation-play-state:paused}
+/* The card is outside the story screens, so it holds still with the story here. Each of its moving parts is named:
+   a rule for everything under the card had a pause restyle all of it. */
+.frame.paused :is(.supporter-card,.supporter-card-hint),
+.frame.paused .club-card-front::after,.frame.paused .supporter-card-hint::before {animation-play-state:paused!important}
+/* The hand and its ring each cast the hints' glow (football.css) for themselves, as on the trading cards
+   (athlete-pack.css): cast from the two together, the ring growing inside it had the glow worked out again on the
+   phone's main thread for every frame. */
+.supporter-card .supporter-card-hint {filter:none}
+.supporter-card-hint svg,.supporter-card-hint::before {
+  filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
+}
 
 @media (prefers-reduced-motion:no-preference) {
   .supporter-card {transition:transform .45s cubic-bezier(.5,0,.75,0),visibility 0s .45s}
@@ -165,7 +169,6 @@
   /* Back from the locker room on a note seen through, the card grows back up from the bottom instead (donor-club.js)
      and the last line is simply there, written, as the screen comes back down */
   .football[data-member-card="note"] .supporter-card.is-returning {animation:none}
-  .supporter-note.active.is-returning .supporter-beat.is-showing .supporter-char {animation:none}
   .football[data-member-card="peek"] .supporter-card {
     transition:transform .6s cubic-bezier(.3,.8,.2,1);animation:member-card-nudge 3.2s ease-in-out 1.4s 2 both;
   }
@@ -174,16 +177,23 @@
   .member-card-close {transition:opacity .2s ease,scale .3s cubic-bezier(.3,1.5,.5,1),visibility 0s .2s}
   .football[data-member-card="open"] .member-card-close {transition-delay:.25s,.25s,0s}
   .football[data-member-card="open"] .supporter-card.is-dragging .member-card-close {transition-delay:0s}
-  .football[data-member-card="open"] :is(.top,.bottom,.progress) {transition:opacity .3s ease,visibility 0s .3s}
+  .football[data-member-card="open"] :is(.top,.progress) {transition:opacity .3s ease,visibility 0s .3s}
   .football:is([data-member-card="note"],[data-member-card="open"]) .club-card-front::after {
     animation:club-card-shine 5s ease-in-out 1.6s infinite;
   }
+  /* Turned to its back, the front's light waits where it is, out of sight, and goes on when the front comes back */
+  .football .supporter-card.is-showing-back .club-card-front::after {animation-play-state:paused}
   .football:is([data-member-card="note"],[data-member-card="open"]) .supporter-card:not(.has-turned) .supporter-card-hint {
     visibility:visible;animation:pack-tap-prompt 2.8s 1.5s ease-in-out infinite both;
   }
   .football:is([data-member-card="note"],[data-member-card="open"]) .supporter-card:not(.has-turned) .supporter-card-hint::before {
     animation:pack-tap-ring 2.8s 1.5s ease-out infinite both;
   }
+  /* The slowest phones show the tap a few times, then let the screen rest, and leave the foil without its passing
+     light: it is blended over the print, so the whole face is composed again for every frame it moves. */
+  html[data-perf="low"] .football .supporter-card:not(.has-turned) .supporter-card-hint,
+  html[data-perf="low"] .football .supporter-card:not(.has-turned) .supporter-card-hint::before {animation-iteration-count:4}
+  html[data-perf="low"] .club-card-front::after {display:none}
   .supporter-card-label {transition:opacity .25s ease,visibility 0s .25s}
   .supporter-note.active.shows-card:not(.has-turned-card) .supporter-card-label {
     transition-delay:0s;animation:club-rise .5s cubic-bezier(.2,.8,.2,1) 1.2s both;
@@ -242,6 +252,11 @@
   box-shadow:0 0 18px color-mix(in srgb,var(--team-accent) 70%,transparent),0 6px 16px #0009;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
 }
+/* Below the top level the orbs are tinted glass without the blur behind them, a little deeper in color: the blur
+   is worked out again for every frame the beacon pulses in the orb, and every frame the room pans */
+html:not([data-perf="high"]) .locker-gift-orb {
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--team-red) 60%,#000a);
+}
 .locker-gift svg {width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .locker-gift svg .fill {fill:currentColor;stroke:none}
 .locker-gift-orb::before,.locker-gift-stack::before {   /* the beacon */
@@ -268,6 +283,7 @@
   position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:34px;height:34px;margin-top:-17px;
   border-radius:50%;background:#0b0709a8;opacity:0;transition:opacity .3s ease;pointer-events:none;
 }
+.locker-edge i {display:grid}   /* the arrow nudges in this (an element, so the nudge runs on the compositor) */
 .locker-edge svg {width:20px;height:20px;fill:none;stroke:var(--paper);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .locker-edge-left {left:10px}
 .locker-edge-right {right:10px}
@@ -292,6 +308,9 @@
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
   transition:opacity .4s ease,visibility 0s .4s;
 }
+/* Below the top level, a deeper tint in place of the blur of the room behind it */
+html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop-filter:none;background:#0b0709d9}
+.locker-hint-phone {display:grid;flex:none}   /* the phone turns in this (an element, so it turns on the compositor) */
 .locker-hint svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .s-locker.is-explored .locker-hint {opacity:0;visibility:hidden;pointer-events:none}
 
@@ -408,9 +427,6 @@
 .locker-film-player :is(iframe,video) {display:block;width:100%;height:100%;border:0;background:#000}
 .locker-film-title {margin:0;padding-inline:4px;font:800 18px/1.2 Barlow,sans-serif}
 
-/* While a gift is open, its close button is the way back to the room. */
-.football.is-locker-sheet .chapter-next {opacity:0;pointer-events:none}
-
 @media (prefers-reduced-motion:no-preference) {
   .s-locker.active .locker-heading {animation:club-rise .7s cubic-bezier(.2,.8,.2,1) .2s both}
   .s-locker.active .locker-hint {animation:club-rise .6s cubic-bezier(.2,.8,.2,1) 1s both}
@@ -419,9 +435,16 @@
     animation:locker-beacon 2.2s ease-out 1.3s infinite;
   }
   .s-locker.active .locker-gift-stack i {animation:locker-stack-fan .7s cubic-bezier(.2,.9,.3,1.25) .9s both}
-  .s-locker .locker-hint.is-motion svg {animation:locker-hint-turn 2.4s ease-in-out infinite}
-  .locker-edge.is-on svg {animation:locker-edge-nudge 1.6s ease-in-out infinite}
-  .locker-edge-left.is-on svg {--nudge:-3px}
+  /* Only while the room is up: these never stop, and unseen they ran through every other screen of the story.
+     Once the hint has gone, its phone holds still where it is. */
+  .s-locker.active .locker-hint.is-motion .locker-hint-phone {animation:locker-hint-turn 2.4s ease-in-out infinite}
+  .s-locker.active.is-explored .locker-hint.is-motion .locker-hint-phone {animation-play-state:paused}
+  .s-locker.active .locker-edge.is-on i {animation:locker-edge-nudge 1.6s ease-in-out infinite}
+  .locker-edge-left {--nudge:-3px}
+  /* The slowest phones pulse the beacons and nudge the arrows a few times, then let the room rest */
+  html[data-perf="low"] .s-locker.active .locker-gift:not(.is-opened) :is(.locker-gift-orb,.locker-gift-stack)::before,
+  html[data-perf="low"] .s-locker.active .locker-hint.is-motion .locker-hint-phone,
+  html[data-perf="low"] .s-locker.active .locker-edge.is-on i {animation-iteration-count:4}
   @keyframes locker-gift-in {from {opacity:0;scale:.5}}
   @keyframes locker-beacon {
     0% {opacity:.9;scale:.9}
@@ -433,5 +456,5 @@
     25% {transform:perspective(60px) rotateY(-28deg)}
     75% {transform:perspective(60px) rotateY(28deg)}
   }
-  @keyframes locker-edge-nudge {50% {translate:var(--nudge,3px) 0}}
+  @keyframes locker-edge-nudge {0%,100% {translate:0 0} 50% {translate:var(--nudge,3px) 0}}
 }

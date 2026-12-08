@@ -9,11 +9,9 @@
   const nextChapter = frame.querySelector('.chapter-next');
   const schoolInfo = frame.querySelector('.decision-link');
   let cur = 0, elapsed = 0, last = null, paused = false, muted = false, closed = false;
-  // The current segment's fill as shown, and a blend from it when the slide starts or stops holding (fillBlend, tick)
-  let shownFill = 0, fillBlend = null;
   const wheelQuietMs = 320;
   let ignoreSwipeUntil = -Infinity, wheelBlockedUntil = -Infinity;
-  let tickRaf = 0;
+  let tickRaf = 0, tickTimer = 0;
   let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,7 +45,7 @@
     // slides, but never shown.
     b.hidden = slide.hasAttribute('data-no-seg');
     b.setAttribute('aria-label', (theme && slide.getAttribute('aria-label')) || 'Go to slide ' + (i + 1));
-    b.innerHTML = '<span class="fill"></span>';
+    b.innerHTML = '<span class="fill"><span class="fill-pill"></span></span>';
     b.addEventListener('click', e => {
       e.stopPropagation();
       if (closed && theme) startStory(i);
@@ -56,7 +54,87 @@
     nav.appendChild(b);
     return b;
   });
-  const fills = segs.map(s => s.querySelector('.fill'));
+  const fills = segs.map(s => s.querySelector('.fill-pill'));
+  // A dot's fill is a pill slid up out of the dot's rounded box (.fill-pill, styles.css). --fill is where it rests,
+  // from 0 (empty) to 1 (full). Every move it makes is an animation of the pill's own, which the browser runs without
+  // the page: while a chapter plays on its timer the fill costs no script, style or paint (tick, showFill). The pill
+  // is an element, not a ::before, because animating a pseudo-element makes the browser lay the page out first.
+  const fillRest = fills.map(() => 0), fillMoves = fills.map(() => null);
+  let fillRun = null;   // the current dot's, while it runs on with its chapter (showFill)
+  // A football dot empties completely. A Bees dot keeps a dot of fill, as wide as it is (--seg-size).
+  const fillPose = f => ({ translate: theme ? `0 ${+((f - 1) * 100).toFixed(3)}%` :
+    `0 calc(${+((f - 1) * 100).toFixed(3)}% + ${+((1 - f) * 4).toFixed(3)}px)` });
+  function fillNow(k) {
+    const move = fillMoves[k];
+    if (!move) return fillRest[k];
+    const progress = move.anim.effect.getComputedTiming().progress ?? 1;
+    return move.from + (move.to - move.from) * progress;
+  }
+  // Rests dot k's fill at `to`: at once, or travelling there over `ms` from wherever it has got to
+  function setFill(k, to, ms = 0, easing = 'cubic-bezier(.7,0,.2,1)') {
+    const from = fillNow(k);
+    fillMoves[k]?.anim.cancel();
+    fillMoves[k] = null;
+    if (k === fillRun?.k) fillRun = null;
+    if (fillRest[k] !== to) fills[k].style.setProperty('--fill', fillRest[k] = to);
+    if (!ms || reduceMotion || Math.abs(from - to) < .001) return;
+    const anim = fills[k].animate([fillPose(from), fillPose(to)], { duration: ms, easing });
+    const move = fillMoves[k] = { anim, from, to };
+    anim.finished.then(() => { if (fillMoves[k] === move) fillMoves[k] = null; }).catch(() => {});
+  }
+  // The current dot's fill follows its chapter. While the chapter runs on by itself (its timer, its film: `pace` is how
+  // long a whole one takes), one linear animation carries the fill and this only checks that it hasn't drifted, a
+  // stalled film or a slow stretch of the page. Otherwise the fill is placed where the chapter has got to.
+  function showFill(prog, pace, now) {
+    const move = fillMoves[cur];
+    if (move && fillRun?.k !== cur) return;   // on its way somewhere (go, slideholdchange): it lands first
+    if (!pace || prog >= 1) {
+      if (move || Math.abs(fillRest[cur] - prog) > .0005) setFill(cur, prog);
+      return;
+    }
+    if (fillRun && fillRun.pace === pace && Math.abs(fillRun.prog + (now - fillRun.at) / pace - prog) < 180 / pace) return;
+    setFill(cur, prog);
+    const anim = fills[cur].animate([fillPose(0), fillPose(1)], { duration: pace, fill: 'both' });
+    anim.startTime = now - prog * pace;   // on the story's clock from this moment, not from whenever its first frame is ready
+    fillMoves[cur] = { anim, from: 0, to: 1 };
+    fillRun = { k: cur, pace, prog, at: now };
+  }
+  // Paused, hidden or closed, the story's clock stops, and the current fill with it, where it is
+  function holdFill() {
+    if (fillRun) setFill(fillRun.k, fillNow(fillRun.k));
+  }
+  // A film's playback bar (the coach's message, [data-video-progress]) fills the way a dot does, a bar slid along its
+  // rounded track. While the film plays, one linear animation paced to it carries the bar without the page, and the
+  // clock only checks that the two haven't come apart. Stalled, sought, paused or over, the bar rests where the film is.
+  // Screen readers have its value a whole percent at a time, a change no style depends on.
+  let barRun = null;   // the playing film's: its bar's animation, and where and when that set out
+  const barPose = prog => ({ translate: `${+((prog - 1) * 100).toFixed(3)}%` });
+  function showBar(bar, prog, pace = 0, now = 0) {
+    const pill = bar.firstElementChild, percent = String(Math.round(prog * 100));
+    if (bar.getAttribute('aria-valuenow') !== percent) bar.setAttribute('aria-valuenow', percent);
+    if (pace && barRun?.bar === bar && barRun.pace === pace && Math.abs(barRun.prog + (now - barRun.at) / pace - prog) < .004) return;
+    barRun?.anim.cancel();
+    barRun = null;
+    if (pace && prog < 1) {
+      const anim = pill.animate([barPose(0), barPose(1)], { duration: pace, fill: 'both' });
+      anim.startTime = now - prog * pace;   // on the story's clock, like a dot's (showFill)
+      barRun = { bar, film: videoOf(cur), anim, pace, prog, at: now };
+    } else if (pill.style.translate !== barPose(prog).translate) pill.style.translate = barPose(prog).translate;
+  }
+  function holdBar() {
+    if (!barRun) return;
+    const { bar, film, anim } = barRun;
+    showBar(bar, film && !film.error && film.duration > 0 ? (film.ended ? 1 : film.currentTime / film.duration) :
+      anim.effect.getComputedTiming().progress ?? 1);
+  }
+  // Between the clock's looks the film can stall, be sought or be paused (by the story, or the phone): the bar stops
+  // with it, and the clock looks in as it goes on again
+  for (const type of ['waiting', 'seeking', 'pause']) {
+    frame.addEventListener(type, event => { if (event.target === barRun?.film) holdBar(); }, true);
+  }
+  for (const type of ['playing', 'seeked']) {
+    frame.addEventListener(type, event => { if (videoProgress && event.target === videoOf(cur)) requestTick(); }, true);
+  }
   function keepCurrentSegmentVisible() {
     const dot = segs[cur];
     if (dot.hidden || nav.scrollHeight <= nav.clientHeight) return;
@@ -80,11 +158,25 @@
   let openingCards = [];
   const openingLeadDuration = 3400;
   const bottomToolbar = frame.querySelector('.bottom');
+  const shareButton = document.getElementById('share');
+  const pauseBtn = document.getElementById('pause');
+  const packSlide = frame.querySelector('.s-pack');
   const loadoutContent = frame.querySelector('.s-loadout .loadout-content');
   function syncBottomToolbar() {
-    if (theme) bottomToolbar.inert = slides[cur].classList.contains('s-pack') ||
-      Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
+    if (!theme) return;
+    const soundOnly = slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe');
+    // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
+    // pack's outgoing slide to clear before revealing the toolbar behind it.
+    bottomToolbar.toggleAttribute('inert', frame.matches('.is-picking,[data-member-card="open"]') ||
+      slides[cur] === packSlide || departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready')));
+    shareButton.toggleAttribute('inert', soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'));
+    pauseBtn.toggleAttribute('inert', soundOnly);
+    updateNextChapter();
   }
+  if (theme) new MutationObserver(syncBottomToolbar).observe(frame, {
+    attributes:true, attributeFilter:['class','data-member-card','data-heroes-hold'],
+  });
+  packSlide?.addEventListener('slidehidden', syncBottomToolbar);
   if (loadoutContent) {
     new MutationObserver(syncBottomToolbar).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
   }
@@ -109,12 +201,22 @@
     if (openingFallback) return !openingFallback.frames || openingFallback.image.naturalWidth > 0;
     return !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime >= openingResumeCue;
   }
+  // What the cards' holder is showing is marked on the holder (football.css). Its styles used to ask whether it
+  // :has() a showing card, and each card coming or going then had the browser look again at most of the page.
+  function markOpeningCards(cards, card) {
+    const meter = card?.dataset.meterLevel;
+    cards.classList.toggle('has-card', !!card);
+    cards.classList.toggle('has-greeting', !!card?.classList.contains('opening-card-greeting'));
+    // The meters stay up across metered headlines that follow one another, and fade with the last of them
+    cards.classList.toggle('meters-leave', !!meter && !card.nextElementSibling.dataset.meterLevel);
+    if (meter) cards.dataset.meterLevel = meter;
+    else delete cards.dataset.meterLevel;
+  }
   function showOpeningCard(video) {
     const card = openingCards[openingCardIndex++];
     card.classList.add('is-showing');
     const cards = card.parentElement;
-    if (card.dataset.meterLevel) cards.dataset.meterLevel = card.dataset.meterLevel;
-    else delete cards.dataset.meterLevel;
+    markOpeningCards(cards, card);
     openingCardDuration = Number(card.dataset.duration) || (card.dataset.meterLevel ? 1250 : 1850);
     openingCutVideo = card.querySelector('video[data-entry-clip]');
     if (openingCutVideo) {
@@ -123,11 +225,18 @@
       openingCardDuration = Math.min(excerptMs, openingCutVideo.duration * 1000 || excerptMs);
       openingCutVideo.currentTime = 0;
     }
-    cards.style.setProperty('--card-duration', openingCardDuration + 'ms');
     // The film starts under the greeting once its words have landed (about 0.9s into its 3.2s), and the black behind
     // them fades to show it (greeting-reveal-film, football.css), so the words stay up over its first two seconds.
     openingCardOverlap = card.classList.contains('opening-card-greeting') ? Math.min(2000, openingCardDuration - 1200) : 0;
-    if (openingCardOverlap) cards.style.setProperty('--greeting-overlap', openingCardOverlap + 'ms');
+    // A card's time is set on what runs to it: the card, the meters beside a metered one, and the black behind the
+    // greeting. Set on the holder for every card, it restyled all the cards each time one came up.
+    const timed = [card];
+    if (card.dataset.meterLevel) timed.push(cards.querySelector('.opening-meters'));
+    if (openingCardOverlap) {
+      timed.push(cards);
+      cards.style.setProperty('--greeting-overlap', openingCardOverlap + 'ms');
+    }
+    timed.forEach(element => element.style.setProperty('--card-duration', openingCardDuration + 'ms'));
     openingCardRemaining = openingCardDuration;
     if (!openingFallback) video?.pause();
     if (card.dataset.sound) sound.effect(card.dataset.sound, card);
@@ -152,11 +261,17 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useOpeningCutFrames(video); });
   }
   function paintHandoff(slide, progress) {
+    // For most of the cut none of these changes: only a new value is written. The two showings inherit through the
+    // whole chapter and change once each. The two fades change on every frame of the cross, so each is written on
+    // its own layer, where it restyles only that layer (football.css).
+    const set = (name, value, element = slide) => {
+      if (element && element.style.getPropertyValue(name) !== String(value)) element.style.setProperty(name, value);
+    };
     // Solid from its first frame, as it rises in on its screen (transitions.css), and fading out over its last quarter
-    slide.style.setProperty('--cut-clip-opacity', Math.max(0, Math.min(1, (1 - progress) / .24)));
-    slide.style.setProperty('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
-    slide.style.setProperty('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
-    slide.style.setProperty('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
+    set('--cut-clip-opacity', Math.max(0, Math.min(1, (1 - progress) / .24)), slide.querySelector(':scope > .moment-cut'));
+    set('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)), slide.querySelector(':scope > .moment-content'));
+    set('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
+    set('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
     // The cut leads into its chapter and isn't one of its own: the chapter dots step aside while it plays, still on
     // the chapter the story came from, and come back with this one, moving on to it as they do (go, football.css).
     if (progress > .73 && frame.classList.contains('is-cut-playing')) {
@@ -267,17 +382,27 @@
   function updateNextChapter() {
     if (!nextChapter) return;
     const jerseyEditor = slides[cur].matches('.s-jersey:not([data-hold])');
-    nextChapter.hidden = (cur === slides.length - 1 && !atSchoolHandoff()) || (shared && !jerseyEditor);
-    nextChapter.setAttribute('aria-label', atSchoolHandoff() ? schoolInfo.getAttribute('aria-label') :
-      jerseyEditor ? 'Preview jersey story' : 'Next chapter');
+    const handoff = atSchoolHandoff();
+    nextChapter.toggleAttribute('inert', slides[cur].matches('.opening-chapter') ||
+      frame.matches('[data-heroes-hold],.is-locker-sheet') ||
+      (cur === slides.length - 1 && !handoff) || (shared && !jerseyEditor));
+    const label = handoff ? schoolInfo.getAttribute('aria-label') : jerseyEditor ? 'Preview jersey story' : 'Next chapter';
+    if (nextChapter.getAttribute('aria-label') !== label) nextChapter.setAttribute('aria-label', label);
   }
 
+  // The nudge only starts over if the browser works out the arrow's style without it in between, which makes it work
+  // out everything else that has changed too. go() changes most of the page, so it drops the nudge before it starts
+  // (dropChapterCue) and cues the next one once it's done, with nothing to wait for.
+  function dropChapterCue() {
+    if (!nextChapter?.classList.contains('is-nudging')) return;
+    nextChapter.classList.remove('is-nudging');
+    void nextChapter.offsetWidth;
+  }
   function cueNextChapter(delay) {
     if (!nextChapter) return;
-    nextChapter.classList.remove('is-nudging');
-    if (nextChapter.hidden || delay == null) return;
+    dropChapterCue();
+    if (nextChapter.inert || delay == null) return;
     nextChapter.style.setProperty('--chapter-cue-delay', `${delay}s`);
-    void nextChapter.offsetWidth;
     nextChapter.classList.add('is-nudging');
   }
 
@@ -287,14 +412,36 @@
   // Stop playback on slideleave. Reset visible chapter content only once its travel has
   // finished, or immediately before a quick return starts the next visit.
   const departures = new Set();
+  // Departures to look into once the frame is drawn, each noting whether the slide is already known to be hidden
+  const departureChecks = new Map();
   function finishDeparture(slide) {
+    departureChecks.delete(slide);
     if (departures.delete(slide)) slide.dispatchEvent(new CustomEvent('slidehidden', { bubbles:true, detail:slide }));
   }
-  function checkDeparture(slide) {
-    if (departures.has(slide) && getComputedStyle(slide).visibility === 'hidden') finishDeparture(slide);
+  // A slide's travel ends with its own visibility transition, to hidden (styles.css, transitions.css): that ending is
+  // the answer. Its other transitions and animations ending or cut short may have hidden it too (a fade of its own), and
+  // a cut with no travel (reduced motion, the jump back to the start) hides it at once, with no transition to end: for
+  // those its style is read. Both wait until the change has been drawn, when the page's style is worked out already.
+  // Read as each event came or inside go(), or with the chapters' clean-up (slidehidden) reading it there, the browser
+  // worked out the page early, and again for the frame.
+  function checkDepartureSoon(slide, hidden = false) {
+    if (!departures.has(slide)) return;
+    const pending = departureChecks.get(slide);
+    if (pending) {
+      pending.hidden ||= hidden;
+      return;
+    }
+    const check = { hidden };
+    departureChecks.set(slide, check);
+    requestAnimationFrame(() => setTimeout(() => {
+      if (departureChecks.get(slide) !== check) return;
+      departureChecks.delete(slide);
+      if (check.hidden || getComputedStyle(slide).visibility === 'hidden') finishDeparture(slide);
+    }));
   }
-  for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) {
-    frame.addEventListener(type, event => checkDeparture(event.target));
+  frame.addEventListener('transitionend', event => checkDepartureSoon(event.target, event.propertyName === 'visibility'));
+  for (const type of ['transitioncancel', 'animationend', 'animationcancel']) {
+    frame.addEventListener(type, event => checkDepartureSoon(event.target));
   }
   function navigate(i, chapterGesture = false) {
     if (document.documentElement.classList.contains('page-exiting')) return;
@@ -309,9 +456,21 @@
     }
     go(i, false, chapterGesture);
   }
-  // "Sound on" scrawls in and out over the opening's lead (football.css), on the lead's clock. Skipping or leaving
-  // the opening while it's up, it scrawls back out from wherever it has got to, a letter at a time, rather than
-  // dropping out with the lead.
+  // "Sound on" scrawls in and out over the opening's lead (football.css), on the lead's clock. The label and the
+  // sound button are paused animations, moved along here to keep them on that clock through pauses and slow frames.
+  // Moving them restyles those few letters; a clock written on the toolbar for them to read restyled the whole
+  // toolbar every frame of the lead.
+  let openingLeadAnims = [];
+  function paintOpeningLead() {
+    if (!openingLeadAnims.length) {
+      openingLeadAnims = bottomToolbar.getAnimations({ subtree:true }).filter(animation =>
+        animation.animationName === 'sound-button-in' || animation.animationName === 'sound-char-scrawl');
+    }
+    const at = openingLeadDuration - openingLeadRemaining;
+    openingLeadAnims.forEach(animation => { animation.currentTime = at; });
+  }
+  // Skipping or leaving the opening while the label is up, it scrawls back out from wherever it has got to, a letter
+  // at a time, rather than dropping out with the lead.
   function readSoundLabel() {
     const letters = [...bottomToolbar.querySelectorAll('.sound-char')];
     const poses = letters.map(letter => {
@@ -335,10 +494,11 @@
   let segHandover = null;
   function placeSegs() {
     segs.forEach((s, k) => {
-      s.classList.remove('is-finishing');
       s.classList.toggle('done', k < cur);
       s.classList.toggle('current', k === cur);
     });
+    // The bubble that opens starts from where its fill rests, however far a move to there had got
+    if (fillMoves[cur] && fillRun?.k !== cur) setFill(cur, fillRest[cur]);
   }
   function finishSegHandover() {
     if (!segHandover) return;
@@ -358,6 +518,7 @@
     }
     if (i < 0) { promptSlide('back'); return; }
     if (i >= slides.length) return;
+    dropChapterCue();
     const leaving = slides[cur], leavingIndex = cur;
     // A chapter's bubble empties when stepped back from, and a timed one's finishes its fill when skipped, before it
     // hands over
@@ -389,7 +550,7 @@
       leaving.querySelectorAll('.opening-card.is-showing').forEach(card => card.classList.remove('is-showing'));
       const cards = leaving.querySelector('.opening-cards');
       cards?.classList.remove('is-leading');
-      if (cards) delete cards.dataset.meterLevel;
+      if (cards) markOpeningCards(cards, null);
     };
     handoffFallback = null;
     stopOpeningCut(keepPicture);
@@ -403,6 +564,8 @@
     openingCardIndex = 0;
     openingCardRemaining = 0;
     openingLeadRemaining = 0;
+    if (theme) frame.classList.toggle('is-opening-lead', false);   // "Sound on" goes with the lead (football.css)
+    openingLeadAnims = [];
     openingResumeCue = openingResumeWait = 0;
     if (theme) {
       frame.classList.toggle('story-back', i < cur);   // which way the story is travelling
@@ -425,6 +588,7 @@
       handoffTime = handoffWait = 0;
       paintHandoff(slides[i], 0);
     }
+    if (leaving !== slides[i]) leftSlide = leaving;
     cur = i; elapsed = 0; last = null;
     if (theme) closeButton.disabled = shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next');
     if (introSkip) introSkip.hidden = !(introWatched && slides[cur].matches('.intro-film') && (fromCover || leaving !== slides[cur]));
@@ -438,7 +602,10 @@
     });
     // Themes style the frame by which slide is up through this attribute, not :has(.slide.active):
     // :has() on the frame makes the browser restyle every element on each slide change.
-    if (!theme || sameSlide) {
+    // Start, from the opening screen, plays the same slide on: it waited under the screen with nothing of its own
+    // under way, and the swap of the screen's classes restarts what keys on them, so the page isn't worked out an
+    // extra time for it inside the tap.
+    if (!theme || (sameSlide && !fromCover)) {
       frame.removeAttribute('data-active-slide');
       void frame.offsetWidth;               // replay the animations when reopening the same slide
     }
@@ -451,37 +618,33 @@
     } else if (announcement && (fromCover || !sameSlide)) {
       announcement.textContent = slides[cur].getAttribute('aria-label') || '';
     }
-    syncBottomToolbar();
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     // Skipping a timed chapter, its bubble fills the rest of the way, then shrinks as the next one opens; stepping
-    // back from any chapter, it empties first (.is-finishing, styles.css). Going on from a held one, its bubble is full
-    // already, so it hands over at once.
+    // back from any chapter, it empties first. Going on from a held one, its bubble is full already, so it hands over
+    // at once.
     finishSegHandover();
-    const step = cur - leavingIndex, leftFill = Number(fills[leavingIndex].style.getPropertyValue('--fill')) || 0;
+    holdFill();
+    const step = cur - leavingIndex, leftFill = fillNow(leavingIndex);
     const finishing = step === 1 ? leavingTimed && leftFill < .98 : step === -1 && leavingShown && leftFill > .02;
     segs.forEach((s, k) => {
       if (theme && k === cur) s.setAttribute('aria-current', 'step');
       else s.removeAttribute('aria-current');
       // One the story moves past keeps its fill, the white it turns anyway, so it shrinks to a dot without flashing
-      // empty first (a held one's is full). One it goes back before lets its fill run back up as it shrinks (styles.css).
+      // empty first (a held one's is full). One it goes back before lets its fill run back up as it shrinks. The one
+      // that opens has its fill in place before it does.
       if (k >= cur && !(finishing && k === leavingIndex)) {
-        fills[k].style.setProperty('--fill', k === cur && slides[cur].hasAttribute('data-hold') ? 1 : 0);
+        setFill(k, k === cur && slides[cur].hasAttribute('data-hold') ? 1 : 0, k === cur && !hasCut && !finishing ? 0 : 350);
       }
     });
-    if (finishing) {
-      segs[leavingIndex].classList.add('is-finishing');
-      fills[leavingIndex].style.setProperty('--fill', step === 1 ? 1 : 0);
-    }
+    if (finishing) setFill(leavingIndex, step === 1 ? 1 : 0, 240, 'cubic-bezier(.3,0,.2,1)');
     if (hasCut) segHandover = { timer:0 };   // when the cut hands over to its chapter (paintHandoff)
     else if (finishing) segHandover = { timer:setTimeout(finishSegHandover, 240) };
     else placeSegs();
-    shownFill = Number(fills[cur].style.getPropertyValue('--fill'));
-    fillBlend = null;
     if (theme && shortViewport.matches) keepCurrentSegmentVisible();
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
-    updateNextChapter();
+    syncBottomToolbar();
     const cue = slides[cur].dataset.nextCue;
     cueNextChapter(cue ? Number(cue) + (hasCut ? 1.1 : 0) :
       slides[cur].matches('.s-pack.is-revealed, .is-jersey-preview') ? .5 : null);
@@ -494,9 +657,10 @@
     const returningToVideo = slides[cur].classList.contains('has-video-started');
     videoIntro = reduceMotion || returningToVideo ? 0 : Number(v?.dataset.videoIntro) || 0;
     videoEndElapsed = 0;
+    holdBar();
     videoProgress = slides[cur].querySelector('[data-video-progress]');
     videoAccept = slides[cur].querySelector('[data-video-accept]');
-    if (videoProgress) videoProgress.value = returningToVideo ? v.currentTime / v.duration || 0 : 0;
+    if (videoProgress) showBar(videoProgress, returningToVideo ? v.currentTime / v.duration || 0 : 0);
     // a phone that won't play it with sound still shows it, silently
     if (v) {
       if (!returningToVideo) v.currentTime = 0;
@@ -509,6 +673,7 @@
         bottomToolbar.style.setProperty('--opening-lead-offset', '0ms');
         v.pause();
         slides[cur].querySelector('.opening-cards').classList.add('is-leading');
+        frame.classList.add('is-opening-lead');
       }
     }
     setPaused(returningToVideo, false);
@@ -516,7 +681,7 @@
     startChapterVideo(v);
     if (!v && openingCards.length) showOpeningCard();
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
-    checkDeparture(leaving);   // instant cuts, including reduced motion
+    checkDepartureSoon(leaving);   // instant cuts, including reduced motion
   }
 
   const pauseAnims = (anims, p) => anims.forEach(a => {
@@ -524,9 +689,21 @@
     if (!p && a.playState === 'paused') a.play();
   });
 
+  // Paused, the story's animations hold still (slides.css, styles.css) under a mark on what can be showing: the slide
+  // that's up, one still leaving and the finale's backdrop. A rule for everything under a paused frame had the browser
+  // restyle every element of every chapter each time the story paused or went on.
+  const finaleBg = frame.querySelector('.finale-bg');
+  let pausedMarks = [], leftSlide = null;
+  function markPaused(p) {
+    const marks = p ? [...new Set([slides[cur], leftSlide, ...departures, finaleBg])].filter(Boolean) : [];
+    for (const el of pausedMarks) if (!marks.includes(el)) el.removeAttribute('data-paused');
+    for (const el of marks) if (!el.hasAttribute('data-paused')) el.setAttribute('data-paused', '');
+    pausedMarks = marks;
+  }
   function setPaused(p, updateMedia = true) {
     paused = p;
     frame.classList.toggle('paused', p);
+    markPaused(p);
     pauseBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
     frame.querySelectorAll('[data-video-pause]').forEach(button => button.setAttribute('aria-label', p ? 'Play' : 'Pause'));
     if (introRunning) pauseAnims(introAnims, p);
@@ -543,19 +720,40 @@
     if (updateMedia && openingCutVideo) p || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);
     if (updateMedia && handoff && !handoff.ended && !handoffFallback) p || document.hidden ? handoff.pause() : playHandoff(handoff);
-    if (p) { cancelAnimationFrame(tickRaf); tickRaf = 0; last = null; }
+    if (p) stopTick();
     else requestTick();
   }
 
-  function requestTick() {
-    if (!tickRaf && !paused && !closed && !document.hidden) tickRaf = requestAnimationFrame(tick);
+  // The story's clock. It runs once a frame only while something on screen is drawn from it frame by frame (a filmed
+  // cut, the opening's cards, a film's fallback frames). A chapter that is only counting down asks for it again after
+  // `wait` ms instead: a timer wakes the page without making it produce a frame, and every frame a page produces
+  // re-evaluates each animation running on it.
+  function requestTick(wait = 0) {
+    if (tickRaf || paused || closed || document.hidden) return;
+    if (wait) {
+      tickTimer ||= setTimeout(() => { tickTimer = 0; tick(performance.now(), true); }, wait);
+      return;
+    }
+    clearTimeout(tickTimer);
+    tickTimer = 0;
+    tickRaf = requestAnimationFrame(tick);
+  }
+  function stopTick() {
+    cancelAnimationFrame(tickRaf);
+    clearTimeout(tickTimer);
+    tickRaf = tickTimer = 0;
+    last = null;
+    holdFill();
+    holdBar();
   }
   frame.addEventListener('slideholdchange', event => {
     if (event.target !== slides[cur]) return;
-    frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));
+    const held = slides[cur].hasAttribute('data-hold');
+    frame.classList.toggle('hold', held);
     elapsed = 0;
     last = null;
-    fillBlend = reduceMotion ? null : { from:shownFill, start:null };   // to full, or back down onto the restarted timer
+    // The fill eases to full, or back down onto the restarted timer, about where that will be once it lands
+    setFill(cur, held ? 1 : Math.min(1, 520 / (+slides[cur].dataset.duration || 6000)), 520, 'cubic-bezier(.65,0,.35,1)');
     updateNextChapter();
     cueNextChapter(slides[cur].hasAttribute('data-hold') ? 1.3 : .45);
     requestTick();
@@ -584,16 +782,20 @@
     requestTick();
   });
 
-  function tick(t) {
+  function tick(t, onTimer = false) {
     tickRaf = 0;
     if (paused || closed || document.hidden) { last = null; return; }
-    const dt = last == null ? 0 : Math.min(t - last, 100); last = t;   // capped: a frame after the page was hidden counts as one frame
-    let prog = 0;
+    // Capped: a frame after the page was hidden counts as one frame, and a stall as one late timer
+    const dt = last == null ? 0 : Math.max(0, Math.min(t - last, onTimer ? 500 : 100));
+    last = t;
+    // How long a whole chapter takes while its progress runs on by itself (showFill), and how soon to look again
+    let prog = 0, pace = 0, wait = 120;
     const v = videoOf(cur);
     const introducingVideo = videoIntro > 0;
     if (introducingVideo) {
       videoIntro = Math.max(0, videoIntro - dt);
       if (!videoIntro) startChapterVideo(v);
+      else wait = Math.min(wait, videoIntro);
     }
     const handoff = handoffVideoOf(cur);
     if (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden') {
@@ -619,11 +821,11 @@
     const filmTime = openingFallback ? openingFallback.time / 1000 : v?.currentTime;
     if (openingLeadRemaining > 0) {
       openingLeadRemaining = Math.max(0, openingLeadRemaining - dt);
-      // Keep the sound cue on the greeting clock, including pauses and slow frames.
-      bottomToolbar.style.setProperty('--opening-lead-offset', (openingLeadRemaining - openingLeadDuration) + 'ms');
+      paintOpeningLead();
       if (!openingLeadRemaining) {
         showOpeningCard(v);
         slides[cur].querySelector('.opening-cards').classList.remove('is-leading');
+        frame.classList.remove('is-opening-lead');
       }
     } else if (openingCardRemaining > 0) {
       const heldFilm = openingHoldsFilm();
@@ -646,7 +848,7 @@
           finishedCard.classList.remove('is-showing');
           if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && (filmEnded || skipUnavailableShot))) showOpeningCard(v);
           else {
-            delete slides[cur].querySelector('.opening-cards').dataset.meterLevel;
+            markOpeningCards(finishedCard.parentElement, null);
             if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
             if (!openingFallback && !v?.ended) playChapterVideo(v);
           }
@@ -665,12 +867,19 @@
       }
       showOpeningCard(v);
     }
+    // Whether the opening draws its picture itself, a frame at a time: "Sound on" on the lead's clock, the film or a
+    // cut from its frames, lightning behind a headline
+    let openingDraws = openingLeadRemaining > 0 || !!openingFallback;
     if (openingCutVideo) {
       const elapsedMs = openingCardDuration - openingCardRemaining;
       if (openingCutVideo.error || (elapsedMs > 250 && !openingCutVideo.currentTime)) useOpeningCutFrames(openingCutVideo);
-      if (openingCutFrames) drawCutFrame(openingCutFrames, elapsedMs);
+      if (openingCutFrames) {
+        drawCutFrame(openingCutFrames, elapsedMs);
+        openingDraws = true;
+      }
     } else if (openingCardRemaining && openingCards[openingCardIndex - 1].dataset.meterLevel) {
-      theme?.drawOpeningLightning?.(openingCards[openingCardIndex - 1], openingCardDuration - openingCardRemaining, openingCardDuration);
+      openingDraws ||= !!theme?.drawOpeningLightning?.(openingCards[openingCardIndex - 1],
+        openingCardDuration - openingCardRemaining, openingCardDuration);
     }
     if ((v?.dataset.motionImage || v?.dataset.frameSheet) && !openingFallback && !openingHoldsFilm()) {
       openingWait = v.currentTime > openingTime ? 0 : openingWait + dt;
@@ -695,14 +904,21 @@
     } else if (v && !v.error && isFinite(v.duration) && v.duration > 0) {
       prog = v.currentTime / v.duration;
       if (v.ended) prog = 1;
+      else if (!v.paused && !v.seeking && v.readyState > 2) pace = v.duration * 1000 / (v.playbackRate || 1);
     } else if (openingLeadRemaining || openingCardRemaining || slides[cur].hasAttribute('data-hold')) {
       prog = 0;                             // a held slide stays until the viewer moves on
     } else {
+      const duration = +slides[cur].dataset.duration || 6000;
       if (!paused && !closed && !introRunning && !isWatching() &&
           !document.documentElement.classList.contains('is-loading') &&
-          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open], input:focus')) elapsed += dt;
-      if (slides[cur].classList.contains('supporter-note')) theme.paintSupporterNote(elapsed);
-      prog = elapsed / (+slides[cur].dataset.duration || 6000);
+          !slides[cur].matches('.s-pack.is-opening') && !slides[cur].querySelector('dialog[open], input:focus')) {
+        elapsed += dt;
+        pace = duration;
+        if (elapsed < duration) wait = Math.min(wait, duration - elapsed);
+      }
+      // The thank-you note's lines play by themselves once up: the clock looks in when the next one is due
+      if (slides[cur].classList.contains('supporter-note')) wait = Math.min(wait, theme.paintSupporterNote(elapsed));
+      prog = elapsed / duration;
     }
     if (openingCards.length && openingCardIndex) {
       const playedCards = openingCardIndex - openingCardRemaining / openingCardDuration;
@@ -711,7 +927,7 @@
       const activeCard = openingCardRemaining > 0 ? openingCards[openingCardIndex - 1] : null;
       sound.openingDrumroll(slides[cur], rollProgress, activeCard?.dataset.rollSound, openingCardRemaining / 1000);
     }
-    if (videoProgress) videoProgress.value = Math.min(1, prog);
+    if (videoProgress) showBar(videoProgress, Math.min(1, prog), pace, t);
     if (prog >= 1 && !openingCardRemaining && openingCardIndex >= openingCards.length) {
       prog = 1;
       const hold = Number(v?.dataset.videoEndHold) || 0;
@@ -729,25 +945,35 @@
             wheelBlockedUntil = Math.max(wheelBlockedUntil, wheelLast + wheelQuietMs);
             wheelSum = 0;
           }
+          const from = cur;
           go(cur + 1);
+          if (cur !== from) return;   // the next chapter's clock is running; a chapter that kept the story is asked again
         }
         else if (!paused) setPaused(true);
-      }
+      } else wait = Math.min(wait, hold - videoEndElapsed);
     } else {
       videoEndElapsed = 0;
     }
     // A held slide never moves on by itself, so its segment shows complete. When a slide starts holding (the jersey's
-    // preview) or goes back on a timer (editing it again), the fill eases between the two.
-    prog = slides[cur].hasAttribute('data-hold') ? 1 : Math.min(1, prog);
-    if (fillBlend) {
-      fillBlend.start ??= t;
-      const k = Math.min(1, (t - fillBlend.start) / 520);
-      prog = fillBlend.from + (prog - fillBlend.from) * (k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
-      if (k === 1) fillBlend = null;
-    }
-    shownFill = prog;
-    fills[cur].style.setProperty('--fill', prog);
-    if (fillBlend || ((!slides[cur].hasAttribute('data-hold') || v) && (videoIntro > 0 || !waitingForVideoAccept()))) requestTick();
+    // preview) or goes back on a timer (editing it again), the fill eases between the two (slideholdchange).
+    const held = slides[cur].hasAttribute('data-hold');
+    showFill(held ? 1 : Math.min(1, prog), held ? 0 : pace, t);
+    if ((held && !v) || (videoIntro <= 0 && waitingForVideoAccept())) return;
+    // An opening card plays by itself once it is up, so unless the opening is drawing, the clock only looks in on the
+    // card, as often as a frame would but on a timer: called every frame, it had the page work out each frame of
+    // the card's moving words a second time, after the phone's compositor. Waiting on the film for the next card's
+    // cue it does run every frame, so the card covers the film in the frame its cue comes up.
+    if (openingCardRemaining > 0) wait = Math.min(wait, 16);
+    // "Sound on" is small and scrawled a letter at a time. Below the top level the lead's clock moves it along thirty
+    // times a second on the same timer, so the phone isn't made to work out the page for every refresh of the lead.
+    const slowLead = openingLeadRemaining > 0 && !(window.storyPerf?.high ?? true);
+    if (slowLead) wait = Math.min(wait, 33);
+    // A film with a playback bar holds on its last frame for a set time (data-video-end-hold): the clock looks in as
+    // the film ends, so the hold counts from there
+    if (videoProgress && pace && prog < 1) wait = Math.min(wait, Math.max(16, (1 - prog) * pace));
+    const everyFrame = (!slowLead && (openingDraws || (!openingCardRemaining && openingCards[openingCardIndex]))) ||
+      (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden');
+    requestTick(everyFrame ? 0 : Math.max(4, wait));
   }
 
   // Swipe up/down to move between slides. The themed recap uses the dedicated pause control.
@@ -760,7 +986,7 @@
     if (editingInput()) event.preventDefault();
   });
   nextChapter?.addEventListener('click', () => {
-    if (closed || nextChapter.hidden || editingInput() || chapterTapPending) return;
+    if (closed || nextChapter.closest('[inert]') || editingInput() || chapterTapPending) return;
     if (reduceMotion) {
       navigate(cur + 1);
       return;
@@ -928,7 +1154,6 @@
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove('show'), 1600);
   }
 
-  const pauseBtn = document.getElementById('pause');
   pauseBtn.addEventListener('click', () => setPaused(!paused));
   // A chapter video's own pause button (data-video-pause, the coach's message) is the story's pause too
   frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) setPaused(!paused); });
@@ -973,6 +1198,9 @@
     const GOLD = theme?.accent || '#E9B949', CREAM = theme?.paper || '#F4EAD5';
     const fontFamily = theme?.fontFamily || 'Archivo';
     const displayStyle = theme?.fontFamily ? 'italic 900' : '900 extra-condensed';
+    // Drawing the image and turning it into a file each hold the page for a moment, so each waits for a gap between
+    // frames (or a little while, where the browser has no idle callbacks), rather than landing on a moving screen
+    const idle = () => new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 4000 }) : setTimeout(ok, 200));
 
     async function make(kind) {
       const fan = kind === 'fan' ? theme?.fanShare : null;
@@ -984,6 +1212,7 @@
       const [wordmark, logo, fanIcon] = await Promise.all(theme
         ? [theme.wordmark, fan?.emblem || theme.emblem, fan?.icon].map(src => src && load(src).catch(() => null))
         : [load('bees-wordmark.png'), load('bees-circle-logo.png')]);
+      await idle();
 
       // The season, read off the slides so the image always matches the story
       const recap = [...frame.querySelectorAll('.att-recap .wheel')].map(w => Number(w.dataset.value).toLocaleString('en-US'));
@@ -1010,6 +1239,7 @@
         g.fillText(text, x, y);
       }
       async function imageFile(filename) {
+        await idle();
         const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
         return blob && new File([blob], filename, { type: 'image/png' });
       }
@@ -1180,7 +1410,7 @@
     if (!wasPaused && !closed) setPaused(false);
     shareCard.prepare(kind);   // in case it wasn't ready yet
   }
-  document.getElementById('share').addEventListener('click', () => shareStory('season'));
+  shareButton.addEventListener('click', () => shareStory('season'));
   frame.querySelector('[data-share-fan]')?.addEventListener('click', () => shareStory('fan'));
 
   // ---------- Fan-type pennant lettering ----------
@@ -1232,32 +1462,36 @@
     const el = document.getElementById('share-tip'), btn = document.getElementById('share');
     const slide = frame.querySelector('.s-games');
     const IN = 2600, STAY = 3200;   // ms after the slide opens; ms it stays up
-    let anims = [], shown = false;
-    const clear = () => { anims.forEach(a => a.cancel()); anims = []; };
+    let anims = [], rise = null, shown = false;
+    const clear = () => { anims.forEach(a => a.cancel()); anims = []; rise = null; };
 
     function show() {
       shown = true;
+      // The bubble's own animation is also its clock: it holds for STAY once it is up, pauses with the story, and
+      // costs the page nothing while it waits (opacity and transform)
+      rise = el.animate([{ opacity: 0, transform: 'translateY(10px) scale(.6)' }, { opacity: 1, transform: 'translateY(0px) scale(1)' }],
+        { duration: 450, delay: IN, endDelay: STAY, easing: 'cubic-bezier(.3,1.5,.55,1)', fill: 'both' });
       anims = [
-        el.animate([{ opacity: 0, transform: 'translateY(10px) scale(.6)' }, { opacity: 1, transform: 'translateY(0px) scale(1)' }],
-          { duration: 450, delay: IN, easing: 'cubic-bezier(.3,1.5,.55,1)', fill: 'both' }),
+        rise,
         btn.animate([{ transform: 'none' }, { transform: 'translateY(-5px) scale(1.15)', offset: .35 }, { transform: 'none' }],
           { duration: 520, delay: IN, easing: 'ease-out' }),
       ];
-      const stay = frame.animate([], { duration: IN + 450 + STAY });
-      anims.push(stay);
-      stay.finished.then(hide).catch(() => {});
+      rise.finished.then(hide).catch(() => {});
       if (paused) pauseAnims(anims, true);
     }
 
     function hide() {
-      if (!anims.length) return;
-      const cs = getComputedStyle(el);
-      if (+cs.opacity < .01) return clear();   // it hadn't shown yet
-      const out = el.animate([{ opacity: cs.opacity, transform: cs.transform }, { opacity: 0, transform: 'translateY(6px) scale(.85)' }],
-        { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      if (!rise) return;   // not up, or leaving already
+      // It leaves from wherever its spring has got to, worked out from the animation rather than asked of the page
+      const k = rise.effect.getComputedTiming().progress ?? 0;
       clear();
+      if (k < .01) return;   // it hadn't shown yet
+      const out = el.animate([
+        { opacity: Math.min(1, k), transform: `translateY(${10 * (1 - k)}px) scale(${.6 + .4 * k})` },
+        { opacity: 0, transform: 'translateY(6px) scale(.85)' },
+      ], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
       anims = [out];
-      out.finished.then(clear).catch(() => {});
+      out.finished.then(() => { if (anims[0] === out) clear(); }).catch(() => {});
     }
 
     return {
@@ -1852,6 +2086,7 @@
     clearTimeout(curtainTimer);
     if (!frame.classList.contains('is-picking')) showPicker();
     if (curtain) curtain.hidden = true;
+    frame.classList.remove('is-curtain-up');
     frame.inert = false;
     focusPicker();
   }
@@ -1867,6 +2102,7 @@
     if (curtain && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       frame.inert = true;
       curtain.hidden = false;
+      frame.classList.add('is-curtain-up');   // the curtain is up: styles that depend on it key on the frame, not :has()
       // Switch under solid black. Returning control does not depend on a compositor animation finishing.
       pickerTimer = setTimeout(showPicker, 400);
       curtainTimer = setTimeout(finishClose, 1400);
@@ -1914,7 +2150,7 @@
     const handoff = handoffVideoOf(cur);
     if (handoff && !handoff.ended && !handoffFallback) paused || document.hidden ? handoff.pause() : playHandoff(handoff);
     last = null;
-    if (document.hidden) { cancelAnimationFrame(tickRaf); tickRaf = 0; }
+    if (document.hidden) stopTick();
     else requestTick();
   });
   if (shared) {

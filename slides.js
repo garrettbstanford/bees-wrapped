@@ -112,7 +112,9 @@
       // Drop repeated cells so a place only rolls through the digits it actually shows
       const strip = cells.filter((c, k) => !k || c !== cells[k - 1]);
       const win = make('wheel-digit'), track = make('wheel-strip');
-      const glyphs = [0, 1, 2].map(() => track.appendChild(make('wheel-glyph')));
+      // Each glyph keeps one text node and only its text changes as the reel turns: putting a new node in its place
+      // had the browser look again at every rule that asks what an element :has(), across the whole story.
+      const glyphs = [0, 1, 2].map(() => track.appendChild(make('wheel-glyph')).appendChild(document.createTextNode('')));
       win.append(track);
       vis.append(win);
       reels.push({ strip, track, glyphs, index: -1, duration: (500 + i * 170) * pace });
@@ -135,7 +137,10 @@
         const travel = reelTravel(elapsed / r.duration, r.strip.length - 1);
         const index = Math.floor(travel), fraction = travel - index;
         if (r.index !== index) {
-          r.glyphs.forEach((glyph, offset) => { glyph.textContent = r.strip[index + offset - 1] ?? ' '; });
+          r.glyphs.forEach((glyph, offset) => {
+            const text = r.strip[index + offset - 1] ?? ' ';
+            if (glyph.data !== text) glyph.data = text;
+          });
           r.index = index;
         }
         r.track.style.transform = `translateY(${-100 * (1 + fraction) / 3}%)`;
@@ -147,7 +152,10 @@
     // Leaving the slide: the reels stay where they got to, with nothing below, so the despawn rolls
     // them on to blank
     function park() {
-      for (const r of reels) { r.glyphs[2].textContent = ' '; r.index = -1; }
+      for (const r of reels) {
+        if (r.glyphs[2].data !== ' ') r.glyphs[2].data = ' ';
+        r.index = -1;
+      }
       shown = null;
     }
     render(total);
@@ -229,7 +237,9 @@
   // them, and only the renderers that show are drawn.
   const fireworks = (() => {
     const wrap = frame.querySelector('.fireworks');
-    if (!wrap) return null;
+    // A school's own closing page (season.js) takes the place of this backdrop, which then never shows: its canvases
+    // are left unsized and undrawn
+    if (!wrap || frame.querySelector('.s-next.has-custom-finale')) return null;
     const canvas = wrap.querySelector('.sharp'), softCanvas = wrap.querySelector('.soft');
     const photoEl = frame.querySelector('.ballpark-photo'), lightCanvas = frame.querySelector('.ballpark-light');
     const ctx = canvas.getContext('2d'), stx = softCanvas.getContext('2d'), ltx = lightCanvas.getContext('2d');
@@ -458,6 +468,7 @@
         if (!document.hidden && !frame.classList.contains('paused')) raf = requestAnimationFrame(tick);
       },
       stop() { running = false; cancelAnimationFrame(raf); raf = 0; },
+      get running() { return running; },
       resume() {
         if (running && !raf && !document.hidden && !frame.classList.contains('paused')) {
           last = performance.now(); raf = requestAnimationFrame(tick);
@@ -590,8 +601,20 @@
   // Loadout keeps its live scene mounted and pauses its own effects. Only the
   // chapter's travel needs sampling here, even during a rapid reversal.
   const animations = root => root.getAnimations({ subtree:!root.classList.contains('s-loadout') }).filter(a =>
-    a.effect?.target && (football || a instanceof CSSAnimation));
+    a.effect?.target && a.id !== 'scoreboard-confetti' && (football || a instanceof CSSAnimation));
   const NOT_STYLES = new Set(['offset', 'computedOffset', 'easing', 'composite']);
+  // What an animation moves. A CSS animation moves what its @keyframes rule names, the same on every element it runs
+  // on, so that is read once per name. Scoreboard confetti holds its own pose while its container fades out.
+  const moves = new Map();
+  function movedBy(a) {
+    const name = a instanceof CSSAnimation ? a.animationName : null;
+    let keys = name && moves.get(name);
+    if (!keys) {
+      keys = new Set(a.effect.getKeyframes().flatMap(Object.keys));
+      if (name) moves.set(name, keys);
+    }
+    return keys;
+  }
   const holds = new Map();
   let left = null;
 
@@ -610,8 +633,10 @@
   // Test against the actual crop. A schedule row, for example, can have a layout
   // box while still completely behind the edge of its scrolling list.
   function departureBounds(root) {
-    const bounds = new Map([[frame, frame.getBoundingClientRect()]]);
+    // Measured only once a piece needs it: most departures sample no piece that is mid-entrance
+    const bounds = new Map();
     function clip(el) {
+      if (el === frame && !bounds.has(frame)) bounds.set(frame, frame.getBoundingClientRect());
       if (bounds.has(el)) return bounds.get(el);
       const parent = clip(el.parentElement);
       const style = getComputedStyle(el);
@@ -641,11 +666,13 @@
   }
 
   frame.addEventListener('slideleave', ({ detail: slide }) => {
-    if (!slides.includes(slide) || !isOn(slide) || (football && reduce.matches)) return;
+    // With .snap (app.js, the jump back to the start) a slide leaves without travel, so none of it is seen leaving
+    if (!slides.includes(slide) || !isOn(slide) || (football && reduce.matches) || frame.classList.contains('snap')) return;
     if (left) pickUp();
     const roots = finaleBg && isOn(finaleBg) ? [slide, finaleBg] : [slide];
     left = new Map();
     for (const root of roots) {
+      if (root.hasAttribute('data-scoreboard-settled')) continue;
       const before = new Map(), samples = new Map();
       const inView = football && departureBounds(root);
       left.set(root, { before, samples });
@@ -660,7 +687,7 @@
         const sample = parts.get(pseudo);
         sample.sources.push(a);
         const style = getComputedStyle(target, pseudoElement);
-        for (const key of new Set(a.effect.getKeyframes().flatMap(Object.keys))) {
+        for (const key of movedBy(a)) {
           if (NOT_STYLES.has(key) || Object.hasOwn(sample.values, key)) continue;
           sample.values[key] = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
         }
@@ -719,7 +746,7 @@
               // Hold just its painted properties so the row's horizontal transition stays free.
               const values = samples.get(target).get(pseudo).values, pose = {};
               const style = getComputedStyle(target, pseudoElement);
-              for (const key of new Set(a.effect.getKeyframes().flatMap(Object.keys))) {
+              for (const key of movedBy(a)) {
                 if (!Object.hasOwn(values, key)) continue;
                 const current = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
                 if (current !== values[key]) pose[key] = values[key];
@@ -786,11 +813,14 @@
   // Start the shared backdrop on the recap or the closing slide, whichever comes first.
   const finaleFrom = slides.findIndex(s => s.matches('.s-final,.s-next')), lastPage = slides.at(-1);
 
+  // The backdrop shows the moment the frame takes .finale, and stays up through its fade once the frame drops it
+  // (slides.css). Only in that fade is its style asked for: asked on every chapter change, it had the browser work out
+  // the whole story early, inside the change, wherever the story was.
   function syncFinaleFireworks() {
     if (!fireworks) return;
-    const visible = !frame.classList.contains('is-picking') && getComputedStyle(finaleBg).visibility === 'visible';
-    if (visible && !reduce.matches) fireworks.start();
-    else fireworks.stop();
+    const on = !frame.classList.contains('is-picking') && !reduce.matches;
+    if (on && frame.classList.contains('finale')) fireworks.start();
+    else if (fireworks.running && (!on || getComputedStyle(finaleBg).visibility !== 'visible')) fireworks.stop();
   }
   for (const type of ['transitionend', 'transitioncancel']) finaleBg?.addEventListener(type, event => {
     if (event.target === finaleBg && event.propertyName === 'visibility') syncFinaleFireworks();
@@ -828,8 +858,14 @@
     syncFinaleFireworks();
     soften(lastPage.classList.contains('active') ? 1 : 0);
   }
-  // Class changes land before the next paint, so a slide never flashes its finished numbers
-  const watch = new MutationObserver(() => { wheels.forEach(w => { w.done = false; w.clock = null; }); sync(); pickUp(); });
+  // Class changes land before the next paint, so a slide never flashes its finished numbers. Only the wheels on a
+  // slide whose class changed start over: the others are rolling, or parked, as they were.
+  const watch = new MutationObserver(records => {
+    const changed = new Set(records.map(record => record.target));
+    for (const w of wheels) if (changed.has(w.slide)) { w.done = false; w.clock = null; }
+    sync();
+    pickUp();
+  });
   slides.forEach(s => watch.observe(s, { attributes: true, attributeFilter: ['class'] }));
   const resume = () => {
     cancelAnimationFrame(wheelRaf);

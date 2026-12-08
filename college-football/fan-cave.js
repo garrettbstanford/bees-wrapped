@@ -1,5 +1,5 @@
 import { createRoomLighting } from './fan-cave-lighting.js';
-import { canvasAt, fitMark, firstImage } from './loadout-art.js';
+import { canvasAt, fitMark, firstImage, slicer } from './loadout-art.js';
 
 async function screenContent(season, stadium, loadArt) {
   const still = await loadArt(season.gamedayLoadout?.fanCaveScreen);
@@ -146,7 +146,7 @@ function createTelevisionPlayer(source, room) {
 }
 
 // The cropped mask follows the knit throw draped over the sectional's back.
-function dyeBlanket(ink, room, mask, primary) {
+async function dyeBlanket(ink, room, mask, primary, pause) {
   const x = 106, y = 1058;
   const {width, height} = mask;
   const layer = canvasAt(width, height);
@@ -161,6 +161,7 @@ function dyeBlanket(ink, room, mask, primary) {
   const pixels = fabric.getImageData(0, 0, width, height);
   const data = pixels.data;
   for (let i = 0; i < data.length; i += 4) {
+    if (i % 65536 === 0) await pause();
     if (!data[i + 3]) continue;
     const light = (.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]) / 255;
     // Both black and white yarn retain the photographed shading through the
@@ -173,7 +174,8 @@ function dyeBlanket(ink, room, mask, primary) {
   ink.drawImage(layer, x, y);
 }
 
-function paintMappedSurface(ink, map, x, y, color, decal, resolution = 4) {
+async function paintMappedSurface(pause, ink, map, x, y, color, decal, resolution = 4) {
+  await pause();
   // Red and green locate the print on the curved surface. Blue carries the
   // photographed lighting, and alpha leaves hardware, trim and seams exposed.
   const sheet = canvasAt(256, 256);
@@ -189,6 +191,7 @@ function paintMappedSurface(ink, map, x, y, color, decal, resolution = 4) {
   const pixels = ctx.getImageData(0, 0, surface.width, surface.height);
   const data = pixels.data;
   for (let i = 0; i < data.length; i += 4) {
+    if (i % 65536 === 0) await pause();
     const texel = 4 * (data[i + 1] * sheet.width + data[i]);
     const light = data[i + 2] / 255;
     for (let c = 0; c < 3; c++) data[i + c] = pigment[texel + c] * light;
@@ -215,7 +218,7 @@ const balloonHeads = [
 const tileWidth = 220, tileHeight = 284;
 const balloonArea = {x:15, y:285, width:246, height:735};
 
-function tintBalloonHeads(photo, primary) {
+async function tintBalloonHeads(photo, primary, pause) {
   const atlas = canvasAt(photo.width, photo.height);
   const ink = atlas.getContext('2d', {willReadFrequently:true});
   ink.fillStyle = primary || '#4a4c50';
@@ -223,8 +226,9 @@ function tintBalloonHeads(photo, primary) {
   const dye = ink.getImageData(0, 0, 1, 1).data;
   ink.clearRect(0, 0, 1, 1);
   ink.drawImage(photo, 0, 0);
-  balloonHeads.forEach(({team}, i) => {
-    if (!team) return;
+  for (const [i, {team}] of balloonHeads.entries()) {
+    if (!team) continue;
+    await pause();
     const x = (i % 3) * tileWidth, y = Math.floor(i / 3) * tileHeight;
     const pixels = ink.getImageData(x, y, tileWidth, tileHeight);
     const data = pixels.data;
@@ -234,12 +238,12 @@ function tintBalloonHeads(photo, primary) {
       for (let c = 0; c < 3; c++) data[p + c] = reflection + dye[c] * light;
     }
     ink.putImageData(pixels, x, y);
-  });
+  }
   return atlas;
 }
 
-function balloonAnimation(ink, photo, primary) {
-  const atlas = tintBalloonHeads(photo, primary);
+async function balloonAnimation(ink, photo, primary, pause) {
+  const atlas = await tintBalloonHeads(photo, primary, pause);
   return function drawFrame(seconds) {
     const breeze = 4.8 * Math.sin(seconds * .74) + 1.8 * Math.sin(seconds * .37);
     ink.save();
@@ -369,20 +373,24 @@ export async function renderFanCave(season, roomUrl, stadium, loadArt) {
     document.fonts.load('700 11px Barlow').catch(() => {}),
   ]);
   if (!room) return null;
+  // Dressed and lit a little at a time, between the frames of the chapter on screen.
+  const pause = slicer();
+  await pause();
   const canvas = canvasAt(room.width, room.height);
   const ink = canvas.getContext('2d');
   ink.drawImage(room, 0, 0);
   const screenStill = drawScreen(ink, screen, emblem, season);
   drawSchoolPrint(ink, season, emblem);
-  if (chainMap) paintMappedSurface(ink, chainMap, 0, 297, season.colors.red || '#4a4c50', null, 2);
-  if (helmetMap) paintMappedSurface(ink, helmetMap, 665, 569, season.helmet?.color || season.colors.red || '#a4a6a8', helmetDecal || emblem);
-  if (coolerMap) paintMappedSurface(ink, coolerMap, 701, 1135, season.colors.red || '#4a4c50', emblem);
-  if (mask && season.colors.red) dyeBlanket(ink, room, mask, season.colors.red);
+  if (chainMap) await paintMappedSurface(pause, ink, chainMap, 0, 297, season.colors.red || '#4a4c50', null, 2);
+  if (helmetMap) await paintMappedSurface(pause, ink, helmetMap, 665, 569, season.helmet?.color || season.colors.red || '#a4a6a8', helmetDecal || emblem);
+  if (coolerMap) await paintMappedSurface(pause, ink, coolerMap, 701, 1135, season.colors.red || '#4a4c50', emblem);
+  if (mask && season.colors.red) await dyeBlanket(ink, room, mask, season.colors.red, pause);
+  await pause();
   const seated = plush && seatMascotPlush(plush);
   const {x, y, width, height} = balloonArea;
   const decor = (seated || balloons) && canvasAt(width, height).getContext('2d');
   decor?.translate(-x, -y);
-  const animateBalloons = balloons && balloonAnimation(decor, balloons, season.colors.red);
+  const animateBalloons = balloons && await balloonAnimation(decor, balloons, season.colors.red, pause);
   function drawDecor(seconds) {
     decor?.clearRect(x, y, width, height);
     animateBalloons?.(seconds);
@@ -391,7 +399,9 @@ export async function renderFanCave(season, roomUrl, stadium, loadArt) {
   drawDecor(0);
   const source = season.gamedayLoadout?.fanCaveVideo;
   const player = source && createTelevisionPlayer(source, canvas);
+  await pause();
   const lighting = createRoomLighting(canvas, lightMap, screenStill, television, decor && {canvas:decor.canvas, x, y});
+  await pause();
   lighting.draw();
   function drawFrame(seconds) {
     const relight = player && lighting.update(player.frame(), seconds);

@@ -41,7 +41,9 @@
 }
 /* --o staggers the despawn; slides.js cascades it through each slide's elements */
 .slide.story:not(.active) .fx,.frame:not(.finale) .finale-bg .fx{animation:var(--despawn) var(--od) var(--exit) var(--o,0s) both}
-.frame.paused .story *,.frame.paused .story *::before,.frame.paused .story *::after,.frame.paused .finale-bg *{animation-play-state:paused!important}
+/* Paused, app.js marks the slides that can be showing and the finale's backdrop: a rule for every element under the
+   paused frame restyled every element of every slide each time the story paused or went on. */
+.story[data-paused] *,.story[data-paused] *::before,.story[data-paused] *::after,.finale-bg[data-paused] *{animation-play-state:paused!important}
 
 .story .rise{--spawn:fx-rise}
 .story .pop{--spawn:fx-pop;--sd:.75s;--se:cubic-bezier(.25,.8,.35,1)}

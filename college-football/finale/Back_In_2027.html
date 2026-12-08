@@ -12,10 +12,12 @@
   // Inside the season recap this page can be built before its slide is up; it then waits, paused at
   // its first frame, until the recap starts it.
   try {
+    if (frameElement?.closest('.has-custom-finale')) document.documentElement.classList.add('in-season-story');
     if (frameElement?.hasAttribute('data-merch')) document.documentElement.classList.add('merch-view');
     if (frameElement?.hasAttribute('data-held')) document.documentElement.classList.add('story-paused');
   } catch {}
 </script>
+<script src="/college-football/perf.js"></script>
 <script data-season-config src="../southern-utah.js"></script>
 <script data-demo-finale src="suu-finale-art.js"></script>
 <script src="/college-football/firework-air.js"></script>
@@ -43,11 +45,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr auto 1fr;
-    width: min(100%, 486px);
-    min-height: 100svh;
-    margin-inline: auto;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
-    container-type: inline-size;
+    container: recap / size;
     background: color-mix(in srgb, var(--team-primary) 17%, #060108);
   }
 
@@ -91,11 +93,24 @@
   .flag-layer.is-team-mark { inset: 2% 10% auto; height: 41%; opacity: .28; }
   .flag-layer.is-team-mark img { object-fit: contain; object-position: center; }
 
+  /* The lines fade out from 48% to 77% of the way down in ten steps: layers of them, each reaching a little
+     lower, whose strengths stack to the fade. A mask did it before, and a masked layer is drawn again offscreen
+     on every frame the flag or the fireworks change under it. */
   .scanlines {
     z-index: -3;
     opacity: .11;
-    background: repeating-linear-gradient(0deg, #090003 0 1px, transparent 1px 4px);
-    mask-image: linear-gradient(#000, #000 48%, transparent 77%);
+    background:
+      repeating-linear-gradient(#090003 0 1px, transparent 1px 4px) 0 0 / 100% 48% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .6667) 0 1px, transparent 1px 4px) 0 0 / 100% 50.9% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .4) 0 1px, transparent 1px 4px) 0 0 / 100% 53.8% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .2857) 0 1px, transparent 1px 4px) 0 0 / 100% 56.7% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .2222) 0 1px, transparent 1px 4px) 0 0 / 100% 59.6% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .1818) 0 1px, transparent 1px 4px) 0 0 / 100% 62.5% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .1538) 0 1px, transparent 1px 4px) 0 0 / 100% 65.4% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .1333) 0 1px, transparent 1px 4px) 0 0 / 100% 68.3% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .1176) 0 1px, transparent 1px 4px) 0 0 / 100% 71.2% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .1053) 0 1px, transparent 1px 4px) 0 0 / 100% 74.1% no-repeat,
+      repeating-linear-gradient(rgb(9 0 3 / .05) 0 1px, transparent 1px 4px) 0 0 / 100% 77% no-repeat;
   }
 
   .venue {
@@ -116,13 +131,19 @@
     filter: brightness(.88) contrast(1.12) saturate(.78);
   }
 
+  /* The fireworks canvas covers only the band of sky that shows: the 62% of the scene above the
+     stands, less its top 36%, which the mask hid (stadium-fireworks.js draws the band) */
   .fireworks {
-    z-index: -2;
+    z-index: -3;
+    top: 22.32%;
     width: 100%;
-    height: 62%;
+    height: 39.68%;
     mix-blend-mode: screen;
-    mask-image: linear-gradient(transparent 36%, #000 59% 87%, transparent 100%);
+    mask-image: linear-gradient(transparent, #000 35.94% 79.69%, transparent);
   }
+  /* The slowest phones draw it without the blend and the mask, each an offscreen pass over the scene on every
+     frame: the canvas fades its own edges there and leaves out the dark smoke the blend made glow */
+  html[data-perf="low"] .fireworks { mix-blend-mode: normal; mask-image: none; }
 
   .foreground {
     z-index: -1;
@@ -145,6 +166,9 @@
       transition-delay: 0s,.48s;
     }
     .venue { transition: filter .55s ease-in-out; }
+    /* Blurring the stadium in steps is a big blur drawn on every frame; the slowest phones blur it at once,
+       under the gear coming in */
+    html[data-perf="low"] .venue { transition: none; }
   }
 
   .lockup {
@@ -219,6 +243,15 @@
     text-shadow: 0 2px 6px #100609;
     pointer-events: none;
   }
+  /* The line's glow is a lit copy over it that fades in and out on its own layer: animating the line's own
+     colour and shadow repainted it on every frame */
+  .availability-glow {
+    position: absolute;
+    inset: 0;
+    color: #fff;
+    text-shadow: 0 2px 6px #100609, 0 0 .5em var(--team-accent);
+    opacity: 0;
+  }
   .in-season-story .finale-control { display: none; }
   .in-season-story { touch-action: none; }
   .story-paused .finale *, .story-paused .finale *::after, .story-paused .finale *::before {
@@ -271,7 +304,7 @@
     display: grid;
     place-items: center;
     width: 100%;
-    height: var(--finale-toolbar-height);
+    height: var(--recap-toolbar-height);
   }
   .in-season-story .finale-credit-row {
     padding-right: clamp(0px, calc(416px - 100cqw), 96px);
@@ -404,15 +437,13 @@
   @media (prefers-reduced-motion: no-preference) {
     .ticket-action .tickets::after { animation: ticket-pulse 2.8s 2.55s ease-in-out infinite; }
     .ticket-action .tickets:is(:hover, :focus-visible, :active)::after { animation-play-state: paused; }
+    /* On the slowest phones the button pulses three times and rests, so the page stops restyling it every frame */
+    html[data-perf="low"] .ticket-action .tickets::after { animation-iteration-count: 3; }
 
     @keyframes ticket-pulse {
       0%, 100% { opacity: 0; scale: 1; }
       50% { opacity: .52; scale: 1.025 1.095; }
     }
-  }
-
-  @media (min-width: 540px) {
-    .finale { box-shadow: 0 0 0 1px #ffffff15, 0 25px 100px #000a; }
   }
 
   @media (max-height: 650px) {
@@ -442,12 +473,13 @@
     .title-rule { transform-origin: left center; animation: underline-in .40s .8s ease-out both; }
     .action { animation: action-in .4s .98s ease-out backwards; }
     .action:focus-within { animation: none; }
-    .ticket-availability {
-      animation: action-in .45s 1.16s ease-out backwards, availability-glow 3.6s 1.7s ease-in-out infinite;
-    }
+    .ticket-availability { animation: action-in .45s 1.16s ease-out backwards; }
+    .availability-glow { animation: availability-glow 3.6s 1.7s ease-in-out infinite; }
     @keyframes availability-glow {
-      50% { color: #fff; text-shadow: 0 2px 6px #100609, 0 0 .5em var(--team-accent); }
+      50% { opacity: 1; }
     }
+    /* Three glows and the note rests on the slowest phones */
+    html[data-perf="low"] .availability-glow { animation-iteration-count: 3; }
     .venue img { animation: venue-in 1s ease-out both; }
 
     .title-shine {
@@ -456,6 +488,10 @@
       background-clip: text;
       animation: headline-shine .95s 1.55s ease-in-out, headline-shimmer 5.6s 2.5s linear infinite;
     }
+    /* The slow shimmer that follows repaints the title on every frame: below the top level the title gets its
+       one sweep as it arrives, and on the slowest phones none */
+    html:not([data-perf="high"]) .title-shine { animation: headline-shine .95s 1.55s ease-in-out; }
+    html[data-perf="low"] .title-shine { animation: none; }
 
     @keyframes lead-in {
       from { opacity: 0; translate: 0 .28em; }
@@ -617,14 +653,19 @@
     finale.querySelector('.year-label').textContent = finaleConfig.nextYear;
     finale.querySelector('.year .title-shine').textContent = finaleConfig.nextYear;
     const tickets = finale.querySelector('#explore-tickets');
+    const availability = finale.querySelector('.ticket-availability');
     tickets.href = finaleConfig.ticketsUrl;
     if (campaign) {
       const label = [...tickets.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
       label.textContent = campaign.ticketLabel || 'Explore Tickets';
-      const availability = finale.querySelector('.ticket-availability');
       availability.textContent = campaign.availability || '';
       availability.hidden = !campaign.availability;
     }
+    const availabilityGlow = document.createElement('span');
+    availabilityGlow.className = 'availability-glow';
+    availabilityGlow.setAttribute('aria-hidden', 'true');
+    availabilityGlow.textContent = availability.textContent;
+    availability.append(availabilityGlow);
     finale.querySelector('#relive-season').href = finaleConfig.replayUrl;
     const stadiumPhoto = finale.querySelector('.venue img');
     stadiumPhoto.alt = finaleConfig.stadium.alt;
@@ -633,7 +674,12 @@
 
     const flag = document.getElementById('finale-flag');
     const flagVideo = flag.querySelector('video');
+    // Whether the viewer asks for less motion is kept from the query's change events: asked outright inside the
+    // recap, the query has the browser lay out the whole recap first (it sizes this page's window), and the recap
+    // asks this page as it changes chapters (storyplayback)
     const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+    let reduceMotion = motionPreference.matches;
+    motionPreference.addEventListener('change', event => { reduceMotion = event.matches; });
     const storyPaused = () => document.documentElement.classList.contains('story-paused');
     const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
     const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -650,7 +696,9 @@
     let sheets, framesFailed = false, frameRaf = 0, frameTime = 0, previousFrameTime = 0, paintedFrame = -1;
     flagVideo.muted = true;
     flagImage.src = still;
-    const flagPaused = () => motionPreference.matches || storyPaused() || document.hidden;
+    // The slowest phones keep the flag still: its film is the heaviest thing on this page to decode and draw
+    const flagHeld = () => reduceMotion || window.storyPerf?.low;
+    const flagPaused = () => flagHeld() || storyPaused() || document.hidden;
 
     flagVideo.addEventListener('playing', () => {
       clearTimeout(flagTimer);
@@ -728,9 +776,14 @@
       clearTimeout(flagTimer);
       if (flagPaused()) {
         flagVideo.pause();
-        stopFrames(motionPreference.matches);
-        if (motionPreference.matches) flag.classList.remove('playing');
+        stopFrames(flagHeld());
+        if (flagHeld()) flag.classList.remove('playing');
         if (flagImage.src !== still) flagImage.src = still;
+        if (window.storyPerf?.low && flagVideo.getAttribute('src')) {
+          // Let its decoder go
+          flagVideo.removeAttribute('src');
+          flagVideo.load();
+        }
         return;
       }
       if (flagBlocked) {
@@ -761,42 +814,47 @@
         updateFlagMotion();
       }
     });
-    if (webmFlag && !motionPreference.matches) flagVideo.src = useAppleFlag ? appleFlag : webmFlag;
+    if (webmFlag && !flagHeld()) flagVideo.src = useAppleFlag ? appleFlag : webmFlag;
     updateFlagMotion();
+    // The recap can lower its drawing level while this page is up
+    new MutationObserver(updateFlagMotion).observe(document.documentElement, { attributeFilter: ['data-perf'] });
 
-    function startFinaleFireworks(canvas, preference, playBurst) {
+    function startFinaleFireworks(canvas, playBurst) {
       // Burst positions are fractions of the stadium composition, above its roofline.
       const show = [
-        { time:.9, x:.28, y:.45, size:.34, kind:'peony', color:0, pistil:2 },
-        { time:2.15, x:.72, y:.43, size:.32, kind:'chrysanthemum', color:1, finish:'crackle' },
-        { time:3.4, x:.45, y:.46, size:.26, kind:'peony', color:3 },
-        { time:4.6, x:.62, y:.42, size:.39, kind:'willow' },
-        { time:5.85, x:.24, y:.44, size:.33, kind:'chrysanthemum', color:2, finish:'strobe' },
-        { time:6.95, x:.76, y:.46, size:.3, kind:'peony', color:0, pistil:1 },
+        { time:.9, x:.23, y:.39, size:.34, kind:'peony', color:0, pistil:2 },
+        { time:2.15, x:.76, y:.37, size:.32, kind:'chrysanthemum', color:1, finish:'crackle' },
+        { time:3.4, x:.45, y:.41, size:.26, kind:'peony', color:3 },
+        { time:4.6, x:.62, y:.36, size:.39, kind:'willow' },
+        { time:5.85, x:.21, y:.38, size:.33, kind:'chrysanthemum', color:2, finish:'strobe' },
+        { time:6.95, x:.78, y:.4, size:.3, kind:'peony', color:0, pistil:1 },
       ];
       const scene = window.createStadiumFireworks(canvas, show, {
-        colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true,
+        colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true, fade:[.3594, .7969],
       });
       if (!scene) return;
       let raf = 0, last = 0, clock = 0;
       const playCue = ({ effect, pan }) => {
         if (effect === 'burst' || effect === 'shellBoom') playBurst(pan, effect);
       };
+      // 60 frames a second at most (a 120 Hz screen draws every other refresh), 30 on the slowest phones
+      const due = window.storyPerf ? window.storyPerf.pacer('action') : () => true;
       function tick(now) {
+        raf = requestAnimationFrame(tick);
+        if (!due(now)) return;
         const before = clock;
         clock += (now - last) / 1000;
         last = now;
         scene.paint(clock, before, playCue);
-        raf = requestAnimationFrame(tick);
       }
       function repaint() {
-        if (!preference.matches) scene.paint(clock, clock, playCue);
+        if (!reduceMotion) scene.paint(clock, clock, playCue);
       }
       function update() {
-        if (preference.matches || document.hidden || storyPaused()) {
+        if (reduceMotion || document.hidden || storyPaused()) {
           cancelAnimationFrame(raf);
           raf = 0;
-          if (preference.matches) {
+          if (reduceMotion) {
             clock = 0;
             scene.resize();
           }
@@ -808,13 +866,13 @@
       scene.resize();
       new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
       scene.ready.then(repaint);
-      preference.addEventListener('change', update);
+      motionPreference.addEventListener('change', update);
       document.addEventListener('visibilitychange', update);
       document.addEventListener('storyplayback', update);
       update();
     }
 
-    function setupFireworksAudio(button, preference) {
+    function setupFireworksAudio(button) {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) { button.hidden = true; return () => {}; }
       let context, gain, clips, pending;
@@ -859,7 +917,7 @@
         }
       });
 
-      const audible = () => enabled && !pageAway && !document.hidden && !preference.matches && !storyPaused();
+      const audible = () => enabled && !pageAway && !document.hidden && !reduceMotion && !storyPaused();
       function updateActivity() {
         clearTimeout(audioTimer);
         if (!context || context.state === 'closed') return;
@@ -872,7 +930,7 @@
       }
       document.addEventListener('visibilitychange', updateActivity);
       document.addEventListener('storyplayback', updateActivity);
-      preference.addEventListener('change', updateActivity);
+      motionPreference.addEventListener('change', updateActivity);
       addEventListener('pagehide', event => {
         pageAway = true;
         disposeAudio = !event.persisted;
@@ -915,8 +973,8 @@
       ];
     }
 
-    const playFireworks = setupFireworksAudio(document.getElementById('fireworks-sound'), motionPreference);
-    startFinaleFireworks(document.querySelector('.fireworks'), motionPreference, playFireworks);
+    const playFireworks = setupFireworksAudio(document.getElementById('fireworks-sound'));
+    startFinaleFireworks(document.querySelector('.fireworks'), playFireworks);
 
   </script>
 </body>

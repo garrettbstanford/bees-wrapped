@@ -1,4 +1,38 @@
 (() => {
+  // Blurs what is on a canvas, as filter:blur() would with this deviation in canvas pixels. Chapters use it to
+  // paint a soft backdrop once, small, where the phone would otherwise blur a full screen under everything that
+  // moves over it. Three running averages each way come to a Gaussian; the edges repeat.
+  window.storyTheme.softenCanvas = (ctx, deviation) => {
+    const { width, height } = ctx.canvas;
+    const picture = ctx.getImageData(0, 0, width, height);
+    const data = picture.data;
+    const a = new Float32Array(width * height), b = new Float32Array(width * height);
+    const ideal = Math.floor(Math.sqrt(4 * deviation * deviation + 1));
+    const narrow = ideal % 2 ? ideal : ideal - 1;
+    const narrowPasses = Math.round((12 * deviation * deviation - 3 * narrow * narrow - 12 * narrow - 9) / (-4 * narrow - 4));
+    function average(from, to, count, lines, reach, step, stride) {
+      for (let line = 0; line < lines; line++) {
+        const first = line * stride, last = first + (count - 1) * step;
+        let sum = from[first] * (reach + 1);
+        for (let i = 1; i <= reach; i++) sum += from[Math.min(first + i * step, last)];
+        for (let at = first; at <= last; at += step) {
+          to[at] = sum / (2 * reach + 1);
+          sum += from[Math.min(at + (reach + 1) * step, last)] - from[Math.max(at - reach * step, first)];
+        }
+      }
+    }
+    for (let channel = 0; channel < 3; channel++) {
+      for (let i = 0; i < a.length; i++) a[i] = data[i * 4 + channel];
+      for (let pass = 0; pass < 3; pass++) {
+        const reach = (narrow + (pass < narrowPasses ? 0 : 2) - 1) / 2;
+        average(a, b, width, height, reach, 1, width);
+        average(b, a, height, width, reach, width, 1);
+      }
+      for (let i = 0; i < a.length; i++) data[i * 4 + channel] = a[i];
+    }
+    ctx.putImageData(picture, 0, 0);
+  };
+
   const slide = document.querySelector('.s-heroes');
   const season = window.footballSeason;
   const fan = window.footballFan;
@@ -25,15 +59,130 @@
   const root = document.documentElement;
   const beat = Object.fromEntries([...slide.querySelectorAll('[data-heroes]')].map(el => [el.dataset.heroes, el]));
   const players = new Map((season.athletes ?? []).map(athlete => [athlete.name.toLowerCase(), athlete]));
-  const themeFog = season.gamedayHeroes?.fog;
-  if (themeFog) slide.style.setProperty('--heroes-fog-image', 'url(' + JSON.stringify(asset(themeFog)) + ')');
-  const emblem = season.artwork?.emblem || season.artwork?.openingEmblem;
-  if (emblem) {
-    const lockerEmblem = find('.heroes-locker-emblem');
-    lockerEmblem.addEventListener('error', () => { lockerEmblem.hidden = true; }, { once:true });
-    lockerEmblem.src = asset(emblem);
-    lockerEmblem.hidden = false;
+  const perf = window.storyPerf;
+  const idle = task => window.requestIdleCallback ? requestIdleCallback(task, { timeout:1500 }) : setTimeout(task, 120);
+  // A picture to paint from, and a promise that settles once it has loaded or failed.
+  function art(path) {
+    const image = new Image();
+    const settled = !path ? Promise.resolve() : new Promise(done => { image.onload = image.onerror = done; });
+    if (path) image.src = asset(path);
+    return [image, settled];
   }
+
+  // ---------- The locker room ----------
+  // The room is one soft picture: the photograph, its side panels dyed the team's color, the two light strips and
+  // the emblem, all blurred together. It is painted here once, small, and stretched over the screen, so the phone
+  // isn't blurring a screen of photograph under every frame of smoke and cards. A second copy has the emblem
+  // dimmed, for the summary, where it sits behind the title.
+  const room = find('.heroes-locker-room');
+  const [roomArt, roomReady] = art('art/gameday-heroes-locker-room.webp');
+  const [emblemArt, emblemReady] = art(season.artwork?.emblem || season.artwork?.openingEmblem);
+  const roomWidth = () => Math.max(frame.clientWidth, .5628 * frame.clientHeight);
+  // how soft the room is, as a share of its width: 1.4% of the screen's, between 3 and 7 px
+  const roomSoftness = () => Math.min(7, Math.max(3, .014 * frame.clientWidth)) / roomWidth();
+  let paintedSoftness = 0;
+
+  function teamColor(value) {
+    room.style.color = value;
+    const color = getComputedStyle(room).color;
+    room.style.color = '';
+    return color;
+  }
+
+  function paintRoom(canvas, emblemOpacity) {
+    const ctx = canvas.getContext('2d', { willReadFrequently:true });
+    const { width, height } = canvas;
+    const px = width / roomWidth();   // a CSS pixel of the room, in canvas pixels
+    // a shape on the left wall and its mirror image on the right
+    const walls = points => {
+      ctx.beginPath();
+      for (const mirrored of [false, true]) {
+        points.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo']((mirrored ? 1 - x : x) * width, y * height));
+        ctx.closePath();
+      }
+      ctx.fill();
+    };
+    ctx.drawImage(roomArt, 0, 0, width, height);
+    ctx.globalCompositeOperation = 'color';
+    ctx.fillStyle = teamColor('color-mix(in srgb,var(--team-red,#18479a) 88%,var(--hero-glow))');
+    walls([[0, .148], [.2125, .2625], [.2125, .3085], [0, .232]]);
+    ctx.globalCompositeOperation = 'source-over';
+    const glow = teamColor('var(--hero-glow)');
+    ctx.fillStyle = ctx.shadowColor = glow;
+    // a drop-shadow's length is its blur's deviation, twice what a canvas shadow of that blur has
+    ctx.shadowBlur = .016 * frame.clientWidth * px;
+    walls([[0, .08], [.22, .2285], [.2165, .231], [0, .086]]);
+    if (emblemArt.naturalWidth) {
+      // The emblem throws a tight dark shadow, and the two together a wide glow.
+      const fit = Math.min(.28 * width / emblemArt.naturalWidth, .098 * height / emblemArt.naturalHeight);
+      const w = emblemArt.naturalWidth * fit, h = emblemArt.naturalHeight * fit, margin = Math.ceil(8 * px);
+      const stamp = document.createElement('canvas');
+      stamp.width = Math.ceil(w) + 2 * margin;
+      stamp.height = Math.ceil(h) + 2 * margin;
+      const ink = stamp.getContext('2d');
+      ink.shadowColor = '#000c';
+      ink.shadowOffsetY = 2 * px;
+      ink.shadowBlur = 4 * px;
+      ink.drawImage(emblemArt, margin, margin, w, h);
+      ctx.shadowBlur = 38 * px;
+      ctx.globalAlpha = emblemOpacity;
+      ctx.drawImage(stamp, width / 2 - w / 2 - margin, .3235 * height - h / 2 - margin);
+      ctx.globalAlpha = 1;
+    }
+    ctx.shadowColor = 'transparent';
+    window.storyTheme.softenCanvas(ctx, roomSoftness() * width);
+  }
+
+  // Each copy is a task of its own, in idle time unless the chapter is already up.
+  function paintRooms() {
+    if (!roomArt.naturalWidth || !frame.clientWidth) return;
+    paintedSoftness = roomSoftness();
+    const later = task => slide.classList.contains('active') ? task() : idle(task);
+    later(() => {
+      paintRoom(find('.heroes-locker-lit'), 1);
+      later(() => paintRoom(find('.heroes-locker-dim'), .45));
+    });
+  }
+  Promise.all([roomReady, emblemReady]).then(() => {
+    // The room's softness follows the screen's shape. Paint it again when that has changed enough to see.
+    new ResizeObserver(() => {
+      if (Math.abs(roomSoftness() / paintedSoftness - 1) > .08) paintRooms();
+    }).observe(frame);
+  });
+
+  // ---------- The smoke ----------
+  // Two sheets of one picture drift over the floor. Each is painted once, already faded out toward its top, so the
+  // phone slides two finished pictures. (The fade was a mask over both sheets, cut again on every frame.)
+  // A sheet is drawn no finer than the picture or than this phone draws.
+  const [smokeArt, smokeReady] = art(season.gamedayHeroes?.fog || 'art/gameday-heroes-smoke.webp');
+  const smokeSheets = [...find('.heroes-fog').children];
+  // where the floor's fade, 4% to 39% of its height, falls on each sheet midway through its drift
+  const smokeFades = [[.1, .42], [0, .3]];
+  function paintSmoke() {
+    if (!smokeArt.naturalWidth) return;
+    smokeSheets.forEach((sheet, i) => {
+      const width = sheet.clientWidth, height = sheet.clientHeight;
+      if (!width || !height) return;
+      // the picture covers the sheet from its bottom edge
+      const cover = Math.max(width / smokeArt.naturalWidth, height / smokeArt.naturalHeight);
+      const scale = Math.min(1 / cover, perf.ratio());
+      sheet.width = Math.round(width * scale);
+      sheet.height = Math.round(height * scale);
+      const ctx = sheet.getContext('2d');
+      const w = smokeArt.naturalWidth * cover * scale, h = smokeArt.naturalHeight * cover * scale;
+      ctx.drawImage(smokeArt, (sheet.width - w) / 2, sheet.height - h, w, h);
+      const fade = ctx.createLinearGradient(0, smokeFades[i][0] * sheet.height, 0, smokeFades[i][1] * sheet.height);
+      fade.addColorStop(0, 'transparent');
+      fade.addColorStop(1, '#000');
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+    });
+  }
+  smokeReady.then(() => {
+    new ResizeObserver(paintSmoke).observe(find('.heroes-fog'));
+    perf.onChange(paintSmoke);
+  });
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -87,6 +236,7 @@
   const pullInterval = .19;
   const pullDuration = .21;
   const impactDuration = 170;
+  let titleHit = null;
   const driftVariation = [
     { angle:-.10, radius:.91, start:.73, tilt:-8, enter:.10 },
     { angle:.09, radius:1, start:.82, tilt:7, enter:.16 },
@@ -109,24 +259,29 @@
     tile.style.setProperty('--hero-enter', drift.enter + 's');
     tile.style.setProperty('--hero-drift', (pull - drift.enter).toFixed(2) + 's');
     tile.style.setProperty('--hero-pull', pull.toFixed(2) + 's');
+    // The mark drifts and its inner piece is pulled in, one move each, so the phone can run both without redrawing
+    // the logo and its shadow.
+    const pulled = element('span', 'heroes-game-pull');
+    const lettered = () => element('span', '', initials(game.opponent));
     if (mark) {
       const logo = new Image();
       logo.alt = '';
-      logo.addEventListener('error', () => tile.replaceChildren(initials(game.opponent)), { once:true });
+      logo.addEventListener('error', () => logo.replaceWith(lettered()), { once:true });
       logo.src = asset(mark);
-      tile.append(logo);
+      pulled.append(logo);
     } else {
-      tile.textContent = initials(game.opponent);
+      pulled.append(lettered());
     }
+    tile.append(pulled);
     tile.addEventListener('animationend', event => {
       if (event.animationName !== 'heroes-magnet') return;
-      gameTitle.getAnimations().filter(animation => animation.id === 'heroes-impact').forEach(animation => animation.cancel());
-      const hit = gameTitle.animate([
+      // The last knock is kept to hand, as asking the title for its animations had the page work out its style first.
+      titleHit?.cancel();
+      titleHit = gameTitle.animate([
         { transform:'scale(.961)' },
         { transform:'scale(1.045)', offset:.39 },
         { transform:'scale(1)' },
       ], { duration:impactDuration, easing:'ease-out' });
-      hit.id = 'heroes-impact';
     });
     marks.append(tile);
   });
@@ -186,20 +341,26 @@
       : `A ${play.yards}-yard go-ahead field goal against ${play.opponent}.`;
   }
 
+  // A hero's picture is built while the viewer is still looking at the unit's name, so the photograph is decoded
+  // and waiting when they tap.
   function renderPlayer() {
     const hero = heroes[heroIndex];
     const cutout = hero.art?.cutout;
     const headshot = hero.art?.portrait || players.get(hero.name.toLowerCase())?.portrait;
     const picture = element('div', 'heroes-image-frame ' + (cutout ? 'is-cutout' : 'is-portrait'));
     if (cutout) picture.style.setProperty('--heroes-cutout-mask', 'url(' + JSON.stringify(asset(cutout)) + ')');
-    picture.append(portrait(hero.name, cutout || headshot, cutout ? () => {
+    const image = portrait(hero.name, cutout || headshot, cutout ? () => {
       picture.classList.replace('is-cutout', 'is-portrait');
       return portrait(hero.name, headshot);
-    } : undefined));
+    } : undefined);
+    image.decode?.().catch(() => {});
+    picture.append(image);
     playerPhoto.replaceChildren(picture);
     beat.player.dataset.unit = hero.unit;
     unitTitle.firstElementChild.textContent = hero.label;
-    playerName.textContent = hero.name;
+    const lit = element('span', 'heroes-name-lit', hero.name);
+    lit.setAttribute('aria-hidden', 'true');
+    playerName.replaceChildren(hero.name, lit);
     playerName.setAttribute('aria-hidden', 'true');
     performance.setAttribute('aria-hidden', 'true');
     reveal.disabled = next.disabled = true;
@@ -302,6 +463,7 @@
   function setPhase(name) {
     phase = name;
     slide.dataset.phase = name;
+    holdArrow(name !== 'summary' && slide.classList.contains('active'));
   }
 
   function readyToReveal() {
@@ -372,6 +534,11 @@
     if (!shareFile) prepareShare();
   }
 
+  // Until the summary, a swipe or tap advances through the heroes. The toolbar reads this mark to hide its arrow.
+  function holdArrow(hold) {
+    if (frame.hasAttribute('data-heroes-hold') !== hold) frame.toggleAttribute('data-heroes-hold', hold);
+  }
+
   function show(name) {
     clearTimeout(timer);
     sparks.hidden = true;
@@ -379,13 +546,14 @@
     particles.length = 0;
     syncSparks();
     slide.removeAttribute('data-resumed');
-    for (const node of Object.values(beat)) node.hidden = true;
     const panel = name === 'teaser' ? beat.player : beat[name];
+    const again = !panel.hidden;
+    for (const node of Object.values(beat)) node.hidden = true;
     setPhase(name);
     if (name === 'teaser') renderPlayer();
     if (name === 'summary') renderSummary();
     // The same panel is reused between players and its entrance needs a fresh CSS animation.
-    void panel.offsetWidth;
+    if (again) void getComputedStyle(panel).display;
     panel.hidden = false;
     if (reduce.matches && name === 'teaser') readyToReveal();
     if (reduce.matches && (name === 'opening' || name === 'games')) {
@@ -424,7 +592,9 @@
   });
 
   function start() {
-    if (root.classList.contains('is-loading') || !slide.classList.contains('active')) return;
+    if (!slide.classList.contains('active')) return;
+    holdArrow(phase !== 'summary');
+    if (root.classList.contains('is-loading')) return;
     if (!phase) show('opening');
     else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('teaser');
     syncSparks();
@@ -438,9 +608,16 @@
   frame.addEventListener('slideenter', ({ detail }) => { if (detail === slide) start(); });
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== slide) return;
+    holdArrow(false);
     clearTimeout(timer);
     syncSparks();
     if (phase) slide.setAttribute('data-resumed', '');
+  });
+  // Left during the opening, its strips of faces would scroll on out of sight for as long as the story stays away.
+  // Coming back goes on to the teaser (start), so the opening is put away once the chapter has finished travelling
+  // off the screen (app.js), or at once on a quick return, which ends that travel.
+  slide.addEventListener('slidehidden', () => {
+    if (phase === 'opening' && !slide.classList.contains('active')) beat.opening.hidden = true;
   });
   start();
 
