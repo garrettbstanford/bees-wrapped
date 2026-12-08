@@ -141,6 +141,22 @@ Run `node tools/football/import-gameday-stats.mjs private/packet.json private/ma
 
 Keep real attendance and contact records in the separate restricted handoff. Scope production recipient delivery, hosting, custom sponsor activations, app placement, and alternate sports separately. The Aether sales and quote pages use the SUU demo and are kept outside each school preview.
 
+### Optional chapters requested in a quote
+
+The quote form asks which screens the school wants priced. The selections are a list of chapter names used by Aether for scoping. During team intake, confirm each selected chapter using the existing workbook settings and approved assets below. A quote selection alone does not enable a chapter. Use the existing fallbacks when a supplied asset is missing, and omit a chapter the school declines during intake.
+
+| Quote prompt | Existing team intake and recap consumer |
+| --- | --- |
+| Personalized jersey | Confirm the jersey and its sharing approval in [Athlete cards and jersey](#athlete-cards-and-jersey). Use the existing Settings and Media fields for the editor, with the shared blank uniform available. |
+| Gameday Loadout | Confirm locations, snacks, and gear in [Gameday loadout](#gameday-loadout). The picker and saved graphic reuse the Loadout and Media entries, with shared options filling unused slots. |
+| Gameday Photos | Confirm `chapters.eventPhotos` and any game times in [Schedule and results](#schedule-and-results). Use date matching or manual assignment when game times are unavailable. |
+| Post of the Season | Approve one post in the existing [Settings and Media fields](#workbook-and-media-formats). Use the approved still during loading or if a video is unavailable. Leave the group empty to omit the screen. |
+| Game Day Heroes | Confirm the chapter and use the existing [GameStatSources, GameStats, and HeroMedia formats](#import-gameday-heroes-stats). The recap omits the chapter when disabled or when the fan has no qualifying result. |
+| Team merchandise | Approve the store link and optional product rows in [Coach message, finale, and launch approval](#coach-message-finale-and-launch-approval). Show the store link alone if no products are supplied. |
+| Donor member experience | Confirm the member card, messages, events, and space in [Coach message, finale, and launch approval](#coach-message-finale-and-launch-approval). Omit the series when the school declines it or the recipient has no eligible membership. |
+
+For personalized chapters, use the existing [restricted recipient handoff](#separate-recipient-and-activity-handoff) and its join keys.
+
 ## Team and campaign
 
 | Prompt | What the team supplies | Use |
