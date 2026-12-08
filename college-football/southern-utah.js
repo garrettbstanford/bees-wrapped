@@ -231,9 +231,11 @@ window.footballSeason = {
   highlight: { date: '2026-09-05', title: 'The Beehive Bowl', detail: 'The T-Birds opened their home season with a rivalry win.' },
 };
 
-// Sample recipient for the private preview.
+// The review link can supply a display name in its fragment without putting it in the demo files.
+const previewName = window.location?.hash &&
+  new URLSearchParams(window.location.hash.slice(1)).get('previewName')?.trim().replace(/\s+/g, ' ');
 window.footballFan = {
-  name: 'John Doe',
+  name: previewName && previewName.length <= 80 ? previewName : 'John Doe',
   attended: ['2026-09-05', '2026-09-26', '2026-10-17', '2026-11-07'],
   donorClub: { level: 'gold', since: 2019 },   // sample membership: remove to leave the donor series out of the demo
 };
