@@ -833,7 +833,9 @@
     const dx = e.clientX - x, dy = e.clientY - y;
     const tap = Math.abs(dx) < 10 && Math.abs(dy) < 10;
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-      promptSlide('side');
+      if (dx > 0 && !slides[cur].dispatchEvent(new CustomEvent('storyswiperight', { cancelable:true }))) {
+        suppressSwipeClick = true;
+      } else promptSlide('side');
     } else if (tap && typedIn && control !== typedIn && (!control || control.matches('input'))) {
       leaveField();
     } else if (tap && !control) {

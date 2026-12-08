@@ -627,6 +627,17 @@
       <div class="heroes-game-marks" aria-hidden="true"></div>
       <h2>From the games<br>you saw</h2>
     </div>
+    <div class="heroes-beat heroes-teaser" data-heroes="teaser" hidden>
+      <h2 class="heroes-unit"></h2>
+      <button class="heroes-reveal" type="button">
+        <span class="heroes-action">
+          <span class="pack-tap-hint" aria-hidden="true">
+            <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+          </span>
+          <span>Tap to reveal</span>
+        </span>
+      </button>
+    </div>
     <div class="heroes-beat heroes-player" data-heroes="player" hidden>
       <h2 class="heroes-unit"></h2>
       <div class="heroes-player-photo"></div>
@@ -635,11 +646,9 @@
         <dl class="heroes-stats"></dl>
         <p class="heroes-highlight" hidden></p>
       </div>
-      <button class="heroes-advance" type="button">
-        <span class="pack-tap-hint" aria-hidden="true">
-          <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
-        </span>
-        <span>Tap to continue</span>
+      <button class="heroes-action heroes-continue" type="button">
+        <svg class="heroes-swipe-arrow" viewBox="0 0 48 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h39m-8-7 8 7-8 7"/></svg>
+        <span>Swipe right</span>
       </button>
     </div>
     <div class="heroes-beat heroes-summary" data-heroes="summary" hidden>
