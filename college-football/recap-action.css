@@ -1,3 +1,5 @@
+:root { --finale-toolbar-height:64px; } /* The recap controls and the embedded finale share this bottom row. */
+
 .recap-action, .recap-action:is(:hover, :active) {
   --ticket-edge:color-mix(in srgb,var(--team-accent) 31%,var(--team-paper));
   position:relative;

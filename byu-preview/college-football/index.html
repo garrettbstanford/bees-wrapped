@@ -792,8 +792,13 @@
       <h2 data-words>Thanks for backing <span data-copy="shortTeam"></span> Football.</h2>
     </div>
     <div class="supporter-beat supporter-saved" data-duration="4600"><h2 data-words>What’s next is members only.</h2></div>
-    <!-- The member card (donor-club.js prints both sides) slides up with "Thanks for backing…" and stays: a tap turns
-         it over, as the trading cards do -->
+    <p class="supporter-card-label" aria-hidden="true">Tap the card for your stats</p>
+  </section>
+  <!-- The member card (donor-club.js prints both sides). It's dealt on the thank-you, and from the locker room on it
+       waits tucked down at the bottom of the window, under the toolbar: a tap brings it up, and the close button or a swipe down
+       puts it back. A tap on the card turns it over, as on the trading cards. -->
+  <button class="member-card-backdrop" type="button" aria-label="Put your member card away" tabindex="-1"></button>
+  <div class="member-card-pocket">
     <div class="supporter-card">
       <div class="club-card-mount">
         <div class="club-card">
@@ -802,12 +807,14 @@
         </div>
       </div>
       <button class="supporter-card-turn" type="button" aria-label="Turn your member card over to see your stats"></button>
+      <button class="member-card-close" type="button" aria-label="Put your member card away">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
       <span class="pack-tap-hint supporter-card-hint" aria-hidden="true">
         <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
       </span>
     </div>
-    <p class="supporter-card-label" aria-hidden="true">Tap the card for your stats</p>
-  </section>
+  </div>
   <section class="slide story s-locker" data-hold data-next-cue="8" aria-label="The members-only locker room">
     <div class="locker-view">
       <div class="locker-pan">
@@ -816,7 +823,7 @@
           <span class="locker-gift-orb" aria-hidden="true">
             <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path class="fill" d="M7.5 13.2h2.6v2.6H7.5z"/></svg>
           </span>
-          <span class="locker-gift-label">Member events</span>
+          <span class="locker-gift-label" data-club="events">Member events</span>
         </button>
         <button class="locker-gift is-main" type="button" data-gift="messages">
           <span class="locker-gift-stack" aria-hidden="true"></span>
@@ -893,11 +900,13 @@
           <span class="recap-action-face" aria-hidden="true"></span>
           Explore football tickets
         </a>
-        <p class="next-ticket-availability">Available now!</p>
-        <button class="recap-action fx rise" type="button" data-share style="--d:.72s">
-          <span class="recap-action-face" aria-hidden="true"></span>
-          Share my season
-        </button>
+        <div class="next-ticket-details">
+          <p class="next-ticket-availability">Available now!</p>
+          <button class="recap-action fx rise" type="button" data-share style="--d:.72s">
+            <span class="recap-action-face" aria-hidden="true"></span>
+            Share my season
+          </button>
+        </div>
       </div>
       <div class="signoff fx rise" style="--d:.9s"><span class="brand-text" data-copy="team"></span><span class="eyebrow" data-copy="seasonLabel"></span></div>
     </div>

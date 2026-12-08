@@ -13,7 +13,7 @@
   const previewButton = frame.querySelector('.donor-preview');
   // Only a recipient the team's records show in its club sees the series.
   if (!club?.name || !member) {
-    for (const slide of [note, locker, previewButton]) slide?.remove();
+    for (const slide of [note, locker, previewButton, ...frame.querySelectorAll('.member-card-pocket, .member-card-backdrop')]) slide?.remove();
     return;
   }
   // The chapter dots start the story from the opening at their slide (app.js), so the button presses the note's.
@@ -31,6 +31,11 @@
   // the team accent, and settling (donor-club.css). A card's lines share one clock, so its second line follows the
   // first. A screen reader reads each line whole, from a hidden copy.
   const LETTER = 22, WORD = 55, LINE = 180;   // ms from one letter, word or line to the next
+  // The team can put its own words to the thanks and the last line (donorClub.thanksLine, donorClub.nextLine);
+  // otherwise they read "Thanks for backing [team] Football." and "What's next is members only."
+  for (const [selector, line] of [['.supporter-thanks h2', club.thanksLine], ['.supporter-saved h2', club.nextLine]]) {
+    if (line?.trim()) note.querySelector(selector).textContent = line.trim();
+  }
   for (const beat of note.querySelectorAll('.supporter-beat')) {
     let at = 0;
     for (const line of beat.querySelectorAll('[data-words]')) {
@@ -65,13 +70,15 @@
       at += LINE;
     }
   }
-  let noteLength = 0, currentBeat = null;
+  let noteLength = 0, currentBeat = null, noteComplete = false;
   const beats = [...note.querySelectorAll('.supporter-beat')].map(element => {
     const startsAt = noteLength;
     noteLength += Number(element.dataset.duration);
     return { element, startsAt, endsAt:noteLength };
   });
   note.dataset.duration = noteLength;
+  const finalBeat = beats.at(-1);
+  const finalLetter = [...finalBeat.element.querySelectorAll('.supporter-char')].at(-1);
   // app.js paints the note as its clock runs. The member card comes in with the line marked data-card and stays. On
   // the last line the story waits with it (data-hold), for the viewer to turn it over, until they move on.
   const cardFrom = beats.find(item => item.element.hasAttribute('data-card'))?.startsAt ?? Infinity;
@@ -79,7 +86,8 @@
     const beat = beats.find(item => elapsed < item.endsAt) ?? beats.at(-1);
     if (beat === currentBeat) return;
     note.classList.toggle('shows-card', beat.startsAt >= cardFrom);
-    const hold = beat === beats.at(-1) && beat.startsAt >= cardFrom;
+    placeCard();
+    const hold = beat === finalBeat && beat.startsAt >= cardFrom;
     if (hold !== note.hasAttribute('data-hold')) {
       note.toggleAttribute('data-hold', hold);
       note.dispatchEvent(new Event('slideholdchange', { bubbles:true }));
@@ -96,7 +104,7 @@
   // ---------- The member card ----------
   // A gold edition of the trading cards (athlete-pack.js), on the same print: the front is the club's mark struck over
   // the stadium with the member's name at its foot, the back their own season. A tap turns it over, as on the cards.
-  const card = note.querySelector('.supporter-card');
+  const card = frame.querySelector('.supporter-card');
   const cardTurner = card.querySelector('.supporter-card-turn');
   const sides = { front:card.querySelector('.club-card-front'), back:card.querySelector('.club-card-back') };
   const cardLabel = note.querySelector('.supporter-card-label');
@@ -105,13 +113,19 @@
   const holder = fan.recipientType === 'company' ? fan.name?.trim() :
     fan.name?.trim() || [fan.firstName, fan.lastName].filter(Boolean).join(' ').trim();
   const shortName = club.shortName || club.name;
-  const fill = { shortName, membersOnly: `${shortName} members only` };
+  // The giving organization the club belongs to, if any, such as an athletic fund over its sports' clubs
+  const parent = club.foundation?.name ? { name:club.foundation.name, shortName:club.foundation.shortName || club.foundation.name } : null;
+  const fill = { shortName, membersOnly: `${shortName} members only`, events: `${shortName} events` };
   frame.querySelectorAll('[data-club]').forEach(el => { el.textContent = fill[el.dataset.club] ?? ''; });
   const metal = /^#[0-9a-f]{6}$/i.test(level.color ?? '') ? level.color : '#c9a45c';   // gold unless the level has its own
   card.style.setProperty('--club-metal', metal);
   const since = Number(member.since);
   const seasons = Number.isInteger(since) && since <= season.season ? season.season - since + 1 : 0;
   const memberLine = seasons ? `Member since ${since}` : `${levelLabel} member`;
+  const frontLine = seasons ? `${shortName} member since ${since}` : `${shortName} ${levelLabel} member`;
+  // The back's header: the organization over the club, or the club over the level
+  const [kicker, title] = parent ? [parent.name, club.name] : [club.name, `${levelLabel} member`];
+  const nameLines = parent ? [`${levelLabel} member`, seasons ? `Since ${since}` : ''] : [memberLine, ''];
   const [[homeGames] = [], [winsSeen] = [], [pointsSeen] = []] = window.storyTheme.stats ?? [];
   const memberStats = [
     ...(homeGames ? [[homeGames === 1 ? 'Home game' : 'Home games', homeGames], [winsSeen === 1 ? 'Win seen' : 'Wins seen', winsSeen],
@@ -264,9 +278,14 @@
     ctx.lineWidth = 3;
     ctx.stroke(windowPath);
     mark(26, 21, 106, 71);
-    type(levelLabel.toUpperCase(), 201, 76, 50, 96, { color:body, weight:'900', align:'center' });
+    // The tab, where a player's number goes: a level ending in a number sets it like one, its word over it
+    const numbered = levelLabel.match(/^(.*\D)\s+(\d{1,2})$/);
+    if (numbered) {
+      type(numbered[1].toUpperCase(), 234, 39, 25, 112, { color:body, weight:'800', align:'center', spacing:2.5 });
+      type(numbered[2], 200, 104, 76, 84, { color:body, weight:'900', align:'center' });
+    } else type(levelLabel.toUpperCase(), 201, 76, 50, 96, { color:body, weight:'900', align:'center' });
     memberName(56, 1042, 744, 130);
-    type(memberLine.toUpperCase(), 53, 1157, 40, 758, { spacing:2.2 });
+    type(frontLine.toUpperCase(), 53, 1157, 40, 758, { spacing:2.2 });
   }
 
   // The back, line for line the trading card's: the header, the picture beside the name, and the season's numbers
@@ -275,8 +294,8 @@
     ctx.fillStyle = foil;
     ctx.fill(new Path2D('M0 0 H320 L304 16 H0 Z'));
     mark(edge, 28, 103, 72);
-    type(club.name.toUpperCase(), 171, 54, 25, right - 171, { color:pale, spacing:2 });
-    type(`${levelLabel} member`.toUpperCase(), 168, 101, 47, right - 168, { weight:'900' });
+    type(kicker.toUpperCase(), 171, 54, 25, right - 171, { color:pale, spacing:2 });
+    type(title.toUpperCase(), 168, 101, 47, right - 168, { weight:'900' });
     block(edge, 123, span, 3, foil);
     const rowHeight = 80, statsBottom = 1024, statsTop = statsBottom - memberStats.length * rowHeight;
     const photoTop = 153, photoHeight = (memberStats.length ? statsTop - 90 : 1004) - photoTop;
@@ -290,7 +309,8 @@
     ctx.restore();
     const infoX = edge + photoWidth + 30, infoWidth = right - infoX, middle = photoTop + photoHeight / 2;
     memberName(infoX, middle + 24, infoWidth, 96);
-    type(memberLine, infoX + 2, middle + 83, 39, infoWidth - 2, { weight:'600', color:pale });
+    type(nameLines[0], infoX + 2, middle + 83, 39, infoWidth - 2, { weight:'600', color:pale });
+    if (nameLines[1]) type(nameLines[1], infoX + 2, middle + 132, 39, infoWidth - 2, { weight:'600', color:pale });
     if (memberStats.length) {
       block(edge, statsTop - 62, 8, 38, foil);
       type('YOUR SEASON', edge + 23, statsTop - 28, 39, span - 23, { weight:'800', spacing:1.6 });
@@ -304,7 +324,7 @@
     }
     block(edge, 1088, span, 4, foil);
     type(`${season.season}  /  FOOTBALL`, edge, 1153, 31, span * .6, { color:pale, spacing:2 });
-    type(`${shortName}  /  ${levelLabel}`.toUpperCase(), right, 1153, 31, span * .38, { align:'right', color:pale, spacing:2 });
+    type(`${parent?.shortName || shortName}  /  ${levelLabel}`.toUpperCase(), right, 1153, 31, span * .38, { align:'right', color:pale, spacing:2 });
   }
 
   // A tap turns the card over, the same way each time, as the trading cards do. The press tilts it toward the finger.
@@ -313,30 +333,163 @@
     card.classList.toggle('is-showing-back', back);
     sides.front.setAttribute('aria-hidden', String(back));
     sides.back.setAttribute('aria-hidden', String(!back));
-    cardTurner.setAttribute('aria-label', back ? 'Turn your member card back to the front' : 'Turn your member card over to see your stats');
+    labelCard();
+  }
+  function turnCard() {
+    cardTurn += 180;
+    card.style.setProperty('--card-turn', `${cardTurn}deg`);
+    card.classList.add('has-turned');
+    note.classList.add('has-turned-card');
+    showSide(cardTurn % 360 !== 0);
+    window.sound?.effect('card', cardTurner);
+  }
+  function resetCard() {
+    cardTurn = 0;
+    card.style.removeProperty('--card-turn');
+    card.classList.remove('has-turned');
+    note.classList.remove('has-turned-card');
+    showSide(false);
+  }
+
+  // ---------- Where the card is (data-member-card on the frame, donor-club.css) ----------
+  // "note": dealt on the thank-you. "peek": in the locker room, tucked down at the bottom of the window, just its top
+  // showing, under the toolbar where they overlap. "open": brought up over the screen. None: gone below, as on the
+  // closing screens, whose buttons sit where it would peek. The card is laid out at its open size, so it's sharp
+  // there, and scaled down to its other places (--note, --peek, --away).
+  const backdrop = frame.querySelector('.member-card-backdrop');
+  const closer = card.querySelector('.member-card-close');
+  const PEEK = 56;   // px of the card showing at the bottom of the window, the toolbar over it
+  let cardOpen = false, notePlace = null;
+  function measureCard() {
+    const H = frame.clientHeight, W = frame.clientWidth;
+    const w = card.offsetWidth, h = card.offsetHeight, center = card.offsetTop + h / 2;
+    if (!w) return;
+    const foot = Math.max(78, H * .106) + 40;   // clear of the toolbar, with "Tap the card for your stats" under it
+    const noteWidth = Math.min(W * .8, (H * .65 - foot) * .72), noteScale = noteWidth / w, peekScale = noteScale * .88;
+    const place = (middle, scale) => `translateY(${(middle - center).toFixed(1)}px) scale(${scale.toFixed(4)})`;
+    notePlace = { y:H - foot - noteWidth / .72 / 2 - center, scale:noteScale, height:H };
+    card.style.setProperty('--note', place(H - foot - noteWidth / .72 / 2, noteScale));
+    card.style.setProperty('--peek', place(H - PEEK + peekScale * h / 2, peekScale));
+    card.style.setProperty('--away', place(H + peekScale * h / 2 + 24, peekScale));
+  }
+  new ResizeObserver(measureCard).observe(frame);
+  function placeCard() {
+    const active = frame.querySelector('.slide.active');
+    let where = '';
+    if (active === note) where = note.classList.contains('shows-card') ? 'note' : '';
+    else if (active === locker) {
+      where = frame.classList.contains('is-locker-sheet') ? '' : cardOpen ? 'open' : 'peek';
+    }
+    if (where !== 'open') cardOpen = false;
+    if ((frame.dataset.memberCard ?? '') === where) return;
+    if (where) frame.dataset.memberCard = where;
+    else delete frame.dataset.memberCard;
+    labelCard();
+  }
+  // Back on a thank-you already seen through, the card comes back up from the bottom to its
+  // place under the last line, the way the trading cards are dealt in again (transitions.css, pack-cards-arrive):
+  // after a beat it rises, carries a little past and settles, growing back to size on the way.
+  let cardReturn;
+  function growCardBack() {
+    const from = getComputedStyle(card).transform;
+    card.classList.add('is-returning');   // in place of the first visit's deal (donor-club.css)
+    placeCard();
+    if (!motion.matches || !notePlace || from === 'none') return;
+    const { y, scale, height } = notePlace;
+    cardReturn = card.animate([
+      { transform:from, easing:'cubic-bezier(.2,.6,.35,1)' },
+      { transform:`translateY(${(y - height * .013).toFixed(1)}px) scale(${scale.toFixed(4)}) rotate(-.6deg)`, offset:.52,
+        easing:'cubic-bezier(.45,0,.4,1)' },
+      { transform:`translateY(${y.toFixed(1)}px) scale(${scale.toFixed(4)}) rotate(0deg)` },
+    ], { duration:620, delay:300, fill:'backwards' });
+  }
+  function labelCard() {
+    const where = frame.dataset.memberCard;
+    const back = card.classList.contains('is-showing-back');
+    cardTurner.setAttribute('aria-label', where === 'peek' ? 'Show your member card' :
+      back ? 'Turn your member card back to the front' : 'Turn your member card over to see your stats');
+  }
+  function openCard(byKeyboard) {
+    cardOpen = true;
+    placeCard();
+    if (byKeyboard) closer.focus({ preventScroll:true });
+  }
+  function closeCard() {
+    const focused = card.contains(document.activeElement);
+    cardOpen = false;
+    placeCard();
+    if (focused) cardTurner.focus({ preventScroll:true });
+  }
+  closer.addEventListener('click', closeCard);
+  addEventListener('keydown', event => { if (event.key === 'Escape' && cardOpen) closeCard(); });
+
+  // A tap on the tucked-away card brings it up; on the card itself, a tap turns it, and a tap outside it puts it away.
+  // Brought up, it follows a drag down, from the card or the dimmed screen around it, and goes back down past
+  // a short pull or a flick; a drag up on the tucked-away card brings it up. Each step is claimed (preventDefault) so
+  // the story doesn't move as well (app.js).
+  let cardDrag = null, cardDragged = false;
+  function startCardDrag(event, where) {
+    cardDragged = false;
+    if (where !== 'open' && where !== 'peek') return;
+    cardDrag = { id:event.pointerId, x:event.clientX, y:event.clientY, where, moved:false, last:[event.timeStamp, event.clientY] };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveCard(event) {
+    if (cardDrag?.id !== event.pointerId) return;
+    const dx = event.clientX - cardDrag.x, dy = event.clientY - cardDrag.y;
+    if (!cardDrag.moved) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      // Tucked away, only a drag up is the card's: down (back a screen) and across are the story's
+      if (cardDrag.where === 'peek' && (dy > 0 || Math.abs(dx) > Math.abs(dy))) { cardDrag = null; return; }
+      cardDrag.moved = cardDragged = true;
+      event.currentTarget.classList.remove('is-pressed');
+      if (cardDrag.where === 'open') card.classList.add('is-dragging');
+    }
+    event.preventDefault();
+    cardDrag.speed = (event.clientY - cardDrag.last[1]) / Math.max(1, event.timeStamp - cardDrag.last[0]);
+    cardDrag.last = [event.timeStamp, event.clientY];
+    if (cardDrag.where === 'open') card.style.setProperty('--drag', `${dy > 0 ? dy : dy * .2}px`);
+  }
+  function endCardDrag(event) {
+    if (cardDrag?.id !== event.pointerId) return;
+    const { where, moved, y, speed = 0 } = cardDrag;
+    cardDrag = null;
+    if (!moved) return;   // a tap: its click acts
+    event.preventDefault();
+    const dy = event.clientY - y;
+    card.classList.remove('is-dragging');
+    card.style.removeProperty('--drag');
+    if (where === 'open' && event.type === 'pointerup' && (dy > 90 || (dy > 24 && speed > .45))) closeCard();
+    if (where === 'peek' && event.type === 'pointerup' && dy < -24) openCard();
+  }
+  for (const surface of [cardTurner, backdrop]) {
+    surface.addEventListener('pointermove', moveCard);
+    surface.addEventListener('pointerup', endCardDrag);
+    surface.addEventListener('pointercancel', endCardDrag);
   }
   cardTurner.addEventListener('pointerdown', event => {
     const box = cardTurner.getBoundingClientRect();
     const across = (value, start, size) => clamp((value - start) / size * 2 - 1, -1, 1).toFixed(3);
     card.style.setProperty('--press-x', across(event.clientX, box.left, box.width));
     card.style.setProperty('--press-y', across(event.clientY, box.top, box.height));
+    startCardDrag(event, frame.dataset.memberCard);
   });
-  cardTurner.addEventListener('click', () => {
-    cardTurn += 180;
-    card.style.setProperty('--card-turn', `${cardTurn}deg`);
-    note.classList.add('has-turned-card');
-    showSide(cardTurn % 360 !== 0);
-    window.sound?.effect('card', cardTurner);
+  backdrop.addEventListener('pointerdown', event => startCardDrag(event, frame.dataset.memberCard));
+  cardTurner.addEventListener('click', event => {
+    if (cardDragged) { cardDragged = false; return; }
+    if (frame.dataset.memberCard === 'peek') openCard(event.detail === 0);
+    else turnCard();
   });
-  function resetCard() {
-    cardTurn = 0;
-    card.style.removeProperty('--card-turn');
-    note.classList.remove('has-turned-card');
-    showSide(false);
-  }
+  backdrop.addEventListener('click', () => {
+    if (cardDragged) { cardDragged = false; return; }
+    closeCard();
+  });
 
   // ---------- The locker room ----------
   const room = club.locker ?? {};
+  const roomName = room.name?.trim() || 'locker room';
+  locker.querySelector('.locker-heading h2').textContent = `Welcome to the ${roomName}`;
+  locker.setAttribute('aria-label', `The members-only ${roomName}`);
   const view = locker.querySelector('.locker-view');
   const pan = locker.querySelector('.locker-pan');
   const photo = locker.querySelector('.locker-photo');
@@ -349,7 +502,7 @@
   const sheetTitle = sheet.querySelector('#locker-sheet-title');
   const closeButton = sheet.querySelector('.locker-sheet-close');
   const placement = { events:[14, 51], messages:[46.5, 46], footage:[84.5, 52], ...room.gifts };
-  const titles = { messages:'From the team', events:'Member events', footage:'Game film' };
+  const titles = { messages:'From the team', events:`${shortName} events`, footage:'Game film' };
 
   // Any gift without content stays out of the room.
   const messages = buildMessages();
@@ -591,6 +744,7 @@
     void sheet.offsetWidth;
     sheet.classList.add('is-open');
     frame.classList.add('is-locker-sheet');
+    placeCard();
     if (!opened.has(name)) {
       opened.add(name);
       from.classList.add('is-opened');
@@ -606,6 +760,7 @@
     stopFootage();
     stopMessageVideo();
     frame.classList.remove('is-locker-sheet');
+    placeCard();
     sheet.classList.remove('is-open');
     const hide = () => { if (!sheet.classList.contains('is-open')) sheet.hidden = true; };
     if (immediately || !motion.matches) hide();
@@ -864,14 +1019,24 @@
   }
 
   // ---------- Entering and leaving ----------
+  // A completed thank-you stays on the card for the rest of this recap, from either direction.
   frame.addEventListener('slideenter', ({ detail }) => {
     if (detail === note || detail === locker) requestPhoto();
+    queueMicrotask(placeCard);   // after the note below has started over
     if (detail === note) {
-      currentBeat?.element.classList.remove('is-showing');
-      currentBeat = null;
-      resetCard();
-      void note.offsetWidth;
-      window.storyTheme.paintSupporterNote(0);
+      note.classList.toggle('is-returning', noteComplete);
+      if (noteComplete) {
+        for (const item of beats) item.element.classList.remove('is-leaving');   // the line before it has gone
+        growCardBack();
+        note.dispatchEvent(new CustomEvent('chapterreveal', { bubbles:true, detail:1.3 }));   // the cue on (app.js)
+      } else {
+        card.classList.remove('is-returning');
+        currentBeat?.element.classList.remove('is-showing');
+        currentBeat = null;
+        resetCard();
+        void note.offsetWidth;
+        window.storyTheme.paintSupporterNote(0);
+      }
     }
     if (detail === locker) {
       layout();
@@ -885,6 +1050,14 @@
     }
   });
   frame.addEventListener('slideleave', ({ detail }) => {
+    if (detail === note) {
+      // The last line holds as soon as it starts. Its last letter may still be writing when the fan scrolls.
+      // With reduced motion the letters appear together and there is no animation to wait for.
+      if (!noteComplete && currentBeat === finalBeat) {
+        noteComplete = !finalLetter || finalLetter.getAnimations().every(animation => animation.playState === 'finished');
+      }
+      cardReturn?.cancel();
+    }
     if (detail !== locker) return;
     filmPlayer.querySelector('video')?.pause();
     window.storyTheme.pauseYouTube(filmPlayer.querySelector('iframe'));
@@ -900,7 +1073,7 @@
   const stadiumCredit = document.querySelector('#media-credits .photo-credit');
   if (credit?.author && stadiumCredit) {
     const line = stadiumCredit.cloneNode(true);
-    line.querySelector('h3').textContent = 'Locker room photo';
+    line.querySelector('h3').textContent = `${roomName[0].toUpperCase()}${roomName.slice(1)} photo`;
     const author = line.querySelector('[data-credit="author"]');
     const license = line.querySelector('[data-credit="license"]');
     author.textContent = credit.author;
