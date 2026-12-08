@@ -262,7 +262,7 @@ test('builds a separate local or linked preview and leaves the previous build in
   assert.match(finale, /Back in 2030 \| North &amp; Summit Football/);
   assert.doesNotMatch(recap + finale, /suu-|southern-utah|tbirdtickets|for-schools|championship-preview/);
   assert.equal(await readFile(join(destination, 'index.html'), 'utf8'), recap);
-  for (const path of ['southern-utah.js', 'for-schools.html', 'art/suu-opening-film.mp4', 'finale/suu-finale-art.js', 'championship-preview.js', 'art/championship']) {
+  for (const path of ['southern-utah.js', 'suu-demo-heroes.js', 'for-schools.html', 'art/suu-opening-film.mp4', 'finale/suu-finale-art.js', 'championship-preview.js', 'art/championship']) {
     await assert.rejects(lstat(join(compiled, path)), { code: 'ENOENT' });
   }
   const configPath = join(compiled, 'campaign.js');

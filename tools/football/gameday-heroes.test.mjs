@@ -1,11 +1,38 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { gamedayHeroes } from './gameday-heroes.mjs';
 import { importCfbd, importOfficial } from './import-gameday-stats.mjs';
 import { COLUMNS, compilePacket } from './packet.mjs';
 
 const byuPacket = () => JSON.parse(readFileSync(new URL('../../examples/byu-football/packet.json', import.meta.url), 'utf8'));
+
+test('the SUU preview picks different heroes and totals for different attended games', () => {
+  const read = name => readFileSync(new URL('../../public/college-football/' + name, import.meta.url), 'utf8');
+  const window = {};
+  runInNewContext(read('southern-utah.js'), { window });
+  const lookup = read('suu-demo-heroes.js');
+  const score = attended => {
+    window.footballFan.attended = attended;
+    runInNewContext(lookup, { window });
+    return window.footballFan.gamedayHeroes;
+  };
+  const sample = score(window.footballFan.attended);
+  assert.equal(sample.gamesAttended, 4);
+  assert.equal(sample.units.offense.name, 'Will Burns');
+  assert.equal(sample.units.offense.totals.passingYards, 671);
+  const opener = score(['2026-09-05']);
+  assert.equal(opener.units.specialTeams.status, 'no-qualifier');
+  const idahoState = score(['2026-09-26', '2026-09-26']);
+  assert.equal(idahoState.gamesAttended, 1);
+  assert.equal(idahoState.units.offense.name, 'Floyd Chalk');
+  assert.equal(idahoState.units.defense.name, 'Mason Stromstad');
+  assert.equal(idahoState.units.specialTeams.name, 'Jayden Rogers');
+  assert.equal(score(['2026-09-26', '2026-09-05']).gamesAttended, 2);
+  assert.equal(score(['2026-09-05', 'unknown']), undefined);
+  assert.equal(score([]), undefined);
+});
 
 test('the five-game BYU fan gets accurate totals, while changing attendance changes awards', () => {
   const { heroStats, fan } = compilePacket(byuPacket());

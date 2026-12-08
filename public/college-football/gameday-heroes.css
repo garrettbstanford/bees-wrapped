@@ -149,6 +149,7 @@
   box-shadow:0 3px 9px #02040a;
   filter:brightness(.84) saturate(.9);
 }
+.heroes-track .heroes-monogram {font-size:min(9cqw,36px)}
 .heroes-game-marks {position:absolute;inset:0;z-index:1;pointer-events:none}
 .heroes-game-mark {
   position:absolute;
@@ -164,6 +165,19 @@
 }
 .heroes-game-mark img {width:100%;height:100%;object-fit:contain}
 .heroes-games h2 {font-size:clamp(35px,11cqw,58px)}
+.heroes-teaser {
+  display:grid;
+  place-items:center;
+}
+.heroes-teaser .heroes-unit {
+  align-self:center;
+  padding-inline:var(--hero-edge);
+  color:var(--hero-ink);
+  font-size:clamp(44px,14cqw,75px);
+  text-wrap:balance;
+  white-space:normal;
+}
+.heroes-teaser .opening-letter {color:inherit}
 .heroes-player {
   display:grid;
   grid-template-rows:auto minmax(0,1fr) auto auto auto;
@@ -283,7 +297,56 @@
   font:600 clamp(12px,3.7cqw,16px)/1.2 Barlow,sans-serif;
 }
 .heroes-highlight[hidden] {display:none}
-:is(.heroes-advance,.heroes-share).recap-action {
+.heroes-action {
+  position:relative;
+  z-index:2;
+  display:grid;
+  justify-items:center;
+  align-content:end;
+  min-width:140px;
+  min-height:clamp(63px,10cqh,80px);
+  padding:0 9px 2px;
+  border:0;
+  border-radius:9px;
+  background:none;
+  color:var(--hero-ink);
+  font:800 clamp(12px,3.6cqw,16px)/1.1 Barlow,sans-serif;
+  letter-spacing:.08em;
+  text-shadow:0 2px 10px #000;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.heroes-action .pack-tap-hint {
+  top:0;
+  left:50%;
+  width:clamp(47px,13cqw,60px);
+  translate:-44.5% 0;
+  opacity:1;
+  visibility:visible;
+}
+.heroes-reveal {
+  position:absolute;
+  z-index:2;
+  inset:0;
+  display:grid;
+  place-items:end center;
+  padding:0 var(--hero-edge) clamp(48px,12cqh,108px);
+  border:0;
+  background:none;
+  cursor:pointer;
+}
+.heroes-reveal:focus-visible {outline:none}
+.heroes-reveal:focus-visible .heroes-action,.heroes-continue:focus-visible {
+  outline:2px solid var(--hero-glow);
+  outline-offset:3px;
+}
+.heroes-swipe-arrow {
+  width:clamp(35px,11cqw,48px);
+  margin-bottom:8px;
+  color:var(--hero-glow);
+  filter:drop-shadow(0 0 5px var(--team-accent));
+}
+.heroes-share.recap-action {
   z-index:2;
   display:inline-flex;
   align-items:center;
@@ -298,7 +361,7 @@
   display:grid;
   align-content:center;
   justify-items:center;
-  gap:clamp(18px,4.7cqh,42px);
+  gap:clamp(14px,3.2cqh,30px);
   padding:62px var(--hero-edge) 55px;
 }
 .heroes-summary h2 {font-size:clamp(37px,11cqw,66px);text-shadow:0 5px 23px #000}
@@ -311,16 +374,32 @@
   list-style:none;
 }
 .heroes-lineup li {
-  display:grid;
-  grid-template-columns:clamp(53px,17cqw,85px) 1fr;
-  align-items:center;
-  gap:clamp(11px,3.8cqw,19px);
   border:1px solid #b5ceff54;
   border-radius:13px;
   overflow:hidden;
   background:linear-gradient(135deg,#a6c9ff22,#101523dc 65%);
   text-align:left;
 }
+.heroes-lineup summary {
+  display:grid;
+  grid-template-columns:clamp(47px, min(16cqw,9cqh), 77px) minmax(0,1fr) auto;
+  align-items:center;
+  gap:clamp(10px,3.2cqw,17px);
+  padding-inline-end:14px;
+  list-style:none;
+  cursor:pointer;
+}
+.heroes-lineup summary::-webkit-details-marker {display:none}
+.heroes-lineup summary::after {
+  content:"";
+  width:8px;
+  height:8px;
+  border:solid var(--hero-glow);
+  border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.heroes-lineup details[open] summary::after {transform:translateY(2px) rotate(225deg)}
+.heroes-lineup summary:focus-visible {outline:2px solid var(--hero-glow);outline-offset:-2px}
 .heroes-lineup :is(img,.heroes-monogram) {
   display:grid;
   width:100%;
@@ -330,13 +409,21 @@
   background:var(--hero-deep);
   font-size:25px;
 }
-.heroes-lineup span:last-child {padding:7px 7px 7px 0}
+.heroes-lineup summary span {padding-block:6px}
 .heroes-lineup small {
   display:block;
   color:var(--hero-glow);
   font:800 clamp(11px,3.5cqw,15px)/1 Barlow,sans-serif;
   text-transform:uppercase;
 }
+.heroes-summary-performance {
+  padding:10px 8px;
+  border-top:1px solid #b5ceff38;
+  text-align:center;
+  background:#080b1499;
+}
+.heroes-summary-performance dd {font-size:clamp(20px,6.3cqw,30px)}
+.heroes-summary-performance .heroes-highlight {margin-top:7px}
 .heroes-lineup strong {
   display:block;
   margin-top:3px;
@@ -351,11 +438,10 @@
   .s-heroes.active .heroes-opening:not([hidden]) {
     animation:heroes-intro-clock 2.24s linear both;
   }
-  .heroes-opening:not([hidden]) .heroes-track {animation:heroes-scroll 5.8s linear infinite}
-  .heroes-opening:not([hidden]) .heroes-carousel-bottom .heroes-track {
-    animation-direction:reverse;
-    animation-delay:-.35s;
+  .heroes-opening:not([hidden]) .heroes-track {
+    animation:heroes-scroll 5.8s linear infinite;
   }
+  .heroes-opening:not([hidden]) .heroes-carousel-bottom .heroes-track {animation-direction:reverse}
   .heroes-opening:not([hidden]) h2 {
     animation:heroes-title-in .54s cubic-bezier(.15,.8,.27,1) both;
   }
@@ -367,35 +453,41 @@
     animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both,
       heroes-magnet var(--hero-pull-time) var(--hero-pull) cubic-bezier(.38,.03,.82,.49) forwards;
   }
-  .heroes-player:not([hidden]) .heroes-unit {
-    animation:heroes-unit-in 1.06s cubic-bezier(.7,0,.17,1) both;
+  .s-heroes:not([data-resumed]) .heroes-teaser:not([hidden]) .opening-letter {
+    --letter-delay:calc(.08s + var(--i) * 30ms);
+    --title-afterglow:0 0 .1em var(--team-deep);
+    animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+      review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame {
-    animation:heroes-photo-arrive .47s .59s ease-out both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame {
+    animation:heroes-photo-arrive .47s .12s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame :is(img,.heroes-monogram) {
-    animation:heroes-photo-light .66s 1.03s ease-out both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame :is(img,.heroes-monogram) {
+    animation:heroes-photo-light .66s .48s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame::after {
-    animation:heroes-photo-shine .83s 1.15s ease-out both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame::after {
+    animation:heroes-photo-shine .83s .6s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-image-frame.is-cutout::after {
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame.is-cutout::after {
     inset:0;
     mask:var(--heroes-cutout-mask) center/contain no-repeat;
     background-size:230% 100%;
-    animation:heroes-cutout-shine .83s 1.15s ease-out both;
+    animation:heroes-cutout-shine .83s .6s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-name {
-    animation:heroes-name-in .61s 1.46s cubic-bezier(.17,.85,.23,1) both,
-      heroes-name-light .7s 1.75s ease-out both,heroes-name-settle .43s 2.25s ease-out both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-name {
+    animation:heroes-name-in .61s .86s cubic-bezier(.17,.85,.23,1) both,
+      heroes-name-light .7s 1.15s ease-out both,heroes-name-settle .43s 1.65s ease-out both;
   }
-  .heroes-player:not([hidden]) .heroes-performance {
-    animation:heroes-details-in .49s 2.48s cubic-bezier(.18,.75,.24,1) both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-performance {
+    animation:heroes-details-in .49s 1.58s cubic-bezier(.18,.75,.24,1) both;
   }
-  .heroes-player:not([hidden]) .heroes-advance {
-    animation:heroes-details-in .35s 2.98s ease-out both;
+  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-continue {
+    animation:heroes-details-in .35s 2.1s ease-out both;
   }
-  .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
+  .s-heroes.active .heroes-reveal .pack-tap-hint {animation:heroes-tap 1.9s ease-in-out infinite}
+  .s-heroes.active .heroes-reveal .pack-tap-hint::before {animation:pack-tap-ring 1.9s ease-out infinite both}
+  .s-heroes.active .heroes-swipe-arrow {animation:heroes-swipe 1.9s ease-in-out infinite}
+  .s-heroes:not([data-resumed]) .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
 }
 @keyframes heroes-fog {
   from {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
@@ -424,11 +516,6 @@
   72% {opacity:1}
   to {opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--hero-tilt) * -.25)) scale(.24)}
 }
-@keyframes heroes-unit-in {
-  0% {opacity:0;transform:translateY(calc(50cqh - 98px)) scale(2.06)}
-  27%,49% {opacity:1;transform:translateY(calc(50cqh - 98px)) scale(2.06)}
-  to {opacity:1;transform:none}
-}
 @keyframes heroes-photo-arrive {from {opacity:0;transform:translateY(16px) scale(.95)}}
 @keyframes heroes-photo-light {from {filter:brightness(.06) saturate(.55)} to {filter:none}}
 @keyframes heroes-photo-shine {from {opacity:0;transform:translateX(-55%)} 37% {opacity:.75} to {opacity:0;transform:translateX(55%)}}
@@ -439,12 +526,26 @@
 }
 @keyframes heroes-name-settle {to {transform:translateY(-4px)}}
 @keyframes heroes-details-in {from {opacity:0;visibility:hidden;transform:translateY(13px) scale(.98)}}
+@keyframes heroes-tap {
+  0%,52%,100% {transform:translateY(3px) rotate(-9deg)}
+  27% {transform:translateY(-2px) rotate(-9deg) scale(.92)}
+}
+@keyframes heroes-swipe {
+  0%,70%,100% {transform:none}
+  42% {transform:translateX(12px)}
+}
 @container (max-height:630px) {
   .heroes-player {gap:7px;padding-block:61px 55px}
   .heroes-summary {gap:17px;padding-block:60px 45px}
   .heroes-performance {padding:8px 7px}
   .heroes-highlight {margin-top:7px}
-  :is(.heroes-advance,.heroes-share).recap-action {min-height:34px;padding-block:5px}
+  .heroes-share.recap-action {min-height:34px;padding-block:5px}
+}
+@container (max-height:510px) {
+  .heroes-summary {gap:9px;padding-block:57px 39px}
+  .heroes-summary h2 {font-size:clamp(30px,9cqw,42px)}
+  .heroes-lineup {gap:5px}
+  .heroes-summary-performance {padding-block:6px}
 }
 @container (max-width:360px) {
   .football.shared[data-active-slide~="s-heroes"] .top {flex-wrap:nowrap}
@@ -452,7 +553,6 @@
   .football.shared .heroes-player {padding-block-start:max(74px,10cqh)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .heroes-carousel {display:none}
   .heroes-games .heroes-game-mark {
     opacity:1;
     transform:translate(calc(-50% + var(--hero-x)),calc(-50% + var(--hero-y)));

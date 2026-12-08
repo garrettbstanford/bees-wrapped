@@ -50,7 +50,7 @@ const chapterGroups = [
   ['Athlete cards','Aether prepares the player cards from the official roster and photo library. Add corrections here if needed.','Athletes'],
   ['Season honors','Add rankings, titles, and celebration photos.','Honors','championship.'],
   ['Featured win','Choose a completed win, with optional highlight and transition media.',null,'highlight','chapters.featuredWin'],
-  ['Gameday Heroes','Supply approved studio cutouts or roster headshots. Aether matches portraits to the same player IDs used in your game stats.','HeroMedia','gamedayHeroes.','chapters.gamedayHeroes'],
+  ['Gameday Heroes','Supply approved studio cutouts or roster headshots for possible heroes. The opener uses a short selection of portraits and prioritizes the fan’s heroes. Aether matches portraits to the same player IDs used in your game stats.','HeroMedia','gamedayHeroes.','chapters.gamedayHeroes'],
   ['Jersey','Use the shared uniform, or provide your team’s cutout.',null,'jersey.','chapters.jersey'],
   ['Gameday Loadout','Aether researches the venue, concession favorites, and fan gear. Add local favorites or corrections if you have them.','Loadout','gamedayLoadout.','gamedayLoadout.enabled'],
   ['Coach message','Upload a vertical video from the coach. Aether can prepare the poster and captions. A labeled sample call is available for review.',null,'coachMessage.'],
