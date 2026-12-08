@@ -1,9 +1,4 @@
-// The opening's first look. On a black screen "Year in Review" builds at the center a letter at a time, then
-// shrinks up into its place while the fan's name, the team tag, the sky and the rest of the opening come up around it
-// (football.css, "First look"). This script splits those words into letters and measures the move from the center;
-// loading.css holds the motion until the loading screen has gone. It plays once per visit, as the page opens: not
-// for reduced motion or a shared link, and not when the opening comes back after the story. The letters stay split
-// afterwards (each line keeps its width to within a pixel). Runs after season.js has written the name in.
+// Measure the two title lines for their move from the center of the cover.
 (() => {
   const root = document.documentElement;
   const frame = document.getElementById('frame');
@@ -13,31 +8,26 @@
   // Screen readers get the title whole, as one sentence; the letters are for the eye.
   title.setAttribute('aria-label', title.textContent.replace(/\s+/g, ' ').trim());
   const segmenter = window.Intl?.Segmenter ? new Intl.Segmenter() : null;   // keeps accents on their letters
-  const letters = [];
-  for (const line of title.children) {
-    if (!line.matches('.opening-title-lead, strong')) continue;   // not the fan's name or the team tag
-    const words = line.textContent.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) continue;
-    line.replaceChildren(...words.flatMap((word, n) => {
-      const box = document.createElement('span');
-      box.className = 'title-word';
-      box.setAttribute('aria-hidden', 'true');
-      for (const character of segmenter ? Array.from(segmenter.segment(word), part => part.segment) : word) {
-        const letter = document.createElement('span');
-        letter.className = 'title-letter';
-        letter.dataset.letter = character;   // its accent tint as it lands (football.css)
-        letter.textContent = character;
-        letter.style.setProperty('--i', letters.length);
-        letters.push(letter);
-        box.append(letter);
-      }
-      return n ? [' ', box] : [box];
-    }));
+  const lines = [...title.querySelectorAll('.opening-title-lead, strong')];
+  let count = 0;
+  for (const line of lines) {
+    const value = line.textContent.trim();
+    const characters = segmenter ? Array.from(segmenter.segment(value), part => part.segment) : Array.from(value);
+    const text = document.createDocumentFragment();
+    for (const character of characters) {
+      if (/\s/.test(character)) { text.append(character); continue; }
+      const letter = document.createElement('span');
+      letter.className = 'title-letter';
+      letter.textContent = character;
+      letter.style.setProperty('--i', count++);
+      text.append(letter);
+    }
+    line.setAttribute('aria-hidden', 'true');
+    line.replaceChildren(text);
   }
-  if (!letters.length) return;
-  // A longer title builds a little faster, so the letters never take much more than half a second.
-  frame.style.setProperty('--title-letters', letters.length);
-  frame.style.setProperty('--title-step', `${Math.min(30, 500 / letters.length).toFixed(1)}ms`);
+  if (!count) return;
+  frame.style.setProperty('--title-letters', count);
+  frame.style.setProperty('--title-step', `${Math.min(30, 500 / count).toFixed(1)}ms`);
 
   // Where the words start: centered on the screen and a size up. Offsets ignore transforms (the title's own, and
   // any scaling of the whole frame), so this can measure while the title is already moved.
@@ -50,10 +40,10 @@
   const place = () => {
     const [ox, oy] = offset(title);
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    for (const letter of letters) {
-      const [x, y] = offset(letter);
+    for (const line of lines) {
+      const [x, y] = offset(line);
       left = Math.min(left, x); top = Math.min(top, y);
-      right = Math.max(right, x + letter.offsetWidth); bottom = Math.max(bottom, y + letter.offsetHeight);
+      right = Math.max(right, x + line.offsetWidth); bottom = Math.max(bottom, y + line.offsetHeight);
     }
     const width = picker.clientWidth, height = picker.clientHeight;
     if (!width || right <= left) return;
