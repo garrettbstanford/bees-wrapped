@@ -5,6 +5,7 @@ window.footballSeason = {
   mascot: 'Thunderbirds',
   slug: 'southern-utah',
   season: 2026,
+  chapters: { gamedayHeroes: false },
   venue: 'Eccles Coliseum',
   city: 'Cedar City, Utah',
   ticketsUrl: 'https://tbirdtickets.com/',

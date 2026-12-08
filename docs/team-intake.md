@@ -127,6 +127,8 @@ Media IDs resolve to packaged, same-origin files so the preview does not depend 
 
 #### Import Gameday Heroes stats
 
+The public 2026 SUU recap has Game Day Heroes turned off (`chapters.gamedayHeroes: false`). If SUU brings the chapter back, confirm “Yes” for Game Day Heroes and use the existing GameStatSources and HeroMedia formats below.
+
 Run `node tools/football/import-gameday-stats.mjs private/packet.json private/mapping.json private/enriched.json` against the operator’s export. Use a new output filename on each run. In workspace campaigns, use the existing `workspace:admin export` and `prepare` commands to bring the enriched packet back into review. For a local preview, keep the output packet next to the original `media/` directory.
 
 - For a supported public Sidearm box score, use a mapping like `{"team":"Southern Utah","abbreviation":"SUU","officialBoxes":{"game-id":"https://school.example/boxscore/123"}}`. Map each completed game ID directly. An entry may also be an object with `url`, optional local saved HTML `file` relative to the mapping file, and optional game-specific `team`, `abbreviation` or `opponent` as printed. Use official pages whose terms permit automated access. Confirm the attendance export uses the same game IDs as Games.
