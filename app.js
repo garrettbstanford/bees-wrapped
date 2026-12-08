@@ -1128,6 +1128,14 @@
     };
   })();
 
+  // Football's export data is ready before the cover opens. Prepare the files during
+  // loading so a chapter shortcut doesn't rasterize two 1080 × 1920 cards mid-animation.
+  if (theme && document.documentElement.classList.contains('is-loading')) {
+    shareCard.prepare().then(() => {
+      if (theme.fanShare && !shared) shareCard.prepare('fan');
+    });
+  }
+
   async function shareStory(kind) {
     tip.hide();
     // Hold the story while the share sheet is up (and while they're off in another app posting it), then pick

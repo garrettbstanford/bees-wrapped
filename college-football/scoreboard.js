@@ -22,7 +22,9 @@
     const trim = document.createElement('canvas');
     const material = trim.getContext('2d'), light = reflections.getContext('2d');
     // The board's own glow on its frame, drawn once; football.css brings it up as the score lights
-    const spill = document.createElement('canvas');
+    const spill = new Image();
+    spill.alt = '';
+    spill.src = new URL('art/scoreboard-spill.webp', document.currentScript.src);
     spill.className = 'scoreboard-spill';
     spill.setAttribute('aria-hidden','true');
     face.after(screen, spill, reflections);
@@ -135,11 +137,28 @@
 
     // Cache how much light the glass and metal catch, using the same projected corners as the LEDs.
     let lastLightFrame = -1;
+    // The metal and warm spill masks come from the shared scoreboard-night photograph.
+    // The moving light and the outlines of the team's LED panels are still drawn here.
+    const steel = new Image();
+    let steelApplied = false;
+    function addSteel() {
+      if (!board || !material || steelApplied || !steel.naturalWidth) return;
+      material.save();
+      material.setTransform(1,0,0,1,0,0);
+      material.globalCompositeOperation = 'lighter';
+      material.drawImage(steel,0,0,trim.width,trim.height);
+      material.restore();
+      steelApplied = true;
+      lastLightFrame = -1;
+    }
+    steel.onload = addSteel;
+    steel.src = new URL('art/scoreboard-metal.webp', document.currentScript.src);
     function buildReflectors(project, rw, rh, fv, fh) {
       if (!material || !light) return;
       const ratio = Math.min(1, 480/rw, 900/rh);
       reflections.width = trim.width = Math.round(rw*ratio);
       reflections.height = trim.height = Math.round(rh*ratio);
+      steelApplied = false;
       material.setTransform(trim.width/rw, 0, 0, trim.height/rh, 0, 0);
       material.lineJoin = 'round';
       const rail = (x, y, w, h, chassis) => {
@@ -164,105 +183,8 @@
       rail(0,0,fv,fh,true);
       for (const {xy:[x,y],w,h} of panels) rail(x,y,w,h,false);
       soften(material, haloOf(trim, 8*trim.width/rw));   // soft at the screen's edge, as the board is
-      metalwork = { project, rw, rh };
-      buildMetal();
+      addSteel();
       lastLightFrame = -1;
-    }
-
-    // The photo's metal (the truss, the frame, the legs and the tower) catches the light too: how much each spot
-    // catches is read off the photo itself, from how bright and how grey it is, so the dark sky and the blue
-    // haze round the floodlight take none, and the bottom of the rig as much as its shadow (the rig's
-    // gradient, football.css) lets through. Added to the material, it puts each shell's color on the steel. The
-    // same metal, by how near it is to the screen, takes the board's own warm glow (spill).
-    const photo = new Image();
-    let metalwork = null, steelMap = null;   // the steel is read once for each size of the board
-    const photoUrl = getComputedStyle(rig).backgroundImage.match(/url\(["']?([^"')]*scoreboard[^"')]*)["']?\)/)?.[1];
-    if (photoUrl) {
-      photo.src = photoUrl;
-      photo.decode().then(buildMetal, () => {});
-    }
-    async function buildMetal() {
-      const target = metalwork;
-      if (!target || target.hasSteel || !photo.naturalWidth) return;
-      const { project, rw, rh } = target;
-      const w = trim.width, h = trim.height;
-      // The screen's outline: its corners clockwise on screen, and each edge as a start and a step
-      const quad = [[0,0],[1,0],[1,1],[0,1]].map(([u,v]) => project(u,v)).map(([x,y]) => [x*w/rw, y*h/rh]);
-      const size = [w, h, ...quad.flat().map(v => v.toFixed(1))].join();
-      if (size !== steelMap?.size) {
-        const map = steelMap = {size};
-        map.ready = readSteel(quad, w, h, map);
-      }
-      const steel = await steelMap.ready;
-      if (!steel || metalwork !== target || target.hasSteel) return;
-      target.hasSteel = true;
-      material.save();
-      material.setTransform(1,0,0,1,0,0);
-      material.globalCompositeOperation = 'lighter';
-      material.drawImage(steel, 0, 0);
-      material.restore();
-      lastLightFrame = -1;
-    }
-    async function readSteel(quad, w, h, map) {
-      const steel = document.createElement('canvas');
-      steel.width = w;
-      steel.height = h;
-      const read = steel.getContext('2d', { willReadFrequently:true });
-      read.drawImage(photo, 0, 0, w, h);   // as the rig shows it: center/100% 100%
-      const pixels = read.getImageData(0, 0, w, h), warm = read.createImageData(w, h);
-      const edges = quad.map(([ax,ay],i) => {
-        const [bx,by] = quad[(i+1)%4], dx = bx-ax, dy = by-ay;
-        return { ax, ay, dx, dy, length:dx*dx+dy*dy };
-      });
-      const shadow = v => v < .76 ? 0 : v < .79 ? .45*(v-.76)/.03 : v < .86 ? .45+.35*(v-.79)/.07 : .8+.12*(v-.86)/.14;
-      const near = .018*w, far = .06*w, soft = .008*w;
-      const data = pixels.data, heat = warm.data;
-      let deadline = performance.now() + 3;
-      for (let y = 0; y < h; y++) {
-        // A cold visit or a rotation can land here during the first shell. Yield between strips,
-        // then publish both finished maps together if this is still the current layout.
-        if (y % 8 === 0 && performance.now() >= deadline) {
-          await new Promise(done => setTimeout(done, 0));
-          if (map !== steelMap) return null;
-          deadline = performance.now() + 3;
-        }
-        const lit = 1-shadow(y/h), py = y+.5;
-        let left = Infinity, right = -Infinity;
-        for (const {ax,ay,dx,dy} of edges) {
-          if (!dy) continue;
-          const t = (py-ay)/dy;
-          if (t < 0 || t > 1) continue;
-          const cross = ax+t*dx;
-          left = Math.min(left,cross);
-          right = Math.max(right,cross);
-        }
-        for (let x = 0; x < w; x++) {
-          const i = 4*(y*w+x), px = x+.5;
-          const r = data[i], g = data[i+1], b = data[i+2];
-          data[i+3] = 0;
-          if (px >= left && px <= right) continue;
-          const top = Math.max(r,g,b), grey = top ? 1-Math.min(1, Math.max(0, ((top-Math.min(r,g,b))/top-.2)/.3)) : 0;
-          let metal = Math.min(1, Math.max(0, ((.2126*r+.7152*g+.0722*b)/255-.06)/.28))*grey*lit;
-          if (!metal) continue;
-          let d = Infinity;
-          for (const {ax,ay,dx,dy,length} of edges) {
-            const t = Math.max(0, Math.min(1, ((px-ax)*dx+(py-ay)*dy)/length));
-            const ex = px-ax-t*dx, ey = py-ay-t*dy;
-            d = Math.min(d, ex*ex+ey*ey);
-          }
-          d = Math.sqrt(d);
-          metal *= Math.min(1, d/soft);   // coming in from the screen's edge over a few pixels, as soft as the photo
-          data[i] = data[i+1] = data[i+2] = 255;
-          data[i+3] = Math.round(255*.75*metal);
-          heat[i] = 255; heat[i+1] = 178; heat[i+2] = 104;
-          heat[i+3] = Math.round(255*metal*Math.min(1, .38*Math.exp(-d/near)+.05*Math.exp(-d/far)));   // a rim, not a wash
-        }
-      }
-      read.putImageData(pixels, 0, 0);
-      spill.width = w;
-      spill.height = h;
-      spill.getContext('2d').putImageData(warm, 0, 0);
-      return steel;
     }
 
     // The sky supplies its own shell sprites and clock. Blend overlapping bursts before
@@ -345,8 +267,8 @@
         return [(x0+(x1-x0+px*x1)*x+(x3-x0+py*x3)*y)/w,(y0+(y1-y0+px*y1)*x+(y3-y0+py*y3)*y)/w];
       }
       edge = softEdge(project,fv,fh);
-      buildReflectors(project,rw,rh,fv,fh);
       board = { project, fv, fh };
+      buildReflectors(project,rw,rh,fv,fh);
       const cols = 5, rows = 7;
       mesh = [];
       for(let row=0;row<rows;row++) for(let col=0;col<cols;col++) {
@@ -989,8 +911,8 @@
       height = sheet.clientHeight;
       cqw = frame.clientWidth/100;
       cqh = frame.clientHeight/100;
-      // The pieces are drawn from 1x tiles, so past 2x the full-screen sheet only adds pixels to clear and send every frame
-      dpr = Math.min(devicePixelRatio || 1, 2);
+      // The paper comes from 1x tiles. Keep its full-screen transparent surface small on phones.
+      dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.25 : 2);
       sheet.width = Math.round(width * dpr);
       sheet.height = Math.round(height * dpr);
       paper.setTransform(dpr, 0, 0, dpr, 0, 0);
