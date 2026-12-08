@@ -52,10 +52,10 @@
   width:clamp(66px,28cqw,130px);
   height:clamp(48px,20cqw,95px);
   translate:-50% -50%;
+  /* soft to their edges already, so with no blur over them, which the phone would work out on every frame they show */
   background:
     radial-gradient(ellipse 32% 9% at center,#fff 0%,#fff9 20%,transparent 100%),
     radial-gradient(circle closest-side,#fff3dd 0%,#ffdfd7a0 18%,#dfb9ff45 43%,transparent 100%);
-  filter:blur(1.5px);
   opacity:0;
 }
 .social-camera-flashes span:nth-child(1) {--flash-x:9%;--flash-y:41%;--flash-at:.53s}
@@ -91,14 +91,16 @@
   isolation:isolate;
   width:fit-content;
   max-width:var(--social-post-width);
-  padding-inline:6px;
+  padding:1px 7px;
   overflow:hidden;
-  border:1px solid #fff9ef;
   border-radius:17px;
   background:linear-gradient(155deg,#fffaf2,#f2ebe1);
   color:#211d1a;
-  box-shadow:0 13px 37px #02040dc9,0 0 17px #ffe4c137;
+  /* The card's light edge is an inner ring rather than a border, so the dark cover below can reach over it */
+  box-shadow:inset 0 0 0 1px #fff9ef,0 13px 37px #02040dc9,0 0 17px #ffe4c137;
 }
+/* The card comes in dark, edge and all, and its colors come up as this fades. Fading the edge's own color instead
+   had the phone draw the whole card again, wide shadow and all, on every frame of it. */
 .social-card::before {
   content:"";
   position:absolute;
@@ -106,6 +108,7 @@
   inset:0;
   pointer-events:none;
   background:#000;
+  box-shadow:inset 0 0 0 1px #191a23;
   opacity:0;
 }
 .social-card::after {
@@ -119,6 +122,12 @@
   transform:skewX(-22deg);
   opacity:0;
   pointer-events:none;
+}
+/* Screening the shine into the card has the phone draw the card apart and blend it on each frame of the sweep; a weak
+   phone lays a white one over it */
+html[data-perf="low"] .social-card::after {
+  background:linear-gradient(90deg,transparent,#fff7 43%,#fff 50%,#fff6 55%,transparent);
+  mix-blend-mode:normal;
 }
 .social-account {
   contain:inline-size;
@@ -165,6 +174,7 @@
   background:#000;
   border-radius:9px;
 }
+.social-media video:not(.is-shown) {visibility:hidden}
 .social-toolbar {
   contain:inline-size;
   display:flex;
@@ -273,18 +283,17 @@
 }
 .social-hearts-left {left:0}
 .social-hearts-right {right:0}
-.social-heart-stream svg {
+/* Each heart is a picture of it and its shadow (social-post.js), an eighth of the heart wider on each side */
+.social-heart-stream img {
   position:absolute;
-  left:var(--heart-x);
-  bottom:9%;
-  width:var(--heart-size);
-  height:auto;
+  left:calc(var(--heart-x) - var(--heart-size) * .125);
+  bottom:calc(9% - var(--heart-size) * .125);
+  width:calc(var(--heart-size) * 1.25);
   opacity:0;
-  color:#ff365b;
-  filter:drop-shadow(0 1px 2px #31081385);
 }
-.social-heart-stream svg:nth-child(3n + 1) {color:#ff708f}
-.social-heart-stream svg:nth-child(3n + 2) {color:#f42c54}
+/* a weak phone sends up every third heart: each heart running has the phone work out its style again on every frame
+   the page draws, and while the likes count up that was most of the phone's work */
+html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:none}
 
 @media (prefers-reduced-motion:no-preference) {
   .s-social.active.is-social-ready::after {animation:social-dark-open 1s .2s ease-out both}
@@ -299,16 +308,26 @@
     animation:title-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
+  /* Each letter's bloom is a wide glow drawn again on every frame of it, as on the opening's numbers card
+     (football.css). A phone short of power blooms each letter in two steps; on a weak one the letters land white in
+     the glow they settle to, and only scale and fade, which the phone does without drawing them again. */
+  html[data-perf="mid"] .s-social.active.is-social-ready h2 .opening-letter {
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+  }
+  html[data-perf="low"] .s-social.active.is-social-ready h2 .opening-letter {animation-name:intro-letter-in}
   .s-social.active.is-social-ready .social-card {
     animation:social-card-in 1.08s var(--social-card-at) cubic-bezier(.2,.65,.28,1) both,
-      social-card-appear .32s var(--social-card-at) ease-out both,
-      social-frame-color .63s var(--social-impact-at) ease-out both;
+      social-card-appear .32s var(--social-card-at) ease-out both;
   }
   .s-social.active.is-social-ready .social-reveal-glow {animation:social-reveal-hit 1.15s var(--social-impact-at) ease-out both}
   .s-social.active.is-social-ready .social-card::before {animation:social-card-color .68s var(--social-impact-at) ease-out both}
   .s-social.active.is-social-ready .social-card::after {animation:social-shine .88s var(--social-impact-at) ease-out both}
+  /* The post's details rise as title-intro-rise has them (football.css), hidden until they start so nothing unseen
+     can be tapped. Hiding them by a short step of their own leaves the rise to the phone: with the hiding inside it,
+     the whole rise was the page's work, and the card was drawn again on every frame of it. */
   .s-social.active.is-social-ready :is(.social-toolbar,.social-caption) {
-    animation:title-intro-rise .38s var(--social-details-at) ease-out both;
+    visibility:hidden;
+    animation:social-rise .38s var(--social-details-at) ease-out both,social-reachable 1ms var(--social-details-at) forwards;
   }
   .s-social.active.is-social-ready .social-metrics div {
     animation:jersey-social-pop .54s var(--metric-at) ease-out both;
@@ -323,6 +342,8 @@
       --count-width:calc(var(--count-digits) * var(--digit-width) + var(--comma-count) * var(--comma-width));
       animation:social-number-shine .54s calc(var(--d) + var(--social-roll-duration)) linear both;
     }
+    /* The shine has the page work out every glyph's colors again on each frame; a weak phone lands its counts plain */
+    html[data-perf="low"] .s-social.active.is-social-ready .social-metrics .wheel-vis {animation:none}
     .s-social.active.is-social-ready .social-metrics :is(.wheel-glyph,.wheel-comma) {
       /* Each glyph clips the same moving highlight at its position in the count. */
       --commas-before:round(up, max(0, (var(--i) - var(--first-comma)) / 4), 1);
@@ -337,10 +358,19 @@
     }
   }
   .s-social.active.is-social-ready .social-original {
-    animation:title-intro-rise .45s calc(var(--social-action-at) + .22s) ease-out both;
+    --social-original-at:calc(var(--social-action-at) + .22s);
+    visibility:hidden;
+    animation:social-rise .45s var(--social-original-at) ease-out both,social-reachable 1ms var(--social-original-at) forwards;
   }
-  .s-social.active.is-social-ready .social-heart-stream svg {
-    animation:jersey-heart-rise var(--heart-life) calc(var(--social-impact-at) + .1s + var(--heart-delay)) infinite both ease-out;
+  /* The link's shine (recap-action.css) keeps its beat, from 2.6s in a crossing every 5s, starting from the first
+     crossing after the link has come in. A hidden piece's moves are left to the page, so crossing unseen while the
+     counts ran, it kept the page drawing on every frame. */
+  .s-social.active.is-social-ready .social-original.recap-action .recap-action-face::before {
+    animation-delay:calc(2.6s + round(up, var(--social-original-at) - 2.75s, 5s));
+  }
+  .s-social.active.is-social-ready .social-heart-stream img {
+    animation:social-heart-rise calc(var(--heart-life) * 8) calc(var(--social-impact-at) + .1s + var(--heart-delay))
+      infinite both ease-out;
   }
   .frame.paused .s-social::after {animation-play-state:paused!important}
 }
@@ -352,6 +382,29 @@
   --social-action-at:calc(var(--social-replies-at) + var(--social-count-lead) + var(--social-roll-duration));
 }
 @keyframes social-dark-open {from {opacity:1} to {opacity:0}}
+@keyframes social-rise {from {opacity:0;transform:translateY(12px)}}
+@keyframes social-reachable {from,to {visibility:visible}}
+/* A heart's rise (jersey-heart-rise, jersey.css) eight times over, each from 0 to 72% of its eighth, sinking back
+   unseen through the rest. Each time a heart comes round, the page stops to bring every running animation up to date;
+   rising eight times a turn, the hearts come round an eighth as often, and the page is left alone between.
+   Every pose names the same moves in the same order, still ones included. With a pose that named fewer, the browser
+   blended whole matrices, and Chrome set every heart's animation up again on each frame the page drew, each time
+   asking for another: ten to twenty frames a second of the page's work, with the hearts the only thing moving. */
+@keyframes social-heart-rise {
+  0%,12.5%,25%,37.5%,50%,62.5%,75%,87.5%,100% {opacity:0;transform:translate(0,0) scale(.38) rotate(0deg)}
+  1.625%,14.125%,26.625%,39.125%,51.625%,64.125%,76.625%,89.125% {
+    opacity:1;transform:translate(calc(var(--drift) * .45),calc(var(--heart-height) * -.22)) scale(1.07) rotate(-9deg);
+  }
+  5%,17.5%,30%,42.5%,55%,67.5%,80%,92.5% {
+    opacity:.92;transform:translate(calc(var(--drift) + 3px),calc(var(--heart-height) * -.63)) scale(.96) rotate(6deg);
+  }
+  7.125%,19.625%,32.125%,44.625%,57.125%,69.625%,82.125%,94.625% {
+    opacity:.6;transform:translate(calc(var(--drift) - 2px),calc(var(--heart-height) * -.84)) scale(.88) rotate(-4deg);
+  }
+  9%,21.5%,34%,46.5%,59%,71.5%,84%,96.5% {
+    opacity:0;transform:translate(var(--drift),calc(-1 * var(--heart-height))) scale(.74) rotate(0deg);
+  }
+}
 @keyframes social-camera-flash {
   0%,100% {opacity:0;scale:.75}
   13% {opacity:.84;scale:1}
@@ -362,7 +415,6 @@
   to {transform:translate3d(0,0,0) scale(1)}
 }
 @keyframes social-card-appear {from {opacity:0} to {opacity:1}}
-@keyframes social-frame-color {from {border-color:#191a23}}
 @keyframes social-card-color {from {opacity:1} to {opacity:0}}
 @keyframes social-number-shine {
   from {--social-shine-x:-.4em}

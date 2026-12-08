@@ -56,6 +56,7 @@
     page.className = 'honors-panel';
     page.hidden = true;
     const heading = document.createElement('h2');
+    heading.className = 'honors-heading';
     heading.setAttribute('aria-label', `${honor.type === 'rank' ? '' : 'Your '}${honor.name} ${honor.title}`);
     const label = document.createElement('span');
     label.className = 'honors-label';

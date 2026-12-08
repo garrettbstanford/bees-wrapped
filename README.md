@@ -266,3 +266,13 @@ Pausing the story pauses the music. The mute button covers both, and a slide's v
 It's https because phones only allow sharing on secure pages. The server makes its own certificate (kept in `.certs/`, remade if your network address changes), so the phone warns about it on the first visit: on iPhone tap **Show Details**, then **visit this website**; on Android tap **Advanced**, then **Proceed**.
 
 The Share button sends a story-sized "Season Wrapped" image (made from the slides' own numbers), which is what puts Instagram, Messages and Photos in the share sheet. Where a device can't share images it shares the link, or copies it.
+
+### Drawing levels
+
+The football recap draws at one of three levels so that it stays smooth on slow phones and in battery-saving modes. `high` is the full picture. `mid` draws soft light and slow ambient motion at lower resolution and 30 frames a second and leaves out the frosted glass behind buttons. `low` also leaves out blurs, blends, dust, flares and extra particles. Every level keeps each chapter's content, copy, interactions and timing.
+
+[`perf.js`](public/college-football/perf.js) picks the starting level from what the device reports (memory, processor cores, Data Saver) and a short processor check during the loading screen. It then watches a few seconds of frames as each chapter opens and steps down a level when frames keep arriving late. It never steps back up during a visit, and the browser tab keeps the level it reached. A page or chapter script reads the level from `<html data-perf>` in CSS and from `window.storyPerf` in JavaScript. `storyPerf` also supplies a frame gate for canvas loops, a canvas pixel ratio and a particle count that follow the level.
+
+Add `?perf=high`, `?perf=mid` or `?perf=low` to hold one level, and `?perfhud` to show the level and frame rate in the corner. Check a change on a phone at all three levels.
+
+`node tools/profile-story.mjs` plays the recap chapter by chapter in headless Chrome with a slowed processor and prints each chapter's frame rate and main-thread load. It takes `--perf`, `--cpu`, `--only` and `--url`. Set `CHROME_BIN` outside macOS. The numbers compare one build with another. They don't predict a particular phone.

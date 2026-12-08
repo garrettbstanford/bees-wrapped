@@ -1,3 +1,4 @@
+import { slicer, softEdge, spareTime } from './loadout-art.js';
 import { drawStadiumAir } from './loadout-stadium.js';
 
 function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5, alignY = .5) {
@@ -15,25 +16,10 @@ function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5, 
   return true;
 }
 
-async function softenVenueEdges(ink) {
-  // Rasterize the picker’s filter on the cropped venue before adding the fan,
-  // gear and type. Embedding the crop keeps the SVG self-contained for export.
-  const filter = document.getElementById('loadout-edge-focus');
-  if (!filter) return;
+function softenVenueEdges(ink) {
+  // The picker's soft edges (loadout-art.js) on the cropped venue, before the fan, gear and type go on.
   const {width, height} = ink.canvas;
-  const svg = new Blob([
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>`,
-    filter.outerHTML, '</defs>',
-    `<image width="${width}" height="${height}" filter="url(#loadout-edge-focus)" href="`,
-    ink.canvas.toDataURL('image/png'), '"/></svg>',
-  ], {type:'image/svg+xml'});
-  const url = URL.createObjectURL(svg);
-  try {
-    const venue = await loadArt(url);
-    if (venue) ink.drawImage(venue, 0, 0);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  ink.drawImage(softEdge((edge, w, h) => edge.drawImage(ink.canvas, 0, 0, w, h), width, height), 0, 0, width, height);
 }
 
 async function loadArt(path) {
@@ -51,6 +37,9 @@ async function renderFanAvatar(season, headless = false) {
   ]);
   const source = template ?? (headless ? await loadArt('art/loadout/avatar-fan-shirt.webp') : null);
   if (!source) return null;
+  // Dyed between the frames of the questions, well before the post needs it.
+  const pause = slicer();
+  await pause();
   const canvas = document.createElement('canvas');
   canvas.width = source.naturalWidth;
   canvas.height = source.naturalHeight;
@@ -64,6 +53,7 @@ async function renderFanAvatar(season, headless = false) {
   ink.clearRect(0, Math.round(canvas.height * .94), canvas.width, canvas.height);
   const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < pixels.data.length; i += 4) {
+    if (i % 65536 === 0) await pause();
     if (pixels.data[i + 3] < 20) {
       pixels.data[i + 3] = 0;
       continue;
@@ -273,7 +263,9 @@ export function setupGamedayResult(slide, season, venueReady) {
     if (src) body.src = src;
   }).catch(() => {});
 
-  async function makeFile() {
+  // The picture to save or share is drawn a stage at a time in spare moments, from the post's reveal on, and given up
+  // as soon as the post changes again (stale): each picture that loads into the post asks for a new one.
+  async function makeFile(stale = () => false) {
     const hasPhoto = !photo.hidden;
     const figure = hasPhoto ? body : avatar;
     const [, lighting] = await Promise.all([hasPhoto ? fanBody : fanAvatar, venueReady()]);
@@ -286,11 +278,14 @@ export function setupGamedayResult(slide, season, venueReady) {
         .filter(image => image instanceof HTMLImageElement)
         .map(image => image.decode().catch(() => {})),
     ]);
+    await spareTime();
+    if (stale()) return null;
 
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1350;
-    const ink = canvas.getContext('2d');
+    // Drawn where it is read: its edges are softened from its own pixels, and the file is made from them.
+    const ink = canvas.getContext('2d', {willReadFrequently:true});
     const {width, height} = canvas;
     ink.fillStyle = season.colors.background;
     ink.fillRect(0, 0, width, height);
@@ -303,7 +298,9 @@ export function setupGamedayResult(slide, season, venueReady) {
       drawImage(ink, background, width * (1 - zoom) * anchor, 0, width * zoom, height * zoom, true, x, y);
     }
     if (stadium) drawStadiumAir(ink, width, height, 0, season.colors, lighting);
-    if (background || stadium) await softenVenueEdges(ink);
+    await spareTime();
+    if (stale()) return null;
+    if (background || stadium) softenVenueEdges(ink);
     const css = getComputedStyle(slide);
     const shade = ink.createLinearGradient(0, 0, 0, height);
     shade.addColorStop(0, css.getPropertyValue('--loadout-post-shade-top').trim() || '#09070be0');
@@ -363,6 +360,8 @@ export function setupGamedayResult(slide, season, venueReady) {
     ink.shadowBlur = 10;
     ink.fillText(cheer.textContent, width / 2, cheerY, width * .88);
 
+    await spareTime();
+    if (stale()) return null;
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     return blob ? new File([blob], 'my-gameday-loadout.png', {type:'image/png'}) : null;
   }
@@ -374,7 +373,7 @@ export function setupGamedayResult(slide, season, venueReady) {
     save.disabled = share.disabled = true;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(async () => {
-      const rendered = await makeFile().catch(() => null);
+      const rendered = await makeFile(() => request !== revision).catch(() => null);
       if (request !== revision || !slide.classList.contains('has-loadout')) return;
       file = rendered;
       save.disabled = share.disabled = !file;

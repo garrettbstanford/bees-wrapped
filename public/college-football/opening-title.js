@@ -112,4 +112,21 @@
     if (!(into > 0 && into < SWAP_ENDS)) swap.forEach(part => part.pause());
     Promise.all(fades).then(() => { if (run === leaving) frame.classList.remove('opening-leaving'); });
   }).observe(frame, { attributes: true, attributeFilter: ['class'] });
+
+  // The name's glint (football.css, opening-name-glint) is one crossing, played again here every 9 s while the
+  // opening stays up. As an animation looping through its own long rest, it kept the page working out a frame
+  // sixty times a second for a glint that moves for a second and a half.
+  const GLINT_EVERY = 9000;
+  let glint = 0;
+  picker.addEventListener('animationend', event => {
+    if (event.animationName !== 'opening-name-glint') return;
+    const name = event.target;
+    clearTimeout(glint);
+    glint = setTimeout(() => {
+      const crossing = name.getAnimations().find(animation => animation.animationName === 'opening-name-glint');
+      if (!crossing || !frame.classList.contains('is-picking')) return;
+      crossing.play();
+      crossing.currentTime = crossing.effect.getComputedTiming().delay;   // straight in: its delay was for the first
+    }, GLINT_EVERY - event.elapsedTime * 1000);
+  });
 })();

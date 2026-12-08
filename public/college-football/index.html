@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script>document.documentElement.classList.add("is-loading");setTimeout(()=>document.documentElement.classList.remove("is-loading", "loading-complete"),33000)</script>
+<script src="/college-football/perf.js"></script>
 <link rel="stylesheet" href="/college-football/loading.css">
 <link rel="stylesheet" href="/college-football/recipient-wheel.css">
 <script src="/college-football/loading-assets.js" defer></script>
@@ -32,16 +33,6 @@
 <div class="site-loading" role="status" aria-live="polite"><div class="site-loading-content"><span class="site-loading-mark" aria-hidden="true"><span class="site-loading-spinner"></span><img src="/college-football/art/suu-thunderbird.png" alt=""></span><span class="loading-label" aria-label="Season Wrapped"><span class="loading-character" aria-hidden="true" style="--char-index:0">S</span><span class="loading-character" aria-hidden="true" style="--char-index:1">e</span><span class="loading-character" aria-hidden="true" style="--char-index:2">a</span><span class="loading-character" aria-hidden="true" style="--char-index:3">s</span><span class="loading-character" aria-hidden="true" style="--char-index:4">o</span><span class="loading-character" aria-hidden="true" style="--char-index:5">n</span><span class="loading-character" aria-hidden="true" style="--char-index:6">&nbsp;</span><span class="loading-character" aria-hidden="true" style="--char-index:7">W</span><span class="loading-character" aria-hidden="true" style="--char-index:8">r</span><span class="loading-character" aria-hidden="true" style="--char-index:9">a</span><span class="loading-character" aria-hidden="true" style="--char-index:10">p</span><span class="loading-character" aria-hidden="true" style="--char-index:11">p</span><span class="loading-character" aria-hidden="true" style="--char-index:12">e</span><span class="loading-character" aria-hidden="true" style="--char-index:13">d</span></span><span class="loading-percent" aria-hidden="true">0%</span></div></div>
 <main class="frame football" id="frame" aria-roledescription="story">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-    <defs>
-      <filter id="loadout-edge-focus" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox"
-        x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-        <feGaussianBlur in="SourceGraphic" stdDeviation=".018 .012" edgeMode="duplicate" result="soft"/>
-        <feFlood x=".115" y=".115" width=".77" height=".77" flood-color="white"/>
-        <feGaussianBlur stdDeviation=".04" x="0" y="0" width="1" height="1" result="center"/>
-        <feComposite in="SourceGraphic" in2="center" operator="in" result="sharp"/>
-        <feMerge><feMergeNode in="soft"/><feMergeNode in="sharp"/></feMerge>
-      </filter>
-    </defs>
     <symbol id="recap-tap-hand" viewBox="0 0 32 36">
       <path fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 19V7a2.25 2.25 0 0 1 4.5 0v9l2.4-.8 3.4 1 2.9.3a3 3 0 0 1 2.6 3.2l-.5 5.4a11 11 0 0 1-2.7 6.3l-.4 1.3h-12l-.4-2.1-6.3-7.9a2.4 2.4 0 0 1 3.5-3.2l3 2.6Z"/>
     </symbol>
@@ -70,7 +61,8 @@
       <i style="--x:66%;--y:66%;--size:26cqmin;--alpha:.054;--sway:12s;--rise:15s;--glint:9s;--from:-8s;--core:60%;--reach:2.2"></i>
     </div>
   </div>
-  <div class="field-flare" aria-hidden="true"><i></i></div>   <!-- the lens flare off the far floodlight, over the screens -->
+  <!-- The lens flare off the far floodlight, over the screens: the light on the lamp, and the ghosts strung from it -->
+  <div class="field-flare" aria-hidden="true"><i class="flare-lamp"></i><i class="flare-ghosts"></i></div>
   <section class="slide story s-kickoff kickoff" data-shared-field data-hold data-next-cue="2.5" aria-label="Kickoff">
     <div class="bg" aria-hidden="true">
       <canvas class="kickoff-scene"></canvas>
@@ -88,7 +80,7 @@
     <div class="swipe-hint" aria-hidden="true">
       <span class="swipe-hint-gesture">
         <span class="swipe-hint-trail"><span class="swipe-hint-beam"></span></span>
-        <span class="swipe-hint-finger"><svg class="swipe-hint-hand tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span>
+        <span class="swipe-hint-finger"><span class="swipe-hint-hand"><svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span></span>
       </span>
     </div>
   </section>
@@ -211,11 +203,14 @@
         <div class="pack-studio" aria-hidden="true"></div>
         <div class="pack-subjects">
           <div class="pack-film" aria-hidden="true">
-            <div class="pack-film-matte">
-              <video class="pack-film-video" data-entry-clip muted playsinline preload="none" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
-              <div class="pack-film-print">
-                <div class="pack-film-flap"><span class="pack-logo"><span data-copy="shortTeam"></span></span></div>
-                <strong>Trading Cards</strong>
+            <div class="pack-film-sway">
+              <div class="pack-film-matte">
+                <video class="pack-film-video" data-entry-clip muted playsinline preload="none" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
+                <div class="pack-film-print">
+                  <div class="pack-film-flap"><span class="pack-logo"><span data-copy="shortTeam"></span></span></div>
+                  <strong>Trading Cards</strong>
+                </div>
+                <i class="pack-film-shine"></i>
               </div>
             </div>
           </div>
@@ -332,6 +327,7 @@
         <p class="jersey-tap">Tap to edit</p>
         <div class="jersey-case">
           <div class="jersey-cabinet" aria-hidden="true"></div>
+          <canvas class="jersey-shadow" width="300" height="300" aria-hidden="true"></canvas>
           <canvas class="jersey-uniform" width="900" height="900" role="img" aria-label="Personalized jersey in a display case"></canvas>
           <canvas class="jersey-previous" width="900" height="900" aria-hidden="true"></canvas>
           <div class="jersey-shine" aria-hidden="true"></div>
@@ -395,7 +391,7 @@
   <section class="slide story s-loadout" data-hold aria-label="Build your Gameday Loadout">
     <div class="loadout-presentation">
     <div class="loadout-intro" hidden>
-      <h2 aria-label="It’s time… to build your Gameday Loadout.">
+      <h2 class="loadout-intro-heading" aria-label="It’s time… to build your Gameday Loadout.">
         <span class="loadout-intro-time" aria-hidden="true">
           <span class="loadout-time-words"><span>It’s</span> <span>time…</span></span>
           <span class="loadout-stopwatch">
@@ -443,11 +439,18 @@
           <span class="loadout-question-line">the big game?<span class="loadout-marker" aria-hidden="true"></span></span>
         </span>
       </h3>
+      <!-- In pieces, as the next-chapter arrow is, so its squash and stretch runs on the compositor; turned to point back
+           (gameday-loadout.css) -->
       <button class="btn chapter-arrow loadout-back" type="button" aria-label="Back" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path class="chapter-arrow-stem" d="M12 4.25v15" vector-effect="non-scaling-stroke"/>
-          <path class="chapter-arrow-head" d="m5.75 13 6.25 6.25L18.25 13" vector-effect="non-scaling-stroke"/>
-        </svg>
+        <span class="chapter-arrow-icon" aria-hidden="true">
+          <svg class="chapter-arrow-stem" viewBox="0 0 24 24"><path d="M12 4.25v15"/></svg>
+          <svg class="chapter-arrow-cap" viewBox="0 0 24 24"><circle cx="12" cy="4.25" r="1.1"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="19.25" r="1.1"/></svg>
+          <svg class="chapter-arrow-wing" viewBox="0 0 24 24"><path d="M12 19.25h8.839"/></svg>
+          <svg class="chapter-arrow-end" viewBox="0 0 24 24"><circle cx="5.75" cy="13" r="1.1"/></svg>
+          <svg class="chapter-arrow-wing is-mirrored" viewBox="0 0 24 24"><path d="M12 19.25h8.839"/></svg>
+          <svg class="chapter-arrow-end is-mirrored" viewBox="0 0 24 24"><circle cx="5.75" cy="13" r="1.1"/></svg>
+        </span>
       </button>
       <div class="loadout-details">
         <div class="loadout-browser">
@@ -611,16 +614,13 @@
 
   <section class="slide story s-heroes" data-hold aria-label="Your Game Day Heroes">
     <div class="heroes-atmosphere" aria-hidden="true">
-      <div class="heroes-backdrop">
-        <div class="heroes-locker-room">
-          <div class="heroes-locker-panels"></div>
-          <div class="heroes-locker-lights"></div>
-          <img class="heroes-locker-emblem" alt="" hidden>
-        </div>
-        <canvas class="heroes-sparks" hidden></canvas>
+      <div class="heroes-locker-room">
+        <canvas class="heroes-locker-lit" width="320" height="569"></canvas>
+        <canvas class="heroes-locker-dim" width="320" height="569"></canvas>
       </div>
+      <canvas class="heroes-sparks" hidden></canvas>
     </div>
-    <div class="heroes-fog" aria-hidden="true"></div>
+    <div class="heroes-fog" aria-hidden="true"><canvas></canvas><canvas></canvas></div>
     <div class="heroes-beat heroes-opening" data-heroes="opening" hidden>
       <div class="heroes-carousel heroes-carousel-top" aria-hidden="true"></div>
       <h2>Your Game Day<br>Heroes</h2>
@@ -743,7 +743,7 @@
       <video class="coach-video" data-video-intro="2480" data-video-end-hold="950" playsinline preload="metadata" tabindex="-1" aria-label="Coach message video"></video>
       <div class="coach-sample" hidden>
         <span class="coach-sample-label">Sample Video</span>
-        <div class="coach-sample-portrait"><img src="/college-football/art/coach-sample-avatar.webp" alt=""></div>
+        <div class="coach-sample-portrait"><span class="coach-sample-outline"><i></i></span><img src="/college-football/art/coach-sample-avatar.webp" alt=""></div>
         <p class="coach-sample-copy">
           <span>Send your fans a</span>
           <strong>VIDEO</strong>
@@ -760,7 +760,7 @@
               <path class="ic-play" d="M8 5.5v13l10.5-6.5z"/>
             </svg>
           </button>
-          <progress class="coach-progress" data-video-progress value="0" max="1" aria-label="Coach message playback progress"></progress>
+          <div class="coach-progress" data-video-progress role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Coach message playback progress"><span class="coach-progress-fill"></span></div>
         </div>
       </div>
     </div>
@@ -772,6 +772,7 @@
         <p>Incoming call</p>
       </div>
       <button type="button" class="coach-accept" data-video-accept aria-label="Accept coach call">
+        <span class="coach-accept-glass" aria-hidden="true"></span>
         <span class="coach-accept-thumb" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M7.2 3.5H4.5c-.7 0-1.2.6-1.1 1.3.6 8.6 7.2 15.2 15.8 15.8.7.1 1.3-.4 1.3-1.1v-2.7c0-.5-.3-.9-.8-1.1l-3.8-1.4c-.4-.1-.9 0-1.2.3l-1.3 1.3a13.4 13.4 0 0 1-5.3-5.3l1.3-1.3c.3-.3.4-.8.3-1.2L8.3 4.3c-.2-.5-.6-.8-1.1-.8Z"/>
@@ -781,7 +782,7 @@
         <svg class="coach-accept-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         <span class="coach-answer-hint" aria-hidden="true" hidden>
           <span class="coach-hint-beam"></span>
-          <span class="coach-hint-finger"><svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span>
+          <span class="coach-hint-finger"><span class="coach-hint-hand"><svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span></span>
         </span>
       </button>
     </div>
@@ -839,8 +840,8 @@
           <span class="locker-gift-label">Game film</span>
         </button>
       </div>
-      <span class="locker-edge locker-edge-left" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></span>
-      <span class="locker-edge locker-edge-right" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      <span class="locker-edge locker-edge-left" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></i></span>
+      <span class="locker-edge locker-edge-right" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></i></span>
     </div>
     <header class="locker-heading">
       <p class="eyebrow" data-club="membersOnly"></p>
@@ -848,7 +849,7 @@
       <p class="locker-count" aria-live="polite">Three gifts inside</p>
     </header>
     <button class="locker-hint" type="button">
-      <svg class="locker-hint-phone" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>
+      <i class="locker-hint-phone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg></i>
       <span>Swipe to look around</span>
     </button>
     <div class="locker-sheet" role="dialog" aria-modal="true" aria-labelledby="locker-sheet-title" hidden>
@@ -951,10 +952,17 @@
 
   <div class="bottom">
     <button class="btn chapter-arrow chapter-next" type="button" aria-label="Next chapter" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="chapter-arrow-stem" d="M12 4.25v15" vector-effect="non-scaling-stroke"/>
-        <path class="chapter-arrow-head" d="m5.75 13 6.25 6.25L18.25 13" vector-effect="non-scaling-stroke"/>
-      </svg>
+      <!-- The arrow in pieces, each only moved, turned or drawn out along its line as the arrow squashes and stretches
+           (football.css): the stem, its rounded top, the point, then each side of the head and its rounded end -->
+      <span class="chapter-arrow-icon" aria-hidden="true">
+        <svg class="chapter-arrow-stem" viewBox="0 0 24 24"><path d="M12 4.25v15"/></svg>
+        <svg class="chapter-arrow-cap" viewBox="0 0 24 24"><circle cx="12" cy="4.25" r="1.1"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="19.25" r="1.1"/></svg>
+        <svg class="chapter-arrow-wing" viewBox="0 0 24 24"><path d="M12 19.25h8.839"/></svg>
+        <svg class="chapter-arrow-end" viewBox="0 0 24 24"><circle cx="5.75" cy="13" r="1.1"/></svg>
+        <svg class="chapter-arrow-wing is-mirrored" viewBox="0 0 24 24"><path d="M12 19.25h8.839"/></svg>
+        <svg class="chapter-arrow-end is-mirrored" viewBox="0 0 24 24"><circle cx="5.75" cy="13" r="1.1"/></svg>
+      </span>
     </button>
     <div class="share-tip" id="share-tip" aria-hidden="true">Share your story here!</div>
     <button class="btn" id="share" aria-label="Share">

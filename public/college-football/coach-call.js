@@ -12,28 +12,38 @@
   if (sample) {
     const video = slide.querySelector('.coach-video');
     const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-    let animations = [], sampleFrame = 0;
+    let animations = [];
 
+    // The sample's animations keep the video's time. They run by themselves while it plays (.is-playing), and are set
+    // to its time at each of its events and whenever they drift from it: set on every frame, they had the page draw
+    // every frame of the sample itself.
     function syncSample() {
-      cancelAnimationFrame(sampleFrame);
-      for (const animation of animations) animation.currentTime = video.currentTime * 1000;
-      if (animations.length && !video.paused && !video.ended) sampleFrame = requestAnimationFrame(syncSample);
+      const time = video.currentTime * 1000;
+      for (const { animation, end } of animations) {
+        // A word that has finished coming in stays where it is, and one the styles have since taken away stays away
+        if (animation.playState === 'idle') continue;
+        if (!(Math.abs(Math.min(animation.currentTime, end) - Math.min(time, end)) < 50)) animation.currentTime = time;
+      }
+      sample.classList.toggle('is-playing', animations.length > 0 && !video.paused && !video.ended && video.readyState > 2);
     }
 
     function updateMotion() {
-      animations = motion.matches ? sample.getAnimations({ subtree:true }) : [];
+      animations = motion.matches ? sample.getAnimations({ subtree:true })
+        .map(animation => ({ animation, end: animation.effect.getComputedTiming().endTime })) : [];
       syncSample();
     }
 
-    for (const event of ['play', 'pause', 'seeked', 'ended']) video.addEventListener(event, syncSample);
+    for (const event of ['play', 'playing', 'pause', 'waiting', 'seeked', 'ended', 'timeupdate']) video.addEventListener(event, syncSample);
     motion.addEventListener('change', updateMotion);
     updateMotion();
   }
 
+  // The hint is hidden whenever the chapter isn't up: left showing as the story moved on, its five endless animations
+  // ran on under the chapters after it.
   function waitForIdle() {
     clearTimeout(idleTimer);
-    if (!slide.classList.contains('active')) return;
     hint.hidden = true;
+    if (!slide.classList.contains('active')) return;
     if (drag || !slide.matches('.active.is-call-ready') || frame.matches('.paused,.is-picking') || document.hidden) return;
     idleTimer = setTimeout(() => { hint.hidden = false; }, 3000);
   }

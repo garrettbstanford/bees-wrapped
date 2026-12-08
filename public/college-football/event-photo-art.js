@@ -47,6 +47,7 @@ const rgb = hex => [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 
 export function paintGamedaySelfie(canvas, image, colors, variant = 'group', emblem = null) {
   const { width, height } = canvas;
   const ctx = canvas.getContext('2d', { willReadFrequently:true });
+  ctx.imageSmoothingQuality = 'high';   // the photo is painted smaller than it is stored
   ctx.drawImage(image, 0, 0, width, height);
   const imageData = ctx.getImageData(0, 0, width, height);
 
@@ -137,6 +138,87 @@ function printShirtEmblems(imageData, fabric, emblem, placements) {
   }
 }
 
+// Blurs RGBA pixels in place, for browsers whose canvas cannot blur by itself (Safari before 18): three box blurs
+// each way, which reads as a Gaussian blur of standard deviation sigma, as the browser's own blur does. Colour is
+// weighted by opacity, so an edge fades out rather than darkening, and the outermost pixels are held past the edges.
+function blurPixels(data, width, height, sigma) {
+  for (let offset = 0; offset < data.length; offset += 4) {
+    const alpha = data[offset + 3];
+    if (alpha === 255) continue;
+    for (let channel = 0; channel < 3; channel++) data[offset + channel] = data[offset + channel] * alpha / 255;
+  }
+  const ideal = Math.sqrt(4 * sigma * sigma + 1);
+  let narrow = Math.floor(ideal);
+  if (narrow % 2 === 0) narrow--;
+  const narrowPasses = Math.round((12 * sigma * sigma - 3 * narrow * narrow - 12 * narrow - 9) / (-4 * narrow - 4));
+  const scratch = new Uint8ClampedArray(data.length);
+  for (let pass = 0; pass < 3; pass++) {
+    const radius = ((pass < narrowPasses ? narrow : narrow + 2) - 1) / 2;
+    boxBlur(data, scratch, width, height, radius, 1, width);
+    boxBlur(scratch, data, height, width, radius, width, 1);
+  }
+  for (let offset = 0; offset < data.length; offset += 4) {
+    const alpha = data[offset + 3];
+    if (alpha === 255 || !alpha) continue;
+    for (let channel = 0; channel < 3; channel++) data[offset + channel] = data[offset + channel] * 255 / alpha;
+  }
+}
+
+// One box blur along `lines` lines of `count` pixels, `step` pixels apart, the lines `lineStep` pixels apart
+function boxBlur(source, target, count, lines, radius, step, lineStep) {
+  const span = 2 * radius + 1, stride = step * 4;
+  for (let line = 0; line < lines; line++) {
+    const start = line * lineStep * 4, end = start + (count - 1) * stride;
+    let red = source[start] * (radius + 1), green = source[start + 1] * (radius + 1);
+    let blue = source[start + 2] * (radius + 1), alpha = source[start + 3] * (radius + 1);
+    for (let i = 1; i <= radius; i++) {
+      const at = Math.min(start + i * stride, end);
+      red += source[at]; green += source[at + 1]; blue += source[at + 2]; alpha += source[at + 3];
+    }
+    for (let i = 0, at = start; i < count; i++, at += stride) {
+      target[at] = red / span; target[at + 1] = green / span; target[at + 2] = blue / span; target[at + 3] = alpha / span;
+      const enter = Math.min(at + (radius + 1) * stride, end), leave = Math.max(at - radius * stride, start);
+      red += source[enter] - source[leave]; green += source[enter + 1] - source[leave + 1];
+      blue += source[enter + 2] - source[leave + 2]; alpha += source[enter + 3] - source[leave + 3];
+    }
+  }
+}
+
+// Whether canvas drawing can blur by itself (Safari before 18 cannot)
+const canvasBlurs = (() => {
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.filter = 'blur(2px)';
+  return ctx.filter === 'blur(2px)';
+})();
+
+// Draws the part of a painted photo the backdrop shows (object-fit:cover, object-position:center 38%, within the
+// frame) and blurs it as the backdrop's CSS blur did: clamp(5px, 1.65cqw, 9px) of the frame, before its scale.
+// The canvas is half the frame's resolution, since the blur leaves nothing finer, with a margin all round where the
+// blur fades out past the frame's edges as the filter's did; event-photos.css places the canvas over that margin.
+function blurToFrame({ source, canvas }, [width, height]) {
+  const sigma = Math.min(9, Math.max(5, width * .0165)), margin = Math.ceil(sigma * 3), scale = .5;
+  canvas.width = Math.round((width + 2 * margin) * scale);
+  canvas.height = Math.round((height + 2 * margin) * scale);
+  canvas.style.setProperty('--margin', `${margin}px`);
+  const cover = Math.max(width / source.width, height / source.height);
+  const shownWidth = width / cover, shownHeight = height / cover;
+  const shown = [(source.width - shownWidth) / 2, (source.height - shownHeight) * .38, shownWidth, shownHeight];
+  const ctx = canvas.getContext('2d', { willReadFrequently:!canvasBlurs });
+  if (canvasBlurs) ctx.filter = `blur(${sigma * scale}px)`;
+  ctx.drawImage(source, ...shown, margin * scale, margin * scale, width * scale, height * scale);
+  if (canvasBlurs) return;
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  blurPixels(pixels.data, canvas.width, canvas.height, sigma * scale);
+  ctx.putImageData(pixels, 0, 0);
+}
+
+// A moment's work between frames, or a little later where the browser has no idle callbacks
+const idle = () => new Promise(resolve => window.requestIdleCallback ? requestIdleCallback(resolve, { timeout:1500 }) :
+  setTimeout(resolve, 60));
+
+// The photos behind the chapter are blurred once here, rather than by a CSS blur filter that was drawn again for
+// every frame on screen and every frame of a photo sliding in. Each photo is recoloured at a quarter of its size,
+// since the blur leaves no detail that fine, and each is a separate moment of work between frames.
 export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl) {
   let emblemReady = Promise.resolve(null);
   if (emblemUrl) {
@@ -145,19 +227,36 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl)
     emblem.src = emblemUrl.href;
     emblemReady = emblem.decode().then(() => emblem, () => null);
   }
+  const painted = [];
+  let size = null;
+  // A new frame size (a turned phone, a resized window) blurs them again to fit
+  new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect;
+    if (!width || !height || (size && Math.abs(width - size[0]) < 4 && Math.abs(height - size[1]) < 4)) return;
+    size = [width, height];
+    painted.forEach(item => blurToFrame(item, size));
+  }).observe(backdrop);
   for (const variant of ['group', 'mom-daughter', 'friends']) {
     const file = variant === 'group' ? '' : `-${variant}`;
-    const image = new Image();
-    image.src = new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url);
     try {
-      const [, emblem] = await Promise.all([image.decode(), emblemReady]);
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      paintGamedaySelfie(canvas, image, { jersey:red, shirt:paper, hat:red }, variant, emblem);
-      canvas.dataset.photo = variant;
-      canvas.classList.toggle('is-current', !backdrop.firstElementChild);
-      backdrop.append(canvas);
+      // Decoded as a bitmap, which the browser does away from the page's own thread, and which drawing then uses
+      // as it is rather than decoding the photo again.
+      const photo = fetch(new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url))
+        .then(response => response.ok ? response.blob() : Promise.reject(response.status))
+        .then(blob => createImageBitmap(blob));
+      const [image, emblem] = await Promise.all([photo, emblemReady]);
+      await idle();
+      const source = document.createElement('canvas');
+      source.width = Math.round(image.width / 4);
+      source.height = Math.round(image.height / 4);
+      paintGamedaySelfie(source, image, { jersey:red, shirt:paper, hat:red }, variant, emblem);
+      image.close();
+      const item = { source, canvas:document.createElement('canvas') };
+      if (size) blurToFrame(item, size);
+      painted.push(item);
+      item.canvas.dataset.photo = variant;
+      item.canvas.classList.toggle('is-current', !backdrop.firstElementChild);
+      backdrop.append(item.canvas);
     } catch {
       // A missing photo leaves the remaining slides or the base gradient available.
     }

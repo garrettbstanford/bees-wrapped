@@ -77,7 +77,6 @@
     // The card starts its own media after the reveal. Keep it out of the chapter video clock.
     video.setAttribute('data-entry-clip', '');
     video.setAttribute('aria-label', post.imageAlt);
-    video.hidden = true;
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
@@ -91,11 +90,13 @@
       // Leave time for the 3.13-second reveal and a beat after the clip.
       if (Number.isFinite(video.duration)) slide.dataset.duration = Math.max(defaultDuration, Math.ceil(video.duration * 1000) + 4500);
     });
+    // The clip waits unseen over the picture (social-post.css) rather than out of the page, so the page sets out its
+    // player once, as it loads, and not in the middle of the reveal, where that held up the hearts and the counts.
     image.after(video);
 
     function showVideo() {
       if (video.error || !slide.classList.contains('active')) return;
-      video.hidden = false;
+      video.classList.add('is-shown');
       if (!reducedMotion.matches) {
         if (frame.classList.contains('paused')) resumeOnUnpause = true;
         else video.play().catch(() => {});
@@ -112,10 +113,10 @@
       resumeOnUnpause = false;
       video.pause();
       video.currentTime = 0;
-      video.hidden = true;
+      video.classList.remove('is-shown');
     });
     new MutationObserver(() => {
-      if (video.hidden || !slide.classList.contains('active')) return;
+      if (video.hidden || !video.classList.contains('is-shown') || !slide.classList.contains('active')) return;
       if (frame.classList.contains('paused')) {
         if (!video.paused) {
           resumeOnUnpause = true;
@@ -133,13 +134,33 @@
     if (event.animationName === 'social-reveal-hit') window.sound?.effect('stadiumHit', glow);
   });
 
+  // The hearts that float up both sides are pictures, each red's heart drawn here once with its shadow, which the
+  // phone moves and fades as they are. SVG hearts with a shadow filter were moved on its main thread and redrawn,
+  // shadow and all, on every frame.
   const hearts = find('.social-hearts');
+  const heartShape = new Path2D(document.querySelector('#recap-reaction-heart path').getAttribute('d'));
+  const heartScale = 31 * Math.min(3, window.devicePixelRatio || 1) / 24;   // the largest heart, in pixels a unit
+  const heartArt = ['#ff708f', '#f42c54', '#ff365b'].map(color => {
+    // the heart's 24 units and 3 more each side for its shadow, which is the size it has on a middling heart
+    const art = document.createElement('canvas');
+    art.width = art.height = Math.ceil(30 * heartScale);
+    const ctx = art.getContext('2d');
+    ctx.shadowColor = '#31081385';
+    ctx.shadowOffsetY = 1.1 * heartScale;
+    ctx.shadowBlur = 2.2 * heartScale;
+    ctx.fillStyle = color;
+    ctx.scale(heartScale, heartScale);
+    ctx.translate(3, 3);
+    ctx.fill(heartShape);
+    return art.toDataURL();
+  });
   const streams = ['left', 'right'].map(side => {
     const stream = document.createElement('div');
     stream.className = 'social-heart-stream social-hearts-' + side;
     for (let i = 0; i < 17; i++) {
-      const heart = find('.social-toolbar-heart').cloneNode(true);
-      heart.removeAttribute('class');
+      const heart = new Image();
+      heart.alt = '';
+      heart.src = heartArt[i % 3];
       heart.style.setProperty('--heart-x', (i * 37 % 67) + '%');
       heart.style.setProperty('--heart-delay', (i * .115 + (side === 'right' ? .06 : 0)) + 's');
       heart.style.setProperty('--heart-size', (13 + (i * 7 % 19)) + 'px');

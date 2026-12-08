@@ -30,6 +30,14 @@
 .pack-shop::after {
   background:linear-gradient(to bottom,#0b101b66,transparent 31%,#11182414 60%,#090e188c 96%);
 }
+/* athlete-pack.js draws all of this once, blur and dimming included, into one small picture and shows that instead
+   (.is-baked): a phone then has a picture to show behind the pack and nothing to blur as the pack moves over it. The
+   store's elements keep their places, unseen, for the picture to be drawn from. */
+.pack-shop > canvas {display:none;position:absolute;inset:0;width:100%;height:100%}
+.pack-shop.is-baked > canvas {display:block}
+.pack-shop.is-baked {filter:none;background:none}
+.pack-shop.is-baked::before,.pack-shop.is-baked::after {content:none}
+.pack-shop.is-baked > :not(canvas) {visibility:hidden}
 .shop-mark {
   position:absolute;
   background:var(--art-emblem,var(--art-openingEmblem,none)) center/contain no-repeat;
@@ -260,10 +268,15 @@
   .pack-hint-dim,.s-pack.is-hinting .pack-hint-dim,
   .pack-heading,.s-pack.is-hinting .pack-heading {transition:none}
 }
-/* Cast once from the combined silhouette, after the film matte and the cards' 3D transforms. */
-.pack-subjects {
-  position:absolute;inset:0;z-index:1;display:grid;place-items:center;perspective:inherit;
-  filter:drop-shadow(0 12px 12px var(--pack-shadow-ink,#0008));
+/* One soft shadow falls from the pack and from the cards. Cast live from everything here (a blur of the whole stage
+   on every frame that anything in it moves) only where there is no other way: while the film tears the pack open, its
+   outline changing with every frame, on phones drawing at full quality (below that the tear goes without), and for a
+   sealed pack before its picture is drawn. The sealed pack otherwise has a picture of its shadow (.pack-film-shade),
+   and the cards carry theirs (.pack-card-shades). */
+.pack-subjects {position:absolute;inset:0;z-index:1;display:grid;place-items:center;perspective:inherit}
+.s-pack:not(.has-pack-still,.is-opening,.is-revealed) .pack-subjects,
+html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-lit,.is-pull-title) .pack-subjects {
+  filter:drop-shadow(0 12px 12px #0008);
 }
 .pack-wrapper,.pack-guide {
   width:var(--pack-width);
@@ -298,6 +311,12 @@
   pointer-events:none;
   transform-origin:44.5% 14%;
 }
+/* The hand and its ring each cast the hints' glow (football.css) for themselves here. Cast from the two together, it
+   had the phone's main thread at work on every frame the ring grew inside it. */
+.s-pack .pack-tap-hint {filter:none}
+.s-pack .pack-tap-hint svg,.s-pack .pack-tap-hint::before {
+  filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
+}
 .pack-tap-hint svg {display:block;width:100%}
 .pack-tap-hint::before {
   content:"";
@@ -316,10 +335,12 @@
   15%,55% {opacity:1;transform:translate(2px,4px) rotate(-9deg)}
   33% {opacity:1;transform:translate(0,-1px) rotate(-9deg) scale(.93)}
 }
+/* Every keyframe gives both properties: with the ring's size left unsaid at either end, the loop ran on the phone's
+   main thread. */
 @keyframes pack-tap-ring {
-  0%,25%,56%,100% {opacity:0}
+  0%,25% {opacity:0;scale:.48}
   27% {opacity:.85;scale:.48}
-  55% {opacity:0;scale:1.55}
+  55%,100% {opacity:0;scale:1.55}
 }
 .pack-foil-press,.pack-sleeve,.pack-shell {position:absolute;inset:0}
 .pack-shell::after {
@@ -435,6 +456,25 @@
   visibility:hidden;
   perspective:1000px;
 }
+/* The numbers the deck moves by (athlete-pack.js sets them, one a frame through a swipe or the film) each stop at the
+   element that uses them. Left to pass down the page as custom properties otherwise do, every change had the phone
+   work out the style of everything inside every card again. The deck's place is set once on the flight and handed
+   on by name as far as the mounts. A browser without @property passes them all down as before. */
+@property --deck-position {syntax:"<number>";inherits:false;initial-value:0}
+@property --swipe-progress {syntax:"<number>";inherits:false;initial-value:0}
+@property --deck-edge {syntax:"<length>";inherits:false;initial-value:0px}
+@property --card-spread {syntax:"<number>";inherits:false;initial-value:1}
+@property --deck-offset {syntax:"<number>";inherits:false;initial-value:0}
+@property --deck-spread {syntax:"<number>";inherits:false;initial-value:1}
+@property --deck-queued {syntax:"<number>";inherits:false;initial-value:0}
+@property --deck-parked {syntax:"<number>";inherits:false;initial-value:0}
+@property --deck-older {syntax:"<number>";inherits:false;initial-value:0}
+@property --pack-card-turn {syntax:"<angle>";inherits:false;initial-value:180deg}
+@property --film-card-x {syntax:"<number>";inherits:false;initial-value:0}
+@property --film-card-y {syntax:"<number>";inherits:false;initial-value:0}
+@property --film-card-w {syntax:"<number>";inherits:false;initial-value:0}
+@property --film-card-h {syntax:"<number>";inherits:false;initial-value:0}
+.pack-card-mount,.pack-card-shades {--deck-position:inherit;--swipe-progress:inherit;--deck-edge:inherit}
 .pack-card-mount {
   --card-spread:1;
   position:absolute;
@@ -447,6 +487,28 @@
   inset:0;
   transform-style:preserve-3d;
 }
+/* The cards' shadow. Each card has a second mount and rotor here, under all of the cards, holding only its shadow, so
+   every rule that moves or turns a card moves and turns its shadow too (athlete-pack.js keeps their custom properties
+   in step). The shadows are solid and the group is thinned as one, so they fall on the counter as a single shadow:
+   never on the cards beneath, and no darker where two overlap. They show from the moment the film gives way to the
+   live cards. */
+.pack-card-shades {
+  position:absolute;
+  inset:0;
+  z-index:0;
+  perspective:1000px;
+  opacity:.533;
+  visibility:hidden;
+  pointer-events:none;
+}
+.pack-card-shades i {
+  position:absolute;
+  inset:0;
+  border-radius:6.6% / 4.2%;
+  box-shadow:0 12px 12px #000;
+}
+.is-revealed .pack-card-shades i {border-radius:1.4% / 1%}
+.s-pack:is(.has-finished-pack-film,.is-pull-title,.is-revealed) .pack-card-shades {visibility:inherit}
 .pack-card-back,.pack-card-front {
   position:absolute;
   inset:0;
@@ -613,26 +675,30 @@
 .s-pack.is-revealed .pack-card-mount {
   /* The fractional deck position follows the finger. Upcoming cards fan to the right;
      viewed cards expose successively narrower strips at the left edge of the frame. */
-  --offset:calc(var(--card-index) - var(--deck-position,0));
-  --spread:calc(var(--card-spread) + (1 - var(--card-spread)) * var(--swipe-progress,0));
-  --queued:calc(max(0,var(--offset)) * var(--spread));
-  --parked:clamp(0,calc(-1 * var(--offset)),1);
-  --older:max(0,calc(-1 - var(--offset)));
+  --deck-offset:calc(var(--card-index) - var(--deck-position,0));
+  --deck-spread:calc(var(--card-spread) + (1 - var(--card-spread)) * var(--swipe-progress,0));
+  --deck-queued:calc(max(0,var(--deck-offset)) * var(--deck-spread));
+  --deck-parked:clamp(0,calc(-1 * var(--deck-offset)),1);
+  --deck-older:max(0,calc(-1 - var(--deck-offset)));
   --park-x:calc(clamp(20px,6cqw,30px) - 50cqw - 50%);
-  translate:calc(var(--queued) * 5.75% + var(--parked) * var(--park-x)
-               - var(--older) * clamp(8px,2.6cqw,13px) + var(--deck-edge,0px))
-            calc((var(--queued) + var(--parked) + var(--older)) * 5px);
-  rotate:calc(var(--queued) * 1.5deg);
-  scale:calc(1 - var(--queued) * .035);
+  translate:calc(var(--deck-queued) * 5.75% + var(--deck-parked) * var(--park-x)
+               - var(--deck-older) * clamp(8px,2.6cqw,13px) + var(--deck-edge,0px))
+            calc((var(--deck-queued) + var(--deck-parked) + var(--deck-older)) * 5px);
+  rotate:calc(var(--deck-queued) * 1.5deg);
+  scale:calc(1 - var(--deck-queued) * .035);
 }
 .is-deck-rebounding .pack-card-mount {transition:translate .28s cubic-bezier(.2,.72,.26,1)}
-.s-pack.is-revealed {--card-flip-timing:.62s cubic-bezier(.49,.13,.19,1)}
+.s-pack.is-revealed {
+  --card-flip-timing:.62s cubic-bezier(.49,.13,.19,1);
+  --card-flip-edge:.225s;   /* when that turn is edge-on: the curve passes halfway 36% of the way through */
+}
 .s-pack.is-revealed .pack-card-rotor {
-  transform:rotateY(var(--card-turn,180deg));
+  transform:rotateY(var(--pack-card-turn,180deg));   /* set on the rotor itself */
   transition:transform var(--card-flip-timing);
 }
-/* Swap paint order at the edge of the turn so WebKit also shows the readable face. */
-.s-pack.is-revealed .pack-card-back {z-index:0;transition:z-index var(--card-flip-timing)}
+/* Swap paint order at the edge of the turn so WebKit also shows the readable face: one step at that moment, where a
+   transition over the whole turn would keep the phone's main thread at work on every frame of it. */
+.s-pack.is-revealed .pack-card-back {z-index:0;transition:z-index 0s var(--card-flip-edge)}
 .s-pack.is-revealed .pack-card-back[aria-hidden="false"] {z-index:1}
 /* Centered in the room between the card and Save and Share: halfway from the card's foot to the stage's, plus half the
    stage's gap above the buttons (about 1.9cqh on phones) */
@@ -697,6 +763,8 @@
   .s-pack.active .pack-pagination button svg {
     animation:pack-swipe-arrow 2.45s .75s ease-in-out infinite;
   }
+  /* On a weak phone the arrows nudge three times and then rest: a deck being read leaves the screen still. */
+  html[data-perf="low"] .s-pack.active .pack-pagination button svg {animation-iteration-count:3}
 }
 @keyframes pack-swipe-arrow {
   0%,38%,100% {transform:none}
@@ -821,7 +889,15 @@
   mask-composite:intersect;
 }
 .has-pack-film .pack-film {display:block}
-.s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {
+/* The pack bobs and rattles in a box of its own (the sway), inside the one that is flung in and out
+   (transitions.css): the fling moves and turns the pack too, and two animations of the same property on one element
+   all run on the phone's main thread. Apart, they run on the GPU. */
+.pack-film-sway {
+  position:absolute;
+  inset:0;
+  transform-origin:calc(var(--film-w) * .51 - var(--foil-x)) calc(var(--film-h) * .53 - var(--foil-y));
+}
+.s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {
   animation:pack-bob 3.6s ease-in-out infinite,pack-film-rattle 6.4s ease-in-out infinite;
 }
 @keyframes pack-film-rattle {
@@ -831,17 +907,55 @@
   64% {rotate:-.8deg}
   66% {rotate:.5deg}
 }
-.pack-film-matte::after {
+/* Until the film rolls, the sealed pack is a picture of the film's first frame already cut out along the foil, over a
+   picture of the shadow it casts (athlete-pack.js draws both): a bobbing pack then costs a phone two pictures to
+   move, with no mask to cut and no shadow to blur on every frame. The matte and the film take over as the pack is
+   opened, from the same frame. */
+.pack-film-still,.pack-film-shade {display:none;position:absolute;pointer-events:none}
+.has-pack-still :is(.pack-film-still,.pack-film-shade) {display:block}
+.pack-film-still {inset:0;width:100%;height:100%}
+.pack-film-shade {inset:-32px;width:calc(100% + 64px);height:calc(100% + 64px)}   /* SHADE_ROOM, athlete-pack.js */
+.s-pack.has-pack-still:not(.is-opening,.is-revealed) .pack-film-matte {mask:none}
+.s-pack.has-pack-still:not(.is-opening,.is-revealed) .pack-film-video {visibility:hidden}
+/* A speck of the matte's sheet behind the sealed pack keeps the sheet decoded, ready for the film's first frame. It
+   sits outside the sway, which is otherwise empty of anything to repaint as it moves. */
+.s-pack.has-pack-still:not(.is-opening,.is-revealed) .pack-film::before {
   content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:2px;
+  height:2px;
+  background:#000;
+  mask:url("art/pack-opening-mask.webp") 0 0 / calc(var(--film-w) * 8) calc(var(--film-h) * 6) no-repeat;
+}
+/* A band of light crosses the foil once as the pack lands. The band is a strip wider than the pack, slid across
+   inside the foil's outline: sliding a painted strip is the GPU's work, where moving a gradient through a fixed box
+   had the phone repaint the pack on every frame. Plain light over the foil, with no blend: it is all but white. */
+.pack-film-shine {
   position:absolute;
   inset:0;
   clip-path:polygon(11% 10%,93% 10%,92% 96.5%,9% 96.5%,10% 16%);
-  background:linear-gradient(125deg,transparent 43%,#bfe1ff50 48%,#fff 50%,#eaf4ff9c 51.3%,transparent 56%)
-             100% 50%/270% 100% no-repeat;
-  mix-blend-mode:screen;
   opacity:0;
 }
-.s-pack.active:not(.is-opening,.is-revealed) .pack-film-matte::after,
+.pack-film-shine::after {
+  content:"";
+  position:absolute;
+  inset:0 auto 0 0;
+  width:270%;
+  background:linear-gradient(125deg,transparent 43%,#bfe1ff50 48%,#fff 50%,#eaf4ff9c 51.3%,transparent 56%);
+  transform:translateX(-62.963%);   /* its right edge on the pack's */
+}
+.s-pack.active:not(.is-opening,.is-revealed) .pack-film-shine {animation:pack-shine-light .74s .34s ease-out}
+.s-pack.active:not(.is-opening,.is-revealed) .pack-film-shine::after {animation:pack-shine-pass .74s .34s ease-out}
+@keyframes pack-shine-light {
+  0% {opacity:0}
+  18%,80% {opacity:.84}
+  to {opacity:0}
+}
+@keyframes pack-shine-pass {to {transform:none}}
+/* A weak phone goes without the passing light. */
+html[data-perf="low"] .pack-film-shine {display:none}
 .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) .pack-shell::after {
   animation:pack-first-shine .74s .34s ease-out both;
 }
@@ -932,11 +1046,8 @@
   background-blend-mode:screen;
   mask:url("art/athlete-card-back.webp") center/100% 100% no-repeat;
 }
-.s-pack.is-film-flipping .pack-card-flight {
-  visibility:visible;
-  height:var(--pack-card-height);
-  transition:left .68s ease,top .68s ease,width .68s ease,height .68s ease;
-}
+/* The flight is in its resting place from here: athlete-pack.js carries it over from the film's card. */
+.s-pack.is-film-flipping .pack-card-flight {visibility:visible}
 .s-pack.is-film-flipping .pack-card-rotor {animation:pack-card-flip var(--pack-turn-time) cubic-bezier(.55,.09,.15,1) both}
 
 /* The white face and its rays rotate together. Lens reflections stay in the camera plane. */
@@ -952,10 +1063,10 @@
   }
   .s-pack.is-pull-lit .pack-exposure {display:block}
   /* The light overtakes the cast shadow before the rays extend beyond the card. */
-  .pack-subjects {transition:filter .2s ease}
-  .is-pull-lit:not(.is-pull-title) .pack-subjects {--pack-shadow-ink:transparent}
+  .is-pull-lit:not(.is-pull-title) .pack-card-shades {opacity:0;transition:opacity .2s ease}
+  .is-pull-lit .pack-subjects {transition:filter .2s ease}   /* a live shadow (no film) goes the same way */
   .s-pack.is-opening:not(.is-pull-title) .pack-card-front {visibility:hidden}
-  .s-pack.is-opening:not(.is-pull-title) .pack-card-rotor::after {
+  .s-pack.is-opening:not(.is-pull-title) .pack-card-flight > .pack-card-mount > .pack-card-rotor::after {
     content:"";position:absolute;inset:0;border-radius:1.4% / 1%;
     transform:rotateY(180deg);
     backface-visibility:hidden;-webkit-backface-visibility:hidden;
@@ -1036,6 +1147,12 @@
     animation:pack-light-white var(--pull-white-time) var(--pull-white-at) ease-in-out both;
   }
   @keyframes pack-light-white {from {opacity:0} to {opacity:1}}
+  /* On a weak phone the card turns its white face to the lens and the light fills the frame, without the shafts and
+     the lens flares: large layers, masked or blended and turned in depth, that were most of what there was to draw
+     through the turn. */
+  html[data-perf="low"] .is-pull-lit:not(.is-pull-title) .pack-card-mount:first-child .pack-pull-light {display:none}
+  html[data-perf="low"] .is-pull-lit:not(.is-pull-title) .pack-card-flight::before,
+  html[data-perf="low"] .is-pull-lit:not(.is-pull-title) .pack-card-flight::after {content:none}
   .s-pack.active.is-pull-lit ~ :is(.top,.bottom,.progress) {animation:pack-light-clear var(--pull-white-time) var(--pull-white-at) ease-in-out both}
   .s-pack.is-pull-title {
     --intro-start:.06s;
@@ -1061,11 +1178,13 @@
   .s-pack.active.is-pull-title ~ :is(.top,.bottom,.progress) {
     animation:pack-light-white var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
   }
-  .football.paused .s-pack.is-pull-lit ~ :is(.top,.bottom,.progress) {animation-play-state:paused}
+  /* Held under app.js's mark on the showing chapter rather than the frame's paused class: each time the story pauses
+     or goes on, the browser restyles whatever a rule under that class names, in every chapter */
+  .s-pack.is-pull-lit[data-paused] ~ :is(.top,.bottom,.progress) {animation-play-state:paused}
 }
 @media (prefers-reduced-motion:reduce) {
-  .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film {animation:none}
-  .s-pack.active .pack-film-matte::after,.s-pack.active .pack-shell::after {animation:none!important}
+  .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {animation:none}
+  .s-pack.active .pack-film-shine,.s-pack.active .pack-film-shine::after,.s-pack.active .pack-shell::after {animation:none!important}
   .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint {opacity:.85;animation:none}
   .s-pack.active:not(.is-opening,.is-revealed) .pack-tap-hint::before {animation:none}
 }

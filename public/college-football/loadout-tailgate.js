@@ -1,4 +1,4 @@
-import { canvasAt, firstImage, fitMark } from './loadout-art.js';
+import { canvasAt, firstImage, fitMark, slicer } from './loadout-art.js';
 import { prepareLotLights } from './tailgate-lights.js';
 
 const canopyTop = 368;
@@ -9,7 +9,7 @@ function sampleChannel(data, p, stride, fx, fy) {
   return upper + fy * (lower - upper);
 }
 
-function printCanopy(ink, mask, primary, name, emblem, lettering) {
+async function printCanopy(ink, mask, primary, name, emblem, lettering, pause) {
   const {width, height} = mask, top = canopyTop;
   const sample = canvasAt(width, height).getContext('2d', {willReadFrequently:true});
   sample.drawImage(mask, 0, 0);
@@ -17,7 +17,9 @@ function printCanopy(ink, mask, primary, name, emblem, lettering) {
 
   // The roof recedes and slopes away from the valance. The lettering runs
   // along the valance seam, which falls slightly to the right in the photo.
-  const plate = canvasAt(2 * width, 2 * height).getContext('2d');
+  // Drawn and read on the CPU, as every canvas here that is read back.
+  await pause();
+  const plate = canvasAt(2 * width, 2 * height).getContext('2d', {willReadFrequently:true});
   plate.scale(2, 2);
   plate.fillStyle = 'rgb(' + primary.join(' ') + ')';
   plate.fillRect(0, 0, width, height);
@@ -42,6 +44,7 @@ function printCanopy(ink, mask, primary, name, emblem, lettering) {
   plate.fillText(text, 0, 0);
   plate.restore();
 
+  await pause();
   sample.imageSmoothingQuality = 'high';
   sample.drawImage(plate.canvas, 0, 0, width, height);
   const print = sample.getImageData(0, 0, width, height).data;
@@ -49,11 +52,12 @@ function printCanopy(ink, mask, primary, name, emblem, lettering) {
   // Compare each thread to the light on the surrounding panel. This small
   // displacement and the original luminance carry the print across the folds.
   const coarse = canvasAt(Math.ceil(width / 12), Math.ceil(height / 12));
-  coarse.getContext('2d').drawImage(ink.canvas, 0, top, width, height, 0, 0, coarse.width, coarse.height);
+  coarse.getContext('2d', {willReadFrequently:true}).drawImage(ink.canvas, 0, top, width, height, 0, 0, coarse.width, coarse.height);
   sample.drawImage(coarse, 0, 0, width, height);
   const smooth = sample.getImageData(0, 0, width, height).data;
   const pixels = cloth.data;
   for (let y = 0; y < height; y++) {
+    if (y % 8 === 0) await pause();
     const above = 4 * width * Math.max(0, y - 1), below = 4 * width * Math.min(height - 1, y + 1);
     for (let x = 0; x < width; x++) {
       const p = 4 * (y * width + x);
@@ -78,15 +82,19 @@ function printCanopy(ink, mask, primary, name, emblem, lettering) {
   return coverage;
 }
 
-function prepareCanopyBreeze(ink, mask, coverage) {
+async function prepareCanopyBreeze(ink, mask, coverage, pause) {
   const {width, height} = mask;
   const left = 55, right = 745, peak = 285;
+  // Only the rows between the highest ridge and the lowest hem move, and in each row only the stretch of roof.
+  let first = height, last = 0;
+  const rowStart = new Int16Array(height).fill(right), rowEnd = new Int16Array(height);
   const source = ink.getImageData(0, canopyTop, width, height).data;
   const patch = ink.createImageData(width, height);
   patch.data.set(source);
   const weight = new Float32Array(width * height);
   const lift = new Float32Array(width), drift = new Float32Array(width), foldLight = new Float32Array(width);
   for (let x = left + 1; x < right; x++) {
+    if (x % 32 === 0) await pause();
     const span = (x - left) / (right - left);
     const slack = Math.sin(Math.PI * span);
     // The printed roof panel spans the two hip seams and the bowed front rail.
@@ -95,11 +103,16 @@ function prepareCanopyBreeze(ink, mask, coverage) {
     const rail = 127 + 52 * span + 10 * slack;
     let hem = height - 1;
     while (hem > 0 && !coverage[4 * (hem * width + x)]) hem--;
+    first = Math.min(first, Math.ceil(ridge));
+    last = Math.max(last, hem);
     for (let y = Math.ceil(ridge); y < hem; y++) {
       const roof = y < rail;
       const depth = roof ? (y - ridge) / (rail - ridge) : (y - rail) / (hem - rail);
       const i = y * width + x;
       weight[i] = slack * Math.sin(Math.PI * depth) ** 2 * (roof ? 1 : .075) * coverage[4 * i] / 255;
+      if (!weight[i]) continue;
+      rowStart[y] = Math.min(rowStart[y], x);
+      rowEnd[y] = x + 1;
     }
   }
 
@@ -116,8 +129,8 @@ function prepareCanopyBreeze(ink, mask, coverage) {
       foldLight[x] = amplitude * (.006 * Math.cos(billow) + .002 * Math.cos(ripple));
     }
     const stride = 4 * width, pixels = patch.data;
-    for (let y = 0; y < height; y++) {
-      for (let x = left + 1; x < right; x++) {
+    for (let y = first; y < last; y++) {
+      for (let x = rowStart[y]; x < rowEnd[y]; x++) {
         const i = y * width + x;
         const amount = weight[i];
         if (!amount) continue;
@@ -130,7 +143,7 @@ function prepareCanopyBreeze(ink, mask, coverage) {
         }
       }
     }
-    frame.putImageData(patch, 0, canopyTop);
+    frame.putImageData(patch, 0, canopyTop, left, first, right - left, last - first);
   };
 }
 
@@ -266,7 +279,7 @@ function drawPennants(ink, faces, seconds) {
   ink.restore();
 }
 
-function prepareForegroundSmoke(billow, vapor, ribbon) {
+async function prepareForegroundSmoke(billow, vapor, ribbon, pause) {
   // The loose sheet hangs around the chairs. Its folds turn much faster
   // than the cross-breeze carries the whole sheet.
   const plumes = [
@@ -282,6 +295,7 @@ function prepareForegroundSmoke(billow, vapor, ribbon) {
   // Keep the folds from the firework photographs as optical density. Only
   // that density needs resampling each frame to curl the smoke in two axes.
   for (const plume of plumes) {
+    await pause();
     warp.clearRect(0, 0, w, h);
     warp.drawImage(plume.image, 0, 0, w, h);
     const pixels = warp.getImageData(0, 0, w, h).data;
@@ -368,6 +382,9 @@ export async function renderTailgate(season, url, loadArt) {
     document.fonts.load('700 26px Barlow').catch(() => {}),
   ]);
   if (!photo) return null;
+  // Dressed and lit a little at a time, between the frames of the chapter on screen.
+  const pause = slicer();
+  await pause();
   const base = canvasAt(photo.width, photo.height);
   const ink = base.getContext('2d', {willReadFrequently:true});
   const primary = season.colors.red || '#555a64';
@@ -376,16 +393,21 @@ export async function renderTailgate(season, url, loadArt) {
   const rgb = Array.from(ink.getImageData(0, 0, 1, 1).data.slice(0, 3));
   const lettering = .213 * rgb[0] + .715 * rgb[1] + .072 * rgb[2] > 151 ? '#172132' : '#fffdf5';
   ink.drawImage(photo, 0, 0);
-  const coverage = mask && printCanopy(ink, mask, rgb, season.team || season.shortTeam || '', emblem, lettering);
+  const coverage = mask && await printCanopy(ink, mask, rgb, season.team || season.shortTeam || '', emblem, lettering, pause);
+  await pause();
   printLotMarks(ink, emblem);
   printLicensePlate(ink, season, emblem, rgb);
   const faces = [pennantFace(lettering, primary, emblem), pennantFace(primary, lettering, emblem)];
-  const lights = prepareLotLights(ink, rgb);
-  const breeze = coverage && prepareCanopyBreeze(ink, mask, coverage);
-  const smoke = prepareForegroundSmoke(billow, vapor, ribbon);
+  const lights = await prepareLotLights(ink, rgb, pause);
+  const breeze = coverage && await prepareCanopyBreeze(ink, mask, coverage, pause);
+  const smoke = await prepareForegroundSmoke(billow, vapor, ribbon, pause);
+  await pause();
+  // Each frame starts from a copy of the finished plate kept where the frames are drawn.
+  const still = canvasAt(base.width, base.height);
+  still.getContext('2d').drawImage(base, 0, 0);
   const canvas = canvasAt(base.width, base.height), frame = canvas.getContext('2d');
   function drawFrame(seconds) {
-    frame.drawImage(base, 0, 0);
+    frame.drawImage(still, 0, 0);
     breeze?.(frame, seconds);
     const lamps = lights(frame, seconds);
     drawPennants(frame, faces, seconds);

@@ -55,7 +55,10 @@
   .recap-action-face {transition:filter .18s}
   .recap-action:not(:disabled):hover .recap-action-face::after {animation:recap-action-sweep .8s ease-out both}
   .slide.active .recap-action:not(:disabled) .recap-action-face::before,
-  .finale .recap-action-face::before {animation:recap-action-shine 5s 2.6s infinite}
+  .finale .recap-action-face::before {animation:recap-action-shine 5s 2.6s var(--recap-shine-turns,infinite)}
+  /* At the low level the shine crosses a few times and stops: looping, it was the last thing still moving on
+     several resting screens */
+  html[data-perf="low"] .recap-action {--recap-shine-turns:3}
 }
 @keyframes recap-action-sweep {to {transform:translateX(110%)}}
 @keyframes recap-action-shine {

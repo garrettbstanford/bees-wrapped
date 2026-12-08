@@ -1,4 +1,4 @@
-import { canvasAt } from './loadout-art.js';
+import { canvasAt, slicer } from './loadout-art.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const lampWhite = [240, 248, 255];
@@ -11,10 +11,12 @@ const towers = [
   {x:942, y:319, radius:67, span:34},
 ];
 
-function makeMask(width, height, opacity, color = lampWhite) {
+// Each light is its own mask, worked out pixel by pixel between the frames of whatever is on screen (pause).
+async function makeMask(pause, width, height, opacity, color = lampWhite) {
   const canvas = canvasAt(width, height), ink = canvas.getContext('2d');
   const image = ink.createImageData(width, height);
   for (let y = 0; y < height; y++) {
+    if (y % 8 === 0) await pause();
     for (let x = 0; x < width; x++) {
       const p = 4 * (y * width + x);
       image.data[p] = color[0];
@@ -27,8 +29,9 @@ function makeMask(width, height, opacity, color = lampWhite) {
   return canvas;
 }
 
-function splitFloodlights(ink, add) {
+async function splitFloodlights(ink, add, pause) {
   for (const {x, y, radius, span} of towers) {
+    await pause();
     const left = x - radius, top = y - radius, size = 2 * radius;
     const patch = ink.getImageData(left, top, size, size);
     const emission = new Float32Array(size * size);
@@ -53,7 +56,7 @@ function splitFloodlights(ink, add) {
     // Three banks per tower can change at different times. Their pools of
     // light overlap through the air while the individual bulbs stay distinct.
     for (let bank = 0; bank < 3; bank++) {
-      const mask = makeMask(size, size, (u, v) => {
+      const mask = await makeMask(pause, size, size, (u, v) => {
         const dx = u - radius, dy = v - radius;
         const zone = Math.max(0, Math.min(2, 1 + dx / (span / 3)));
         const share = Math.max(0, 1 - Math.abs(bank - zone));
@@ -67,7 +70,7 @@ function splitFloodlights(ink, add) {
     // Broad scattering in the night air and a short horizontal lens streak
     // give bright exposures somewhere to go after the lamp cores clip.
     const w = 5 * radius, h = 3 * radius;
-    const haze = makeMask(Math.ceil(w / 2), Math.ceil(h / 2), (u, v) => {
+    const haze = await makeMask(pause, Math.ceil(w / 2), Math.ceil(h / 2), (u, v) => {
       const dx = (2 * u - w / 2) / radius, dy = (2 * v - h / 2) / radius;
       const scatter = .89 * Math.exp(-1.65 * dx ** 2 - 2.1 * dy ** 2);
       const streak = .22 * Math.exp(-.88 * dx ** 2 - 125 * dy ** 2);
@@ -81,7 +84,8 @@ function splitFloodlights(ink, add) {
 
 // Track the two sloping rows of press-box windows. The photograph supplies
 // the bright panes, dark mullions and individual interior fixtures.
-function pressBox(ink, add) {
+async function pressBox(ink, add, pause) {
+  await pause();
   const left = 603, top = 310, w = 269, h = 71;
   const patch = ink.getImageData(left, top, w, h);
   const emission = new Uint8Array(w * h);
@@ -97,20 +101,20 @@ function pressBox(ink, add) {
   ink.putImageData(patch, left, top);
   for (let offset = 0; offset < w; offset += 32) {
     const width = Math.min(32, w - offset);
-    const pane = makeMask(width, h, (x, y) => emission[y * w + x + offset] / 255);
+    const pane = await makeMask(pause, width, h, (x, y) => emission[y * w + x + offset] / 255);
     add(pane, left + offset, top, (left + offset + width / 2) / 1024, .12, .88);
   }
 }
 
 // The row of practical lights below the deck stays visible on narrow phones
 // where the outside towers fall beyond the crop.
-function concourseLights(ink, add) {
+async function concourseLights(ink, add, pause) {
   for (const [x, y, radius] of [[501,427,18],[549,437,14],[602,433,11],[623,448,13],
     [669,437,12],[700,463,17],[727,441,12],[759,466,18],[783,447,12],[831,451,12],
     [873,455,18],[903,461,13]]) {
     const size = radius * 2, left = x - radius, top = y - radius;
     const patch = ink.getImageData(left, top, size, size);
-    const mask = makeMask(size, size, (u, v) => {
+    const mask = await makeMask(pause, size, size, (u, v) => {
       const p = 4 * (v * size + u);
       const distance = ((u - radius) / radius) ** 2 + ((v - radius) / radius) ** 2;
       const bulb = clamp((Math.min(patch.data[p], patch.data[p + 1], patch.data[p + 2]) - 151) / 96);
@@ -141,13 +145,13 @@ function interpolate(points, x) {
   return points[points.length - 1][1];
 }
 
-function grandstand(ink, add) {
+async function grandstand(ink, add, pause) {
   const band = ink.getImageData(0, 294, 1024, 229);
   const roof = Array.from({length:1024}, (_, x) => x < 752 ? interpolate(tentRoof, x) : Infinity);
   const rim = roof.map((_, x) => interpolate(fascia, x));
   for (const cx of [55,94,143,198,250,298,350,406,464,522,581,642,703,765,824,880,930,965]) {
     const left = cx - 52, top = Math.floor(rim[cx]) - 13;
-    const mask = makeMask(104, 123, (u, v) => {
+    const mask = await makeMask(pause, 104, 123, (u, v) => {
       const x = left + u, y = top + v;
       if (x < 36 || x > 980 || y >= roof[x] || y >= 521) return 0;
       const below = y - rim[x];
@@ -165,7 +169,8 @@ function grandstand(ink, add) {
   }
 }
 
-function reflectedLight(ink, add, primary) {
+async function reflectedLight(ink, add, primary, pause) {
+  await pause();
   // The green channel carries diffuse light on the moving fabric. Sample the
   // still photograph only for the cars so no stationary copy of the logo glows.
   const left = 0, top = 365, w = 1024, h = 865, scale = .375;
@@ -185,7 +190,7 @@ function reflectedLight(ink, add, primary) {
   const photo = matte.getImageData(0, 0, sw, sh).data;
   const fabric = .11 + .65 * ((.213 * primary[0] + .715 * primary[1] + .072 * primary[2]) / 255) ** 1.3;
   for (const position of [.26, .72]) {
-    const mask = makeMask(sw, sh, (u, v) => {
+    const mask = await makeMask(pause, sw, sh, (u, v) => {
       const p = 4 * (sw * v + u);
       const value = (.213 * photo[p] + .715 * photo[p + 1] + .072 * photo[p + 2]) / 255;
       const spread = Math.exp(-(((u / sw - position) / .33) ** 2));
@@ -213,7 +218,8 @@ function parkingSurfaces(matte) {
   matte.stroke(new Path2D('M27 451L23 680 M377 402L387 548'));
 }
 
-function pavementSpill(ink, add) {
+async function pavementSpill(ink, add, pause) {
+  await pause();
   const width = 512, top = 398, height = 768 - top;
   const matte = canvasAt(width, height).getContext('2d', {willReadFrequently:true});
   matte.translate(0, -top);
@@ -224,6 +230,7 @@ function pavementSpill(ink, add) {
   const photo = matte.getImageData(0, 0, width, height).data;
   const reflectance = new Float32Array(width * height);
   for (let i = 0; i < reflectance.length; i++) {
+    if (i % 4096 === 0) await pause();
     const p = i * 4;
     const luminance = (.213 * photo[p] + .715 * photo[p + 1] + .072 * photo[p + 2]) / 255;
     // Aggregate, painted stripes and the pale cooler lid each retain their texture.
@@ -231,13 +238,14 @@ function pavementSpill(ink, add) {
   }
   // Take some of the baked exposure out of the lot so a passing bank of lights
   // can brighten and fade across the original asphalt grain.
-  const ambient = makeMask(width, height, (x, y) => {
+  const ambient = await makeMask(pause, width, height, (x, y) => {
     const p = 4 * (y * width + x);
     return .20 * (material[p] + material[p + 1]) / 255 * material[p + 3] / 255;
   }, [0, 0, 0]);
   ink.drawImage(ambient, 0, 2 * top, 2 * width, 2 * height);
 
   for (const tower of towers) {
+    await pause();
     const lampX = tower.x / 2;
     // Project soft shadows away from each bank. Only the asphalt receives
     // them, so the chair fabric and cooler can still catch the same light.
@@ -256,7 +264,7 @@ function pavementSpill(ink, add) {
       matte.restore();
     }
     const shadows = matte.getImageData(0, 0, width, height).data;
-    const mask = makeMask(width, height, (x, y) => {
+    const mask = await makeMask(pause, width, height, (x, y) => {
       const i = y * width + x, p = i * 4;
       const depth = y / height;
       // Pools widen toward the camera as the real gaps between parked cars open up.
@@ -270,18 +278,18 @@ function pavementSpill(ink, add) {
   }
 }
 
-export function prepareLotLights(ink, primary = [85, 90, 100]) {
+export async function prepareLotLights(ink, primary = [85, 90, 100], pause = slicer()) {
   const passes = [];
   const lamps = towers.map(({x}) => ({x, exposure:0}));
   function add(mask, x, y, position, floor, range, w = mask.width, h = mask.height) {
     passes.push({mask, x, y, w, h, position, floor, range});
   }
-  splitFloodlights(ink, add);
-  pressBox(ink, add);
-  concourseLights(ink, add);
-  grandstand(ink, add);
-  reflectedLight(ink, add, primary);
-  pavementSpill(ink, add);
+  await splitFloodlights(ink, add, pause);
+  await pressBox(ink, add, pause);
+  await concourseLights(ink, add, pause);
+  await grandstand(ink, add, pause);
+  await reflectedLight(ink, add, primary, pause);
+  await pavementSpill(ink, add, pause);
   return function drawLights(frame, seconds) {
     frame.save();
     frame.globalCompositeOperation = 'lighter';
