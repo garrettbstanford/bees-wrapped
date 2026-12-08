@@ -267,14 +267,20 @@ html[data-perf="low"] .social-card::after {
   inherits:true;
   initial-value:-100px;
 }
-.social-original {
+.social-original.recap-action {
   --action-size:clamp(15px,5.1cqw,22px);
   display:inline-flex;
   gap:8px;
   align-items:center;
   min-height:40px;
   padding:7px 17px;
+  border:2px solid var(--ticket-edge);
+  background:linear-gradient(170deg,var(--team-red),color-mix(in srgb,var(--team-red) 58%,black) 88%);
+  box-shadow:inset 0 1px 0 #fff4,0 0 12px color-mix(in srgb,var(--team-accent) 62%,transparent),0 6px 14px #0009;
+  transform:skewX(-9deg);
 }
+.social-original > * {transform:skewX(9deg)}
+.social-original.recap-action:is(:active,.is-pressed) {transform:skewX(-9deg) scale(.92)}
 .social-original > svg {width:1em;height:1em}
 .social-hearts {
   position:absolute;
@@ -367,14 +373,9 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
   .s-social.active.is-revealing-post .social-original {
     --social-original-at:calc(var(--social-action-at) + .22s);
     visibility:hidden;
-    animation:social-rise .45s var(--social-original-at) ease-out both,social-reachable 1ms var(--social-original-at) forwards;
+    animation:social-link-in .45s var(--social-original-at) ease-out backwards,social-reachable 1ms var(--social-original-at) forwards;
   }
-  /* The link's shine (recap-action.css) keeps its beat, from 2.6s in a crossing every 5s, starting from the first
-     crossing after the link has come in. A hidden piece's moves are left to the page, so crossing unseen while the
-     counts ran, it kept the page drawing on every frame. */
-  .s-social.active.is-revealing-post .social-original.recap-action .recap-action-face::before {
-    animation-delay:calc(2.6s + round(up, var(--social-original-at) - 2.75s, 5s));
-  }
+  @keyframes social-link-in {from {opacity:0;translate:0 12px}}
   html:not(.is-loading) .s-social.active .social-heart-stream img {
     animation:social-heart-rise var(--heart-life) linear calc(0s - var(--heart-delay)) infinite both;
   }
@@ -442,7 +443,7 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
   .social-image {max-height:34.4cqh}
   .social-caption {padding-block:3px 6px}
   .social-metrics div {padding-block:4px}
-  .social-original {min-height:32px;padding-block:4px}
+  .social-original.recap-action {min-height:32px;padding-block:4px}
 }
 @container (max-width:360px) {
   .football.shared[data-active-slide~="s-social"] .top {flex-wrap:nowrap}

@@ -199,16 +199,12 @@
     });
     throw error;
   });
-  // Same choice as finale/Back_In_2027.html: HEVC-with-alpha on Apple browsers that play it, else WebM.
-  const appleFlag = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent) &&
-    !!document.createElement('video').canPlayType('video/mp4; codecs="hvc1"');
-  const videoPath = video => typeof video === 'string' ? video : appleFlag ? video.apple : video.other;
   // Once the recap is open, fetch the rest of the story one slide at a time, in story order.
   const loadLater = async groups => {
     for (const group of groups) {
       await Promise.allSettled([
         ...(group.images || []).map(src => imageReady(src, false)),
-        ...(group.videos || []).map(video => videoReady(videoPath(video))),
+        ...(group.videos || []).map(path => videoReady(path)),
         ...(group.pages || []).map(page => fetch(page).then(response => response.blob())),
       ]);
     }
@@ -224,7 +220,7 @@
     ]) : Promise.resolve();
     const assets = isRecap ? window.wrappedLoadingAssets : null;
     const imagePaths = [...new Set([...(document.body.dataset.loadingArt || '').split(',').filter(Boolean), ...(assets?.start.images || [])])];
-    const videoPaths = (assets?.start.videos || []).map(videoPath);
+    const videoPaths = assets?.start.videos || [];
     // The clips are most of the bytes, so their download progress drives most of the ring.
     const items = imagePaths.length + 1;
     const clipWeight = videoPaths.length ? .85 : 0;

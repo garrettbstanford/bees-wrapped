@@ -253,9 +253,16 @@
     opacity: 0;
   }
   .in-season-story .finale-control { display: none; }
-  .in-season-story { touch-action: none; }
+  .in-season-story, .in-season-story body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
   .story-paused .finale *, .story-paused .finale *::after, .story-paused .finale *::before {
     animation-play-state: paused !important;
+  }
+  .finale-parked .finale *, .finale-parked .finale *::after, .finale-parked .finale *::before {
+    animation: none !important;
   }
 
   .tickets {
@@ -488,8 +495,10 @@
       background-clip: text;
       animation: headline-shine .95s 1.55s ease-in-out, headline-shimmer 5.6s 2.5s linear infinite;
     }
-    /* The slow shimmer that follows repaints the title on every frame: below the top level the title gets its
-       one sweep as it arrives, and on the slowest phones none */
+    /* Moving the gradient repaints the whole year over the flag. Keep its entrance sweep on phones. */
+    @media (pointer: coarse) {
+      .title-shine { animation: headline-shine .95s 1.55s ease-in-out; }
+    }
     html:not([data-perf="high"]) .title-shine { animation: headline-shine .95s 1.55s ease-in-out; }
     html[data-perf="low"] .title-shine { animation: none; }
 
@@ -526,7 +535,7 @@
     <div class="sky" aria-hidden="true"></div>
     <div class="flag-layer" id="finale-flag" aria-hidden="true">
       <img alt="">
-      <video muted loop playsinline disablepictureinpicture preload="metadata"></video>
+      <video muted loop playsinline disablepictureinpicture preload="none"></video>
       <canvas width="384" height="264"></canvas>
     </div>
     <div class="scanlines" aria-hidden="true"></div>
@@ -682,14 +691,13 @@
     motionPreference.addEventListener('change', event => { reduceMotion = event.matches; });
     const storyPaused = () => document.documentElement.classList.contains('story-paused');
     const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
-    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const touchScreen = matchMedia('(pointer: coarse)').matches;
     const useAppleFlag = appleBrowser && flagVideo.canPlayType('video/mp4; codecs="hvc1"');
     const webmFlag = schoolAsset(campaign ? campaign.flagWebm : 'art/finale-flag.webm');
     const appleFlag = schoolAsset(campaign ? campaign.flagApple : 'art/finale-flag-apple.mov');
     const motionImage = schoolAsset(campaign ? campaign.flagMotion : 'art/finale-flag-motion.webp');
     const flagImage = flag.querySelector('img');
-    const flagFrames = flag.querySelector('canvas').getContext('2d');
+    let flagFrames;
     const still = campaign ? schoolAsset(campaign.flagStill || school.artwork.openingEmblem || school.artwork.emblem) : finaleConfig.flagStill;
     flag.classList.toggle('is-team-mark', Boolean(campaign && !campaign.flagStill));
     let flagBlocked = false, flagTimer = 0;
@@ -712,6 +720,7 @@
       if (flagImage.src !== still) flagImage.src = still;
     });
     flagVideo.addEventListener('error', () => {
+      if (!flagVideo.hasAttribute('src')) return;
       if (flagVideo.src === appleFlag) {
         flagVideo.src = webmFlag;
         updateFlagMotion();
@@ -752,7 +761,11 @@
     function showMotionImage() {
       flag.classList.remove('playing');
       if (flagPaused()) return;
-      if (campaign || appleMobile || !flagFrames || framesFailed) {
+      // A second animation decoder can exceed a phone's memory while the
+      // native player is recovering. Its approved still stays in place.
+      if (touchScreen) return;
+      if (!campaign && !framesFailed) flagFrames ??= flag.querySelector('canvas').getContext('2d');
+      if (campaign || !flagFrames || framesFailed) {
         const fallback = motionImage || still;
         if (flagImage.src !== fallback) flagImage.src = fallback;
         return;
@@ -779,7 +792,7 @@
         stopFrames(flagHeld());
         if (flagHeld()) flag.classList.remove('playing');
         if (flagImage.src !== still) flagImage.src = still;
-        if (window.storyPerf?.low && flagVideo.getAttribute('src')) {
+        if (flagHeld() && flagVideo.hasAttribute('src')) {
           // Let its decoder go
           flagVideo.removeAttribute('src');
           flagVideo.load();
@@ -792,7 +805,7 @@
       }
       if (!flagVideo.getAttribute('src')) flagVideo.src = useAppleFlag ? appleFlag : webmFlag;
       const source = flagVideo.src;
-      if (!flag.classList.contains('playing')) flagTimer = setTimeout(showMotionImage, 3200);
+      if (!touchScreen && !flag.classList.contains('playing')) flagTimer = setTimeout(showMotionImage, 3200);
       flagVideo.play().catch(error => {
         if (flagVideo.src !== source || error.name === 'AbortError') return;
         if (error.name === 'NotSupportedError' && source === appleFlag) {
@@ -808,13 +821,24 @@
     motionPreference.addEventListener('change', updateFlagMotion);
     document.addEventListener('storyplayback', updateFlagMotion);
     document.addEventListener('visibilitychange', updateFlagMotion);
+    document.addEventListener('finalepark', () => {
+      clearTimeout(flagTimer);
+      stopFrames(true);
+      frameTime = 0;
+      flagBlocked = false;
+      flag.classList.remove('playing');
+      if (flagImage.src !== still) flagImage.src = still;
+      if (flagVideo.hasAttribute('src')) {
+        flagVideo.removeAttribute('src');
+        flagVideo.load();
+      }
+    });
     document.addEventListener('click', event => {
       if (event.isTrusted && flagBlocked && !flagVideo.error && !flagPaused()) {
         flagBlocked = false;
         updateFlagMotion();
       }
     });
-    if (webmFlag && !flagHeld()) flagVideo.src = useAppleFlag ? appleFlag : webmFlag;
     updateFlagMotion();
     // The recap can lower its drawing level while this page is up
     new MutationObserver(updateFlagMotion).observe(document.documentElement, { attributeFilter: ['data-perf'] });
@@ -829,43 +853,47 @@
         { time:5.85, x:.21, y:.38, size:.33, kind:'chrysanthemum', color:2, finish:'strobe' },
         { time:6.95, x:.78, y:.4, size:.3, kind:'peony', color:0, pistil:1 },
       ];
-      const scene = window.createStadiumFireworks(canvas, show, {
-        colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true, fade:[.3594, .7969],
-      });
-      if (!scene) return;
-      let raf = 0, last = 0, clock = 0;
+      let scene, raf = 0, last = 0, clock = 0, needsResize = true;
       const playCue = ({ effect, pan }) => {
         if (effect === 'burst' || effect === 'shellBoom') playBurst(pan, effect);
       };
-      // 60 frames a second at most (a 120 Hz screen draws every other refresh), 30 on the slowest phones
-      const due = window.storyPerf ? window.storyPerf.pacer('action') : () => true;
+      const due = window.storyPerf ? window.storyPerf.pacer(touchScreen ? 30 : 'action') : () => true;
       function tick(now) {
         raf = requestAnimationFrame(tick);
         if (!due(now)) return;
+        if (needsResize) {
+          scene.resize(touchScreen ? 1 : 1.5);
+          needsResize = false;
+        }
         const before = clock;
-        clock += (now - last) / 1000;
+        clock += Math.min(.15, (now - last) / 1000);
         last = now;
         scene.paint(clock, before, playCue);
-      }
-      function repaint() {
-        if (!reduceMotion) scene.paint(clock, clock, playCue);
       }
       function update() {
         if (reduceMotion || document.hidden || storyPaused()) {
           cancelAnimationFrame(raf);
           raf = 0;
-          if (reduceMotion) {
+          if (reduceMotion && scene) {
             clock = 0;
-            scene.resize();
+            canvas.width = 0;
+            needsResize = true;
           }
         } else if (!raf) {
+          scene ??= window.createStadiumFireworks(canvas, show, {
+            colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true, fade:[.3594, .7969],
+          });
+          if (!scene) return;
           last = performance.now();
           raf = requestAnimationFrame(tick);
         }
       }
-      scene.resize();
-      new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
-      scene.ready.then(repaint);
+      new ResizeObserver(() => { needsResize = true; }).observe(canvas);
+      document.addEventListener('finalepark', () => {
+        clock = 0;
+        canvas.width = 0;
+        needsResize = true;
+      });
       motionPreference.addEventListener('change', update);
       document.addEventListener('visibilitychange', update);
       document.addEventListener('storyplayback', update);
@@ -876,7 +904,7 @@
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) { button.hidden = true; return () => {}; }
       let context, gain, clips, pending;
-      let enabled = false, pageAway = false, disposeAudio = false, audioTimer = 0;
+      let enabled = false, pageAway = false, audioTimer = 0;
 
       function updateButton() {
         button.setAttribute('aria-pressed', String(enabled));
@@ -886,7 +914,7 @@
       button.addEventListener('click', async () => {
         if (enabled) {
           enabled = false;
-          gain.gain.setTargetAtTime(0, context.currentTime, .02);
+          updateActivity();
           updateButton();
           return;
         }
@@ -926,19 +954,20 @@
         gain.gain.cancelScheduledValues(now);
         gain.gain.setTargetAtTime(playing ? .34 : 0, now, playing ? .05 : .008);
         if (playing) context.resume().catch(() => {});
-        else audioTimer = setTimeout(() => (disposeAudio ? context.close() : context.suspend()).catch(() => {}), 55);
+        else audioTimer = setTimeout(() => context.suspend().catch(() => {}), 55);
       }
       document.addEventListener('visibilitychange', updateActivity);
       document.addEventListener('storyplayback', updateActivity);
       motionPreference.addEventListener('change', updateActivity);
       addEventListener('pagehide', event => {
         pageAway = true;
-        disposeAudio = !event.persisted;
-        updateActivity();
+        clearTimeout(audioTimer);
+        if (context && context.state !== 'closed') {
+          (event.persisted ? context.suspend() : context.close()).catch(() => {});
+        }
       });
       addEventListener('pageshow', () => {
         pageAway = false;
-        disposeAudio = false;
         updateActivity();
       });
 

@@ -1064,11 +1064,12 @@
       finale.inert = false;
       syncPlayback();
     });
-    // The page is built during the slide before, so the swipe into the finale has nothing to load:
-    // shortly after that slide comes up, while its opening clip covers the screen. It is taken out
-    // again on leaving the finale, so each visit starts from the top.
-    const storySlides = [...frame.querySelectorAll('.slide')];
-    const before = storySlides[storySlides.indexOf(slide) - 1];
+    // Optional chapters can be removed after this script runs.
+    function onPreviousChapter() {
+      let previous = slide.previousElementSibling;
+      while (previous && !previous.matches('.slide')) previous = previous.previousElementSibling;
+      return previous?.classList.contains('active');
+    }
     let buildTimer = 0;
     const mount = held => {
       if (held) finale.dataset.held = ''; else delete finale.dataset.held;   // the page reads this as it starts
@@ -1080,16 +1081,22 @@
       const wasVisible = visible;
       visible = showing;
       const open = !frame.classList.contains('is-picking');
-      const ahead = open && !!before?.classList.contains('active');
+      const ahead = open && onPreviousChapter();
       if (!ahead) { clearTimeout(buildTimer); buildTimer = 0; }
       if (visible) {
         if (!finale.isConnected) mount(showingMerch());
-        else syncPlayback();
+        else {
+          finale.contentDocument?.documentElement?.classList.remove('finale-parked');
+          syncPlayback();
+        }
       } else if (ahead) {
-        if (wasVisible) {
-          // Once the outgoing page is hidden, prepare a fresh visit behind the preceding slide.
-          finale.remove();
-          mount(true);
+        if (wasVisible && finale.isConnected) {
+          // Reuse this document on a reverse swipe. Release the decoder and
+          // reset the entrance only after the outgoing scene is fully hidden.
+          syncPlayback();
+          const doc = finale.contentDocument;
+          doc?.documentElement?.classList.add('finale-parked');
+          doc?.dispatchEvent(new finale.contentWindow.Event('finalepark'));
         } else if (!finale.isConnected && !buildTimer) {
           buildTimer = setTimeout(() => { buildTimer = 0; mount(true); }, 350);
         }
