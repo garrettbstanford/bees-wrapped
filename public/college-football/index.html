@@ -71,7 +71,8 @@
       <i style="--x:66%;--y:66%;--size:26cqmin;--alpha:.054;--sway:12s;--rise:15s;--glint:9s;--from:-8s;--core:60%;--reach:2.2"></i>
     </div>
   </div>
-  <div class="field-flare" aria-hidden="true"><i></i></div>   <!-- the lens flare off the far floodlight, over the screens -->
+  <!-- The lens flare off the far floodlight, over the screens: the light on the lamp, and the ghosts strung from it -->
+  <div class="field-flare" aria-hidden="true"><i class="flare-lamp"></i><i class="flare-ghosts"></i></div>
   <section class="slide story s-kickoff kickoff" data-shared-field data-hold data-next-cue="2.5" aria-label="Kickoff">
     <div class="bg" aria-hidden="true">
       <canvas class="kickoff-scene"></canvas>
@@ -89,7 +90,7 @@
     <div class="swipe-hint" aria-hidden="true">
       <span class="swipe-hint-gesture">
         <span class="swipe-hint-trail"><span class="swipe-hint-beam"></span></span>
-        <span class="swipe-hint-finger"><svg class="swipe-hint-hand tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span>
+        <span class="swipe-hint-finger"><span class="swipe-hint-hand"><svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span></span>
       </span>
     </div>
   </section>
@@ -212,11 +213,14 @@
         <div class="pack-studio" aria-hidden="true"></div>
         <div class="pack-subjects">
           <div class="pack-film" aria-hidden="true">
-            <div class="pack-film-matte">
-              <video class="pack-film-video" data-entry-clip muted playsinline preload="none" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
-              <div class="pack-film-print">
-                <div class="pack-film-flap"><span class="pack-logo"><span data-copy="shortTeam"></span></span></div>
-                <strong>Trading Cards</strong>
+            <div class="pack-film-sway">
+              <div class="pack-film-matte">
+                <video class="pack-film-video" data-entry-clip muted playsinline preload="none" poster="/college-football/art/pack-opening-poster.webp" src="/college-football/art/pack-opening.mp4"></video>
+                <div class="pack-film-print">
+                  <div class="pack-film-flap"><span class="pack-logo"><span data-copy="shortTeam"></span></span></div>
+                  <strong>Trading Cards</strong>
+                </div>
+                <i class="pack-film-shine"></i>
               </div>
             </div>
           </div>
@@ -333,6 +337,7 @@
         <p class="jersey-tap">Tap to edit</p>
         <div class="jersey-case">
           <div class="jersey-cabinet" aria-hidden="true"></div>
+          <canvas class="jersey-shadow" width="300" height="300" aria-hidden="true"></canvas>
           <canvas class="jersey-uniform" width="900" height="900" role="img" aria-label="Personalized jersey in a display case"></canvas>
           <canvas class="jersey-previous" width="900" height="900" aria-hidden="true"></canvas>
           <div class="jersey-shine" aria-hidden="true"></div>

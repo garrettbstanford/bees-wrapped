@@ -17,6 +17,8 @@
     hash = Math.imul(hash ^ cards.length, 16777619);
   }
   const frame = slide.closest('.frame');
+  const perf = window.storyPerf;
+  const shop = slide.querySelector('.pack-shop');
   const wrapper = slide.querySelector('.pack-wrapper');
   const stage = slide.querySelector('.pack-stage');
   const flight = slide.querySelector('.pack-card-flight');
@@ -55,11 +57,14 @@
   const film = slide.querySelector('.pack-film-video');
   const filmMatte = slide.querySelector('.pack-film-matte');
   const filmLayer = slide.querySelector('.pack-film');
+  const filmSway = slide.querySelector('.pack-film-sway');
   const filmPrint = slide.querySelector('.pack-film-print');
   const filmFlap = filmPrint.querySelector('.pack-film-flap');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const scriptUrl = document.currentScript.src;
   const { red, paper } = season.colors;
+  const shades = document.createElement('div');
+  shades.className = 'pack-card-shades';
   const deck = cards.map((athlete, index) => {
     const mount = index ? cardTemplate.cloneNode(true) : firstMount;
     const canvas = mount.querySelector('.pack-card-front');
@@ -107,8 +112,19 @@
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', summary);
     if (index) flight.insertBefore(mount, turn);
-    return { athlete, mount, canvas, back, stats, numberReason, walkout, toggle, note, file:null, angle:180, spread:1 };
+    // The card's shadow: a mount and rotor of its own under all of the cards (.pack-card-shades, athlete-pack.css),
+    // so the rules that move and turn the card move and turn its shadow with it
+    const shade = document.createElement('div');
+    shade.className = 'pack-card-mount';
+    shade.style.setProperty('--card-index', index);
+    shade.style.setProperty('--fan-direction', index === 1 ? -1 : 1);
+    shade.append(document.createElement('div'));
+    shade.firstChild.className = 'pack-card-rotor';
+    shade.firstChild.append(document.createElement('i'));
+    shades.append(shade);
+    return { athlete, mount, shade, canvas, back, stats, numberReason, walkout, toggle, note, file:null, angle:180, spread:1 };
   });
+  flight.insertBefore(shades, turn);
   slide.classList.toggle('has-card-deck', deck.length > 1);
   if (deck.length === 1) pagination.dataset.hint = 'details';
   let activeCard = 0;
@@ -117,7 +133,8 @@
     if (!source) return Promise.resolve(null);
     return new Promise(resolve => {
       const image = new Image();
-      image.onload = () => resolve(image);
+      // Decoded here, off the main thread, so that drawing it later doesn't stop to decode it
+      image.onload = () => image.decode ? image.decode().then(() => resolve(image), () => resolve(image)) : resolve(image);
       image.onerror = () => resolve(null);
       const url = new URL(source, scriptUrl);
       if (url.origin !== location.origin) image.crossOrigin = 'anonymous';
@@ -125,7 +142,9 @@
     });
   }
 
-  // Both faces use the same 864 × 1200 trim. The download is the same canvas as the front.
+  // Both faces are laid out on the same 864 × 1200 trim, and drawn at whatever size their canvas is: the size the
+  // card is shown at on this screen (faceWidth, below), or the full trim for the picture that Save and Share send.
+  const TRIM_WIDTH = 864, TRIM_HEIGHT = 1200;
   const graphite = '#121419';
   const silver = '#c3c7ca';
   const lightInk = isLight(paper) ? paper : '#f8f6ef';
@@ -141,15 +160,17 @@
 
   function printFace(canvas) {
     const ctx = canvas.getContext('2d');
+    const scale = canvas.width / TRIM_WIDTH;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
+    ctx.roundRect(0, 0, TRIM_WIDTH, TRIM_HEIGHT, 12);
     ctx.clip();
     function block(x, y, w, h, color) {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
     }
-    block(0, 0, canvas.width, canvas.height, graphite);
+    block(0, 0, TRIM_WIDTH, TRIM_HEIGHT, graphite);
 
     // Fit the point size so a long surname keeps its natural letter shapes.
     function type(value, x, baseline, size, width, { weight = '700', color = lightInk, align = 'left', spacing = 0 } = {}) {
@@ -188,7 +209,7 @@
       const dw = logo.naturalWidth*scale, dh = logo.naturalHeight*scale;
       ctx.drawImage(logo, x+(w-dw)/2, y+(h-dh)/2, dw, dh);
     }
-    const foil = ctx.createLinearGradient(0, 0, canvas.width, canvas.height*.55);
+    const foil = ctx.createLinearGradient(0, 0, TRIM_WIDTH, TRIM_HEIGHT*.55);
     foil.addColorStop(0, '#9a9ea2');
     foil.addColorStop(.19, '#eceae4');
     foil.addColorStop(.43, '#767c83');
@@ -197,7 +218,7 @@
     return { ctx, block, type, playerName, cover, mark, foil };
   }
 
-  function renderFront({ athlete, canvas }, action, portrait, logo) {
+  function renderFront({ athlete }, canvas, action, portrait, logo) {
     const { ctx, block, type, playerName, cover, mark, foil } = printFace(canvas);
     // The top shoulder holds the team mark outside the photo. The matching lower step seats the portrait.
     const windowPath = new Path2D('M32 110 H230 L311 29 H812 L834 51 V1029 L805 1058 H641 L610 1089 H53 L32 1068 Z');
@@ -207,13 +228,13 @@
     spine.addColorStop(.1, graphite);
     spine.addColorStop(.22, '#35393c');
     spine.addColorStop(1, graphite);
-    block(0, 0, 154, canvas.height, spine);
+    block(0, 0, 154, TRIM_HEIGHT, spine);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, 154, canvas.height);
+    ctx.rect(0, 0, 154, TRIM_HEIGHT);
     ctx.clip();
     ctx.beginPath();
-    for (let y = 0; y < canvas.height+154; y += 9) {
+    for (let y = 0; y < TRIM_HEIGHT+154; y += 9) {
       ctx.moveTo(0, y);
       ctx.lineTo(154, y-154);
     }
@@ -273,7 +294,7 @@
       ctx.restore();
     }
     const positionInset = 53;
-    type(athlete.position.toUpperCase(), positionInset, 1157, 40, canvas.width - 2 * positionInset, { spacing:2.2 });
+    type(athlete.position.toUpperCase(), positionInset, 1157, 40, TRIM_WIDTH - 2 * positionInset, { spacing:2.2 });
     ctx.restore();
   }
 
@@ -297,10 +318,9 @@
     }
   }
 
-  function renderReverse({ athlete, back, stats, numberReason, walkout }, action, portrait, logo) {
-    const canvas = back.querySelector('canvas');
+  function renderReverse({ athlete, stats, numberReason, walkout }, canvas, action, portrait, logo) {
     const { ctx, type, playerName, cover, block, mark, foil } = printFace(canvas);
-    const edge = 44, right = canvas.width-edge, span = right-edge;
+    const edge = 44, right = TRIM_WIDTH-edge, span = right-edge;
     const cardNumber = String(setNumbers.get(athlete.id)).padStart(3,'0');
     ctx.fillStyle = red;
     ctx.fill(new Path2D('M0 0 H320 L304 16 H0 Z'));
@@ -315,7 +335,7 @@
     const stripHeight = 180;
     const stripBottom = footerTop - 18;
     if (!walkout.hidden) {
-      walkout.style.bottom = `${100 * (canvas.height - stripBottom) / canvas.height}%`;
+      walkout.style.bottom = `${100 * (TRIM_HEIGHT - stripBottom) / TRIM_HEIGHT}%`;
       walkout.style.setProperty('--song-block-height', `${100 * stripHeight / span}cqw`);
     }
     const storyBottom = walkout.hidden ? footerTop : stripBottom - stripHeight - 20;
@@ -361,25 +381,368 @@
     loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
     ...['600', '700', '800', '900', 'italic 900'].map(weight => document.fonts.load(`${weight} 32px Barlow`).catch(() => [])),
   ]);
+
+  // Pictures drawn ahead of the moment they're shown wait for a quiet moment, one at a time, so that none of them
+  // holds up a frame of whatever is playing.
+  const chores = [];
+  let choring = false;
+  const whenIdle = window.requestIdleCallback
+    ? run => window.requestIdleCallback(run, { timeout:2000 })
+    : run => setTimeout(run, 200);
+  function later(chore) {
+    chores.push(chore);
+    if (choring) return;
+    choring = true;
+    whenIdle(async function next() {
+      try { await chores.shift()(); } catch (error) { setTimeout(() => { throw error; }); }
+      if (chores.length) whenIdle(next);
+      else choring = false;
+    });
+  }
+  const scratch = (width, height) => Object.assign(document.createElement('canvas'),
+    { width:Math.max(1, Math.round(width)), height:Math.max(1, Math.round(height)) });
+  // A finished picture is handed to the canvas that shows it as a bitmap, which a browser keeps the way it keeps a
+  // photo. A canvas that has been drawn on can be copied out again for every frame the page draws, however still it
+  // is, on a phone that draws canvases without its graphics chip. The canvas it was drawn on is emptied unless it is
+  // kept for something else. `opaque` says nothing shows through the picture, so nothing behind it needs drawing.
+  const showing = new WeakMap();
+  function show(canvas, picture, { opaque = false, keep = false } = {}) {
+    const sink = window.createImageBitmap && canvas.getContext('bitmaprenderer', { alpha:!opaque });
+    const spent = () => { if (!keep) picture.width = picture.height = 0; };
+    if (!sink) {
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+      canvas.getContext('2d').drawImage(picture, 0, 0);
+      spent();
+      return Promise.resolve(true);
+    }
+    showing.set(canvas, picture);
+    return createImageBitmap(picture).then(bitmap => {
+      spent();
+      if (showing.get(canvas) !== picture) return bitmap.close();   // a newer picture is on its way
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      sink.transferFromImageBitmap(bitmap);
+      return true;
+    }, () => false);
+  }
+  // How sharp a picture that is drawn once needs to be: the screen's own pixels, fewer on a phone drawing at a lower
+  // level (perf.js). These hold the chapter's content (the pack, the cards and their small print), so they stay sharper
+  // than a canvas of soft light would.
+  const sharpness = () => Math.min(window.devicePixelRatio || 1, perf.pick(3, 2, 1.5));
+
+  // A face is drawn at the width the card is shown at, and never larger than its print size. Close to print size it
+  // is drawn at exactly that, and Save and Share send it as it is. The card's box follows the film while the pack
+  // opens, so its resting width is the last one measured outside of that.
+  let cardWidth = 0;
+  function faceWidth() {
+    if (phase !== 'opening') cardWidth = parseFloat(getComputedStyle(flight).width) || cardWidth;
+    const width = Math.ceil(cardWidth * sharpness());
+    return !cardWidth || width > TRIM_WIDTH * .9 ? TRIM_WIDTH : width;
+  }
+  const face = width => scratch(width, Math.ceil(width * TRIM_HEIGHT / TRIM_WIDTH));
+  // The fronts are drawn before the pack is opened. Each is only drawn again if the card is later shown larger. One
+  // drawn at print size is also the picture that Save and Share send, and is kept until that has been made.
+  function printFront(card) {
+    const width = faceWidth();
+    if (!card.art || card.frontWidth >= width) return;
+    const print = face(card.frontWidth = width);
+    renderFront(card, print, ...card.art);
+    const proof = width === TRIM_WIDTH && !card.file && !card.filing;
+    if (proof) card.proof = print;
+    show(card.canvas, print, { keep:proof });
+  }
+  // A card's stats face replaces the standard back it came out of the pack with once the cards are out: drawn while
+  // its front is showing, it is ready behind it for the first turn.
+  function printBack(card) {
+    const width = faceWidth();
+    if (!card.art || phase !== 'revealed' || card.backWidth >= width) return;
+    const print = face(card.backWidth = width);
+    renderReverse(card, print, ...card.art);
+    show(card.back.querySelector('canvas'), print).then(() => card.mount.classList.add('has-player-back'));
+  }
+  // Save and Share send the front at its print size: drawn once more for them where the card on screen is smaller.
+  function printFile(card) {
+    if (!card.art || card.file || card.filing) return;
+    card.filing = true;
+    let print = card.proof;
+    card.proof = null;
+    if (!print) renderFront(card, print = scratch(TRIM_WIDTH, TRIM_HEIGHT), ...card.art);
+    print.toBlob(blob => {
+      print.width = print.height = 0;   // hands its memory back at once
+      card.filing = false;
+      if (!blob) return;
+      card.file = new File([blob], `${season.slug}-${card.athlete.id}-${season.season}.png`, { type:'image/png' });
+      syncCardActions();
+    }, 'image/png');
+  }
   for (const card of deck) {
-    const { athlete, canvas } = card;
-    Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
+    const { athlete } = card;
+    card.ready = Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
       .then(([action, portrait, [logo]]) => {
-        renderFront(card, action, portrait, logo);
-        renderReverse(card, action, portrait, logo);
-        canvas.toBlob(blob => {
-          if (!blob) return;
-          card.file = new File([blob], `${season.slug}-${athlete.id}-${season.season}.png`, { type:'image/png' });
-          syncCardActions();
-        }, 'image/png');
+        card.art = [action, portrait, logo];
+        if (phase === 'sealed') later(() => printFront(card));
+        else printFront(card);   // art that arrives after the pack is opened is already wanted
+        if (phase === 'revealed') readyCard(card);
       });
   }
+  // The first card's picture for Save and Share is made ahead too, so the buttons are live as they arrive. The others
+  // are made as their cards come out.
+  deck[0].ready.then(() => later(() => printFile(deck[0])));
+  const readyCard = card => later(() => { printBack(card); printFile(card); });
+
+  // ---------- Pictures of what stands still ----------
+  // A picture drawn several times smaller, halved a step at a time so that all of it counts toward the result (a canvas
+  // only samples neighbouring pixels).
+  function shrunk(image, width, height) {
+    let source = image, w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
+    while (w > width * 2 && h > height * 2) {
+      const half = scratch(w = Math.ceil(w / 2), h = Math.ceil(h / 2));
+      half.getContext('2d').drawImage(source, 0, 0, w, h);
+      source = half;
+    }
+    return source;
+  }
+  // A CSS linear-gradient over a box, for a canvas: the same angle, line and stops.
+  function gradient(ctx, x, y, w, h, degrees, stops) {
+    const angle = degrees * Math.PI / 180, dx = Math.sin(angle), dy = -Math.cos(angle);
+    const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2, cx = x + w / 2, cy = y + h / 2;
+    const fill = ctx.createLinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half);
+    for (const [at, color] of stops) fill.addColorStop(at, color);
+    return fill;
+  }
+  // Moves a canvas into an element's own box, placed and turned as its CSS has it (2D transforms).
+  function enter(ctx, element) {
+    const style = getComputedStyle(element);
+    const [originX, originY] = style.transformOrigin.split(' ').map(parseFloat);
+    const turn = new DOMMatrix(style.transform === 'none' ? undefined : style.transform);
+    ctx.translate(element.offsetLeft + originX, element.offsetTop + originY);
+    ctx.transform(turn.a, turn.b, turn.c, turn.d, turn.e, turn.f);
+    ctx.translate(-originX, -originY);
+    return style;
+  }
+  // A Gaussian blur of an opaque picture's pixels and a gain: filter:blur() brightness().
+  function soften({ data, width, height }, sigma, gain) {
+    const radius = Math.max(1, Math.ceil(sigma * 3)), taps = radius * 2 + 1, kernel = new Float32Array(taps);
+    let total = 0;
+    for (let i = 0; i < taps; i++) total += kernel[i] = Math.exp(-((i - radius) ** 2) / (2 * sigma * sigma));
+    const count = width * height, across = new Float32Array(count * 3);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let r = 0, g = 0, b = 0;
+        for (let k = 0; k < taps; k++) {
+          const at = (y * width + Math.min(width - 1, Math.max(0, x + k - radius))) * 4, weight = kernel[k];
+          r += data[at] * weight;
+          g += data[at + 1] * weight;
+          b += data[at + 2] * weight;
+        }
+        const to = (y * width + x) * 3;
+        across[to] = r;
+        across[to + 1] = g;
+        across[to + 2] = b;
+      }
+    }
+    const scale = gain / (total * total);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let r = 0, g = 0, b = 0;
+        for (let k = 0; k < taps; k++) {
+          const at = (Math.min(height - 1, Math.max(0, y + k - radius)) * width + x) * 3, weight = kernel[k];
+          r += across[at] * weight;
+          g += across[at + 1] * weight;
+          b += across[at + 2] * weight;
+        }
+        const to = (y * width + x) * 4;
+        data[to] = r * scale;
+        data[to + 1] = g * scale;
+        data[to + 2] = b * scale;
+        data[to + 3] = 255;
+      }
+    }
+  }
+
+  // The team store behind the pack is one still picture: the photo, the team's color and marks on the merchandise and
+  // two cartons of packs on the counter, all out of focus and dimmed (.pack-shop, athlete-pack.css). Blurred live, a
+  // phone blurs the whole screen again on every frame that anything moves in front of it. It is drawn once here
+  // instead, small because it is out of focus, already blurred and dimmed, and shown in the store's place. The
+  // store's own elements stay, unseen, for their places and turns, and show again if the picture can't be drawn.
+  const shopPicture = document.createElement('canvas');
+  let shopArt, shopSize = '';
+  async function bakeShop() {
+    const width = shop.offsetWidth, height = shop.offsetHeight;
+    // athlete-pack.css: filter:blur(clamp(4px,1.4cqw,7px)) brightness(.54)
+    const blur = Math.max(4, Math.min(7, slide.clientWidth * .014)), dim = .54;
+    if (!width || !height || shopSize === `${width} ${height} ${blur}`) return;
+    shopArt ||= Promise.all(['art/pack-team-store.webp', 'art/pack-store-fabric.webp',
+      season.artwork?.emblem || season.artwork?.openingEmblem, season.artwork?.cardPack || 'art/athlete-pack.webp'].map(loadImage));
+    const [store, fabric, emblem, packArt] = await shopArt;
+    if (!store || !fabric || !packArt) return;
+    const canvas = scratch(width * Math.min(1, 2.2 / blur), height * Math.min(1, 2.2 / blur));
+    const fine = canvas.width / width;   // canvas pixels to one of the store's
+    const ctx = canvas.getContext('2d', { willReadFrequently:true });
+    const clear = 'rgba(0,0,0,0)';
+    ctx.scale(fine, canvas.height / height);
+    ctx.drawImage(shrunk(store, canvas.width, canvas.height), 0, 0, width, height);
+    // The team's color, multiplied into the fabric (.pack-shop::before)
+    const dye = scratch(canvas.width, canvas.height), dyeCtx = dye.getContext('2d');
+    dyeCtx.fillStyle = '#a6aeba';
+    dyeCtx.fillRect(0, 0, dye.width, dye.height);
+    dyeCtx.globalAlpha = .92;
+    dyeCtx.fillStyle = red;
+    dyeCtx.fillRect(0, 0, dye.width, dye.height);
+    dyeCtx.globalAlpha = 1;
+    dyeCtx.globalCompositeOperation = 'destination-in';
+    dyeCtx.drawImage(shrunk(fabric, dye.width, dye.height), 0, 0, dye.width, dye.height);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(dye, 0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+    const contain = (target, image, w, h) => {
+      const fit = Math.min(w / image.naturalWidth, h / image.naturalHeight);
+      const dw = image.naturalWidth * fit, dh = image.naturalHeight * fit;
+      target.drawImage(shrunk(image, dw * fine, dh * fine), (w - dw) / 2, (h - dh) / 2, dw, dh);
+    };
+    if (emblem) {
+      for (const mark of shop.querySelectorAll('.shop-mark')) {
+        ctx.save();
+        ctx.globalAlpha = enter(ctx, mark).opacity;
+        contain(ctx, emblem, mark.offsetWidth, mark.offsetHeight);
+        ctx.restore();
+      }
+    }
+    for (const tray of shop.querySelectorAll('.shop-tray')) {
+      const row = tray.firstElementChild, tw = tray.offsetWidth, th = tray.offsetHeight;
+      const pw = row.offsetWidth, ph = row.offsetHeight, margin = th * .5;
+      // One printed pack (.shop-pack-row > i and its ::after), drawn at twice the size it is used at
+      const pack = scratch(pw * fine * 2, ph * fine * 2), packCtx = pack.getContext('2d');
+      const print = scratch(pack.width, pack.height), printCtx = print.getContext('2d');
+      const foil = shrunk(packArt, pack.width, pack.height);
+      printCtx.scale(print.width / pw, print.height / ph);
+      if (emblem) printCtx.drawImage(shrunk(emblem, pw * .54 * fine * 2, ph * .33 * fine * 2), pw * .23, ph * .67 * .37, pw * .54, ph * .33);
+      printCtx.fillStyle = gradient(printCtx, 0, 0, pw, ph, 148,
+        [[0, clear], [.55, clear], [.55, paper], [.6, paper], [.6, red], [.68, red], [.68, clear], [1, clear]]);
+      printCtx.fillRect(0, 0, pw, ph);
+      printCtx.globalCompositeOperation = 'destination-in';
+      printCtx.drawImage(foil, 0, 0, pw, ph);
+      packCtx.drawImage(foil, 0, 0, pack.width, pack.height);
+      packCtx.drawImage(print, 0, 0);
+      // The carton, flat: its back, the rows of packs standing in it, and its front lip (.shop-tray and its ::before
+      // and ::after), with room around it for the packs that stand taller
+      const flat = scratch((tw + margin * 2) * fine * 2, (th + margin * 2) * fine * 2), flatCtx = flat.getContext('2d');
+      flatCtx.scale(flat.width / (tw + margin * 2), flat.height / (th + margin * 2));
+      flatCtx.translate(margin, margin);
+      flatCtx.beginPath();
+      for (const [x, y] of [[0, .69], [.08, 0], [.92, 0], [1, .69], [1, 1], [0, 1]]) flatCtx.lineTo(x * tw, th * (.25 + y * .75));
+      flatCtx.fillStyle = gradient(flatCtx, 0, th * .25, tw, th * .75, 100, [[0, '#393b40'], [.4, '#181a1e'], [1, '#37393d']]);
+      flatCtx.fill();
+      for (const row of tray.children) {
+        for (const standing of row.children) {
+          flatCtx.save();
+          flatCtx.translate(row.offsetLeft, row.offsetTop);
+          enter(flatCtx, standing);
+          flatCtx.shadowColor = '#15171b';
+          flatCtx.shadowBlur = fine * 2;
+          flatCtx.shadowOffsetY = -fine * 2;
+          flatCtx.drawImage(pack, 0, 0, pw, ph);
+          flatCtx.restore();
+        }
+      }
+      flatCtx.fillStyle = gradient(flatCtx, 0, th * .75, tw, th * .25, 180, [[0, '#545860'], [1, '#2c2f34']]);
+      flatCtx.fillRect(0, th * .75, tw, th * .25);
+      flatCtx.fillStyle = gradient(flatCtx, 0, th * .75, tw, th * .25, 165,
+        [[0, clear], [.62, clear], [.62, red], [.75, red], [.75, clear], [1, clear]]);
+      flatCtx.fillRect(0, th * .75, tw, th * .25);
+      flatCtx.fillStyle = '#a3a6aa';
+      flatCtx.fillRect(0, th * .75 - 2, tw, 2);
+      // Stood on the counter at its angle (the tray's 3D turn), a strip at a time, then set down with its shadow
+      const style = getComputedStyle(tray), turn = new DOMMatrix(style.transform);
+      const [originX, originY] = style.transformOrigin.split(' ').map(parseFloat);
+      const seen = (x, y) => {
+        const point = turn.transformPoint(new DOMPoint(x - originX, y - originY));
+        return [tray.offsetLeft + originX + point.x / point.w, tray.offsetTop + originY + point.y / point.w];
+      };
+      const stood = scratch(canvas.width, canvas.height), stoodCtx = stood.getContext('2d');
+      const strips = 16, strip = (tw + margin * 2) / strips, tall = th + margin * 2;
+      for (let i = 0; i < strips; i++) {
+        const x = i * strip - margin;
+        const [ax, ay] = seen(x, -margin), [bx, by] = seen(x + strip, -margin), [cx, cy] = seen(x, th + margin);
+        stoodCtx.setTransform((bx - ax) / strip * fine, (by - ay) / strip * fine, (cx - ax) / tall * fine, (cy - ay) / tall * fine, ax * fine, ay * fine);
+        // each strip runs a little under the next, so no seam shows between them
+        stoodCtx.drawImage(flat, i * flat.width / strips, 0, flat.width / strips * 1.1, flat.height, 0, 0, strip * 1.1, tall);
+      }
+      ctx.save();
+      ctx.shadowColor = '#05070bc4';
+      ctx.shadowBlur = 3 * fine;
+      ctx.shadowOffsetX = fine;
+      ctx.shadowOffsetY = 5 * fine;
+      ctx.drawImage(stood, 0, 0, width, height);
+      ctx.restore();
+    }
+    // The aisle's own shade, top and bottom (.pack-shop::after)
+    const aisle = ctx.createLinearGradient(0, 0, 0, height);
+    for (const [at, color] of [[0, '#0b101b66'], [.31, '#0b101b00'], [.31, '#11182400'], [.6, '#11182414'], [.96, '#090e188c']]) aisle.addColorStop(at, color);
+    ctx.fillStyle = aisle;
+    ctx.fillRect(0, 0, width, height);
+    try {
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      soften(pixels, blur * fine, dim);
+      ctx.putImageData(pixels, 0, 0);
+    } catch { return; }   // art from another site that doesn't share its pixels: the store stays as it is
+    shopSize = `${width} ${height} ${blur}`;
+    if (!await show(shopPicture, canvas, { opaque:true })) return;
+    shop.append(shopPicture);
+    shop.classList.add('is-baked');
+  }
+
+  // The sealed pack is the film's first frame cut out along the foil's edge, over the shadow that outline casts
+  // (.pack-film-matte and .pack-subjects, athlete-pack.css). Cut out and shadowed live, that is a mask and a blur over
+  // the whole pack on every frame it bobs. Both are drawn once here instead, and shown until the film rolls.
+  const still = document.createElement('canvas'), shade = document.createElement('canvas');
+  still.className = 'pack-film-still';
+  shade.className = 'pack-film-shade';
+  const SHADE_ROOM = 32;   // CSS pixels around the film for the shadow to fall in (.pack-film-shade)
+  let stillArt, stillWidth = 0;
+  async function bakeStill() {
+    if (phase !== 'sealed' || !slide.classList.contains('has-pack-film')) return;
+    stillArt ||= Promise.all([film.poster, 'art/pack-opening-mask.webp'].map(loadImage));
+    const [poster, matte] = await stillArt;
+    const width = filmMatte.offsetWidth, height = filmMatte.offsetHeight;
+    if (!poster || !matte || !width || phase !== 'sealed' || stillWidth === width) return;
+    const tile = [0, 0, matte.naturalWidth / 8, matte.naturalHeight / 6];   // the sealed foil: the sheet's first frame
+    const cut = scratch(Math.min(poster.naturalWidth, Math.ceil(width * sharpness())), 1);
+    cut.height = Math.round(cut.width * height / width);
+    const ctx = cut.getContext('2d');
+    ctx.drawImage(poster, 0, 0, cut.width, cut.height);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(matte, ...tile, 0, 0, cut.width, cut.height);
+    // drop-shadow(0 12px 12px #0008), which was cast from this same outline. Drawn small, as it is all blur, from an
+    // outline held above the canvas so that only its shadow lands on it.
+    const fine = .42, above = 4000;
+    const cast = scratch((width + SHADE_ROOM * 2) * fine, (height + SHADE_ROOM * 2) * fine);
+    const castCtx = cast.getContext('2d');
+    castCtx.shadowColor = '#0008';
+    castCtx.shadowBlur = 12 * fine;
+    castCtx.shadowOffsetY = 12 * fine + above;
+    castCtx.drawImage(matte, ...tile, SHADE_ROOM * fine, SHADE_ROOM * fine - above, width * fine, height * fine);
+    stillWidth = width;
+    const shown = await Promise.all([show(still, cut), show(shade, cast)]);
+    if (phase !== 'sealed' || shown.includes(false)) return dropStill();
+    if (!still.isConnected) filmMatte.prepend(shade, still);
+    slide.classList.add('has-pack-still');
+  }
+  function dropStill() {
+    slide.classList.remove('has-pack-still');
+    still.remove();
+    shade.remove();
+    still.width = still.height = shade.width = shade.height = stillWidth = 0;
+  }
+  later(bakeShop);
+  later(bakeStill);
 
   let phase = 'sealed', focusReveal = false, filmCallback = 0, filmGuard = 0;
   const hasVideoFrameCallback = typeof film.requestVideoFrameCallback === 'function';
   const foilTearFrame = 6; // The foil first splits here, 250 ms into the 24 fps clip.
   const lastTrackedFrame = 45;
-  let lastFilmFrame = -1;
+  let lastFilmFrame = -1, filmBend = 0, filmDrop = 0, filmLift = 0;
 
   // One row per exposed frame (8–45), measured in the film’s 420 × 630 coordinate space.
   // Each row starts with the full card bounds, followed by the visible edge behind the foil.
@@ -471,11 +834,13 @@
     } else if (index < 5) {
       filmFlap.style.transform = '';
     }
-    const buckle = limit((index - 25) / 11, 1);
-    filmPrint.style.setProperty('--print-bend', Math.max(0, buckle));
+    // The print and the film's fade only change from frame 25, and the properties below are set on the elements that
+    // use them: each write restyles everything under the element it is set on.
+    const bend = Math.max(0, limit((index - 25) / 11, 1));
+    if (bend !== filmBend) filmPrint.style.setProperty('--print-bend', filmBend = bend);
     // The wrapper starts to drop on frame 25 and reaches the crop's bottom edge by 30: the film's bottom fades in that time
     const drop = Math.min(1, Math.max(0, (index - 25) / 5));
-    filmMatte.style.setProperty('--film-fade', drop * drop * (3 - 2 * drop));
+    if (drop !== filmDrop) filmMatte.style.setProperty('--film-fade', (filmDrop = drop) * drop * (3 - 2 * drop));
     // From frame 27 the wrapper falls farther than the film shows. The film sinks under the live card, which holds
     // still, so the pack slides away from the card as it falls.
     const fall = Math.min(1, Math.max(0, (index - 27) / 10));
@@ -483,7 +848,7 @@
     filmLayer.style.translate = sink ? `0 ${sink / 6.3}%` : '';
     slide.classList.toggle('is-film-sinking', sink > 0);
     const lift = cardLift[index] ?? 0;
-    stage.style.setProperty('--film-card-lift', `rgb(${lift} ${lift} ${lift})`);
+    if (lift !== filmLift) flight.style.setProperty('--film-card-lift', `rgb(${filmLift = lift} ${lift} ${lift})`);
     const track = cardTrack[index - firstTrackedFrame];
     slide.classList.toggle('has-film-card', Boolean(track));
     if (!track) return;
@@ -506,10 +871,10 @@
       film.style.clipPath = '';
       for (let i = 0; i < points.length; i += 2) path.push(card(points[i], points[i + 1]));
     }
-    stage.style.setProperty('--film-card-x', (left + right) / 840 - .5);
-    stage.style.setProperty('--film-card-y', (top + bottom) / 1260 - .5);
-    stage.style.setProperty('--film-card-w', width / 420);
-    stage.style.setProperty('--film-card-h', height / 630);
+    flight.style.setProperty('--film-card-x', (left + right) / 840 - .5);
+    flight.style.setProperty('--film-card-y', (top + bottom) / 1260 - .5);
+    flight.style.setProperty('--film-card-w', width / 420);
+    flight.style.setProperty('--film-card-h', height / 630);
     flight.style.clipPath = `polygon(${path.join(',')})`;
   }
 
@@ -522,6 +887,7 @@
   function tickFilm(_now, metadata) {
     const index = metadata ? Math.round(metadata.mediaTime * 24) : Math.floor(film.currentTime * 24 + .08);
     if (lastFilmFrame < foilTearFrame && index >= foilTearFrame) window.sound?.effect('foilRip', wrapper);
+    if (index > 0 && still.isConnected) dropStill();   // the film itself is showing now
     paintFilm(Math.min(lastTrackedFrame, index));
     scheduleFilmFrame();
   }
@@ -544,8 +910,9 @@
   }
 
   function filmFailed() {
-    if (phase === 'opening' && !slide.classList.contains('active')) return;
+    if (phase === 'revealed' || (phase === 'opening' && !slide.classList.contains('active'))) return;
     stopFilm();
+    dropStill();
     slide.classList.remove('has-pack-film', 'has-film-card', 'is-filming');
     flight.style.clipPath = '';
   }
@@ -611,9 +978,10 @@
     }
     activeCard = index;
     flight.style.setProperty('--deck-position', index);
-    deck.forEach(({ mount }, position) => {
+    deck.forEach(({ mount, shade }, position) => {
       mount.inert = position !== index;
       mount.setAttribute('aria-hidden', String(position !== index));
+      shade.classList.toggle('is-current', position === index);   // pressed in with its card (transitions.css)
     });
     previous.setAttribute('aria-disabled', String(index === 0));
     next.setAttribute('aria-disabled', String(index === deck.length - 1));
@@ -626,6 +994,7 @@
   function setSpread(card, spread) {
     card.spread = spread;
     card.mount.style.setProperty('--card-spread', spread);
+    card.shade.style.setProperty('--card-spread', spread);
   }
 
   function peekDeck(delay) {
@@ -651,14 +1020,14 @@
     flight.style.setProperty('--swipe-progress', progress);
     if (landed && !reduce.matches) {
       // Compress into the left pile, then spring past the resting edge and settle.
-      edgeBounce?.cancel();
-      edgeBounce = deck[activeCard].mount.animate([
+      edgeBounce?.forEach(bounce => bounce.cancel());
+      edgeBounce = [deck[activeCard].mount, deck[activeCard].shade].map(piece => piece.animate([
         { transform:'none', easing:'ease-out' },
         { offset:.20, transform:'translateX(-4px) skewX(-1.4deg) scale(.968,1.015)', easing:'ease-in-out' },
         { offset:.51, transform:'translateX(5px) skewX(.85deg) scale(1.018,.993)', easing:'ease-in-out' },
         { offset:.76, transform:'translateX(-2px) skewX(-.3deg) scale(.995,1.003)', easing:'ease-in-out' },
         { transform:'none' },
-      ], { duration:360 });
+      ], { duration:360 }));
     }
   }
 
@@ -738,6 +1107,10 @@
     settleTitle?.();
     settleTitle = null;
     stopFilm();
+    dropStill();
+    // The film has played its one time: let go of its decoder, which phones have few of
+    film.removeAttribute('src');
+    film.load();
     flight.style.clipPath = '';
     slide.classList.remove('is-filming', 'is-film-fanning', 'is-film-flipping', 'is-pull-lit', 'is-pull-title');
     if (slide.classList.contains('has-pack-film')) slide.classList.add('has-finished-pack-film');
@@ -762,6 +1135,8 @@
     }
     frame.dispatchEvent(new CustomEvent('packrevealed', { detail:slide }));
     showCard(activeCard);
+    // The card showing first, then the ones behind it: each one's stats face and its picture for Save and Share
+    [deck[activeCard], ...deck.filter((_, index) => index !== activeCard)].forEach(readyCard);
     if (!leaving && focusReveal && slide.classList.contains('active')) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll:true });
@@ -771,16 +1146,23 @@
   function open(fromKeyboard = false) {
     slide.classList.remove('is-pack-pressed');
     if (phase !== 'sealed' || !slide.classList.contains('active')) return;
+    deck.forEach(printFront);   // drawn already, unless the pack is opened the moment the recap has loaded
     phase = 'opening';
     focusReveal = fromKeyboard;
     stage.style.setProperty('--tear', 1);
     wrapper.setAttribute('aria-disabled','true');
     if (!reduce.matches) {
+      // The pack comes to rest from wherever it is: flying in (the film's own box) or bobbing and rattling (its sway)
       const filmed = slide.classList.contains('has-pack-film');
-      const pack = filmed ? filmLayer : wrapper;
-      const { translate, rotate } = getComputedStyle(pack);
+      const pieces = filmed ? [filmLayer, filmSway] : [wrapper];
+      const poses = pieces.map(piece => {
+        const { translate, rotate } = getComputedStyle(piece);
+        return { translate, rotate };
+      });
       if (filmed) slide.classList.add('is-filming');
-      pack.animate([{ translate, rotate }, { translate:'none', rotate:'none' }], { duration:150, easing:'ease-out' });
+      pieces.forEach((piece, index) => {
+        piece.animate([poses[index], { translate:'none', rotate:'none' }], { duration:150, easing:'ease-out' });
+      });
     }
     slide.classList.add('is-opening');
     if (reduce.matches) { finish(); return; }
@@ -959,15 +1341,17 @@
     if (control !== turn) return;
     pagination.dataset.hint = 'done';
     setSongOpen(card, false);
+    printBack(card);   // drawn already, unless the card is turned the moment it lands
     card.mount.classList.add('has-player-back');
     card.angle += 180;
     card.mount.style.setProperty('--card-turn', `${card.angle}deg`);
+    card.shade.style.setProperty('--card-turn', `${card.angle}deg`);
     describeCard();
     if (!event.detail && !card.back.inert && !card.toggle.hidden) card.toggle.focus({ preventScroll:true });
   });
 
   function resetDeckMotion() {
-    edgeBounce?.cancel();
+    edgeBounce?.forEach(bounce => bounce.cancel());
     edgeBounce = null;
     const destination = deckMotion?.destination ? deckMotion.target : activeCard;
     cardDrag = null;
@@ -980,6 +1364,19 @@
   }
   reduce.addEventListener('change', () => {
     if (reduce.matches) { resetDeckMotion(); finish(); }
+  });
+  // A turned or resized screen: the still pictures are drawn for its new shape, and the cards if they're now larger
+  let resized = 0;
+  addEventListener('resize', () => {
+    clearTimeout(resized);
+    resized = setTimeout(() => {
+      later(bakeShop);
+      later(bakeStill);
+      later(() => deck.forEach(card => {
+        printFront(card);
+        if (card.backWidth) printBack(card);
+      }));
+    }, 300);
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;

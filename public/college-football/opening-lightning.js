@@ -107,16 +107,23 @@
     // A small luminous copy gives even the smallest forks a soft, local bloom.
     const bloom = document.createElement('canvas');
     const glow = bloom.getContext('2d');
-    return { canvas, ctx, bloom, glow, strikes:[] };
+    return { canvas, ctx, bloom, glow, strikes:[], lit:false };
+  }
+
+  // A band is dark for most of a card. It's cleared once as its strike goes out and then left alone, so the phone
+  // isn't handed two blank canvases to draw again on every frame between strikes.
+  function clearBand(band) {
+    if (!band.lit) return;
+    band.ctx.resetTransform();
+    band.ctx.clearRect(0, 0, band.canvas.width, band.canvas.height);
+    band.lit = false;
   }
 
   function drawBand(band, elapsed, duration) {
     const { canvas, ctx, bloom, glow } = band;
     if (!ctx || !glow) return;
-    ctx.resetTransform();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
     const strike = band.strikes.findLast(strike => elapsed >= strike.start);
-    if (!strike) return;
+    if (!strike) return clearBand(band);
     const { channels, leaderMs, echoMs, decayMs, steps, reverse } = strike;
     const age = elapsed - strike.start, sinceContact = age - leaderMs;
     const head = age / leaderMs;
@@ -128,7 +135,10 @@
     const echo = echoAge < 0 ? 0 : .61 * Math.exp(-echoAge / 59);
     const heat = sinceContact < 0 ? .5 : decay + echo;
     const fade = clamp((duration - elapsed) / 125);
-    if (heat * fade < .012) return;
+    if (heat * fade < .012) return clearBand(band);
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    band.lit = true;
     const paths = [new Path2D(), new Path2D(), new Path2D()], returnPath = new Path2D();
     for (const channel of channels) {
       const progress = (stepped - channel.start) / channel.travel;
@@ -168,15 +178,20 @@
     stroke(ctx, returnPath, '#fff', 1.9, fade * (echoAge >= 0 ? .65 : 1));
   }
 
+  // The bolts are thin bright lines under a soft glow: they hold up on a canvas at the level's pixel ratio, and at
+  // its frame rate (a strike steps and flickers, so 30 frames a second on a weak phone reads the same).
+  const perf = window.storyPerf;
+  const bandDue = perf.pacer('action');
   let bands, activeCard, previousTime = -1, width, height, density;
+  // Answers whether this card has lightning, which is whether the story's clock has to call every frame (app.js, tick)
   theme.drawOpeningLightning = (card, elapsed, duration) => {
     const level = card.dataset.meterLevel;
-    if (level !== 'moments' && level !== 'story') return;
+    if (level !== 'moments' && level !== 'story') return false;
     if (!bands) bands = [createBand('upper'), createBand('lower')];
     const restart = card !== activeCard || elapsed < previousTime;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = perf.ratio();
     const resize = width !== card.clientWidth || height !== card.clientHeight || density !== dpr;
-    if (!restart && !resize && elapsed === previousTime) return;
+    if (!restart && !resize && (elapsed === previousTime || !bandDue(performance.now()))) return true;
     if (restart || resize) {
       width = card.clientWidth;
       height = card.clientHeight;
@@ -199,11 +214,13 @@
         band.canvas.height = Math.max(1, Math.round(Math.min(width * .54, height * .26) * dpr));
         band.bloom.width = 90;
         band.bloom.height = Math.max(1, Math.round(90 * band.canvas.height / band.canvas.width));
+        band.lit = false;   // sizing a canvas clears it
       });
       activeCard = card;
     }
     previousTime = elapsed;
     for (const band of bands) drawBand(band, elapsed, duration);
+    return true;
   };
 
 
@@ -336,28 +353,47 @@
     lit = false;
     drawnAt = -1;
   }
-  let raf = 0;
-  function tick() {
+  // The swap takes about a second of every nine. Between swaps there is nothing here to draw, so the frame loop stops
+  // and a timer set off the swap's own clock starts it again as the next one begins: an opening left on screen
+  // doesn't wake the page sixty times a second to find nothing to do.
+  const due = perf.pacer('action');
+  let raf = 0, timer = 0, swap = null;
+  function rest(wait) {
+    dark();
+    if (wait != null) timer = setTimeout(watch, Math.max(0, wait));
+  }
+  function tick(now) {
     raf = 0;
-    if (!frame.matches('.is-picking, .opening-leaving')) return dark();
-    raf = requestAnimationFrame(tick);
-    if (document.hidden) return;
-    const swap = swapper.getAnimations().find(animation => animation.animationName === 'opening-team-strike');
+    // Off the opening, or with the page hidden: nothing until the opening or the page is back (watch, below)
+    if (!frame.matches('.is-picking, .opening-leaving') || document.hidden) return rest();
+    if (!swap || swap.playState === 'idle') {
+      swap = swapper.getAnimations().find(animation => animation.animationName === 'opening-team-strike');
+    }
     const timing = swap?.effect?.getComputedTiming();
-    if (timing?.progress == null) return dark();
+    if (!timing) return rest();   // no swap, as for reduced motion
+    if (swap.playState === 'paused') {
+      // Held: before its first on the loading screen, or by opening-title.js on the way out. One held part-way
+      // keeps what is drawn.
+      if (timing.progress == null) dark();
+      return;
+    }
+    if (timing.progress == null) return rest(timing.delay - (swap.currentTime || 0));   // waiting for its first
     const t = timing.progress * timing.duration;
+    const fresh = due(now);   // whether this frame draws, at the level's frame rate
     const strip = theme.ballStrip;
     if (strip && ballCtx) {   // the spiral, while the ball can be seen
       const turn = t < GONE ? Math.floor(t / 1000 * SPIN * strip.frames) % strip.frames : 0;
-      if (turn !== shownTurn) {
+      if (turn !== shownTurn && (fresh || t >= GONE)) {
         ballCtx.clearRect(0, 0, ballCanvas.width, ballCanvas.height);
         ballCtx.drawImage(strip.image, turn * strip.width, 0, strip.width, strip.height, 0, 0, ballCanvas.width, ballCanvas.height);
         ballCanvas.classList.add('is-painted');
         shownTurn = turn;
       }
     }
+    if (t >= GONE) return rest(timing.duration - t);   // until the next swap
+    raf = requestAnimationFrame(tick);
     if (t < FLIGHT || t > OUT) return dark();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = perf.ratio();
     const width = Math.max(1, Math.round(fieldCanvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(fieldCanvas.clientHeight * dpr));
     const resized = fieldCanvas.width !== width || fieldCanvas.height !== height || size?.dpr !== dpr;
@@ -373,12 +409,19 @@
       strikes = STRIKES.map(strike => bolt(strike.at, strike.heat));
       drawnAt = -1;
     }
-    if (t === drawnAt) return;   // held, as on the loading screen
+    if (t === drawnAt || !fresh) return;
     paint(t);
     drawnAt = t;
     lit = true;
   }
-  const watch = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  function watch() {
+    clearTimeout(timer);
+    timer = 0;
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
   new MutationObserver(watch).observe(frame, { attributes:true, attributeFilter:['class'] });
+  // The loading screen holds the swap before its first; it starts as that screen clears
+  new MutationObserver(watch).observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
+  document.addEventListener('visibilitychange', watch);
   watch();
 })();

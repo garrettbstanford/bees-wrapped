@@ -3,8 +3,12 @@
   const slide = frame.querySelector('.kickoff');
   const canvas = slide.querySelector('.kickoff-scene');
   const artwork = window.footballSeason.artwork;
+  // A team's own football picture is thrown in the drawn ball's place (.pigskin, football.css), so there is
+  // nothing here to draw, and no scene to keep on the graphics card.
+  if (artwork.football) return;
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
   if (!gl) return;
+  const perf = window.storyPerf;
 
   const WAIST = .0676, SHOULDER = .34, REACH = 1.8858;
   const vertex = `
@@ -15,14 +19,13 @@
   const fragment = `
     precision highp float;
     uniform vec2 size;
-    uniform float time;
     uniform float passProgress;
-    uniform float drawBall;
     uniform vec3 passCenter;
-    uniform float motion;
     uniform float away;   // 0 in play, 1 out of frame: see LEAVE below
     uniform float portrait;   // 1: a close-up of the landed ball, for the opening's team tag (paintStrip, below)
-    uniform float roll;   // turns the ball further about its long axis, in radians: the close-up's spiral
+    uniform float roll;   // turns the ball further about its long axis, in radians: its slow roll once landed, and
+                          // the close-up's spiral
+    uniform float shadowOnly;   // 1: the part of the frame the ball is not in (draw, below)
     uniform sampler2D emblem;
     uniform sampler2D hideGrain;
     const float PI = 3.14159265;
@@ -64,7 +67,7 @@
       if (ray.y >= -.0001) return vec4(0.0);
       vec3 floorPoint = CAMERA - ray*(CAMERA.y/ray.y);
       vec2 under = (floorPoint.xz - ball.xz) / vec2(.61,.47);
-      return vec4(.012,.023,.011,.48*drawBall*exp(-dot(under,under)));
+      return vec4(.012,.023,.011,.48*exp(-dot(under,under)));
     }
 
     // The profile follows the lens of two intersecting spheres, but sqrt(x² + WAIST) stands in for |x|
@@ -245,8 +248,7 @@
       float alpha = 1.0-smoothstep(-.6*pixel,.6*pixel,edgeDistance);
       float distance = tangent;
       vec4 hide = vec4(0.0);
-      float idle = max(time-1.35,0.0);
-      float spin = 2.76 - settle * 4.0 * PI - .27*motion*(idle - .24*(1.0-exp(-idle/.24))) - 2.4*away - roll;
+      float spin = 2.76 - settle * 4.0 * PI - 2.4*away - roll;
       if (alpha > 0.0) {
         if (profile < 0.0) distance = min(tangent,surface(origin,direction,max(bounds.x,0.0)));
         vec3 hit = origin + distance*direction;
@@ -271,7 +273,7 @@
       }
       vec3 ray = normalize(vec3(uv.x * size.x/size.y * .55, uv.y*.55 + .047, 1.0));
       vec4 color = ballShadow(ray,passCenter);
-      if (drawBall > 0.0) color = over(passBall(ray, passCenter, passProgress), color);
+      if (shadowOnly < .5) color = over(passBall(ray, passCenter, passProgress), color);
       gl_FragColor = color;
     }
   `;
@@ -296,14 +298,12 @@
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
   const size = gl.getUniformLocation(program, 'size');
-  const clock = gl.getUniformLocation(program, 'time');
   const progress = gl.getUniformLocation(program, 'passProgress');
-  const motion = gl.getUniformLocation(program, 'motion');
   const away = gl.getUniformLocation(program, 'away');
   const passCenter = gl.getUniformLocation(program, 'passCenter');
   const portrait = gl.getUniformLocation(program, 'portrait');
   const roll = gl.getUniformLocation(program, 'roll');
-  gl.uniform1f(gl.getUniformLocation(program, 'drawBall'), artwork.football ? 0 : 1);
+  const shadowOnly = gl.getUniformLocation(program, 'shadowOnly');
 
   const emblem = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, emblem);
@@ -328,10 +328,68 @@
   const LEAVE = 450, RETURN = 600, LANDED = 1350;   // LANDED: when the pass lands, on the shader's clock
   const MAX_FLIGHT_STEP = 40;
   let raf = 0, elapsed = 0, last = null, out = 0, heading = 0, wasActive = false;   // heading: 1 out, -1 back
+  let rolled = 0;   // ms the landed ball has spent rolling
   let impactClock = null, departureFade = null;
   let numbersPass = false, visibleOnLeave = false;
   let ballX = 0, ballZ = 0, passProgress = 0;
+  let boxWidth = 0, boxHeight = 0, close = false;   // the canvas on the page, and whether the ball fills most of it
   const ready = () => (slide.classList.contains('active') || heading > 0) && !frame.matches('.paused,.is-picking') && !document.hidden;
+  // Landed and in play, with nothing moving the ball but its own slow roll
+  const resting = () => !heading && !out && !impactClock && elapsed >= LANDED;
+  // The pass and the flight out are drawn at the screen's pace, held to 30 frames a second on the slowest phones.
+  // The landed ball's roll moves its leather under a pixel a frame, which 30 a second shows just as smoothly
+  // for half the drawing, on a screen the viewer may leave up for as long as they like.
+  const due = perf.pacer(() => resting() ? 30 : 'action');
+  function measure() {
+    boxWidth = canvas.clientWidth;
+    boxHeight = canvas.clientHeight;
+  }
+
+  // The shader's camera (main, above): where a point at x, y, z from it lands on the screen, from -1 to 1 each way.
+  const CAMERA_HEIGHT = .31, LENS = .55, TILT = .047;
+  // The part of the screen the ball can show in: the ellipsoid the shader looks for it inside (passBall), nose to
+  // tail along its axis, as the two pairs of planes through the camera that touch it. Left, bottom, right, top,
+  // or null when the ball is at the camera and may be anywhere.
+  function ballBounds(x, y, z, aspect) {
+    const settle = passProgress * (2 - passProgress);
+    const yaw = .79 - .46 * settle, pitch = -.20 + .36 * settle;
+    const axis = [Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw) * Math.cos(pitch)];
+    const reach = 1.32 + Math.max(.001, z) * 2.2 / boxHeight / .178;   // with the widest pixel of soft edge it is given
+    const short = (reach * .178) ** 2, stretch = (reach * .385) ** 2 - short;
+    const spread = i => short + stretch * axis[i] * axis[i];
+    const clear = z * z - spread(2);
+    if (clear < 1e-4) return null;
+    const span = (center, i) => {
+      const middle = center * z - stretch * axis[i] * axis[2];
+      const half = Math.sqrt(Math.max(0, middle * middle - clear * (center * center - spread(i))));
+      return [(middle - half) / clear, (middle + half) / clear];
+    };
+    const [left, right] = span(x, 0), [bottom, top] = span(y, 1);
+    return [left / (LENS * aspect), (bottom - TILT) / LENS, right / (LENS * aspect), (top - TILT) / LENS];
+  }
+  // And the part its shadow on the turf can show in (ballShadow): out to where it has faded to less than half of
+  // the faintest step a screen can show.
+  function shadowBounds(x, z, aspect) {
+    const wide = .61 * 2.4, deep = .47 * 2.4;
+    const top = (-CAMERA_HEIGHT / (z + deep) - TILT) / LENS;
+    const bottom = z - deep > .05 ? (-CAMERA_HEIGHT / (z - deep) - TILT) / LENS : -1;
+    const clear = z * z - deep * deep;
+    if (clear < 1e-4) return [-1, bottom, 1, top];
+    const half = Math.sqrt(Math.max(0, x * x * z * z - clear * (x * x - wide * wide)));
+    return [(x * z - half) / clear / (LENS * aspect), bottom, (x * z + half) / clear / (LENS * aspect), top];
+  }
+  // Those bounds in the canvas's pixels, a couple to spare, as gl.scissor takes them: null when none are on screen.
+  function pixelBox(bounds, width, height) {
+    if (!bounds) return [0, 0, width, height];
+    const x = Math.max(0, Math.floor((bounds[0] + 1) / 2 * width) - 2), y = Math.max(0, Math.floor((bounds[1] + 1) / 2 * height) - 2);
+    const right = Math.min(width, Math.ceil((bounds[2] + 1) / 2 * width) + 2), top = Math.min(height, Math.ceil((bounds[3] + 1) / 2 * height) + 2);
+    return right > x && top > y ? [x, y, right - x, top - y] : null;
+  }
+  function paint(box, onlyShadow) {
+    gl.scissor(...box);
+    gl.uniform1f(shadowOnly, onlyShadow ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
 
   // The pass enters from the left. Test the last painted silhouette against that edge,
   // including when just its nose is in view. The shadow can arrive before the ball.
@@ -353,21 +411,23 @@
     return false;
   }
   function sampleDeparture({ detail }) {
-    if (detail === slide) visibleOnLeave = !artwork.football && Number(getComputedStyle(slide).opacity) > 0 && ballHasEntered();
+    if (detail === slide) visibleOnLeave = Number(getComputedStyle(slide).opacity) > 0 && ballHasEntered();
   }
 
   function draw() {
-    // 2x: below it the emblem and laces turn jagged on 3x phones; 3x costs over twice as much for little more
-    const scale = Math.min(devicePixelRatio || 1, 2);
-    const width = Math.max(1, Math.round(canvas.clientWidth * scale));
-    const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+    if (!boxWidth) measure();
+    // 2x: below it the emblem and laces turn jagged on 3x phones; 3x costs over twice as much for little more.
+    // Slower phones draw fewer pixels (perf.js), and half as many again each way while the ball is flying past
+    // the camera: there it fills the screen, every pixel of it leather, too close and too quick to look soft.
+    const scale = perf.ratio(2) * (close && !perf.high ? .5 : 1);
+    const width = Math.max(1, Math.round(boxWidth * scale));
+    const height = Math.max(1, Math.round(boxHeight * scale));
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
     gl.viewport(0, 0, width, height);
     gl.uniform2f(size, width, height);
-    gl.uniform1f(motion, reduce.matches ? 0 : 1);
     // While breaking through the title, sample its CSS clock so even a late first frame meets the letters.
     if (impactClock && impactClock.currentTime != null) {
       elapsed = impactClock.currentTime;
@@ -389,19 +449,47 @@
     ballX = launchX * remaining;
     ballX += travel * .6 * 2.04;
     ballZ += travel * .6 * (depth - 5.4);
-    gl.uniform3f(passCenter, ballX, y + travel * .6 * (centerY - .51), ballZ);
+    const ballY = y + travel * .6 * (centerY - .51);
+    gl.uniform3f(passCenter, ballX, ballY, ballZ);
     gl.uniform1f(progress, passProgress);
-    gl.uniform1f(clock, seconds);
+    // Landed, the ball rolls on slowly, easing into it over its first quarter second.
+    const idle = reduce.matches ? 0 : rolled / 1000;
+    gl.uniform1f(roll, .27 * (idle - .24 * (1 - Math.exp(-idle / .24))));
     gl.uniform1f(away, travel);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // The ball and its shadow take up a part of the screen, and the rest of the picture is clear. Only those
+    // parts are worked out, and under the shadow alone the shader skips its search for the ball: the same
+    // picture for a fraction of the drawing. The whole canvas is cleared first, since a pass followed by hand
+    // can be drawn twice before the screen shows it.
+    const ball = ballBounds(ballX, ballY - CAMERA_HEIGHT, ballZ, aspect);
+    const leather = pixelBox(ball, width, height), shadow = pixelBox(shadowBounds(ballX, ballZ, aspect), width, height);
+    close = !ball || (leather ? leather[2] * leather[3] / (width * height) : 0) > (close ? .4 : .5);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    const apart = leather && shadow && (leather[1] >= shadow[1] + shadow[3] || shadow[1] >= leather[1] + leather[3] ||
+      leather[0] >= shadow[0] + shadow[2] || shadow[0] >= leather[0] + leather[2]);
+    if (leather && shadow && !apart) {
+      const x = Math.min(leather[0], shadow[0]), bottom = Math.min(leather[1], shadow[1]);
+      paint([x, bottom, Math.max(leather[0] + leather[2], shadow[0] + shadow[2]) - x,
+        Math.max(leather[1] + leather[3], shadow[1] + shadow[3]) - bottom], false);
+    } else {
+      if (leather) paint(leather, false);
+      if (shadow) paint(shadow, true);
+    }
   }
 
   function animate(time) {
     raf = 0;
     if (!ready() || reduce.matches) return;
+    if (!due(time)) {
+      raf = requestAnimationFrame(animate);
+      return;
+    }
     const delta = last === null ? 0 : Math.max(0, time - last);
     const step = heading ? Math.min(delta, MAX_FLIGHT_STEP) : delta;
     elapsed += step;
+    // The slowest phones leave the landed ball where it came to rest.
+    if (!perf.low) rolled += Math.max(0, Math.min(step, elapsed - LANDED));
     out = Math.min(Math.max(out + heading * step / (heading > 0 ? LEAVE : RETURN), 0), 1);
     if (departureFade) departureFade.currentTime += step;
     last = time;
@@ -411,6 +499,11 @@
       departureFade?.play();
       departureFade = null;
       heading = 0;
+      last = null;
+      return;
+    }
+    // A ball left where it landed is a still picture: drawn once, until something moves it again.
+    if (perf.low && resting()) {
       last = null;
       return;
     }
@@ -427,7 +520,8 @@
       } else {
         impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock');
         numbersPass = !!impactClock;
-        out = heading = elapsed = 0;
+        out = heading = elapsed = rolled = 0;
+        close = false;
       }
     } else if (!active && wasActive) {
       impactClock = null;
@@ -467,10 +561,10 @@
   // The opening's team tag throws this same ball (football.css, the tag's swap): a strip of close-ups of it landed,
   // turned a twelfth of the way round its long axis each, which opening-lightning.js plays as a spiral. Drawn once,
   // with the emblem on, in a corner of this canvas while nothing else is using it, and copied out before the frame
-  // is shown. Not for a team's own football artwork, which the tag shows instead.
+  // is shown.
   const STILL = { frames:12, width:192, height:120 };
   function paintStrip() {
-    if (artwork.football || gl.isContextLost() || !window.storyTheme) return;
+    if (gl.isContextLost() || !window.storyTheme) return;
     const strip = document.createElement('canvas');
     strip.width = STILL.width * STILL.frames;
     strip.height = STILL.height;
@@ -480,10 +574,11 @@
       canvas.width = Math.max(canvas.width, STILL.width);
       canvas.height = Math.max(canvas.height, STILL.height);
     }
+    gl.disable(gl.SCISSOR_TEST);
     gl.viewport(0, 0, STILL.width, STILL.height);
     gl.uniform2f(size, STILL.width, STILL.height);
     gl.uniform1f(portrait, 1);
-    gl.uniform1f(motion, 0);
+    gl.uniform1f(shadowOnly, 0);
     gl.uniform1f(away, 0);
     for (let turn = 0; turn < STILL.frames; turn++) {
       gl.uniform1f(roll, turn / STILL.frames * 2 * Math.PI);
@@ -491,29 +586,29 @@
       copy.drawImage(canvas, 0, canvas.height - STILL.height, STILL.width, STILL.height, turn * STILL.width, 0, STILL.width, STILL.height);
     }
     gl.uniform1f(portrait, 0);
-    gl.uniform1f(roll, 0);
     window.storyTheme.ballStrip = { image:strip, ...STILL };
-    if (slide.matches('.active,.is-exiting')) draw();
   }
 
-  if (!artwork.football) {
-    const base = document.currentScript.src;
-    async function loadSurface(path, unit) {
-      const image = new Image();
-      image.src = new URL(path, base).href;
-      await image.decode();
-      if (gl.isContextLost()) return;
-      gl.activeTexture(unit);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      if (unit === gl.TEXTURE1) {
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      }
+  const base = document.currentScript.src;
+  async function loadSurface(path, unit) {
+    const image = new Image();
+    image.src = new URL(path, base).href;
+    await image.decode();
+    if (gl.isContextLost()) return;
+    gl.activeTexture(unit);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    if (unit === gl.TEXTURE1) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
-    const surfaces = [loadSurface('art/football-leather.webp', gl.TEXTURE1)];
-    if (markPath) surfaces.push(loadSurface(markPath, gl.TEXTURE0));
-    Promise.allSettled(surfaces).then(paintStrip);
   }
+  const surfaces = [loadSurface('art/football-leather.webp', gl.TEXTURE1)];
+  if (markPath) surfaces.push(loadSurface(markPath, gl.TEXTURE0));
+  Promise.allSettled(surfaces).then(() => {
+    paintStrip();
+    // The leather and the emblem are on: a ball already up is drawn again with them, moving or not.
+    if (slide.matches('.active,.is-exiting') && !gl.isContextLost()) draw();
+  });
 
   // A move on that is being followed (the sweep, below) places the ball on its way out: off as soon as the move starts,
   // gathering speed less than it does on its own, so it leaves the frame about when the words have faded. Moving on,
@@ -521,11 +616,14 @@
   slide.addEventListener('kickoffsweep', ({ detail: progress }) => {
     if (heading || !slide.classList.contains('active') || (!out && !ballHasEntered())) return;
     out = progress ** .75;
-    if (!raf) draw();
+    if (raf) return;
+    draw();
+    if (ready() && !reduce.matches) raf = requestAnimationFrame(animate);   // a ball that was left at rest
   });
 
   const observer = new MutationObserver(update);
   const resize = new ResizeObserver(() => {
+    measure();
     if (slide.classList.contains('active') || heading > 0) draw();
   });
   observer.observe(frame, { attributes: true, attributeFilter: ['class'] });

@@ -7,6 +7,7 @@
   }
   if (!slide) return;
   const frame = slide.closest('.frame');
+  const perf = window.storyPerf;
   const fan = window.footballFan;
   const settings = season.jersey ?? {};
   const assetRoot = new URL('.', document.currentScript.src);
@@ -47,6 +48,7 @@
   const cabinet = slide.querySelector('.jersey-cabinet');
   const reopen = slide.querySelector('.jersey-reopen');
   const canvas = slide.querySelector('.jersey-uniform');
+  const shadow = slide.querySelector('.jersey-shadow');
   const previous = slide.querySelector('.jersey-previous');
   const previousInk = previous.getContext('2d');
   let colorFade;
@@ -70,15 +72,31 @@
   let saved;
   let file;
   let heartTimer;
+  let shareTimer;
 
+  // Loaded and decoded, so the first drawing of it doesn't stop to decode
   function loadImage(path) {
     return new Promise((resolve, reject) => {
       const image = new Image();
-      image.onload = () => resolve(image);
+      image.onload = () => (image.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => resolve(image));
       image.onerror = reject;
       image.src = new URL(path, assetRoot);
     });
   }
+
+  // A picture that will be read as pixels. Fetched as a file and decoded from that, the decoding is done off the
+  // page's own thread; an <img> drawn to a canvas is decoded on it, at that moment, even once decode() has run.
+  function loadPixels(path) {
+    if (!window.createImageBitmap) return loadImage(path);
+    return fetch(new URL(path, assetRoot))
+      .then(response => response.ok ? response.blob() : Promise.reject(response.status))
+      .then(file => createImageBitmap(file))
+      .catch(() => loadImage(path));
+  }
+
+  // A spare moment between the frames of whatever is on screen (soon enough, where the browser can't say)
+  const whenIdle = (work, timeout = 2000) => window.requestIdleCallback ?
+    requestIdleCallback(() => work(), { timeout }) : setTimeout(work, 120);
 
   function readFields() {
     return {
@@ -88,45 +106,104 @@
     };
   }
 
-  function makeUniform(source) {
-    const uniform = document.createElement('canvas');
-    uniform.width = uniform.height = size;
-    const ink = uniform.getContext('2d');
+  // The blank uniform as photographed, read once: where it sits in the case, its pixels, and how light each one is
+  // (its folds and mesh), which shades both its colors and the lettering.
+  function readFabric(source) {
     const scale = Math.min(720 / source.width, 720 / source.height);
     const width = source.width * scale;
     const height = source.height * scale;
     const x = (size - width) / 2;
     const y = (size - height) / 2;
-    const palette = uniforms[uniformColor];
-    const colors = [palette.color, ...palette.stripes].map(color => {
-      ink.fillStyle = '#ffffff';
-      ink.fillStyle = color;
-      ink.fillRect(0, 0, 1, 1);
-      return ink.getImageData(0, 0, 1, 1).data;
-    });
-    ink.clearRect(0, 0, size, size);
-    ink.drawImage(source, x, y, width, height);
-    const fabric = ink.getImageData(0, 0, size, size);
+    const left = Math.floor(x);
+    const top = Math.floor(y);
+    const sheet = document.createElement('canvas');
+    sheet.width = Math.ceil(x + width) - left;
+    sheet.height = Math.ceil(y + height) - top;
+    const ink = sheet.getContext('2d', { willReadFrequently:true });
+    ink.drawImage(source, x - left, y - top, width, height);
+    const fabric = ink.getImageData(0, 0, sheet.width, sheet.height);
     const light = new Uint8ClampedArray(size * size);
-    for (let i = 0; i < fabric.data.length; i += 4) {
-      if (!fabric.data[i + 3]) continue;
-      light[i / 4] = .2126 * fabric.data[i] + .7152 * fabric.data[i + 1] + .0722 * fabric.data[i + 2];
-      if (settings.preserveArtworkColors && uniformColor === 'team') continue;
-      const px = ((i / 4) % size - x) / width;
-      const py = (Math.floor(i / 4 / size) - y) / height;
-      const fromEdge = Math.min(px, 1 - px);
-      // Project stripes across the sleeves at the same angle as the cuff.
-      const stripe = Math.floor((py + fromEdge * .55 - .335) / .024);
-      const color = fromEdge < .235 && py < .52 && stripe >= 0 ? colors[stripe + 1] ?? colors[0] : colors[0];
-      const fabricLight = light[i / 4] / 255;
-      const shade = .23 + .77 * fabricLight;
-      const shine = Math.max(0, fabricLight - .62) * .32;
-      for (let channel = 0; channel < 3; channel++) {
-        fabric.data[i + channel] = color[channel] * shade + (255 - color[channel]) * shine;
+    for (let row = 0, i = 0; row < fabric.height; row++) {
+      for (let at = (row + top) * size + left, end = at + fabric.width; at < end; at++, i += 4) {
+        if (fabric.data[i + 3]) light[at] = .2126 * fabric.data[i] + .7152 * fabric.data[i + 1] + .0722 * fabric.data[i + 2];
       }
     }
-    ink.putImageData(fabric, 0, 0);
-    return { uniform, light, width, height };
+    return { fabric, light, x, y, left, top, width, height };
+  }
+
+  function colorBytes(color) {
+    printInk.clearRect(0, 0, 1, 1);
+    printInk.fillStyle = '#ffffff';
+    printInk.fillStyle = color;
+    printInk.fillRect(0, 0, 1, 1);
+    return printInk.getImageData(0, 0, 1, 1).data;
+  }
+
+  // The uniform in one of its colors, kept once made, so going back to a color costs nothing: a color takes the
+  // fabric's own light and shade, and the sleeve stripes are projected across the sleeves at the same angle as the
+  // cuff.
+  function dyeUniform(name) {
+    let dyed = artwork.dyes.get(name);
+    if (dyed) return dyed;
+    const { fabric, light, x, y, left, top, width, height } = artwork;
+    dyed = new ImageData(new Uint8ClampedArray(fabric.data), fabric.width, fabric.height);
+    artwork.dyes.set(name, dyed);
+    if (settings.preserveArtworkColors && name === 'team') return dyed;
+    const palette = uniforms[name];
+    // each color at every lightness the fabric has: darker in the folds, with a sheen where it is lightest
+    const tints = [palette.color, ...palette.stripes].map(color => {
+      const bytes = colorBytes(color);
+      const tint = new Uint8ClampedArray(256 * 3);
+      for (let level = 0; level < 256; level++) {
+        const fabricLight = level / 255;
+        const shade = .23 + .77 * fabricLight;
+        const shine = Math.max(0, fabricLight - .62) * .32;
+        for (let channel = 0; channel < 3; channel++) {
+          tint[level * 3 + channel] = bytes[channel] * shade + (255 - bytes[channel]) * shine;
+        }
+      }
+      return tint;
+    });
+    const { data } = dyed;
+    for (let row = 0, i = 0; row < fabric.height; row++) {
+      const py = (row + top - y) / height;
+      const lightRow = (row + top) * size + left;
+      for (let column = 0; column < fabric.width; column++, i += 4) {
+        if (!data[i + 3]) continue;
+        let tint = tints[0];
+        if (py < .52) {
+          const px = (column + left - x) / width;
+          const fromEdge = Math.min(px, 1 - px);
+          if (fromEdge < .235) {
+            const stripe = Math.floor((py + fromEdge * .55 - .335) / .024);
+            if (stripe >= 0) tint = tints[stripe + 1] ?? tints[0];
+          }
+        }
+        const level = light[lightRow + column] * 3;
+        data[i] = tint[level];
+        data[i + 1] = tint[level + 1];
+        data[i + 2] = tint[level + 2];
+      }
+    }
+    return dyed;
+  }
+
+  // The jersey's shadow on the back of the case: its outline, 4px down and blurred by 6px at a phone's size (what
+  // drop-shadow(0 4px 6px) gives; a canvas counts the same blur as 12). It is all blur, so it is drawn once into a
+  // small canvas of its own (.jersey-shadow) rather than left to a filter, which a phone works out again whenever
+  // the light over the case moves.
+  function castShadow(source, { x, y, width, height }) {
+    const ink = shadow.getContext('2d');
+    const scale = shadow.width / size;
+    const unit = shadow.width / 340;   // a CSS pixel, with the case at its usual size on a phone
+    const aside = shadow.width * 2;    // the outline itself is drawn off the canvas: only its shadow lands on it
+    ink.clearRect(0, 0, shadow.width, shadow.height);
+    ink.imageSmoothingQuality = 'high';
+    ink.shadowColor = '#000c';
+    ink.shadowBlur = 12 * unit;
+    ink.shadowOffsetX = aside;
+    ink.shadowOffsetY = 4 * unit;
+    ink.drawImage(source, x * scale - aside, y * scale, width * scale, height * scale);
   }
 
   function applyLettering(design) {
@@ -176,7 +253,7 @@
     canvas.setAttribute('aria-label', `${design.name}, number ${design.number}, on a ${design.color === 'team' ? 'team color' : design.color} jersey in a display case`);
     if (!artwork) return;
     context.clearRect(0, 0, size, size);
-    context.drawImage(artwork.uniform, 0, 0);
+    context.putImageData(dyeUniform(uniformColor), artwork.left, artwork.top);
     applyLettering(design);
     if (settings.backNeckMark && artwork.logo) {
       const mark = artwork.logo;
@@ -284,6 +361,7 @@
   }
 
   function prepareShare() {
+    clearTimeout(shareTimer);
     if (!artwork || !saved) return;
     const design = saved;
     renderStory().toBlob(blob => {
@@ -299,25 +377,35 @@
     slide.dispatchEvent(new Event('slideholdchange', { bubbles:true }));
   }
 
+  // A flurry's hearts are kept once made and sent up again by the next one: taking a heart out of the page as it
+  // fades costs a phone a layout of the whole story, a dozen times a flurry.
+  const spareHearts = [];
+  function rest(heart) {
+    heart.classList.remove('jersey-heart-flurry');
+    spareHearts.push(heart);
+  }
+  function spareHeart() {
+    const heart = hearts.firstElementChild.cloneNode(true);
+    heart.classList.add('jersey-heart-spare');
+    heart.addEventListener('animationend', () => rest(heart));
+    return hearts.appendChild(heart);
+  }
+
   function stopHeartFlurries() {
     clearTimeout(heartTimer);
-    hearts.querySelectorAll('.jersey-heart-flurry').forEach(heart => heart.remove());
+    hearts.querySelectorAll('.jersey-heart-flurry').forEach(rest);
   }
 
   function playHeartFlurry() {
-    const count = 4 + Math.floor(Math.random() * 9);
-    const wave = document.createDocumentFragment();
+    const count = perf.count(4 + Math.floor(Math.random() * 9), 1, .5);
     let delay = 0;
     for (let i = 0; i < count; i++) {
-      const heart = hearts.firstElementChild.cloneNode(true);
-      heart.classList.add('jersey-heart-flurry');
+      const heart = spareHearts.pop() ?? spareHeart();
       heart.style.setProperty('--drift', `${Math.round(Math.random() * 58 - 26)}px`);
       heart.style.setProperty('--flurry-delay', `${delay}ms`);
-      heart.addEventListener('animationend', () => heart.remove(), { once:true });
-      wave.append(heart);
+      heart.classList.add('jersey-heart-flurry');
       delay += 12 + Math.round(Math.random() * 94);
     }
-    hearts.append(wave);
     heartTimer = setTimeout(playHeartFlurry, delay + 1300 + Math.random() * 4300);
   }
 
@@ -333,14 +421,13 @@
   const spotlights = slide.querySelector('.jersey-spotlights'), glare = slide.querySelector('.jersey-glare');
   const beams = slide.querySelectorAll('.jersey-spotlights i');
   // CSS animation keyframes do not reliably expose the animated cone angle. Read
-  // the painted light, including its lens flare and the pool falling on the case.
+  // the painted light, including the lamp's glare and the pool falling on the case.
   const lightLayers = [
     ...Array.from(beams, beam => [beam, null, ['opacity', 'transform', 'rotate', 'scale', '--beam-spread']]),
     [spotlights, '::before', ['opacity']],
     [spotlights, '::after', ['opacity', 'translate']],
     [glare, null, ['opacity']],
     [glare, '::before', ['scale']],
-    [glare, '::after', ['scale']],
   ];
   let lightBlends = [], returningLight = null;
 
@@ -384,6 +471,34 @@
     blendLighting(pose);
   }
 
+  // The case and the heading sit elsewhere, and the case at another size, in the story preview and over a phone's
+  // keyboard. They are laid out once where they are going and carried there from where they were by a transform,
+  // which a phone moves without laying the chapter out again on every frame of the move.
+  const carried = [[displayCase, 520], [heading, 480]].filter(([element]) => element);
+  function settleCarried() {
+    for (const [element] of carried) {
+      for (const move of element.getAnimations()) if (move.id === 'jersey-carry') move.cancel();
+    }
+  }
+  function carry(change) {
+    const moving = !reducedMotion.matches && slide.classList.contains('active');
+    const from = moving && carried.map(([element]) => element.getBoundingClientRect());   // mid-move, where it has got to
+    change();
+    settleCarried();
+    if (!moving) return;
+    carried.forEach(([element, duration], i) => {
+      const to = element.getBoundingClientRect();
+      if (!from[i].width || !to.width) return;
+      const unit = element.offsetWidth / to.width;   // the page's own pixels, should the story be shown scaled
+      const x = (from[i].left + from[i].width / 2 - to.left - to.width / 2) * unit;
+      const y = (from[i].top + from[i].height / 2 - to.top - to.height / 2) * unit;
+      const scale = from[i].width / to.width;
+      if (Math.abs(x) < .5 && Math.abs(y) < .5 && Math.abs(scale - 1) < .002) return;
+      element.animate([{ transform:`translate(${x}px,${y}px) scale(${scale})` }, { transform:'none' }],
+        { id:'jersey-carry', duration, easing:'cubic-bezier(.22,.7,.21,1)' });
+    });
+  }
+
   function showPreview() {
     if (saved) return;
     const light = !reducedMotion.matches && lightEntrance().length ? readLighting() : null;
@@ -405,22 +520,28 @@
     actions.inert = false;
     story.removeAttribute('aria-hidden');
     holdPreview(true);
-    slide.classList.remove('is-jersey-entering');
-    slide.classList.add('is-jersey-preview', 'has-seen-jersey-reveal');
+    carry(() => {
+      slide.classList.remove('is-jersey-entering');
+      slide.classList.add('is-jersey-preview', 'has-seen-jersey-reveal');
+    });
     if (light) settleLighting(light);
     syncHeartFlurries();
     if (focusEditor) reopen.focus({ preventScroll:true });
-    prepareShare();
+    // The story image is drawn and packed once the case has settled into the story card: it is a big picture, and
+    // made at once it would stall the first frames of that move. The share buttons wait for it either way.
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(prepareShare, reducedMotion.matches ? 0 : 560);
   }
 
   function showEditor(focusName = false) {
+    clearTimeout(shareTimer);
     saved = file = null;
     shareButtons.forEach(button => { button.disabled = true; });
     reopen.hidden = true;
     actions.inert = true;
     editor.inert = false;
     story.setAttribute('aria-hidden', 'true');
-    slide.classList.remove('is-jersey-preview');
+    carry(() => slide.classList.remove('is-jersey-preview'));
     stopHeartFlurries();
     holdPreview(false);
     status.textContent = '';
@@ -447,7 +568,6 @@
     uniformColor = color;
     swatchGroup.style.setProperty('--selected-swatch', index);
     for (const swatch of swatches) swatch.setAttribute('aria-pressed', String(swatch === button));
-    if (artwork) Object.assign(artwork, makeUniform(artwork.source));
     renderJersey();
     if (animate) {
       colorFade = previous.animate([{ opacity:1 }, { opacity:0 }], {
@@ -577,7 +697,8 @@
     event.preventDefault();
     document.activeElement.blur();
   });
-  shine.addEventListener('animationend', () => {
+  shine.addEventListener('animationend', event => {
+    if (event.pseudoElement) return;   // the band's sweep (jersey.css) ends with the glint's own fade
     shine.classList.remove('is-edit-shining');
     if (!saved && !editor.contains(document.activeElement)) slide.dispatchEvent(new Event('chapterreveal', { bubbles:true }));
   });
@@ -585,23 +706,27 @@
   editor.addEventListener('animationend', event => {
     if (event.target === editor && event.animationName === 'jersey-controls-in') slide.classList.add('has-seen-jersey-reveal');
   });
+  // Over the keyboard the case goes straight to its place; when the keyboard leaves it is carried back.
   function fitEditorToViewport() {
     const editing = touchScreen.matches && slide.classList.contains('active') && editor.contains(document.activeElement);
-    if (!editing) {
-      content.classList.remove('is-keyboard-compact');
-      return;
+    let compact = false;
+    if (editing) {
+      const bounds = frame.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const top = Math.max(0, viewportTop - bounds.top);
+      const bottom = Math.min(bounds.height, viewportTop + (viewport?.height ?? innerHeight) - bounds.top);
+      const height = bottom - top;
+      compact = height < 500 || height < bounds.height - 60;
+      if (compact) {
+        content.style.setProperty('--jersey-viewport-top', `${top}px`);
+        content.style.setProperty('--jersey-viewport-height', `${height}px`);
+      }
     }
-    const bounds = frame.getBoundingClientRect();
-    const viewportTop = viewport?.offsetTop ?? 0;
-    const top = Math.max(0, viewportTop - bounds.top);
-    const bottom = Math.min(bounds.height, viewportTop + (viewport?.height ?? innerHeight) - bounds.top);
-    const height = bottom - top;
-    const compact = height < 500 || height < bounds.height - 60;
-    content.classList.toggle('is-keyboard-compact', compact);
+    if (compact === content.classList.contains('is-keyboard-compact')) return;
     if (compact) {
-      content.style.setProperty('--jersey-viewport-top', `${top}px`);
-      content.style.setProperty('--jersey-viewport-height', `${height}px`);
-    }
+      settleCarried();
+      content.classList.add('is-keyboard-compact');
+    } else carry(() => content.classList.remove('is-keyboard-compact'));
   }
   viewport?.addEventListener('resize', fitEditorToViewport);
   viewport?.addEventListener('scroll', fitEditorToViewport);
@@ -679,7 +804,7 @@
     const uniformPath = settings.artwork ?? 'art/jersey-blank.webp';
     return loading ??= Promise.all([
       loadImage('art/jersey-display-case.webp'),
-      loadImage(uniformPath),
+      loadPixels(uniformPath),
       logo ? loadImage(logo).catch(() => null) : null,
       document.fonts.load('900 100px Barlow').catch(() => []),
       document.fonts.load('800 54px Barlow').catch(() => []),
@@ -688,9 +813,25 @@
       if (!slide.classList.contains('active') && getComputedStyle(slide).visibility === 'visible') {
         await new Promise(resolve => slide.addEventListener('slidehidden', resolve, { once:true }));
       }
-      artwork = { cabinet:caseImage, source:uniform, ...makeUniform(uniform), logo };
+      // Warmed a chapter ahead, the jersey is made a piece at a time in that chapter's spare moments, so none of
+      // its frames wait on it. Once the viewer is here it is made straight through: it can't show without it.
+      const spareMoment = () => slide.classList.contains('active') ? null : new Promise(resolve => {
+        const arrive = event => { if (event.detail === slide) ready(); };
+        const ready = () => {
+          frame.removeEventListener('slideenter', arrive);
+          resolve();
+        };
+        frame.addEventListener('slideenter', arrive);
+        whenIdle(ready);
+      });
+      await spareMoment();
+      const fabric = readFabric(uniform);
+      await spareMoment();
+      artwork = { cabinet:caseImage, logo, ...fabric, dyes:new Map() };
+      castShadow(uniform, fabric);
+      uniform.close?.();   // read and done with: its pixels are in the fabric now
       cabinet.style.backgroundImage = `url("${caseImage.src}")`;
-      shine.style.maskImage = `url("${uniform.src}")`;
+      shine.style.maskImage = `url("${new URL(uniformPath, assetRoot)}")`;
       shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
       renderJersey();
       prepareShare();

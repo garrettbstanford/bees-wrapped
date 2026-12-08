@@ -909,8 +909,16 @@
     status.className = 'match-status';
     status.setAttribute('role', 'img');
     status.setAttribute('aria-label', wasThere ? 'Attended' : 'Did not attend');
-    // Only a game the fan went to keeps its date; a missed one's name runs on into the space (football.css)
-    tile.append(...(wasThere ? [number, logo, opponent, date, status] : [number, logo, opponent, status]));
+    // Only a game the fan went to keeps its date; a missed one's name runs on into the space (football.css).
+    // It also gets the two pieces its check lands with: the band of light across the row, and the panel's flash.
+    if (wasThere) {
+      const band = document.createElement('span'), glow = document.createElement('span');
+      band.className = 'match-sweep';
+      band.setAttribute('aria-hidden', 'true');
+      glow.className = 'match-glow';
+      status.append(glow);
+      tile.append(band, number, logo, opponent, date, status);
+    } else tile.append(number, logo, opponent, status);
     schedule.append(tile);
   });
 
@@ -1017,6 +1025,60 @@
   if (season.colors.redOnDark) frame.style.setProperty('--team-red-on-dark', season.colors.redOnDark);
   for (const [name, path] of Object.entries(season.artwork)) {
     if (path && typeof path === 'string') frame.style.setProperty(`--art-${name}`, `url("${asset(path)}")`);
+  }
+  // The stadium behind the kickoff, the games and the scoreboard is only ever seen out of focus. A blur filter on a
+  // layer that size is worked out again on every frame the layer moves or fades, and on some phones on every frame
+  // anything drifts across it. So the field is drawn once, already soft, into a canvas that football.css shows in
+  // its place (.is-soft): the photo as the stylesheet fits it, blurred as much as its filters would, under the same
+  // shading. A soft picture holds no fine detail, so it is drawn small and stretched. It stays a canvas in the
+  // page, because reading one back out as an image is something a browser guarding against fingerprinting scrambles.
+  const sharedField = frame.querySelector('.shared-field');
+  const fieldPhoto = new Image(), softField = document.createElement('canvas'), fieldEdges = document.createElement('canvas');
+  function softenField() {
+    const boxWidth = sharedField.clientWidth, boxHeight = sharedField.clientHeight;
+    // Kept in memory, not on the graphics card, which can drop a canvas while the page is in the background
+    const context = softField.getContext('2d', { willReadFrequently:true }), draw = fieldEdges.getContext('2d');
+    if (!boxWidth || !boxHeight || !fieldPhoto.naturalWidth || !context || !draw || !('filter' in context)) return;
+    const height = 400, scale = height / boxHeight, width = Math.round(boxWidth * scale);
+    // Between the kickoff's blur and the games' (football.css), which differ by less than a pixel
+    const blur = Math.max(5.5, Math.min(9.5, boxWidth * .019)) * scale, edge = Math.ceil(blur * 3);
+    // The picture's edges are carried outward first, so the blur has picture to draw on past them and the rim stays solid
+    fieldEdges.width = width + edge * 2;
+    fieldEdges.height = height + edge * 2;
+    const fit = Math.max(width / fieldPhoto.naturalWidth, height / fieldPhoto.naturalHeight);
+    const photoWidth = fieldPhoto.naturalWidth * fit, photoHeight = fieldPhoto.naturalHeight * fit;
+    draw.save();
+    draw.beginPath();
+    draw.rect(edge, edge, width, height);
+    draw.clip();
+    draw.drawImage(fieldPhoto, edge + (width - photoWidth) / 2, edge + (height - photoHeight) / 2, photoWidth, photoHeight);
+    draw.restore();
+    draw.drawImage(fieldEdges, edge, edge, 1, height, 0, edge, edge, height);
+    draw.drawImage(fieldEdges, edge + width - 1, edge, 1, height, edge + width, edge, edge, height);
+    draw.drawImage(fieldEdges, 0, edge, fieldEdges.width, 1, 0, 0, fieldEdges.width, edge);
+    draw.drawImage(fieldEdges, 0, edge + height - 1, fieldEdges.width, 1, 0, edge + height, fieldEdges.width, edge);
+    softField.width = width;
+    softField.height = height;
+    context.filter = `blur(${blur}px)`;
+    context.drawImage(fieldEdges, -edge, -edge);
+    context.filter = 'none';
+    // .shared-field's shading, which the stylesheet lays over the photo
+    const shade = context.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(.29, '#0a0d1600');
+    shade.addColorStop(.48, '#0a0d1638');
+    shade.addColorStop(.66, '#0a0d1638');
+    shade.addColorStop(.78, '#0a0d1600');
+    context.fillStyle = shade;
+    context.fillRect(0, 0, width, height);
+    fieldEdges.width = fieldEdges.height = 0;
+    if (!softField.isConnected) sharedField.append(softField);
+    sharedField.classList.add('is-soft');
+  }
+  if (sharedField) {
+    fieldPhoto.onload = softenField;
+    fieldPhoto.src = asset(season.artwork.recapField || 'art/kickoff-night-stadium.webp');
+    // Drawn for the field's own shape, so again when that changes (a turned phone, a resized window)
+    new ResizeObserver(softenField).observe(sharedField);
   }
   // football.css fades the opening photo's own sky out right above this line
   const skyline = season.artwork.openingSkyline;
