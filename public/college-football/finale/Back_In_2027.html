@@ -677,7 +677,12 @@
 
     const flag = document.getElementById('finale-flag');
     const flagVideo = flag.querySelector('video');
+    // Whether the viewer asks for less motion is kept from the query's change events: asked outright inside the
+    // recap, the query has the browser lay out the whole recap first (it sizes this page's window), and the recap
+    // asks this page as it changes chapters (storyplayback)
     const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+    let reduceMotion = motionPreference.matches;
+    motionPreference.addEventListener('change', event => { reduceMotion = event.matches; });
     const storyPaused = () => document.documentElement.classList.contains('story-paused');
     const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
     const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -695,7 +700,7 @@
     flagVideo.muted = true;
     flagImage.src = still;
     // The slowest phones keep the flag still: its film is the heaviest thing on this page to decode and draw
-    const flagHeld = () => motionPreference.matches || window.storyPerf?.low;
+    const flagHeld = () => reduceMotion || window.storyPerf?.low;
     const flagPaused = () => flagHeld() || storyPaused() || document.hidden;
 
     flagVideo.addEventListener('playing', () => {
@@ -817,7 +822,7 @@
     // The recap can lower its drawing level while this page is up
     new MutationObserver(updateFlagMotion).observe(document.documentElement, { attributeFilter: ['data-perf'] });
 
-    function startFinaleFireworks(canvas, preference, playBurst) {
+    function startFinaleFireworks(canvas, playBurst) {
       // Burst positions are fractions of the stadium composition, above its roofline.
       const show = [
         { time:.9, x:.28, y:.45, size:.34, kind:'peony', color:0, pistil:2 },
@@ -846,13 +851,13 @@
         scene.paint(clock, before, playCue);
       }
       function repaint() {
-        if (!preference.matches) scene.paint(clock, clock, playCue);
+        if (!reduceMotion) scene.paint(clock, clock, playCue);
       }
       function update() {
-        if (preference.matches || document.hidden || storyPaused()) {
+        if (reduceMotion || document.hidden || storyPaused()) {
           cancelAnimationFrame(raf);
           raf = 0;
-          if (preference.matches) {
+          if (reduceMotion) {
             clock = 0;
             scene.resize();
           }
@@ -864,13 +869,13 @@
       scene.resize();
       new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
       scene.ready.then(repaint);
-      preference.addEventListener('change', update);
+      motionPreference.addEventListener('change', update);
       document.addEventListener('visibilitychange', update);
       document.addEventListener('storyplayback', update);
       update();
     }
 
-    function setupFireworksAudio(button, preference) {
+    function setupFireworksAudio(button) {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) { button.hidden = true; return () => {}; }
       let context, gain, clips, pending;
@@ -915,7 +920,7 @@
         }
       });
 
-      const audible = () => enabled && !pageAway && !document.hidden && !preference.matches && !storyPaused();
+      const audible = () => enabled && !pageAway && !document.hidden && !reduceMotion && !storyPaused();
       function updateActivity() {
         clearTimeout(audioTimer);
         if (!context || context.state === 'closed') return;
@@ -928,7 +933,7 @@
       }
       document.addEventListener('visibilitychange', updateActivity);
       document.addEventListener('storyplayback', updateActivity);
-      preference.addEventListener('change', updateActivity);
+      motionPreference.addEventListener('change', updateActivity);
       addEventListener('pagehide', event => {
         pageAway = true;
         disposeAudio = !event.persisted;
@@ -971,8 +976,8 @@
       ];
     }
 
-    const playFireworks = setupFireworksAudio(document.getElementById('fireworks-sound'), motionPreference);
-    startFinaleFireworks(document.querySelector('.fireworks'), motionPreference, playFireworks);
+    const playFireworks = setupFireworksAudio(document.getElementById('fireworks-sound'));
+    startFinaleFireworks(document.querySelector('.fireworks'), playFireworks);
 
   </script>
 </body>
