@@ -7,12 +7,17 @@
   background:#04060c;
   color:var(--hero-ink);
 }
-.heroes-atmosphere,.heroes-beat {position:absolute;inset:0}
+.heroes-atmosphere,.heroes-backdrop,.heroes-beat {position:absolute;inset:0}
 .heroes-atmosphere {
   z-index:-1;
   overflow:hidden;
   background:#080b14;
 }
+.heroes-backdrop {
+  filter:blur(clamp(3px,1.4cqw,7px));
+  scale:1.025;
+}
+.heroes-sparks {position:absolute;inset:0;width:100%;height:100%}
 .heroes-locker-room {
   /* Keep the branding aligned to the original image, including when a narrow phone crops the sides. */
   position:absolute;
@@ -23,8 +28,6 @@
   width:max(100%,56.28cqh);
   aspect-ratio:941 / 1672;
   background:url("art/gameday-heroes-locker-room.webp") center/100% 100% no-repeat;
-  filter:blur(clamp(3px,1.4cqw,7px));
-  scale:1.025;
 }
 .heroes-locker-panels,.heroes-locker-lights,.heroes-atmosphere::after {
   position:absolute;
@@ -71,6 +74,7 @@
     radial-gradient(ellipse at 50% 31%,transparent 9%,var(--hero-deep) 109%),
     linear-gradient(#03061192,#070a1652 29%,#03061075 57%,#02040de0);
 }
+.s-heroes[data-phase="player"] .heroes-atmosphere::after {opacity:.61}
 .heroes-fog {
   position:absolute;
   z-index:1;
@@ -165,35 +169,31 @@
 }
 .heroes-game-mark img {width:100%;height:100%;object-fit:contain}
 .heroes-games h2 {font-size:clamp(35px,11cqw,58px)}
-.heroes-teaser {
-  display:grid;
-  place-items:center;
-}
-.heroes-teaser .heroes-unit {
-  align-self:center;
-  padding-inline:var(--hero-edge);
-  color:var(--hero-ink);
-  font-size:clamp(44px,14cqw,75px);
-  text-wrap:balance;
-  white-space:normal;
-}
-.heroes-teaser .opening-letter {color:inherit}
 .heroes-player {
+  --hero-top:clamp(69px,10cqh,108px);
+  --hero-bottom:clamp(42px,6.1cqh,64px);
+  --hero-unit-size:clamp(24px,7.2cqw,35px);
+  --hero-large-unit:min(25cqw,17cqh,144px);
+  --hero-center:calc(50cqh - var(--hero-top) - .435em);
   display:grid;
   grid-template-rows:auto minmax(0,1fr) auto auto auto;
   justify-items:center;
   gap:clamp(8px,1.65cqh,17px);
-  padding:clamp(69px,10cqh,108px) var(--hero-edge) clamp(42px,6.1cqh,64px);
+  padding:var(--hero-top) var(--hero-edge) var(--hero-bottom);
 }
+.heroes-player[data-unit="specialTeams"] {--hero-large-unit:min(12.8cqw,11cqh,85px)}
 .heroes-unit {
   z-index:2;
   align-self:start;
   color:var(--hero-glow);
-  font-size:clamp(24px,7.2cqw,35px);
+  font-size:var(--hero-unit-size);
   white-space:nowrap;
   text-shadow:0 3px 18px #0009;
 }
+.heroes-unit > span {display:block}
 .heroes-player-photo {
+  position:relative;
+  z-index:2;
   width:min(100%,79cqw,420px);
   height:100%;
   min-height:0;
@@ -210,15 +210,16 @@
   height:100%;
   overflow:hidden;
   isolation:isolate;
-}
-.heroes-image-frame.is-portrait {
-  width:min(100%,66cqw,342px);
-  border:1px solid #b4ceff74;
+  --hero-silhouette:grayscale(1) contrast(1.18) brightness(.28) drop-shadow(0 0 0 transparent);
   border-radius:clamp(15px,5cqw,24px);
-  background:linear-gradient(140deg,#a7c6ff3d,transparent 32%,#000b),var(--hero-deep);
-  box-shadow:inset 0 0 24px #b5ceff25,0 14px 42px #0009;
+  background:radial-gradient(ellipse at 50% 39%,var(--hero-deep) 4%,#101626 55%,#03050b 99%);
+  box-shadow:inset 0 0 0 1px #b5ceff69,inset 0 0 24px #b5ceff25,0 14px 42px #0009;
 }
-.heroes-image-frame.is-cutout {overflow:visible}
+.heroes-image-frame.is-portrait {width:min(100%,66cqw,342px)}
+.heroes-image-frame.is-cutout {
+  --hero-silhouette:grayscale(0) contrast(1) brightness(.09) drop-shadow(0 0 6px #cddcff8a);
+}
+.heroes-image-frame.is-cutout::after {border-radius:inherit}
 .heroes-image-frame img {width:100%;height:100%;min-height:0;object-fit:contain}
 .heroes-image-frame.is-portrait img {
   position:absolute;
@@ -234,8 +235,10 @@
   content:"";
   border-radius:inherit;
   box-shadow:inset 0 0 31px #09142973;
-  background:linear-gradient(transparent 66%,#04091366);
+  background:radial-gradient(ellipse 36% 42% at 50% 40%,#04060cee 26%,#04060ca6 60%,transparent),
+    linear-gradient(transparent 66%,#04091366);
 }
+.s-heroes[data-phase="player"] .heroes-image-frame.is-portrait::before {opacity:0}
 .heroes-image-frame::after {
   z-index:3;
   position:absolute;
@@ -252,6 +255,17 @@
   color:var(--hero-glow);
   font:italic 900 clamp(28px,14cqw,72px)/1 Barlow,sans-serif;
 }
+.s-heroes:not([data-phase="player"]) .heroes-image-frame img {filter:var(--hero-silhouette)}
+.s-heroes:not([data-phase="player"]) .heroes-image-frame .heroes-monogram {visibility:hidden}
+.s-heroes:not([data-phase="player"]) .heroes-image-frame:has(.heroes-monogram) {
+  background:
+    radial-gradient(ellipse 16% 16% at 50% 35%,#04060c 96%,transparent),
+    radial-gradient(ellipse 38% 36% at 50% 86%,#04060c 96%,transparent),
+    radial-gradient(ellipse at center,#36435f,#101626 67%,#03050b);
+}
+.s-heroes[data-phase="teaser"] .heroes-player-photo,
+.s-heroes:not([data-phase="player"]) :is(.heroes-name,.heroes-performance,.heroes-continue) {visibility:hidden}
+.s-heroes:not([data-phase="ready"]) .heroes-reveal {display:none}
 .heroes-beat .heroes-name {
   z-index:2;
   margin-inline:-4px;
@@ -287,6 +301,7 @@
   font:italic 900 clamp(22px,8.1cqw,38px)/.92 Barlow,sans-serif;
   font-variant-numeric:tabular-nums;
 }
+.s-heroes.story .heroes-stats .wheel {--flash:var(--hero-glow);--d:1.04s}
 .heroes-stats dt {
   color:var(--hero-glow);
   font:800 clamp(9px,3cqw,14px)/1.02 Barlow,sans-serif;
@@ -299,7 +314,7 @@
 .heroes-highlight[hidden] {display:none}
 .heroes-action {
   position:relative;
-  z-index:2;
+  z-index:4;
   display:grid;
   justify-items:center;
   align-content:end;
@@ -326,11 +341,11 @@
 }
 .heroes-reveal {
   position:absolute;
-  z-index:2;
+  z-index:4;
   inset:0;
   display:grid;
   place-items:end center;
-  padding:0 var(--hero-edge) clamp(48px,12cqh,108px);
+  padding:0 var(--hero-edge) var(--hero-bottom);
   border:0;
   background:none;
   cursor:pointer;
@@ -340,11 +355,49 @@
   outline:2px solid var(--hero-glow);
   outline-offset:3px;
 }
-.heroes-swipe-arrow {
-  width:clamp(35px,11cqw,48px);
-  margin-bottom:8px;
-  color:var(--hero-glow);
-  filter:drop-shadow(0 0 5px var(--team-accent));
+.heroes-swipe-gesture {
+  position:absolute;
+  inset:0 0 auto;
+  height:clamp(44px,6.6cqh,58px);
+  color:var(--hint-ink);
+  filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
+}
+.heroes-swipe-gesture .tutorial-hand {
+  position:absolute;
+  top:0;
+  left:50%;
+  width:clamp(37px,10cqw,49px);
+  translate:-35% 0;
+}
+.heroes-swipe-gesture::before {
+  content:"";
+  position:absolute;
+  top:15%;
+  left:24%;
+  width:53%;
+  height:4px;
+  border-radius:9px;
+  background:linear-gradient(90deg,currentColor,transparent);
+  transform-origin:right;
+  opacity:.68;
+}
+.heroes-shade,.heroes-reveal-flash {
+  position:absolute;
+  inset:0;
+  z-index:3;
+  pointer-events:none;
+  opacity:0;
+}
+.heroes-shade {
+  background:radial-gradient(ellipse at 50% 37%,transparent 6%,#03050b49 64%,#03050be0 100%),
+    linear-gradient(transparent 48%,#020309 100%);
+}
+.s-heroes[data-phase="ready"] .heroes-shade {opacity:.77}
+.s-heroes[data-phase="player"] .heroes-shade {opacity:.42}
+.heroes-reveal-flash {
+  z-index:1;
+  background:radial-gradient(ellipse at 50% 41%,#fff7dc 0%,var(--hero-glow) 17%,transparent 71%);
+  mix-blend-mode:screen;
 }
 .heroes-share.recap-action {
   z-index:2;
@@ -432,6 +485,9 @@
 }
 .football:has(.s-heroes.active:not([data-phase="summary"])) .chapter-next {visibility:hidden}
 .frame.paused .s-heroes *,.frame.paused .s-heroes *::before,.frame.paused .s-heroes *::after {animation-play-state:paused!important}
+:is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *,
+:is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *::before,
+:is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *::after {animation-play-state:paused!important}
 @media (prefers-reduced-motion:no-preference) {
   .s-heroes.active .heroes-fog::before {animation:heroes-fog 10s -2s ease-in-out infinite alternate}
   .s-heroes.active .heroes-fog::after {animation:heroes-fog 13s -5s ease-in-out infinite alternate}
@@ -453,40 +509,49 @@
     animation:heroes-drift var(--hero-drift) var(--hero-enter) cubic-bezier(.24,.52,.36,1) both,
       heroes-magnet var(--hero-pull-time) var(--hero-pull) cubic-bezier(.38,.03,.82,.49) forwards;
   }
-  .s-heroes:not([data-resumed]) .heroes-teaser:not([hidden]) .opening-letter {
-    --letter-delay:calc(.08s + var(--i) * 30ms);
-    --title-afterglow:0 0 .1em var(--team-deep);
-    animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
-      review-letter-bloom .35s ease-out var(--letter-delay) both;
+  .s-heroes[data-phase="teaser"] .heroes-unit {
+    animation:heroes-unit-dock 1.52s both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame {
-    animation:heroes-photo-arrive .47s .12s ease-out both;
+  .s-heroes[data-phase="teaser"] .heroes-unit > span {animation:loadout-prop-chosen .62s both}
+  .s-heroes[data-phase="ready"] .heroes-image-frame {
+    animation:heroes-photo-arrive .46s ease-out both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame :is(img,.heroes-monogram) {
-    animation:heroes-photo-light .66s .48s ease-out both;
+  .s-heroes[data-phase="ready"] .heroes-reveal {animation:heroes-details-in .36s .32s ease-out both}
+  .s-heroes[data-phase="ready"] .heroes-shade {animation:heroes-tap-shade .38s ease-out both}
+  .s-heroes[data-phase="player"] .heroes-image-frame {
+    animation:heroes-card-shake .51s both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame::after {
-    animation:heroes-photo-shine .83s .6s ease-out both;
+  .s-heroes[data-phase="player"] .heroes-image-frame img {animation:heroes-photo-light .55s .39s ease-out both}
+  .s-heroes[data-phase="player"] .heroes-image-frame.is-portrait::before {
+    animation:heroes-portrait-unmask .46s .39s ease-out both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-image-frame.is-cutout::after {
+  .s-heroes[data-phase="player"] .heroes-image-frame::after {
+    animation:heroes-photo-shine .86s .4s ease-out both;
+  }
+  .s-heroes[data-phase="player"] .heroes-image-frame.is-cutout::after {
     inset:0;
     mask:var(--heroes-cutout-mask) center/contain no-repeat;
     background-size:230% 100%;
-    animation:heroes-cutout-shine .83s .6s ease-out both;
+    animation:heroes-cutout-shine .86s .4s ease-out both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-name {
-    animation:heroes-name-in .61s .86s cubic-bezier(.17,.85,.23,1) both,
-      heroes-name-light .7s 1.15s ease-out both,heroes-name-settle .43s 1.65s ease-out both;
+  .s-heroes[data-phase="player"] .heroes-image-frame .heroes-monogram {animation:heroes-details-in .42s .39s ease-out both}
+  .s-heroes[data-phase="player"] .heroes-reveal-flash {animation:heroes-reveal-flash .68s .4s ease-out both}
+  .s-heroes[data-phase="player"] .heroes-name {
+    animation:heroes-name-in .53s .69s cubic-bezier(.17,.85,.23,1) both,
+      heroes-name-light .7s .91s ease-out both,heroes-name-settle .43s 1.36s ease-out both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-performance {
-    animation:heroes-details-in .49s 1.58s cubic-bezier(.18,.75,.24,1) both;
+  .s-heroes[data-phase="player"] .heroes-performance {
+    animation:heroes-details-in .4s .93s cubic-bezier(.18,.75,.24,1) both;
   }
-  .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-continue {
-    animation:heroes-details-in .35s 2.1s ease-out both;
+  .s-heroes.story[data-phase="player"] .heroes-stats .wheel {
+    animation:fx-wheel var(--sd,.7s) linear var(--d) both;
   }
+  .s-heroes[data-phase="player"] .heroes-shade {animation:heroes-swipe-shade 2.25s ease-out both}
+  .s-heroes[data-phase="player"] .heroes-continue {animation:heroes-swipe-cue-in .37s 1.94s ease-out both}
   .s-heroes.active .heroes-reveal .pack-tap-hint {animation:heroes-tap 1.9s ease-in-out infinite}
   .s-heroes.active .heroes-reveal .pack-tap-hint::before {animation:pack-tap-ring 1.9s ease-out infinite both}
-  .s-heroes.active .heroes-swipe-arrow {animation:heroes-swipe 1.9s ease-in-out infinite}
+  .s-heroes[data-phase="player"] .heroes-swipe-gesture .tutorial-hand {animation:heroes-swipe 1.8s 2.15s ease-in-out infinite}
+  .s-heroes[data-phase="player"] .heroes-swipe-gesture::before {animation:heroes-swipe-trail 1.8s 2.15s ease-in-out infinite}
   .s-heroes:not([data-resumed]) .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
 }
 @keyframes heroes-fog {
@@ -516,8 +581,31 @@
   72% {opacity:1}
   to {opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--hero-tilt) * -.25)) scale(.24)}
 }
-@keyframes heroes-photo-arrive {from {opacity:0;transform:translateY(16px) scale(.95)}}
-@keyframes heroes-photo-light {from {filter:brightness(.06) saturate(.55)} to {filter:none}}
+@keyframes heroes-unit-dock {
+  0%,43% {font-size:var(--hero-large-unit);color:var(--hero-ink);translate:0 var(--hero-center)}
+  0% {opacity:0}
+  10% {opacity:1}
+  70% {font-size:var(--hero-unit-size);translate:0 var(--hero-center);animation-timing-function:cubic-bezier(.24,.73,.22,1)}
+  100% {font-size:var(--hero-unit-size);translate:none}
+}
+@keyframes heroes-photo-arrive {from {opacity:0;transform:translateY(19px) scale(.94)}}
+@keyframes heroes-card-shake {
+  0%,100% {transform:none}
+  15% {transform:translateX(-5px) rotate(-2deg) scale(.97)}
+  32% {transform:translateX(6px) rotate(2.4deg) scale(.97)}
+  51% {transform:translateX(-6px) rotate(-3deg) scale(.94)}
+  68% {transform:translateX(5px) rotate(2deg) scale(.96)}
+  84% {transform:rotate(-.6deg) scale(1.055)}
+}
+@keyframes heroes-photo-light {
+  from {filter:var(--hero-silhouette)}
+  32% {filter:grayscale(0) contrast(1) brightness(1.43) drop-shadow(0 0 0 transparent)}
+  to {filter:none}
+}
+@keyframes heroes-portrait-unmask {from {opacity:1}}
+@keyframes heroes-reveal-flash {0% {opacity:0} 15% {opacity:.7} to {opacity:0}}
+@keyframes heroes-tap-shade {from {opacity:0}}
+@keyframes heroes-swipe-shade {0% {opacity:.77} 18%,84% {opacity:0}}
 @keyframes heroes-photo-shine {from {opacity:0;transform:translateX(-55%)} 37% {opacity:.75} to {opacity:0;transform:translateX(55%)}}
 @keyframes heroes-cutout-shine {from {opacity:0;background-position:100% 0} 37% {opacity:.75} to {opacity:0;background-position:0 0}}
 @keyframes heroes-name-in {from {opacity:0;translate:0 33px;scale:.88}}
@@ -526,16 +614,24 @@
 }
 @keyframes heroes-name-settle {to {transform:translateY(-4px)}}
 @keyframes heroes-details-in {from {opacity:0;visibility:hidden;transform:translateY(13px) scale(.98)}}
+@keyframes heroes-swipe-cue-in {from {opacity:0;visibility:hidden;transform:translateY(10px)}}
 @keyframes heroes-tap {
   0%,52%,100% {transform:translateY(3px) rotate(-9deg)}
   27% {transform:translateY(-2px) rotate(-9deg) scale(.92)}
 }
 @keyframes heroes-swipe {
-  0%,70%,100% {transform:none}
-  42% {transform:translateX(12px)}
+  0%,100% {opacity:0;transform:translateX(28px) rotate(-8deg)}
+  12%,25% {opacity:1;transform:translateX(28px) rotate(-8deg)}
+  60% {opacity:1;transform:translateX(-36px) rotate(-22deg)}
+  76% {opacity:0;transform:translateX(-40px) rotate(-22deg)}
+}
+@keyframes heroes-swipe-trail {
+  0%,25%,100% {opacity:0;scale:.1 1}
+  60% {opacity:.8;scale:1 1}
+  76% {opacity:0;scale:1 1}
 }
 @container (max-height:630px) {
-  .heroes-player {gap:7px;padding-block:61px 55px}
+  .heroes-player {gap:7px;--hero-top:61px;--hero-bottom:55px}
   .heroes-summary {gap:17px;padding-block:60px 45px}
   .heroes-performance {padding:8px 7px}
   .heroes-highlight {margin-top:7px}
@@ -550,7 +646,7 @@
 @container (max-width:360px) {
   .football.shared[data-active-slide~="s-heroes"] .top {flex-wrap:nowrap}
   .football.shared[data-active-slide~="s-heroes"] .story-wrapped-mark {font-size:14px}
-  .football.shared .heroes-player {padding-block-start:max(74px,10cqh)}
+  .football.shared .heroes-player {--hero-top:max(74px,10cqh)}
 }
 @media (prefers-reduced-motion:reduce) {
   .heroes-games .heroes-game-mark {

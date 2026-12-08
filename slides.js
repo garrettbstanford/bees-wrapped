@@ -95,17 +95,20 @@
 
   function mountWheel(el) {
     const value = Number(el.dataset.value), pace = Number(el.dataset.pace) || 1;
-    const digits = String(value);
+    const [whole, fraction = ''] = String(Math.abs(value)).split('.');
+    const digits = whole + fraction;
     const vis = make('wheel-vis');
     vis.setAttribute('aria-hidden', 'true');
     el.classList.add('fx');
     el.replaceChildren(make('wheel-sr', value.toLocaleString('en-US')), vis);
     // Scoreboard rows pad with empty plates so the numbers line up
     for (let i = digits.length; i < (Number(el.dataset.slots) || 0); i++) vis.append(make('wheel-digit empty'));
-    const values = reelValues(value), reels = [];
+    if (value < 0) vis.append(make('wheel-sign', '−'));
+    const values = reelValues(Number(digits)), reels = [];
     [...digits].forEach((_, i) => {
-      if (i && (digits.length - i) % 3 === 0) vis.append(make('wheel-comma', ','));
-      const cells = [' ', ...values.map(n => String(n).padStart(digits.length, ' ')[i])];
+      if (i === whole.length) vis.append(make('wheel-comma', '.'));
+      else if (i && i < whole.length && (whole.length - i) % 3 === 0) vis.append(make('wheel-comma', ','));
+      const cells = [' ', ...values.map(n => String(n).padStart(fraction.length + 1, '0').padStart(digits.length, ' ')[i])];
       // Drop repeated cells so a place only rolls through the digits it actually shows
       const strip = cells.filter((c, k) => !k || c !== cells[k - 1]);
       const win = make('wheel-digit'), track = make('wheel-strip');
@@ -115,7 +118,7 @@
       reels.push({ strip, track, glyphs, index: -1, duration: (500 + i * 170) * pace });
     });
     [...vis.children].forEach((child, i) => child.style.setProperty('--i', i));
-    const total = reels.at(-1).duration, [scale, pulse] = impact(value);
+    const total = reels.at(-1).duration, [scale, pulse] = impact(Math.abs(value));
     el.style.setProperty('--sd', total + 'ms');
     el.style.setProperty('--impact', scale);
     el.style.setProperty('--pulse', pulse + 'ms');
@@ -151,7 +154,7 @@
     return { el, slide: el.closest('.slide'), reels, total, render, park };
   }
 
-  const wheels = [...frame.querySelectorAll('.story .wheel')].map(mountWheel);
+  let wheels = [...frame.querySelectorAll('.story .wheel')].map(mountWheel);
 
   // How far into its roll a wheel is, read from its CSS clock animation (fx-wheel)
   function elapsed(w) {
@@ -795,6 +798,12 @@
   reduce.addEventListener('change', syncFinaleFireworks);
 
   let wheelRaf = 0;
+  frame.addEventListener('reelmount', ({ target }) => {
+    wheels = wheels.filter(w => w.el.isConnected && !target.contains(w.el));
+    wheels.push(...[...target.querySelectorAll('.wheel')].map(mountWheel));
+    cancelAnimationFrame(wheelRaf);
+    updateWheels();
+  });
   function updateWheels() {
     wheelRaf = 0;
     if (document.hidden || frame.classList.contains('paused')) return;

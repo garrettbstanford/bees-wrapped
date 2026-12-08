@@ -19,10 +19,10 @@
 <link rel="stylesheet" href="/college-football/football.css?v=1592e52a6f9a">
 <link rel="stylesheet" href="/college-football/athlete-pack.css">
 <link rel="stylesheet" href="/college-football/jersey.css">
-<link rel="stylesheet" href="/college-football/gameday-loadout.css">
+<link rel="stylesheet" href="/college-football/gameday-loadout.css?v=991643d69ddb">
 <link rel="stylesheet" href="/college-football/event-photos.css">
 <link rel="stylesheet" href="/college-football/social-post.css">
-<link rel="stylesheet" href="/college-football/gameday-heroes.css?v=2dbf5cbed134">
+<link rel="stylesheet" href="/college-football/gameday-heroes.css?v=a5e148f52ba5">
 <link rel="stylesheet" href="/college-football/merch.css">
 <link rel="stylesheet" href="/college-football/championship.css">
 <link rel="stylesheet" href="/college-football/donor-club.css">
@@ -611,10 +611,13 @@
 
   <section class="slide story s-heroes" data-hold aria-label="Your Game Day Heroes">
     <div class="heroes-atmosphere" aria-hidden="true">
-      <div class="heroes-locker-room">
-        <div class="heroes-locker-panels"></div>
-        <div class="heroes-locker-lights"></div>
-        <img class="heroes-locker-emblem" alt="" hidden>
+      <div class="heroes-backdrop">
+        <div class="heroes-locker-room">
+          <div class="heroes-locker-panels"></div>
+          <div class="heroes-locker-lights"></div>
+          <img class="heroes-locker-emblem" alt="" hidden>
+        </div>
+        <canvas class="heroes-sparks" hidden></canvas>
       </div>
     </div>
     <div class="heroes-fog" aria-hidden="true"></div>
@@ -627,9 +630,17 @@
       <div class="heroes-game-marks" aria-hidden="true"></div>
       <h2>From the games<br>you saw</h2>
     </div>
-    <div class="heroes-beat heroes-teaser" data-heroes="teaser" hidden>
-      <h2 class="heroes-unit"></h2>
-      <button class="heroes-reveal" type="button">
+    <div class="heroes-beat heroes-player" data-heroes="player" hidden>
+      <h2 class="heroes-unit"><span></span></h2>
+      <div class="heroes-player-photo" aria-hidden="true"></div>
+      <h3 class="heroes-name"></h3>
+      <div class="heroes-performance">
+        <dl class="heroes-stats"></dl>
+        <p class="heroes-highlight" hidden></p>
+      </div>
+      <div class="heroes-reveal-flash" aria-hidden="true"></div>
+      <div class="heroes-shade" aria-hidden="true"></div>
+      <button class="heroes-reveal" type="button" disabled>
         <span class="heroes-action">
           <span class="pack-tap-hint" aria-hidden="true">
             <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
@@ -637,18 +648,11 @@
           <span>Tap to reveal</span>
         </span>
       </button>
-    </div>
-    <div class="heroes-beat heroes-player" data-heroes="player" hidden>
-      <h2 class="heroes-unit"></h2>
-      <div class="heroes-player-photo"></div>
-      <h3 class="heroes-name"></h3>
-      <div class="heroes-performance">
-        <dl class="heroes-stats"></dl>
-        <p class="heroes-highlight" hidden></p>
-      </div>
-      <button class="heroes-action heroes-continue" type="button">
-        <svg class="heroes-swipe-arrow" viewBox="0 0 48 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h39m-8-7 8 7-8 7"/></svg>
-        <span>Swipe right</span>
+      <button class="heroes-action heroes-continue" type="button" disabled>
+        <span class="heroes-swipe-gesture" aria-hidden="true">
+          <svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg>
+        </span>
+        <span>Swipe left</span>
       </button>
     </div>
     <div class="heroes-beat heroes-summary" data-heroes="summary" hidden>
@@ -1042,7 +1046,7 @@
 <script src="/college-football/season.js"></script>
 <script src="/college-football/event-photos.js"></script>
 <script src="/college-football/social-post.js"></script>
-<script src="/college-football/gameday-heroes.js?v=39bdd2eaf61e"></script>
+<script src="/college-football/gameday-heroes.js?v=0455f90047a3"></script>
 <script src="/college-football/opening-lightning.js"></script>
 <script src="/college-football/opening-title.js?v=8b8275b8aca3"></script>
 <script src="/college-football/athlete-pack.js"></script>
@@ -1055,13 +1059,13 @@
 <script src="/college-football/scoreboard-fireworks.js?v=3cf044f87858"></script>
 <script src="/college-football/fan-type.js"></script>
 <script src="/college-football/jersey.js"></script>
-<script src="/college-football/gameday-loadout.js"></script>
+<script src="/college-football/gameday-loadout.js?v=1c7899810cc0"></script>
 <script src="/college-football/jersey-dust.js"></script>
 <script src="/college-football/coach-call.js"></script>
 <script src="/college-football/donor-club.js?v=2a3e6c3976b6"></script>
 <script src="/college-football/recorded-sounds.js"></script>
 <script src="/sound.js" data-recorded-effects></script>
-<script src="/app.js?v=22b88d1241f1"></script>
-<script src="/slides.js"></script>
+<script src="/app.js?v=5db099ed8f24"></script>
+<script src="/slides.js?v=5a1c10183be4"></script>
 </body>
 </html>

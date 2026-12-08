@@ -136,6 +136,9 @@
   beat.games.style.setProperty('--hero-clock', ((lastPull + pullDuration + impactDuration / 1000) / .82).toFixed(2) + 's');
 
   const playerPhoto = find('.heroes-player-photo');
+  const unitTitle = find('.heroes-unit');
+  const playerName = find('.heroes-name');
+  const performance = find('.heroes-performance');
   const stats = find('.heroes-stats');
   const highlight = find('.heroes-highlight');
   const reveal = find('.heroes-reveal');
@@ -144,7 +147,6 @@
   const lineup = find('.heroes-lineup');
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
   let phase, heroIndex = 0, timer, shareFile;
-  let countFrame = 0, counters = [];
 
   function statPairs(hero) {
     const t = hero.totals;
@@ -165,16 +167,15 @@
   }
 
   function renderPerformance(list, note, hero, animate = false) {
-    const animated = [];
     list.replaceChildren(...statPairs(hero).map(([value, label]) => {
       const group = element('div');
-      const amount = element('dd', '', number.format(value));
+      const amount = element('dd');
       if (animate) {
-        const visual = element('span', '', '0');
-        visual.setAttribute('aria-hidden', 'true');
-        amount.replaceChildren(element('span', 'wheel-sr', number.format(value)), visual);
-        animated.push({ visual, value });
-      }
+        const wheel = element('span', 'wheel', number.format(value));
+        wheel.dataset.value = value;
+        wheel.dataset.pace = .82;
+        amount.append(wheel);
+      } else amount.textContent = number.format(value);
       group.append(element('dt', '', label), amount);
       return group;
     }));
@@ -183,52 +184,6 @@
     note.textContent = !play ? '' : play.type === 'return-touchdown'
       ? `A ${play.yards}-yard return touchdown against ${play.opponent}.`
       : `A ${play.yards}-yard go-ahead field goal against ${play.opponent}.`;
-    return animated;
-  }
-
-  function finishCount() {
-    cancelAnimationFrame(countFrame);
-    for (const { visual, value } of counters) visual.textContent = number.format(value);
-    counters = [];
-  }
-
-  stats.parentElement.addEventListener('animationstart', event => {
-    if (event.target !== stats.parentElement || event.animationName !== 'heroes-details-in' || !counters.length) return;
-    let elapsed = 0, last;
-    function tick(now) {
-      if (last !== undefined && !frame.classList.contains('paused')) elapsed += now - last;
-      last = now;
-      const progress = Math.min(elapsed / 750, 1);
-      if (progress === 1 || reduce.matches) {
-        finishCount();
-        return;
-      }
-      const fraction = 1 - (1 - progress) ** 3;
-      for (const { visual, value } of counters) {
-        const precision = Number.isInteger(value) ? 1 : 10;
-        visual.textContent = number.format(Math.trunc(value * fraction * precision) / precision);
-      }
-      countFrame = requestAnimationFrame(tick);
-    }
-    countFrame = requestAnimationFrame(tick);
-  });
-  reduce.addEventListener('change', () => { if (reduce.matches) finishCount(); });
-
-  function renderTeaser() {
-    const { label } = heroes[heroIndex];
-    const heading = beat.teaser.querySelector('.heroes-unit');
-    let index = 0;
-    heading.replaceChildren(...label.split(' ').flatMap((text, wordIndex) => {
-      const word = element('span', 'loadout-letter-word');
-      word.append(...Array.from(text, character => {
-        const letter = element('span', 'opening-letter', character);
-        letter.style.setProperty('--i', index++);
-        return letter;
-      }));
-      return wordIndex ? [' ', word] : [word];
-    }));
-    heading.setAttribute('aria-label', label);
-    reveal.setAttribute('aria-label', 'Tap to reveal your ' + label + ' hero');
   }
 
   function renderPlayer() {
@@ -242,12 +197,158 @@
       return portrait(hero.name, headshot);
     } : undefined));
     playerPhoto.replaceChildren(picture);
-    beat.player.querySelector('.heroes-unit').textContent = hero.label;
-    find('.heroes-name').textContent = hero.name;
+    beat.player.dataset.unit = hero.unit;
+    unitTitle.firstElementChild.textContent = hero.label;
+    playerName.textContent = hero.name;
+    playerName.setAttribute('aria-hidden', 'true');
+    performance.setAttribute('aria-hidden', 'true');
+    reveal.disabled = next.disabled = true;
+    reveal.setAttribute('aria-label', 'Tap to reveal your ' + hero.label + ' hero');
     const destination = heroes[heroIndex + 1]?.label ?? 'your heroes summary';
-    next.setAttribute('aria-label', 'Swipe right or activate to continue to ' + destination);
-    counters = renderPerformance(stats, highlight, hero, !reduce.matches);
+    next.setAttribute('aria-label', 'Swipe left or activate to continue to ' + destination);
+    renderPerformance(stats, highlight, hero);
   }
+
+  const sparks = find('.heroes-sparks');
+  const sparkInk = sparks.getContext('2d');
+  const particles = [];
+  let sparkFrame = 0, lastSparkFrame = 0, sparkTime = 0, emission = 0;
+  function paintSparks(now) {
+    const dt = lastSparkFrame ? Math.min(.034, (now - lastSparkFrame) / 1000) : 1 / 60;
+    lastSparkFrame = now;
+    sparkTime += dt;
+    const width = sparks.clientWidth;
+    const height = sparks.clientHeight;
+    const density = Math.min(devicePixelRatio, 2);
+    const w = Math.round(width * density), h = Math.round(height * density);
+    if (w !== sparks.width || h !== sparks.height) {
+      sparks.width = w;
+      sparks.height = h;
+    }
+    sparkInk.setTransform(density, 0, 0, density, 0, 0);
+    sparkInk.clearRect(0, 0, width, height);
+
+    // Each side has a row of three fountains, spaced back in perspective.
+    emission += dt * 54;
+    const count = Math.floor(emission);
+    emission -= count;
+    if (sparkTime < 3.8) {
+      const intensity = Math.min(1, sparkTime * 7, (3.8 - sparkTime) * 3);
+      for (const side of [-1, 1]) {
+        for (let depth = 0; depth < 3; depth++) {
+          const x = .5 + side * (.41 - depth * .049);
+          const y = .94 - depth * .147;
+          if (sparkTime < depth * .075) continue;
+          const glowY = (y - .095 + depth * .012) * height;
+          const glowRadius = width * (.13 - depth * .023);
+          const glow = sparkInk.createRadialGradient(x * width, glowY, 0, x * width, glowY, glowRadius);
+          glow.addColorStop(0, '#ffce7d');
+          glow.addColorStop(.28, '#ffab4240');
+          glow.addColorStop(1, '#ff983600');
+          sparkInk.fillStyle = glow;
+          sparkInk.globalAlpha = .8 * intensity;
+          sparkInk.fillRect(x * width - glowRadius, glowY - glowRadius, glowRadius * 2, glowRadius * 2);
+          for (let i = 0; i < count; i++) {
+            particles.push({
+              x:x + (Math.random() - .5) * .014, y,
+              vx:(Math.random() - .5) * .255 + side * .022,
+              vy:-.45 - Math.random() * (.63 - depth * .10),
+              life:.43 + Math.random() * .40, age:0,
+              size:(1.5 + Math.random() * 2.7) * (1 - depth * .17),
+            });
+          }
+        }
+      }
+    }
+    sparkInk.lineCap = 'round';
+    sparkInk.globalCompositeOperation = 'lighter';
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const spark = particles[i];
+      spark.age += dt;
+      if (spark.age >= spark.life) {
+        particles.splice(i, 1);
+        continue;
+      }
+      spark.x += spark.vx * dt;
+      spark.y += spark.vy * dt;
+      spark.vy += 1.12 * dt;
+      const fade = 1 - spark.age / spark.life;
+      sparkInk.globalAlpha = fade;
+      sparkInk.strokeStyle = fade > .53 ? '#fff1be' : '#ffa849';
+      sparkInk.lineWidth = spark.size;
+      sparkInk.beginPath();
+      sparkInk.moveTo(spark.x * width, spark.y * height);
+      const trail = .025 + fade * .037;
+      sparkInk.lineTo((spark.x - spark.vx * trail) * width, (spark.y - spark.vy * trail) * height);
+      sparkInk.stroke();
+    }
+    sparkInk.globalAlpha = 1;
+    sparkInk.globalCompositeOperation = 'source-over';
+    sparkFrame = sparkTime < 3.8 || particles.length ? requestAnimationFrame(paintSparks) : 0;
+    if (!sparkFrame) sparks.hidden = true;
+  }
+
+  function syncSparks() {
+    const playing = sparkInk && !sparks.hidden && !reduce.matches && !document.hidden &&
+      slide.classList.contains('active') && !frame.matches('.paused,.is-picking');
+    if (playing) {
+      if (!sparkFrame) sparkFrame = requestAnimationFrame(paintSparks);
+    } else {
+      cancelAnimationFrame(sparkFrame);
+      sparkFrame = lastSparkFrame = 0;
+    }
+  }
+
+  function setPhase(name) {
+    phase = name;
+    slide.dataset.phase = name;
+  }
+
+  function readyToReveal() {
+    if (phase !== 'teaser') return;
+    setPhase('ready');
+    reveal.disabled = false;
+  }
+
+  function unlockContinue() {
+    if (phase === 'player') next.disabled = false;
+  }
+
+  unitTitle.addEventListener('animationend', event => {
+    if (event.animationName === 'heroes-unit-dock') readyToReveal();
+  });
+  find('.heroes-reveal-flash').addEventListener('animationstart', event => {
+    if (event.animationName !== 'heroes-reveal-flash') return;
+    sparks.hidden = !sparkInk || reduce.matches;
+    syncSparks();
+  });
+  next.addEventListener('animationend', event => {
+    if (event.animationName === 'heroes-swipe-cue-in') unlockContinue();
+  });
+  reveal.addEventListener('click', () => {
+    if (phase !== 'ready') return;
+    reveal.disabled = true;
+    setPhase('player');
+    playerName.removeAttribute('aria-hidden');
+    performance.removeAttribute('aria-hidden');
+    renderPerformance(stats, highlight, heroes[heroIndex], !reduce.matches);
+    stats.dispatchEvent(new Event('reelmount', { bubbles:true }));
+    if (reduce.matches) unlockContinue();
+  });
+
+  new MutationObserver(syncSparks).observe(frame, { attributes:true, attributeFilter:['class'] });
+  document.addEventListener('visibilitychange', syncSparks);
+  reduce.addEventListener('change', () => {
+    if (!reduce.matches) return;
+    sparks.hidden = true;
+    syncSparks();
+    readyToReveal();
+    unlockContinue();
+    if (phase === 'player') {
+      renderPerformance(stats, highlight, heroes[heroIndex]);
+      stats.dispatchEvent(new Event('reelmount', { bubbles:true }));
+    } else if (phase === 'opening' || phase === 'games') advance();
+  });
 
   function renderSummary() {
     lineup.replaceChildren(...heroes.map(hero => {
@@ -273,17 +374,20 @@
 
   function show(name) {
     clearTimeout(timer);
-    finishCount();
+    sparks.hidden = true;
+    sparkTime = emission = 0;
+    particles.length = 0;
+    syncSparks();
     slide.removeAttribute('data-resumed');
     for (const node of Object.values(beat)) node.hidden = true;
-    phase = name;
-    slide.dataset.phase = name;
-    if (name === 'teaser') renderTeaser();
-    if (name === 'player') renderPlayer();
+    const panel = name === 'teaser' ? beat.player : beat[name];
+    setPhase(name);
+    if (name === 'teaser') renderPlayer();
     if (name === 'summary') renderSummary();
     // The same panel is reused between players and its entrance needs a fresh CSS animation.
-    void beat[name].offsetWidth;
-    beat[name].hidden = false;
+    void panel.offsetWidth;
+    panel.hidden = false;
+    if (reduce.matches && name === 'teaser') readyToReveal();
     if (reduce.matches && (name === 'opening' || name === 'games')) {
       timer = setTimeout(advance, name === 'opening' ? 1500 : 1050);
     }
@@ -292,7 +396,7 @@
   function advance() {
     if (phase === 'opening') show('games');
     else if (phase === 'games') show('teaser');
-    else if (phase === 'player') {
+    else if (phase === 'player' && !next.disabled) {
       if (++heroIndex < heroes.length) show('teaser');
       else show('summary');
     }
@@ -303,16 +407,18 @@
       if (event.target === beat[name] && event.animationName === 'heroes-intro-clock' && phase === name) advance();
     });
   }
-  reveal.addEventListener('click', () => { if (phase === 'teaser') show('player'); });
   next.addEventListener('click', advance);
-  slide.addEventListener('storyswiperight', event => {
-    if (phase !== 'teaser' && phase !== 'player') return;
+  slide.addEventListener('storyswipeleft', event => {
+    if (beat.player.hidden) return;
     event.preventDefault();
-    if (phase === 'player') advance();
+    advance();
+  });
+  slide.addEventListener('storyswiperight', event => {
+    if (!beat.player.hidden) event.preventDefault();
   });
   document.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowRight' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
-        !slide.classList.contains('active') || phase !== 'player') return;
+    if (event.key !== 'ArrowLeft' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+        !slide.classList.contains('active') || phase !== 'player' || next.disabled) return;
     event.preventDefault();
     advance();
   });
@@ -321,6 +427,7 @@
     if (root.classList.contains('is-loading') || !slide.classList.contains('active')) return;
     if (!phase) show('opening');
     else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('teaser');
+    syncSparks();
   }
   const loading = new MutationObserver(() => {
     if (root.classList.contains('is-loading')) return;
@@ -332,7 +439,7 @@
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== slide) return;
     clearTimeout(timer);
-    finishCount();
+    syncSparks();
     if (phase) slide.setAttribute('data-resumed', '');
   });
   start();

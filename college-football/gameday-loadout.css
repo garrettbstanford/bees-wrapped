@@ -242,7 +242,6 @@ html.is-loading .loadout-intro::before,
   z-index:3;
   touch-action:none;
 }
-.loadout-location-demo.is-interruptible {pointer-events:none}
 .loadout-demo-hand,.loadout-demo-pointer {
   position:absolute;
   top:43%;
