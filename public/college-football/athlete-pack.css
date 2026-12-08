@@ -247,11 +247,10 @@
   top:calc(50% - .5em - var(--film-h) * .045);
   font-size:calc(var(--film-w) * .15);
 }
-/* The idle scrim covers the objects and backdrop. The hand and instructions sit above it. */
+/* Dim the shop behind the sealed pack while the hand invites a tap. */
 .pack-hint-dim {
   position:absolute;
-  inset:-100cqh -100cqw;
-  z-index:2;
+  inset:0;
   background:#0000009e;
   opacity:0;
   visibility:hidden;
@@ -872,13 +871,16 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   width:calc(var(--film-w) * 241 / 280);
   height:calc(var(--film-h) * 370 / 420);
 }
-.pack-film-matte {
+.pack-film-face {
   position:absolute;
   left:calc(-1 * var(--foil-x));
   top:calc(-1 * var(--foil-y));
   width:var(--film-w);
   height:var(--film-h);
-  /* The first silhouette also fits the sealed poster. Playback selects the matching frame. The film ends at the
+}
+.pack-film-matte {
+  position:absolute;inset:0;display:none;opacity:0;
+  /* Playback selects the matching silhouette. The film ends at the
      crop's bottom edge, so the torn wrapper falling through it would be sliced off flat: as it drops (--film-fade,
      athlete-pack.js) the bottom of the film fades instead and the wrapper falls away into the dark. The gradient
      fills its layer, so the frame's mask-position doesn't move it. */
@@ -888,6 +890,8 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
       transparent calc(100% - 3% * var(--film-fade))) 0 0 / 100% 100% no-repeat;
   mask-composite:intersect;
 }
+.is-filming .pack-film-matte {display:block}
+.has-moving-foil .pack-film-matte {opacity:1}
 .has-pack-film .pack-film {display:block}
 /* The pack bobs and rattles in a box of its own (the sway), inside the one that is flung in and out
    (transitions.css): the fling moves and turns the pack too, and two animations of the same property on one element
@@ -910,12 +914,17 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
 /* The 840 × 1260 foil has 84 source pixels of transparent padding on every
    side for its baked shadow. Keep it aligned with the masked film beneath. */
 .pack-film-still {
-  display:none;position:absolute;pointer-events:none;
+  position:absolute;pointer-events:none;
   left:-10%;top:-6.666667%;width:120%;height:113.333333%;max-width:none;
 }
-.has-pack-still .pack-film-still {display:block}
-.s-pack.has-pack-still .pack-film-matte {mask:none}
-.s-pack.has-pack-still .pack-film-video {opacity:0}
+.s-pack:not(.has-pack-still) .pack-film-still,.has-moving-foil .pack-film-still {visibility:hidden}
+/* The team wrapper occupies the same moving face while the photograph loads or if it fails. */
+.s-pack:not(.has-pack-still,.has-moving-foil) .pack-film-face::before {
+  content:"";position:absolute;inset:9.3% 6.1% 2.6% 7.9%;
+  border-radius:2%;
+  background:var(--pack-art) center/100% 100% no-repeat,
+    linear-gradient(151deg,#28292c 56%,var(--team-paper) 56% 62%,var(--team-red) 62% 68%,#26272a 68%);
+}
 /* A band of light crosses the foil once as the pack lands. The band is a strip wider than the pack, slid across
    inside the foil's outline: sliding a painted strip is the GPU's work, where moving a gradient through a fixed box
    had the phone repaint the pack on every frame. Plain light over the foil, with no blend: it is all but white. */
