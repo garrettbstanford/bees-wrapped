@@ -23,6 +23,7 @@
   const stage = slide.querySelector('.pack-stage');
   const flight = slide.querySelector('.pack-card-flight');
   const firstMount = flight.querySelector('.pack-card-mount');
+  const cardPrint = firstMount.querySelector('.pack-back-print');   // the back the film's card gives way to
   const cardTemplate = firstMount.cloneNode(true);
   const turn = slide.querySelector('.pack-card-turn');
   const heading = slide.querySelector('.pack-heading');
@@ -122,7 +123,8 @@
     shade.firstChild.className = 'pack-card-rotor';
     shade.firstChild.append(document.createElement('i'));
     shades.append(shade);
-    return { athlete, mount, shade, canvas, back, stats, numberReason, walkout, toggle, note, file:null, angle:180, spread:1 };
+    const rotors = [mount.querySelector('.pack-card-rotor'), shade.firstChild];
+    return { athlete, mount, shade, rotors, canvas, back, stats, numberReason, walkout, toggle, note, file:null, angle:180, spread:1 };
   });
   flight.insertBefore(shades, turn);
   slide.classList.toggle('has-card-deck', deck.length > 1);
@@ -566,7 +568,7 @@
   // phone blurs the whole screen again on every frame that anything moves in front of it. It is drawn once here
   // instead, small because it is out of focus, already blurred and dimmed, and shown in the store's place. The
   // store's own elements stay, unseen, for their places and turns, and show again if the picture can't be drawn.
-  const shopPicture = document.createElement('canvas');
+  const shopPicture = shop.appendChild(document.createElement('canvas'));
   let shopArt, shopSize = '';
   async function bakeShop() {
     const width = shop.offsetWidth, height = shop.offsetHeight;
@@ -688,17 +690,17 @@
       ctx.putImageData(pixels, 0, 0);
     } catch { return; }   // art from another site that doesn't share its pixels: the store stays as it is
     shopSize = `${width} ${height} ${blur}`;
-    if (!await show(shopPicture, canvas, { opaque:true })) return;
-    shop.append(shopPicture);
-    shop.classList.add('is-baked');
+    if (await show(shopPicture, canvas, { opaque:true })) shop.classList.add('is-baked');
   }
 
   // The sealed pack is the film's first frame cut out along the foil's edge, over the shadow that outline casts
   // (.pack-film-matte and .pack-subjects, athlete-pack.css). Cut out and shadowed live, that is a mask and a blur over
   // the whole pack on every frame it bobs. Both are drawn once here instead, and shown until the film rolls.
+  // Both canvases keep their place in the page, empty and unseen without the picture (.has-pack-still).
   const still = document.createElement('canvas'), shade = document.createElement('canvas');
   still.className = 'pack-film-still';
   shade.className = 'pack-film-shade';
+  filmMatte.prepend(shade, still);
   const SHADE_ROOM = 32;   // CSS pixels around the film for the shadow to fall in (.pack-film-shade)
   let stillArt, stillWidth = 0;
   async function bakeStill() {
@@ -726,13 +728,10 @@
     stillWidth = width;
     const shown = await Promise.all([show(still, cut), show(shade, cast)]);
     if (phase !== 'sealed' || shown.includes(false)) return dropStill();
-    if (!still.isConnected) filmMatte.prepend(shade, still);
     slide.classList.add('has-pack-still');
   }
   function dropStill() {
     slide.classList.remove('has-pack-still');
-    still.remove();
-    shade.remove();
     still.width = still.height = shade.width = shade.height = stillWidth = 0;
   }
   later(bakeShop);
@@ -826,7 +825,8 @@
     // The matte is an 8-column, 6-row sheet in the same frame order as the film.
     filmMatte.style.maskPosition = `${percent(index % 8, 7)} ${percent(Math.floor(index / 8), 5)}`;
     const flap = flapTrack[index - 5];
-    filmFlap.hidden = index >= 5 + flapTrack.length;
+    const flapGone = index >= 5 + flapTrack.length;
+    if (filmFlap.hidden !== flapGone) filmFlap.hidden = flapGone;
     if (flap) {
       const [lx, ly, rx, ry] = flap;
       // Map the sealed top edge (140,120)–(365,120) around the pinned lower tip.
@@ -848,7 +848,7 @@
     filmLayer.style.translate = sink ? `0 ${sink / 6.3}%` : '';
     slide.classList.toggle('is-film-sinking', sink > 0);
     const lift = cardLift[index] ?? 0;
-    if (lift !== filmLift) flight.style.setProperty('--film-card-lift', `rgb(${filmLift = lift} ${lift} ${lift})`);
+    if (lift !== filmLift) cardPrint.style.setProperty('--film-card-lift', `rgb(${filmLift = lift} ${lift} ${lift})`);
     const track = cardTrack[index - firstTrackedFrame];
     slide.classList.toggle('has-film-card', Boolean(track));
     if (!track) return;
@@ -887,7 +887,7 @@
   function tickFilm(_now, metadata) {
     const index = metadata ? Math.round(metadata.mediaTime * 24) : Math.floor(film.currentTime * 24 + .08);
     if (lastFilmFrame < foilTearFrame && index >= foilTearFrame) window.sound?.effect('foilRip', wrapper);
-    if (index > 0 && still.isConnected) dropStill();   // the film itself is showing now
+    if (index > 0 && stillWidth) dropStill();   // the film itself is showing now
     paintFilm(Math.min(lastTrackedFrame, index));
     scheduleFilmFrame();
   }
@@ -906,7 +906,24 @@
     flight.style.clipPath = '';
     slide.classList.add('has-finished-pack-film');
     void flight.offsetWidth;
-    slide.classList.replace('is-filming', deck.length > 1 ? 'is-film-fanning' : 'is-film-flipping');
+    if (deck.length > 1) slide.classList.replace('is-filming', 'is-film-fanning');
+    else flipFilmDeck('is-filming');
+  }
+
+  // The live cards take over where the film's card was, and grow to their own place as the first one turns. They are
+  // laid out in that place at once and carried to it from the film's: one move and one scale of the whole flight,
+  // which a phone's graphics chip does alone. Resized on the way instead, every card, ray and flare in the flight
+  // was laid out and painted again on each frame of the turn.
+  let flightMove = null;
+  function flipFilmDeck(after) {
+    const place = () => ['left', 'top', 'width', 'height'].map(side => parseFloat(getComputedStyle(flight)[side]));
+    const [left, top, width, height] = place();
+    slide.classList.replace(after, 'is-film-flipping');
+    const [restLeft, restTop, restWidth, restHeight] = place();
+    if (!restWidth || !restHeight) return;
+    flightMove = flight.animate({
+      transform:[`translate(${left - restLeft}px,${top - restTop}px) scale(${width / restWidth},${height / restHeight})`, 'none'],
+    }, { duration:680, easing:'ease' });
   }
 
   function filmFailed() {
@@ -997,6 +1014,7 @@
     card.shade.style.setProperty('--card-spread', spread);
   }
 
+  const PEEK_TIME = 490, PEEK_STAGGER = 165;   // each card behind fans out in turn
   function peekDeck(delay) {
     cancelAnimationFrame(peekFrame);
     const cardsBehind = deck.filter(card => card.spread < 1);
@@ -1005,7 +1023,7 @@
     const initial = cardsBehind.map(card => card.spread);
     function step(now) {
       cardsBehind.forEach((card, index) => {
-        const progress = easeOut(clamp((now - start - delay - index * 165) / 490));
+        const progress = easeOut(clamp((now - start - delay - index * PEEK_STAGGER) / PEEK_TIME));
         setSpread(card, mix(initial[index], 1, progress));
       });
       if (cardsBehind.at(-1).spread < 1) peekFrame = requestAnimationFrame(step);
@@ -1112,6 +1130,8 @@
     film.removeAttribute('src');
     film.load();
     flight.style.clipPath = '';
+    flightMove?.cancel();
+    flightMove = null;
     slide.classList.remove('is-filming', 'is-film-fanning', 'is-film-flipping', 'is-pull-lit', 'is-pull-title');
     if (slide.classList.contains('has-pack-film')) slide.classList.add('has-finished-pack-film');
     slide.classList.replace('is-opening', 'is-revealed');
@@ -1129,14 +1149,17 @@
       heading.textContent = pullTitle;
       heading.removeAttribute('aria-label');
     }
-    if (!leaving && !reduce.matches && slide.classList.contains('active')) {
+    const peeking = !leaving && !reduce.matches && slide.classList.contains('active');
+    if (peeking) {
       deck.slice(1).forEach(card => setSpread(card, 0));
       peekDeck(335);
     }
     frame.dispatchEvent(new CustomEvent('packrevealed', { detail:slide }));
     showCard(activeCard);
-    // The card showing first, then the ones behind it: each one's stats face and its picture for Save and Share
-    [deck[activeCard], ...deck.filter((_, index) => index !== activeCard)].forEach(readyCard);
+    // The card showing first, then the ones behind it: each one's stats face and its picture for Save and Share.
+    // They are drawn once the cards behind have fanned out, so the drawing doesn't land in the middle of that.
+    const cards = [deck[activeCard], ...deck.filter((_, index) => index !== activeCard)];
+    setTimeout(() => cards.forEach(readyCard), peeking ? 335 + PEEK_TIME + PEEK_STAGGER * Math.max(0, deck.length - 2) : 0);
     if (!leaving && focusReveal && slide.classList.contains('active')) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll:true });
@@ -1212,7 +1235,7 @@
   });
   flight.addEventListener('animationend', event => {
     if (!slide.classList.contains('active')) return;
-    if (event.animationName === 'pack-card-fan') slide.classList.replace('is-film-fanning', 'is-film-flipping');
+    if (event.animationName === 'pack-card-fan' && slide.classList.contains('is-film-fanning')) flipFilmDeck('is-film-fanning');
     if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) revealTitle();
   });
   exposure.addEventListener('animationend', event => {
@@ -1344,8 +1367,7 @@
     printBack(card);   // drawn already, unless the card is turned the moment it lands
     card.mount.classList.add('has-player-back');
     card.angle += 180;
-    card.mount.style.setProperty('--card-turn', `${card.angle}deg`);
-    card.shade.style.setProperty('--card-turn', `${card.angle}deg`);
+    for (const rotor of card.rotors) rotor.style.setProperty('--pack-card-turn', `${card.angle}deg`);
     describeCard();
     if (!event.detail && !card.back.inert && !card.toggle.hidden) card.toggle.focus({ preventScroll:true });
   });

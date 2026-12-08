@@ -85,15 +85,29 @@
   .kickoff.breaking-numbers .numbers-break .opening-card-text {
     animation:numbers-jolt .18s .28s ease-out;
   }
-  @keyframes numbers-afterglow {
-    from {text-shadow:var(--title-afterglow)}
-    to {text-shadow:.012em .018em 0 #555,0 .025em .045em #000}
-  }
   .kickoff.breaking-numbers .numbers-break .opening-letter {
-    position:relative;
-    animation:numbers-letter-away .73s var(--hit-at) linear forwards,
-      numbers-afterglow .64s var(--hit-at) cubic-bezier(.18,.65,.42,1) both;
+    position:relative;z-index:0;text-shadow:none;
+    animation:numbers-letter-away .73s var(--hit-at) linear forwards;
   }
+  /* A letter stands in the title's glow and flies off with a plain shadow. Each shadow is cast by its own copy of
+     the glyph under the letter (kickoff.js), and one fades into the other. As a change to the letter's own shadow,
+     every frame drew its wide blur again for each letter in the air. The glow is out in .4s, while its letter is
+     still near the size it had in the title: a letter nearing the camera is drawn again larger, and so is its glow
+     for as long as any of it is left. */
+  .numbers-break :is(.letter-glow,.letter-cast) {
+    position:absolute;inset:0;z-index:-1;text-box:inherit;color:transparent;text-shadow:var(--title-afterglow);
+    animation:numbers-afterglow .4s var(--hit-at) cubic-bezier(.2,.45,.55,.9) both;
+  }
+  .numbers-break .letter-cast {
+    text-shadow:.012em .018em 0 #555,0 .025em .045em #000;
+    animation:numbers-cast .64s var(--hit-at) cubic-bezier(.18,.65,.42,1) both;
+  }
+  @keyframes numbers-afterglow {to {opacity:0}}
+  @keyframes numbers-cast {from {opacity:0}}
+  /* A phone short of power flies the letters without the soft edge of their shadow, the one blur left to draw again
+     as they grow. On a weak one the glow is also out before its letter has grown at all. */
+  html:not([data-perf="high"]) .numbers-break .letter-cast {text-shadow:.012em .018em 0 #555}
+  html[data-perf="low"] .numbers-break .letter-glow {animation-duration:.24s}
   .numbers-break .opening-letter::before,.numbers-break .opening-letter::after {
     content:attr(data-glyph);position:absolute;inset:0;text-box:inherit;text-shadow:none;
     color:#999;transform:translateZ(-.055em);

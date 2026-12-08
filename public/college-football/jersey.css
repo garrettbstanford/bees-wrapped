@@ -620,7 +620,7 @@ html[data-perf="low"] .jersey-social::after {content:none}
 }
 .is-loading .is-jersey-entering *,.paused .is-jersey-entering *,
 :is(.is-loading,.paused) .is-jersey-entering .jersey-shine::before {animation-play-state:paused}
-.jersey-shine.is-edit-shining,.jersey-shine.is-edit-shining::before {animation-play-state:running}
+.jersey-shine.is-edit-shining,.s-jersey .jersey-shine.is-edit-shining::before {animation-play-state:running}
 @media (prefers-reduced-motion:reduce) {
   .jersey-previous {display:none}
   .jersey-swatches::after,.jersey-swatches button::before {transition:none}

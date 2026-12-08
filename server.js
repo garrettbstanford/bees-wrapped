@@ -159,16 +159,27 @@ server ||= http.createServer(onRequest);
 
 // Reload every open tab shortly after anything in public/ changes
 let reloadTimer;
-fs.watch(campaign ? path.dirname(ROOT) : ROOT, { recursive: true }, (_, filename) => {
-  // hidden files (.DS_Store, editor swap files, scratch copies) aren't part of the site
-  const parts = filename?.split(path.sep) ?? [];
-  if (parts.some(part => part.startsWith('.')) || (campaign && parts.length && parts[0] !== campaign)) return;
+function reload(filename) {
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
     for (const c of clients) c.write('data: reload\n\n');
     console.log(`  ↻ ${filename || 'public/'} changed, reloading`);
   }, 80);
-});
+}
+function watch() {
+  const watcher = fs.watch(campaign ? path.dirname(ROOT) : ROOT, { recursive: true }, (_, filename) => {
+    // hidden files (.DS_Store, editor swap files, scratch copies) aren't part of the site
+    const parts = filename?.split(path.sep) ?? [];
+    if (parts.some(part => part.startsWith('.')) || (campaign && parts.length && parts[0] !== campaign)) return;
+    reload(filename);
+  });
+  // A football rebuild swaps its folder while the watcher is reading it. Watch again once the new build is in place.
+  watcher.on('error', () => {
+    watcher.close();
+    setTimeout(() => { watch(); reload(); }, 500);
+  });
+}
+watch();
 
 function listen(port) {
   const onError = err => {

@@ -871,7 +871,11 @@
     // the card's moving words a second time, after the phone's compositor. Waiting on the film for the next card's
     // cue it does run every frame, so the card covers the film in the frame its cue comes up.
     if (openingCardRemaining > 0) wait = Math.min(wait, 16);
-    const everyFrame = openingDraws || (!openingCardRemaining && openingCards[openingCardIndex]) ||
+    // "Sound on" is small and scrawled a letter at a time. Below the top level the lead's clock moves it along thirty
+    // times a second on the same timer, so the phone isn't made to work out the page for every refresh of the lead.
+    const slowLead = openingLeadRemaining > 0 && !(window.storyPerf?.high ?? true);
+    if (slowLead) wait = Math.min(wait, 33);
+    const everyFrame = (!slowLead && (openingDraws || (!openingCardRemaining && openingCards[openingCardIndex]))) ||
       (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden') ||
       slides[cur].classList.contains('supporter-note') || (videoProgress && pace && (window.storyPerf?.high ?? true));
     requestTick(everyFrame ? 0 : Math.max(4, wait));

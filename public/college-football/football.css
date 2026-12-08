@@ -617,15 +617,6 @@ html:not([data-perf="high"]) .football #mute::before {
 }
 html:not([data-perf="high"]) .football .shared-pill {-webkit-backdrop-filter:none;backdrop-filter:none}
 html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba(0,0,0,.6)}
-/* As for the opening's tag: these sit over the film and the chapters, where a blur behind them is worked out again
-   for every frame that plays under it. */
-html:not([data-perf="high"]) .header-actions,
-html:not([data-perf="high"]) .football #intro-skip,
-html:not([data-perf="high"]) .football #mute::before {
-  background:#120b0dc7;
-  -webkit-backdrop-filter:none;
-  backdrop-filter:none;
-}
 .header-actions:has(:is(#close,.decision-link):is(:active,.is-pressed)) {
   scale:.9;
   transition:opacity .42s ease,visibility 0s,scale var(--press-in) var(--press-in-ease);
@@ -1994,6 +1985,9 @@ html[data-perf="low"] .swipe-hint-trail {mask-image:none}
   letter-spacing:.14em;
   text-shadow:0 2px 12px #000;
 }
+/* On a weak phone the count holds still once it has landed. Its drift is slight, but while any of it moves the phone
+   puts that part of the stadium on the screen again for every frame, for as long as the chapter is up. */
+html[data-perf="low"] .s-games .fx {--idle:none}
 .attendance-empty {text-align:center;font-weight:700}
 .match-grid {display:grid;gap:var(--row-gap)}
 .wide-schedule .match-grid {grid-template-columns:repeat(2,minmax(0,1fr))}

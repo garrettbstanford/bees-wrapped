@@ -74,29 +74,28 @@
   let heartTimer;
   let shareTimer;
 
-  // Loaded and decoded, so the first drawing of it doesn't stop to decode
   function loadImage(path) {
     return new Promise((resolve, reject) => {
       const image = new Image();
-      image.onload = () => (image.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => resolve(image));
+      image.onload = () => resolve(image);
       image.onerror = reject;
       image.src = new URL(path, assetRoot);
     });
   }
 
   // A picture that will be read as pixels. Fetched as a file and decoded from that, the decoding is done off the
-  // page's own thread; an <img> drawn to a canvas is decoded on it, at that moment, even once decode() has run.
+  // page's own thread; an <img> drawn to a canvas is decoded on it, at that moment.
   function loadPixels(path) {
     if (!window.createImageBitmap) return loadImage(path);
     return fetch(new URL(path, assetRoot))
       .then(response => response.ok ? response.blob() : Promise.reject(response.status))
-      .then(file => createImageBitmap(file))
+      .then(picture => createImageBitmap(picture))
       .catch(() => loadImage(path));
   }
 
   // A spare moment between the frames of whatever is on screen (soon enough, where the browser can't say)
-  const whenIdle = (work, timeout = 2000) => window.requestIdleCallback ?
-    requestIdleCallback(() => work(), { timeout }) : setTimeout(work, 120);
+  const whenIdle = work => window.requestIdleCallback ?
+    requestIdleCallback(() => work(), { timeout:2000 }) : setTimeout(work, 120);
 
   function readFields() {
     return {
@@ -142,12 +141,11 @@
   // The uniform in one of its colors, kept once made, so going back to a color costs nothing: a color takes the
   // fabric's own light and shade, and the sleeve stripes are projected across the sleeves at the same angle as the
   // cuff.
-  function dyeUniform(name) {
-    let dyed = artwork.dyes.get(name);
+  function dyeUniform(name, { fabric, light, x, y, left, top, width, height, dyes } = artwork) {
+    let dyed = dyes.get(name);
     if (dyed) return dyed;
-    const { fabric, light, x, y, left, top, width, height } = artwork;
     dyed = new ImageData(new Uint8ClampedArray(fabric.data), fabric.width, fabric.height);
-    artwork.dyes.set(name, dyed);
+    dyes.set(name, dyed);
     if (settings.preserveArtworkColors && name === 'team') return dyed;
     const palette = uniforms[name];
     // each color at every lightness the fabric has: darker in the folds, with a sheen where it is lightest
@@ -397,7 +395,7 @@
   }
 
   function playHeartFlurry() {
-    const count = perf.count(4 + Math.floor(Math.random() * 9), 1, .5);
+    const count = perf.count(4 + Math.floor(Math.random() * 9));   // fewer at a time on a slower phone
     let delay = 0;
     for (let i = 0; i < count; i++) {
       const heart = spareHearts.pop() ?? spareHeart();
@@ -471,9 +469,9 @@
     blendLighting(pose);
   }
 
-  // The case and the heading sit elsewhere, and the case at another size, in the story preview and over a phone's
-  // keyboard. They are laid out once where they are going and carried there from where they were by a transform,
-  // which a phone moves without laying the chapter out again on every frame of the move.
+  // The case and the heading sit elsewhere, and the case at another size, in the story preview. They are laid out
+  // once where they are going and carried there from where they were by a transform, which a phone moves without
+  // laying the chapter out again on every frame of the move.
   const carried = [[displayCase, 520], [heading, 480]].filter(([element]) => element);
   function settleCarried() {
     for (const [element] of carried) {
@@ -706,27 +704,24 @@
   editor.addEventListener('animationend', event => {
     if (event.target === editor && event.animationName === 'jersey-controls-in') slide.classList.add('has-seen-jersey-reveal');
   });
-  // Over the keyboard the case goes straight to its place; when the keyboard leaves it is carried back.
   function fitEditorToViewport() {
     const editing = touchScreen.matches && slide.classList.contains('active') && editor.contains(document.activeElement);
-    let compact = false;
-    if (editing) {
-      const bounds = frame.getBoundingClientRect();
-      const viewportTop = viewport?.offsetTop ?? 0;
-      const top = Math.max(0, viewportTop - bounds.top);
-      const bottom = Math.min(bounds.height, viewportTop + (viewport?.height ?? innerHeight) - bounds.top);
-      const height = bottom - top;
-      compact = height < 500 || height < bounds.height - 60;
-      if (compact) {
-        content.style.setProperty('--jersey-viewport-top', `${top}px`);
-        content.style.setProperty('--jersey-viewport-height', `${height}px`);
-      }
+    if (!editing) {
+      content.classList.remove('is-keyboard-compact');
+      return;
     }
-    if (compact === content.classList.contains('is-keyboard-compact')) return;
+    const bounds = frame.getBoundingClientRect();
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const top = Math.max(0, viewportTop - bounds.top);
+    const bottom = Math.min(bounds.height, viewportTop + (viewport?.height ?? innerHeight) - bounds.top);
+    const height = bottom - top;
+    const compact = height < 500 || height < bounds.height - 60;
+    content.classList.toggle('is-keyboard-compact', compact);
     if (compact) {
-      settleCarried();
-      content.classList.add('is-keyboard-compact');
-    } else carry(() => content.classList.remove('is-keyboard-compact'));
+      settleCarried();   // over the keyboard the case goes straight to its place
+      content.style.setProperty('--jersey-viewport-top', `${top}px`);
+      content.style.setProperty('--jersey-viewport-height', `${height}px`);
+    }
   }
   viewport?.addEventListener('resize', fitEditorToViewport);
   viewport?.addEventListener('scroll', fitEditorToViewport);
@@ -825,9 +820,11 @@
         whenIdle(ready);
       });
       await spareMoment();
-      const fabric = readFabric(uniform);
+      const fabric = { ...readFabric(uniform), dyes:new Map() };
       await spareMoment();
-      artwork = { cabinet:caseImage, logo, ...fabric, dyes:new Map() };
+      dyeUniform(uniformColor, fabric);
+      await spareMoment();
+      artwork = { cabinet:caseImage, logo, ...fabric };
       castShadow(uniform, fabric);
       uniform.close?.();   // read and done with: its pixels are in the fabric now
       cabinet.style.backgroundImage = `url("${caseImage.src}")`;

@@ -178,8 +178,8 @@
     stroke(ctx, returnPath, '#fff', 1.9, fade * (echoAge >= 0 ? .65 : 1));
   }
 
-  // The bolts are thin bright lines under a soft glow: they hold up on a canvas at the level's pixel ratio, and at
-  // its frame rate (a strike steps and flickers, so 30 frames a second on a weak phone reads the same).
+  // The bolts are thin bright lines under a soft glow: they hold up on a canvas at the level's pixel ratio, drawn at
+  // its frame rate, which is no more than 60 times a second however fast the screen refreshes.
   const perf = window.storyPerf;
   const bandDue = perf.pacer('action');
   let bands, activeCard, previousTime = -1, width, height, density;
@@ -187,6 +187,13 @@
   theme.drawOpeningLightning = (card, elapsed, duration) => {
     const level = card.dataset.meterLevel;
     if (level !== 'moments' && level !== 'story') return false;
+    // The weakest phones go without the lightning. Drawing two glowing bands a frame at a time, and keeping the
+    // story's clock on every frame to do it, was most of what those two headlines cost them; the headline, its meters
+    // and its wash of team color play on time without it. A phone that drops to this level mid-strike has it put out.
+    if (perf.low) {
+      bands?.forEach(clearBand);
+      return false;
+    }
     if (!bands) bands = [createBand('upper'), createBand('lower')];
     const restart = card !== activeCard || elapsed < previousTime;
     const dpr = perf.ratio();

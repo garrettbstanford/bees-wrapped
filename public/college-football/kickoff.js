@@ -675,6 +675,14 @@
       const piece = pieces[i];
       const style = piece.style;
       piece.dataset.glyph = letter.textContent;
+      // Under the letter go two more copies of its glyph that show only a shadow: the glow it stands in and the
+      // plain shadow it flies off with (transitions.css). One fades into the other, so no shadow is drawn again
+      // while the letter is in the air.
+      const glow = document.createElement('span'), cast = document.createElement('span');
+      glow.className = 'letter-glow';
+      cast.className = 'letter-cast';
+      glow.textContent = cast.textContent = letter.textContent;
+      piece.append(glow, cast);
       style.setProperty('--hit-at', (.24 + distance * .50 + Math.max(x, 0) * .12) + 's');
       style.setProperty('--throw-x', (Math.cos(angle) * 41 + 6) + 'cqw');
       style.setProperty('--throw-y', (Math.sin(angle) * 33 + tumble * 6) + 'cqh');

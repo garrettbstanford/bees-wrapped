@@ -122,10 +122,11 @@
   }
 
   // ---------- Frame governor ----------
-  // Watches a few seconds of frames after each chapter opens and after a touch. A window of frames is slow when
+  // Watches about three seconds of frames after each chapter opens and after a touch, and no more: its own
+  // requestAnimationFrame asks for a page frame on every refresh while it watches. A window of frames is slow when
   // half of them take about one and a half screen refreshes or more, or a fifth take well over two; two slow
   // windows in a row, or one that is stalled outright, step the level down.
-  const WINDOW_FRAMES = 45, WINDOW_MS = 1500, WINDOWS = 3;
+  const WINDOW_FRAMES = 45, WINDOW_MS = 1500, WINDOWS = 2;
   const REFRESH = 1000 / 60;   // faster screens are held to this too: 60 frames a second is smooth
   let target = REFRESH;
   let watching = 0, windowsLeft = 0, previous = 0, windowStart = 0, strikes = 0, lastWatch = -Infinity;
