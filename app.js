@@ -160,25 +160,36 @@
   const bottomToolbar = frame.querySelector('.bottom');
   const shareButton = document.getElementById('share');
   const pauseBtn = document.getElementById('pause');
+  const scenePlayback = frame.querySelector('button.pause-glyph');
   const packSlide = frame.querySelector('.s-pack');
   const loadoutContent = frame.querySelector('.s-loadout .loadout-content');
-  function syncBottomToolbar() {
+  function syncPlaybackControls() {
     if (!theme) return;
-    const soundOnly = slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe');
+    const reveal = frame.classList.contains('show-pause-controls');
+    const cover = frame.classList.contains('is-picking');
+    closeButton.disabled = !reveal && (cover || shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next'));
+    const soundOnly = !reveal && (slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe'));
     // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
     // pack's outgoing slide to clear before revealing the toolbar behind it.
-    bottomToolbar.toggleAttribute('inert', frame.matches('.is-picking,[data-member-card="open"]') ||
-      slides[cur] === packSlide || departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready')));
-    shareButton.toggleAttribute('inert', soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'));
+    bottomToolbar.toggleAttribute('inert', !reveal && (cover ||
+      frame.dataset.memberCard === 'open' || slides[cur] === packSlide || departures.has(packSlide) ||
+      Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'))));
+    shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter') ||
+      (!reveal && (soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'))));
     pauseBtn.toggleAttribute('inert', soundOnly);
+    if (scenePlayback) {
+      scenePlayback.toggleAttribute('inert', !cover && (closed || (!paused && !bottomToolbar.inert && !soundOnly)));
+      const label = (cover ? reveal : paused) ? 'Resume recap' : 'Pause recap';
+      if (scenePlayback.getAttribute('aria-label') !== label) scenePlayback.setAttribute('aria-label', label);
+    }
     updateNextChapter();
   }
-  if (theme) new MutationObserver(syncBottomToolbar).observe(frame, {
+  if (theme) new MutationObserver(syncPlaybackControls).observe(frame, {
     attributes:true, attributeFilter:['class','data-member-card','data-heroes-hold'],
   });
-  packSlide?.addEventListener('slidehidden', syncBottomToolbar);
+  packSlide?.addEventListener('slidehidden', syncPlaybackControls);
   if (loadoutContent) {
-    new MutationObserver(syncBottomToolbar).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
+    new MutationObserver(syncPlaybackControls).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
   }
   const introSkip = frame.querySelector('#intro-skip');
   const introWatchKey = theme && `wrapped:intro-watched:${theme.filename}`;
@@ -645,7 +656,6 @@
     }
     if (leaving !== slides[i]) leftSlide = leaving;
     cur = i; elapsed = 0; last = null;
-    if (theme) closeButton.disabled = shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next');
     if (introSkip) introSkip.hidden = !(introWatched && slides[cur].matches('.intro-film') && (fromCover || leaving !== slides[cur]));
     slides.forEach((s, k) => {
       s.classList.toggle('before', k < cur);
@@ -699,7 +709,7 @@
     if (theme && shortViewport.matches) keepCurrentSegmentVisible();
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
-    syncBottomToolbar();
+    syncPlaybackControls();
     const cue = slides[cur].dataset.nextCue;
     cueNextChapter(cue ? Number(cue) + (hasCut ? 1.1 : 0) :
       slides[cur].matches('.s-pack.is-revealed, .is-jersey-preview') ? .5 : null);
@@ -757,9 +767,29 @@
     for (const el of marks) if (!el.hasAttribute('data-paused')) el.setAttribute('data-paused', '');
     pausedMarks = marks;
   }
-  function setPaused(p, updateMedia = true) {
+  const heldChapterMotion = new Set();
+  function togglePlayback() {
+    if (!closed) setPaused(!paused, true, true);
+    else if (theme && frame.classList.contains('is-picking') && !document.documentElement.classList.contains('is-loading')) {
+      frame.classList.toggle('show-pause-controls');
+    }
+  }
+  function setPaused(p, updateMedia = true, fromViewer = false) {
+    if (theme && p && fromViewer) {
+      // CSS keyframes use data-paused. Card flips, drag settling and scripted animations
+      // need their own clocks held. Chapter travel and the toolbar fade stay independent.
+      for (const animation of slides[cur].getAnimations({subtree:true})) {
+        if (animation.effect?.target === slides[cur] || 'animationName' in animation || animation.playState !== 'running') continue;
+        animation.pause();
+        heldChapterMotion.add(animation);
+      }
+    } else {
+      for (const animation of heldChapterMotion) if (animation.playState === 'paused') animation.play();
+      heldChapterMotion.clear();
+    }
     paused = p;
     frame.classList.toggle('paused', p);
+    if (theme) frame.classList.toggle('show-pause-controls', p && fromViewer);
     markPaused(p);
     pauseBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
     frame.querySelectorAll('[data-video-pause]').forEach(button => button.setAttribute('aria-label', p ? 'Play' : 'Pause'));
@@ -1105,8 +1135,9 @@
     if (e.button !== 0 || (e.isTrusted && !e.isPrimary)) return;
     press = typedIn = null;
     suppressSwipeClick = false;
-    if (closed || e.target.closest('dialog') || onScrollableProgress(e.target) || (editingInput() && !theme)) return;
-    const control = e.target.closest('button, a, input, label, summary');
+    if ((closed && !(theme && frame.classList.contains('is-picking'))) || e.target.closest('dialog') ||
+        onScrollableProgress(e.target) || (editingInput() && !theme)) return;
+    const control = e.target.closest('button, a, input, label, summary, select, textarea, [contenteditable], video[controls], [role="button"], [role="slider"]');
     // Let the jersey fields handle touch, selection and focus changes natively.
     if (control?.matches('.jersey-editor input')) return;
     // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
@@ -1152,9 +1183,14 @@
     } else if (tap && typedIn && control !== typedIn && (!control || control.matches('input'))) {
       leaveField();
     } else if (tap && !control) {
-      if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
+      if (!closed && (watching || performance.now() < backAt)) watch(null);
+      else if (theme) {
+        // Touch browsers can retarget this tap's click to the Play button that just appeared.
+        suppressSwipeClick = true;
+        togglePlayback();
+      }
       else if (frame.classList.contains('hold')) promptSlide('tap');
-      else if (!theme) setPaused(!paused);
+      else setPaused(!paused);
     }
   });
   frame.addEventListener('click', e => {
@@ -1227,12 +1263,17 @@
     if (!closed && !frame.inert && !document.querySelector('dialog[open]') && (e.target === document.body || e.target === document.documentElement)) scrollChapter(e);
   }, { passive:false });
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || closed || editingInput() ||
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
+        (closed && !(theme && e.key === ' ' && frame.classList.contains('is-picking'))) || editingInput() ||
         e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]') ||
         document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur + 1); }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur - 1); }
-    if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
+    if (e.key === ' ' && !e.target.closest('button, a, summary, video[controls], [role="button"], [role="slider"]') &&
+        (theme || !frame.classList.contains('hold'))) {
+      e.preventDefault();
+      if (!e.repeat) togglePlayback();
+    }
   });
 
   function showToast(msg) {
@@ -1240,9 +1281,27 @@
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove('show'), 1600);
   }
 
-  pauseBtn.addEventListener('click', () => setPaused(!paused));
+  pauseBtn.addEventListener('click', togglePlayback);
+  scenePlayback?.addEventListener('click', togglePlayback);
+  if (theme) {
+    // Native dialogs take focus and touch input away from the chapter's playback controls.
+    let heldForDialog = null;
+    const dialogs = [...document.querySelectorAll('dialog')];
+    const syncDialogs = new MutationObserver(() => {
+      if (dialogs.some(dialog => dialog.open)) {
+        if (!closed && !paused) {
+          heldForDialog = slides[cur];
+          setPaused(true);
+        }
+      } else {
+        if (heldForDialog === slides[cur] && !closed && paused) setPaused(false);
+        heldForDialog = null;
+      }
+    });
+    for (const dialog of dialogs) syncDialogs.observe(dialog, {attributeFilter:['open']});
+  }
   // A chapter video's own pause button (data-video-pause, the coach's message) is the story's pause too
-  frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) setPaused(!paused); });
+  frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) togglePlayback(); });
 
   const muteBtn = document.getElementById('mute');
   // The opening's "Sound on" label scrawls in and out a letter at a time, so each letter is its own span.
@@ -1458,7 +1517,7 @@
     // Hold the story while the share sheet is up (and while they're off in another app posting it), then pick
     // up where it was. If they'd paused it themselves, it stays paused.
     const wasPaused = paused;
-    setPaused(true);
+    if (!wasPaused) setPaused(true);
     // the link opens the slide being shared; the image (when the device can send one) is for Instagram and co.
     const fan = kind === 'fan' ? theme?.fanShare : null;
     const payload = fan ? {
@@ -2161,7 +2220,10 @@
   }
   function showPicker() {
     frame.classList.add('is-picking');
-    if (theme) segs[cur].removeAttribute('aria-current');
+    if (theme) {
+      slides[cur].inert = true;
+      segs[cur].removeAttribute('aria-current');
+    }
     comb.start();
   }
   const focusPicker = () => frame.querySelector('.choice').focus({ preventScroll: true });
@@ -2184,7 +2246,20 @@
   });
   addEventListener('pagehide', finishInterruptedClose);
   closeButton.addEventListener('click', () => {
-    if (closed || closeButton.disabled) return;
+    if (closeButton.disabled) return;
+    if (closed) {
+      if (theme && frame.matches('.is-picking.show-pause-controls')) {
+        togglePlayback();
+        focusPicker();
+      }
+      return;
+    }
+    if (theme && shared) {
+      const coverUrl = new URL(location.href);
+      coverUrl.searchParams.delete('s');
+      location.assign(coverUrl);
+      return;
+    }
     if (curtain && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       frame.inert = true;
       curtain.hidden = false;

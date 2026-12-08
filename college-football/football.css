@@ -177,7 +177,7 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
 .football:is(.is-picking,[data-active-slide~="opening-chapter"]) :is(.top,.bottom) {z-index:9}
 .football.is-picking .story-lockup {color:var(--white)}
 .football[data-active-slide~="opening-chapter"]:not(.is-picking) .story-lockup {opacity:0;visibility:hidden}
-.football[data-active-slide~="opening-chapter"] :is(.pause-glyph,.toast) {visibility:hidden}
+.football[data-active-slide~="opening-chapter"] .toast {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   .football .story-lockup {transition:color .3s,opacity .4s ease,visibility 0s}
   .football[data-active-slide~="opening-chapter"]:not(.is-picking) .story-lockup {
@@ -671,7 +671,10 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
   transition-delay:0s,.42s,0s;
 }
 .football #close:disabled {pointer-events:none}
-.football.shared .header-actions {display:none}   /* a shared link never shows the opening screen or the X */
+.football.shared .header-actions {position:absolute;right:var(--opening-gutter)}
+.football.shared #close {display:grid}
+.football.shared .shared-pill {transition:opacity .35s ease,visibility .35s}
+.football.shared.show-pause-controls .shared-pill {opacity:0;visibility:hidden}
 .header-bubble {
   position:relative;
   grid-area:1/1;
@@ -702,11 +705,12 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 /* Out of sight, not display:none, so it can fade both ways: app.js sets [hidden] once the film is skipped or left */
 .football #intro-skip[hidden],.football.is-picking #intro-skip {opacity:0;visibility:hidden;pointer-events:none}
 .header-bubble::after {content:"";position:absolute;inset:-5px;border-radius:50%}
-.football.is-picking #close,.football:not(.is-picking) .decision-link {visibility:hidden;opacity:0;pointer-events:none}
-.football.is-picking .header-actions:not(:has(.decision-link)) {visibility:hidden}
+.football.is-picking:not(.show-pause-controls) #close,
+.football:is(:not(.is-picking),.show-pause-controls) .decision-link {visibility:hidden;opacity:0;pointer-events:none}
+.football.is-picking:not(.show-pause-controls) .header-actions:not(:has(.decision-link)) {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   .header-bubble {transition:background .18s,opacity .6s ease}
-  .football.is-picking #close {
+  .football.is-picking:not(.show-pause-controls) #close {
     transition:background .18s,opacity .6s ease,visibility 0s .6s;
   }
   .football:not(.is-picking) .decision-link {transition:background .18s,var(--opening-fade-out)}
@@ -944,7 +948,42 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 .sound-char {display:inline-block}   /* app.js splits the label into letters */
 .football.shared .bottom > #pause {display:grid}
 .story-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
+.football:not(.show-pause-controls):is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
+.football.show-pause-controls .intro-sound-label {opacity:0}
+.football.show-pause-controls .slide.active,
+.football.show-pause-controls .slide.active::before,
+.football.show-pause-controls .slide.active::after {animation-play-state:paused!important}
+.football.is-picking.show-pause-controls .bottom {opacity:1}
+.football.is-picking .bottom > :not(#pause) {visibility:hidden}
+.football.is-picking.show-pause-controls :is(.picker,.top),
+.football.is-picking.show-pause-controls :is(.picker,.top) *,
+.football.is-picking.show-pause-controls .picker ::before,
+.football.is-picking.show-pause-controls .picker ::after {animation-play-state:paused!important}
+.football button.pause-glyph {border:0;padding:0;cursor:pointer}
+.football .pause-glyph .ic-play,.football.paused .pause-glyph .ic-pause {display:none}
+.football.paused .pause-glyph .ic-play {display:inline}
+.football .pause-glyph:focus-visible {outline:2px solid var(--team-paper);outline-offset:3px;opacity:1;scale:1}
+.football.paused:not(.is-picking) .pause-glyph {pointer-events:auto}
+.football.show-pause-controls:not(.is-picking) .pause-glyph {z-index:4}
+.football.show-pause-controls:not(.is-picking) .pause-glyph::before {
+  /* One tap resumes over the frozen chapter. The header, chapter dots and toolbar sit above it. */
+  content:"";position:absolute;inset:-100cqh -100cqw;
+}
+.football.is-picking .pause-glyph {z-index:9;opacity:0}
+.football.is-picking .pause-glyph:focus-visible,
+.football.is-picking.show-pause-controls .pause-glyph {opacity:1;pointer-events:auto}
+.football.is-picking:not(.show-pause-controls) .pause-glyph .ic-play {display:none}
+.football.is-picking:not(.show-pause-controls) .pause-glyph .ic-pause {display:inline}
+/* The open member card covers the entire chapter with controls. Keep a pause target in the usual corner. */
+.football[data-member-card="open"]:not(.paused) .pause-glyph {
+  inset:auto 18px calc((var(--recap-toolbar-height) - 44px) / 2) auto;
+  width:44px;height:44px;margin:0;scale:1;opacity:1;pointer-events:auto;
+}
+.football.show-pause-controls:not(.shared,.is-picking,[data-active-slide~="opening-chapter"]) .progress,
+.football.show-pause-controls[data-active-slide~="opening-chapter"] .story-lockup {visibility:visible;opacity:1}
+/* The pack reveal or the open member card can hide the header even after the cover returns. */
+.football:is(.show-pause-controls,.is-picking) > .top,
+.football.is-picking.show-pause-controls .header-actions {visibility:visible!important;opacity:1!important}
 @media (prefers-reduced-motion:no-preference) {
   /* The skip button pops in like the sound button (sound-button-in), once the film has faded up, and shrinks away.
      The press rule repeats the entrance so a tap mid-fade doesn't cut it short; [hidden] comes last to win over it. */

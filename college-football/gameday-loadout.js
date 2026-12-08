@@ -101,51 +101,7 @@
   let press, lastTap, backTimer;
   let marker, lastQuestionLetter, questionTimer;
 
-  // All delays and JS-driven motion use time spent playing this chapter. A
-  // parked clock schedules no frames or timeouts while another chapter is up.
-  const clock = (() => {
-    const jobs = new Set();
-    let running = false, elapsed = 0, started = 0;
-    const now = () => elapsed + (running ? performance.now() - started : 0);
-    function arm(job) {
-      const run = () => {
-        if (!running || !jobs.delete(job)) return;
-        if (job.at === null) job.callback(now());
-        else job.callback();
-      };
-      job.id = job.at === null ? requestAnimationFrame(run) : setTimeout(run, Math.max(0, job.at - now()));
-    }
-    function disarm(job) {
-      if (job.at === null) cancelAnimationFrame(job.id);
-      else clearTimeout(job.id);
-    }
-    function schedule(callback, at) {
-      const job = {callback, at};
-      jobs.add(job);
-      if (running) arm(job);
-      return job;
-    }
-    return {
-      now,
-      frame: callback => schedule(callback, null),
-      after: (callback, delay) => schedule(callback, now() + delay),
-      whenPlaying(callback) {
-        if (running) callback();
-        else schedule(callback, now());
-      },
-      cancel(job) { if (jobs.delete(job)) disarm(job); },
-      play(enabled) {
-        if (enabled === running) return;
-        elapsed = now();
-        started = performance.now();
-        running = enabled;
-        for (const job of jobs) {
-          if (running) arm(job);
-          else disarm(job);
-        }
-      },
-    };
-  })();
+  const clock = window.storyTheme.createChapterClock();
   let onChapter = false, initialized = false, nextStep = null, playing = false;
   // Animations held still for a while, each set to start again together: everything in the chapter while it is
   // paused or off screen, the intro while its stopwatch clip loads, and the questions while one step fades out.
