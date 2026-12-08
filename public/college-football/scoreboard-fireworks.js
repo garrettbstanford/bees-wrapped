@@ -31,11 +31,30 @@
     if (!scene) return;
     const playCue = ({effect, pan, strength}) => window.sound?.effect(effect, canvas, {pan, strength});
     const chapter = canvas.closest('.slide');
+    const adaptSky = canvas.classList.contains('scoreboard-fireworks') && devicePixelRatio > 1 && matchMedia('(pointer: coarse)').matches;
+    let pixelRatio = 1.5, frames = 0, late = 0;
     scene.resize();
     const repaint = window.storyTheme.animateScene(chapter, (clock, before) => {
+      // Several missed frames in a short stretch indicate that the phone needs a smaller
+      // transparent surface to blend. Keep every particle and draw on the same clock.
+      if (adaptSky && pixelRatio > 1) {
+        if (clock === 0) { frames = 0; late = 0; }
+        if (clock > before) {
+          frames++;
+          if (clock - before > .024) late++;
+          if (frames === 12) {
+            if (late >= 5) {
+              pixelRatio = 1;
+              scene.resize(pixelRatio);
+            }
+            frames = 0;
+            late = 0;
+          }
+        }
+      }
       scene.paint(clock, before, playCue);
     }, scene.end);
-    new ResizeObserver(() => { scene.resize(); repaint(); }).observe(canvas);
+    new ResizeObserver(() => { scene.resize(pixelRatio); repaint(); }).observe(canvas);
     scene.ready.then(repaint);
     const motion = matchMedia('(prefers-reduced-motion: no-preference)');
     chapter.closest('.frame').addEventListener('slideenter', function warmBeforeEntry({detail}) {

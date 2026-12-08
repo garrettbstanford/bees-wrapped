@@ -206,7 +206,7 @@
 
     // Positions are fractions of the whole scene: the canvas's parent. The canvas covers only its sky,
     // from the top.
-    function resize() {
+    function resize(maxPixelRatio = 1.5) {
       const scene = canvas.parentElement;
       width = scene.clientWidth;
       height = scene.clientHeight;
@@ -214,7 +214,7 @@
       bursts.forEach((burst, i) => {
         Object.assign(smoke[i], { x:burst.x * width, y:burst.y * height, radius:burst.size * unit });
       });
-      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(devicePixelRatio || 1, maxPixelRatio);
       skyHeight = canvas.clientHeight;
       const pixelsWide = Math.round(canvas.clientWidth * dpr), pixelsHigh = Math.round(skyHeight * dpr);
       if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {

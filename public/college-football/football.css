@@ -724,7 +724,7 @@
 /* Paint the italic glyphs inline in padded lines. Per-letter transforms give mobile compositors
    tight rectangular layers that can cut into the neighboring ink. The title moves as one layer. */
 .title-letter {text-shadow:none}
-.football.title-intro {
+.football.title-intro :is(.picker,.top) {
   --title-letter:.26s;
   --title-settle-at:calc(.1s + var(--title-letters,12) * var(--title-step,30ms) + var(--title-letter) + .08s);
   --title-reveal-at:calc(var(--title-settle-at) + .3s);
@@ -2132,7 +2132,7 @@
   padding:clamp(5px,1.3cqh,13px) 3%;
   text-align:center;
 }
-.scoreboard.active .scoreboard-main {
+.scoreboard.active .scoreboard-face:not(.is-projected) .scoreboard-main {
   animation:scoreboard-power .56s .22s both;
 }
 .scoreboard-main::before,.scoreboard-main::after {
@@ -2212,13 +2212,22 @@
     filter:drop-shadow(0 0 1px #ffb071b3) drop-shadow(0 0 4px #ed752652);
   }
 }
-.scoreboard.active .scoreboard-glyph {
+.scoreboard.active .scoreboard-face:not(.is-projected) .scoreboard-glyph {
   animation:scoreboard-glyph-on .31s calc(var(--line-start) + var(--glyph-index)*var(--glyph-step)) linear both;
 }
 @keyframes scoreboard-cross-zoom {
   from {transform:scale(.84);opacity:0;filter:blur(9px)}
   64% {opacity:1;filter:blur(1px)}
   to {transform:none;opacity:1;filter:blur(0)}
+}
+/* Skip the full-frame animated blur while the first rocket climbs on a touchscreen. */
+@media (pointer:coarse) {
+  .scoreboard.active .scoreboard-rig {animation-name:scoreboard-touch-zoom}
+}
+@keyframes scoreboard-touch-zoom {
+  from {transform:scale(.84);opacity:0}
+  64% {opacity:1}
+  to {transform:none;opacity:1}
 }
 @keyframes scoreboard-flare-settle {
   from {transform:scale(1.10) translate(-1.8%,1.4%);opacity:var(--flare-start,.30)}
