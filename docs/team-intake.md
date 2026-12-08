@@ -337,6 +337,8 @@ A fan can optionally pick and crop a photo from their device for the Gameday Loa
 
 For the BYU football concept, set the fictional display name with the preview build argument `--demo-name "John Doe"`. This uses the existing `fan.name` field and requires no new handoff column.
 
+For one-off SUU concept reviews, use `#previewName=Sample%20Reviewer` at the end of the recap link. The browser reads the URL-encoded display name into `fan.name`. A missing or blank name or a name over 80 characters uses the default sample name. The fragment stays in the link and the preview shows the existing illustrative attendance and stats. Use the restricted recipient handoff for links based on actual attendance.
+
 The current football and Bees sites are static previews using sample recipient content. The BYU demo also ships fictional CRM-like data to the browser. Production recipient storage, ingestion, and private link authorization remain implementation work. Keep sensitive records behind access controls independently of the story’s share settings.
 
 ## Salt Lake Bees baseball supplement

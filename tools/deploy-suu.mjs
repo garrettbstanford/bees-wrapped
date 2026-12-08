@@ -16,8 +16,11 @@ const domain = 'suu.builtbyaether.com';
 const landing = process.argv.includes('--landing');
 const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
 
-function versionHeroesAssets() {
-  const assets = ['app.js', 'college-football/gameday-heroes.css', 'college-football/gameday-heroes.js', 'college-football/suu-demo-heroes.js'];
+function versionRecapAssets() {
+  const assets = [
+    'app.js', 'college-football/gameday-heroes.css', 'college-football/gameday-heroes.js',
+    'college-football/southern-utah.js', 'college-football/suu-demo-heroes.js',
+  ];
   const versions = assets.map(path => [path, createHash('sha256').update(readFileSync(join(checkout, path))).digest('hex').slice(0, 12)]);
   for (const path of ['college-football/index.html', 'byu-preview/index.html', 'byu-preview/college-football/index.html']) {
     const page = join(checkout, path);
@@ -54,7 +57,7 @@ try {
     for (const file of ['styles.css', 'slides.css', 'app.js', 'slides.js', 'sound.js', 'music.mp3']) {
       copyFileSync(join(source, file), join(checkout, file));
     }
-    versionHeroesAssets();
+    versionRecapAssets();
     copyFileSync(join(football, 'index.html'), join(checkout, 'index.html'));
     writeFileSync(join(checkout, 'CNAME'), domain + '\n');
     writeFileSync(join(checkout, '.nojekyll'), '');
