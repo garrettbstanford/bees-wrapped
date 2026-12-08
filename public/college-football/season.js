@@ -591,10 +591,14 @@
     watchSceneVisibility(optics.closest('.slide'), visible => optics.classList.toggle('is-lit', visible));
   }
 
-  function animateScene(slide, draw, end = Infinity) {
+  // draw(clock, previous) paints the scene at clock seconds; previous is the clock at the frame before. rate holds
+  // the drawing to a frame rate (perf.js, pacer): "action" by default, "ambient" for slow light and dust.
+  function animateScene(slide, draw, end = Infinity, rate = 'action') {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const due = window.storyPerf ? window.storyPerf.pacer(rate) : () => true;
     let shown = false, raf = 0, clock = 0, last = 0;
     function tick(now) {
+      if (!due(now)) { raf = requestAnimationFrame(tick); return; }
       const previous = clock;
       clock += Math.max(0, now - last) / 1000;
       last = now;
