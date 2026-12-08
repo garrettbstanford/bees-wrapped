@@ -17,6 +17,9 @@
     return;
   }
   // The chapter dots start the story from the opening at their slide (app.js), so the button presses the note's.
+  if (previewButton && club.sample && new URLSearchParams(location.hash.slice(1)).get('demo') === 'donor') {
+    previewButton.hidden = false;
+  }
   previewButton?.addEventListener('click', () => {
     const index = [...frame.querySelectorAll('.slide')].indexOf(note);
     frame.querySelectorAll('.seg')[index]?.click();

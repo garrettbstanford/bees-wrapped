@@ -244,12 +244,12 @@ window.footballSeason = {
 };
 
 // The review link can supply a display name in its fragment without putting it in the demo files.
-const previewName = window.location?.hash &&
-  new URLSearchParams(window.location.hash.slice(1)).get('previewName')?.trim().replace(/\s+/g, ' ');
+const previewOptions = window.location?.hash ? new URLSearchParams(window.location.hash.slice(1)) : null;
+const previewName = previewOptions?.get('previewName')?.trim().replace(/\s+/g, ' ');
 const namedReview = previewName && previewName.length <= 80;
-if (namedReview) window.document?.querySelector('.donor-preview')?.remove();
 window.footballFan = {
   name: namedReview ? previewName : 'John Doe',
   attended: ['2026-09-05', '2026-09-26', '2026-10-17', '2026-11-07'],
-  donorClub: { level: 'level-3', since: 2019 },   // sample membership: remove to leave the donor series out of the demo
 };
+// This link selects a fictional member for the public demo. Real recipients get membership from their record.
+if (previewOptions?.get('demo') === 'donor') window.footballFan.donorClub = { level: 'level-3', since: 2019 };

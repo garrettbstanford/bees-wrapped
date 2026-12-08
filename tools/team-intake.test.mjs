@@ -26,3 +26,20 @@ test('SUU team configuration fields are covered by the intake checklist', () => 
   const missing = [...fields].filter(field => !checklist.includes(`\`${field}\``));
   assert.deepEqual(missing, [], 'Document each team configuration field in docs/team-intake.md');
 });
+
+test('only an explicit SUU donor demo link supplies a sample membership', () => {
+  const config = readFileSync(new URL('../public/college-football/southern-utah.js', import.meta.url), 'utf8');
+  function preview(hash) {
+    const window = { location: { hash } };
+    runInNewContext(config, { window, URLSearchParams });
+    return window.footballFan;
+  }
+  assert.equal(preview('').donorClub, undefined);
+  const namedFan = preview('#previewName=Sample%20Fan');
+  assert.equal(namedFan.name, 'Sample Fan');
+  assert.equal(namedFan.donorClub, undefined);
+  assert.equal(preview('#demo=donor').donorClub.level, 'level-3');
+  const namedMember = preview('#demo=donor&previewName=Sample%20Member');
+  assert.equal(namedMember.name, 'Sample Member');
+  assert.equal(namedMember.donorClub.level, 'level-3');
+});

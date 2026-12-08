@@ -18,7 +18,8 @@ const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encodi
 
 function versionRecapAssets() {
   const assets = [
-    'app.js', 'college-football/gameday-heroes.css', 'college-football/gameday-heroes.js',
+    'app.js', 'college-football/football.css', 'college-football/opening-title.js', 'college-football/donor-club.js',
+    'college-football/gameday-heroes.css', 'college-football/gameday-heroes.js',
     'college-football/southern-utah.js', 'college-football/suu-demo-heroes.js',
   ];
   const versions = assets.map(path => [path, createHash('sha256').update(readFileSync(join(checkout, path))).digest('hex').slice(0, 12)]);
