@@ -56,12 +56,18 @@
     current?.classList.replace('is-current', 'is-previous');
     next.classList.add('is-current', 'is-sliding');
   }
-  frame.addEventListener('slideenter', ({ detail }) => {
-    if (detail !== slide) return;
+  const mountBackdrop = () => {
     backdropLoad ??= import(backdropModule)
       .then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors,
         schoolEmblem ? new URL(schoolEmblem, base) : null))
       .catch(() => {});
+  };
+  frame.addEventListener('slideenter', ({ detail }) => {
+    // The photos are painted during the chapter before, once its own entrance has played, so they are ready
+    // behind this chapter as it slides in rather than painted as it does.
+    if (detail === slide.previousElementSibling && !backdropLoad) setTimeout(mountBackdrop, 1500);
+    if (detail !== slide) return;
+    mountBackdrop();
     clearInterval(backdropTimer);
     backdropTimer = setInterval(advanceBackdrop, 4500);
   });
@@ -105,8 +111,8 @@
     const featured = visible.find(photo => photo.game === moment?.dataset.gameId);
     if (!memory) return;
     memory.hidden = !featured;
-    for (const image of [memory.querySelector('img'), memoryDialog.querySelector('img')]) {
-      if (featured) image.src = featured.url;
+    for (const [image, size] of [[memory.querySelector('img'), 'thumb'], [memoryDialog.querySelector('img'), 'url']]) {
+      if (featured) image.src = featured[size];
       else image.removeAttribute('src');
     }
   }
@@ -129,10 +135,11 @@
       const index = photos.indexOf(photo);
       photos.splice(index, 1);
       URL.revokeObjectURL(photo.url);
+      URL.revokeObjectURL(photo.thumb);
       renderEditor();
       (list.children[index]?.querySelector('select') ?? control('more')).focus();
     });
-    row.append(picture(photo.url, `Selected photo ${number}`), select, remove);
+    row.append(picture(photo.thumb, `Selected photo ${number}`), select, remove);
     return row;
   }
 
@@ -155,20 +162,45 @@
     input.click();
   }
 
+  // Copies of a decoded photo no larger than they are shown: one for the photo card and the full-screen view, and a
+  // thumbnail that fills the editor's 48px squares. A 12-megapixel camera photo is then decoded once, here, rather
+  // than decoded and scaled down again whenever it comes on screen.
+  function scaled(source, width, height, scale) {
+    if (scale >= 1) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+  // A copy's address, or the photo's own where it needs no copy or the copy fails. PNG keeps any see-through parts.
+  const keep = (canvas, file) => canvas ? new Promise(resolve => canvas.toBlob(blob => {
+    canvas.width = canvas.height = 0;
+    resolve(URL.createObjectURL(blob ?? file));
+  }, /png|gif|webp|avif/.test(file.type) ? 'image/png' : 'image/jpeg', .9)) : URL.createObjectURL(file);
+
   async function readPhoto(file, key, matchEventPhoto, parse) {
-    const url = URL.createObjectURL(file);
+    const original = URL.createObjectURL(file);
     try {
+      const image = picture(original);
       const [, metadata] = await Promise.all([
-        picture(url).decode(),
+        image.decode(),
         parse?.(file, {
           exif: { pick:['DateTimeOriginal', 'OffsetTimeOriginal'] },
           ifd0:false, gps:false, xmp:false, reviveValues:false,
         }).catch(() => null),
       ]);
-      return { key, url, game:matchEventPhoto?.(metadata, games) ?? null };
+      const { naturalWidth:width, naturalHeight:height } = image;
+      const shown = scaled(image, width, height, 1600 / Math.max(width, height));
+      const thumb = scaled(shown ?? image, width, height, 144 / Math.min(width, height));
+      return { key, url:await keep(shown, file), thumb:await keep(thumb, file),
+        game:matchEventPhoto?.(metadata, games) ?? null };
     } catch {
-      URL.revokeObjectURL(url);
       return null;
+    } finally {
+      URL.revokeObjectURL(original);
     }
   }
 
@@ -252,6 +284,7 @@
       const link = document.createElement('a');
       link.download = `${season.slug}-gameday-${game.date}.jpg`;
       link.href = canvas.toDataURL('image/jpeg', .92);
+      canvas.width = canvas.height = 0;   // lets the browser free the card's pixels now rather than later
       link.click();
     } catch {
       photoStatus.textContent = 'Could not save this photo card. Try again.';

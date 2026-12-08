@@ -427,6 +427,12 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
   width:clamp(32px,14cqw,49px);
   translate:-44% -13%;
 }
+/* The hand and its ring each cast the hints' glow (football.css) for themselves. Cast from the two together, it had
+   the phone's main thread at work on every frame the ring grew inside it. */
+.jersey-edit-hint {filter:none}
+.jersey-edit-hint svg,.jersey-edit-hint::before {
+  filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
+}
 .jersey-edit-hint-name {top:var(--jersey-name-y);--tap-delay:calc(var(--jersey-controls-at) + 1.61s)}
 .jersey-edit-hint-number {top:var(--jersey-number-y);--tap-delay:calc(var(--jersey-controls-at) + 3.26s)}
 .is-jersey-entering .jersey-editor:not(.has-edited) .jersey-edit-hint {
@@ -618,8 +624,9 @@ html[data-perf="low"] .jersey-social::after {content:none}
   text-align:center;
   font-size:.74rem;
 }
-.is-loading .is-jersey-entering *,.paused .is-jersey-entering *,
-:is(.is-loading,.paused) .is-jersey-entering .jersey-shine::before {animation-play-state:paused}
+/* Held under the loading screen (a shared jersey opens on it). Paused, slides.css holds the entrance with the rest of
+   the slide. */
+.is-loading .is-jersey-entering *,.is-loading .is-jersey-entering .jersey-shine::before {animation-play-state:paused}
 .jersey-shine.is-edit-shining,.s-jersey .jersey-shine.is-edit-shining::before {animation-play-state:running}
 @media (prefers-reduced-motion:reduce) {
   .jersey-previous {display:none}

@@ -79,6 +79,14 @@
   const [demoOutline, demoKnuckles] = demoHand.children;
   const uniformSource = frame.querySelector('.jersey-uniform');
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  // The scene's size, kept by an observer: a drag reads it every frame, just after moving things, where asking the
+  // page would make it lay itself out again first.
+  const sceneSize = {width:0, height:0};
+  new ResizeObserver(([{contentRect}]) => {
+    sceneSize.width = contentRect.width;
+    sceneSize.height = contentRect.height;
+  }).observe(scene);
+  const sceneWidth = () => sceneSize.width || scene.clientWidth;
   const choices = [0, 0, 0];
   let step = 0;
   let preview = 0;
@@ -137,35 +145,37 @@
       },
     };
   })();
-  let onChapter = false, initialized = false, nextStep = null;
-  const heldTransitions = new Set();
-  function syncPlayback() {
-    const playing = onChapter && !document.hidden && !frame.matches('.paused,.is-picking');
-    clock.play(playing);
-    const wasPaused = slide.classList.contains('is-loadout-paused');
-    slide.classList.toggle('is-loadout-paused', !playing);
-    if (playing) {
-      for (const animation of heldTransitions) if (animation.playState === 'paused') animation.play();
-      heldTransitions.clear();
-    } else if (!wasPaused) {
-      // CSS keyframes pause through the class above. Keep card swipes and
-      // in-progress focus/opacity transitions on the same frame as the artwork.
-      for (const animation of slide.getAnimations({subtree:true})) {
-        const target = animation.effect?.target;
-        if (!target || target === slide || target.classList.contains('loadout-presentation')) continue;
-        const time = animation.currentTime;
-        if (animation instanceof CSSAnimation) {
-          // Resolve the CSS pause on this tick so a reveal cannot advance one more frame.
-          if (animation.pending && animation.playState === 'paused' && time != null) animation.currentTime = time;
-          continue;
-        }
-        if (animation.playState !== 'running') continue;
-        animation.pause();
-        if (time != null) animation.currentTime = time;
-        heldTransitions.add(animation);
-      }
+  let onChapter = false, initialized = false, nextStep = null, playing = false;
+  // Animations held still for a while, each set to start again together: everything in the chapter while it is
+  // paused or off screen, the intro while its stopwatch clip loads, and the questions while one step fades out.
+  // Held one by one, where a class on the chapter pausing everything under it would restyle every element.
+  function holdAnimations(animations, held, except = () => false) {
+    for (const animation of animations) {
+      const target = animation.effect?.target;
+      if (!target || except(target) || animation.playState !== 'running') continue;
+      // Keep the frame showing now, so a reveal cannot advance one more frame.
+      const time = animation.currentTime;
+      animation.pause();
+      if (time != null) animation.currentTime = time;
+      held.add(animation);
     }
+  }
+  function releaseAnimations(held) {
+    for (const animation of held) if (animation.playState === 'paused') animation.play();
+    held.clear();
+  }
+  const heldForPause = new Set(), heldForWatch = new Set(), heldForStep = new Set();
+  // The presentation's fade and the slide's own travel belong to the recap.
+  const notHeld = target => target === slide || target.classList.contains('loadout-presentation');
+  function syncPlayback() {
+    const wasPlaying = playing;
+    playing = onChapter && !document.hidden && !frame.matches('.paused,.is-picking') &&
+      !document.documentElement.classList.contains('is-loading');
+    clock.play(playing);
+    if (playing && !wasPlaying) releaseAnimations(heldForPause);
+    else if (!playing && wasPlaying) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);
     syncStopwatch();
+    syncVenues();
   }
 
   const roomUrl = new URL(fanCave.image, base).href;
@@ -273,7 +283,10 @@
   }
 
   heading.addEventListener('animationstart', event => {
-    if (event.animationName === 'title-letter-in' && event.target === lastQuestionLetter) clock.whenPlaying(playQuestionMarker);
+    // A weak phone lands the letters with intro-letter-in (gameday-loadout.css).
+    if (/^(title|intro)-letter-in$/.test(event.animationName) && event.target === lastQuestionLetter) {
+      clock.whenPlaying(playQuestionMarker);
+    }
   });
   heading.addEventListener('animationend', event => {
     if (event.animationName === 'loadout-question-dock') clock.whenPlaying(() => {
@@ -367,21 +380,84 @@
     return image.decode().then(() => image, () => null);
   }
 
+  // Pictures the venues are built from are read as pixels. Fetched as a file and decoded from that, they are
+  // decoded off the page's own thread; an <img> drawn to a canvas is decoded on it, at that moment.
+  function loadPixels(path) {
+    if (!path) return Promise.resolve(null);
+    if (!window.createImageBitmap) return loadArt(path);
+    return fetch(new URL(path, base))
+      .then(response => response.ok ? response.blob() : Promise.reject(response.status))
+      .then(picture => createImageBitmap(picture))
+      .catch(() => loadArt(path));
+  }
+
+  let artModule;
+  const artTools = () => import(new URL('loadout-art.js', base)).then(module => artModule = module);
+
   async function encodeArt(canvas, quality) {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
     return blob ? URL.createObjectURL(blob) : null;
   }
 
+  // ---------- The venues in motion ----------
+  const views = [currentCard, underCard].map(card => card.querySelector('.loadout-location-view'));
+  const postView = postVenue.parentElement;
+  views.push(postView);
+  const venueSyncs = new Set();
+  function syncVenues() {
+    for (const sync of venueSyncs) sync();
+  }
+  // The venue shows through the intro once its backdrop starts to clear.
+  let sceneShown = false;
+  function viewShown(view) {
+    if (view === postView) return content.classList.contains('is-result-ready');
+    return (sceneShown || intro.hidden) && !view.parentElement.hidden;
+  }
+  // In focus: the venue question once it has docked, and the finished post. Behind the questions after it, and
+  // behind the post, the venue is blurred. A venue being swiped away, or swiped in, is not looked at closely either.
+  function viewSharp(view) {
+    if (view === postView) return true;
+    return step === 0 && !content.inert && !scene.classList.contains('is-location-dragging') &&
+      (!content.classList.contains('is-presenting-question') || content.classList.contains('is-docking-question'));
+  }
+  // How a venue's moving picture draws in a view now: false leaves it as it is, 'still' shows it at rest (reduced
+  // motion), 0 holds it where it is (drawn once if it never was), and a number keeps it moving at that many frames
+  // a second. It moves only where it can be seen, while the chapter plays. Below the top level it holds still where
+  // it is not in focus (a blur over it would be drawn again for each of its frames, and a swipe wants every frame
+  // for the cards) and its slow drift moves at 20 frames a second; a weak phone holds every venue still.
+  function venueDrawing(view) {
+    if (!motion.matches) return 'still';
+    if (!viewShown(view)) return false;
+    const perf = window.storyPerf;
+    if (!playing || perf?.low) return 0;
+    return !perf || perf.high ? 30 : viewSharp(view) ? 20 : 0;
+  }
+
   async function installVenue(venue, sceneArt) {
-    const decorated = sceneArt && await encodeArt(sceneArt.canvas, .9);
+    if (!sceneArt) return;
+    // The encoder copies the finished picture back from where it was drawn, a large copy, in a moment of its own. It
+    // takes that copy at once, so the venue can start to move straight after.
+    await (await artTools()).spareTime();
+    const encoded = encodeArt(sceneArt.canvas, .9);
+    if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
+    const decorated = await encoded;
     if (!decorated) return;
-    if (!await loadArt(decorated)) { URL.revokeObjectURL(decorated); return; }
+    // The dressed picture, decoded away from the page's thread, is also what its soft edges are made from.
+    const [still, pixels] = await Promise.all([loadArt(decorated), loadPixels(decorated)]);
+    if (!still) { URL.revokeObjectURL(decorated); return; }
+    if (pixels) {
+      edgeSources.set(venue, pixels);
+      for (const view of views) paintEdge(view);
+    }
     if (initialized) await new Promise(resolve => clock.whenPlaying(resolve));
     const original = venue.image;
     venue.image = decorated;
+    venueByImage.set(decorated, venue);
     for (const image of [location, underLocation, postVenue]) {
       if (image.src !== original) continue;
-      if (motion.matches && image.complete && image.naturalWidth && image.getClientRects().length) {
+      // The moving venue covers its picture; a still one crossfades to its dressed copy.
+      const covered = image.parentElement.querySelector('.loadout-venue-motion');
+      if (motion.matches && !covered && image.complete && image.naturalWidth && image.getClientRects().length) {
         const previous = image.cloneNode(false);
         previous.classList.add('loadout-previous-art');
         previous.addEventListener('animationend', () => previous.remove(), {once:true});
@@ -389,16 +465,15 @@
       }
       image.src = decorated;
     }
-    if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
   }
 
   function playVenue(venue, {canvas, drawFrame, syncVideo}) {
     // The image behind this canvas is also the still used by the PNG exporter.
     canvas.className = 'loadout-venue-motion ' + (venue === sharedRoom ? 'loadout-room-motion' : 'loadout-tailgate-motion');
     canvas.setAttribute('aria-hidden', 'true');
-    let request = 0, last = null, elapsed = 0;
+    let request = 0, last = null, elapsed = 0, rate = 0;
     function tick(now) {
-      if (last === null || now - last >= 32) {
+      if (last === null || now - last >= 1000 / rate - 2.5) {
         elapsed += last === null ? 0 : Math.min(now - last, 100) / 1000;
         drawFrame(elapsed);
         last = now;
@@ -407,13 +482,14 @@
     }
     function sync() {
       let target = content.classList.contains('is-result-ready') ? postVenue : location;
-      if (step === 0 && target.src !== venue.image && !underCard.hidden) target = underLocation;
-      const visible = target.src === venue.image && motion.matches && !content.inert;
+      if (step === 0 && !isVenue(target, venue) && !underCard.hidden) target = underLocation;
+      const mode = venueDrawing(target.parentElement);
+      const visible = isVenue(target, venue) && mode !== 'still' && !content.inert;
       if (visible && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
       if (!visible) canvas.remove();
-      const playing = visible && onChapter && !document.hidden && !frame.matches('.paused,.is-picking');
-      syncVideo?.(visible ? target : null, playing);
-      if (playing && drawFrame) {
+      rate = visible && typeof mode === 'number' ? mode : 0;
+      syncVideo?.(visible ? target : null, rate > 0);
+      if (rate && drawFrame) {
         if (!request) request = requestAnimationFrame(tick);
       } else {
         cancelAnimationFrame(request);
@@ -421,17 +497,104 @@
         last = null;
       }
     }
-    const observer = new MutationObserver(sync);
-    for (const target of [slide, frame, content, currentCard, underCard]) {
-      observer.observe(target, {attributes:true, attributeFilter:['class','hidden','inert']});
-    }
-    for (const image of [location, underLocation, postVenue]) {
-      observer.observe(image, {attributes:true, attributeFilter:['src']});
-    }
-    motion.addEventListener('change', sync);
-    document.addEventListener('visibilitychange', sync);
+    venueSyncs.add(sync);
     sync();
   }
+  const venueByImage = new Map(stages[0].options.filter(option => option.image).map(option => [option.image, option]));
+  const isVenue = (image, venue) => venueByImage.get(image.src) === venue;
+  const venueWatch = new MutationObserver(records => {
+    syncVenues();
+    for (const {target} of records) if (target.localName === 'img') paintEdge(target.parentElement);
+  });
+  for (const target of [slide, content, scene, currentCard, underCard]) {
+    venueWatch.observe(target, {attributes:true, attributeFilter:['class','hidden','inert']});
+  }
+  for (const image of [location, underLocation, postVenue]) {
+    venueWatch.observe(image, {attributes:true, attributeFilter:['src']});
+  }
+  motion.addEventListener('change', syncVenues);
+  window.storyPerf?.onChange(syncVenues);
+
+  // ---------- Soft edges ----------
+  // The venue goes a little soft toward the sides of its frame (loadout-art.js, softEdge): a small blurred copy of
+  // it, faded in toward the edges, lies over each view.
+  const edgeSources = new Map();   // venue → a small copy of its dressed picture
+  const edgeCache = new Map();     // what an edge was made from → the edge, once made
+  const edges = new Map(views.map(view => {
+    const edge = document.createElement('canvas');
+    edge.className = 'loadout-venue-edge';
+    edge.setAttribute('aria-hidden', 'true');
+    edge.hidden = true;
+    view.append(edge);
+    return [view, edge];
+  }));
+  function edgeGeometry(view) {
+    // A card's frame is the scene; a view can be zoomed past it and anchored off its left edge.
+    const frameBox = view === postView ? view.parentElement : scene;
+    const style = getComputedStyle(view);
+    const zoom = parseFloat(style.getPropertyValue('--venue-zoom')) || 1;
+    const anchor = parseFloat(style.getPropertyValue('--venue-anchor-x')) || 0;
+    const frameWidth = frameBox.clientWidth, frameHeight = frameBox.clientHeight;
+    return {frameWidth, frameHeight, frameX:(1 - zoom) * anchor * frameWidth, frameY:0,
+      viewWidth:frameWidth * zoom, viewHeight:frameHeight * zoom};
+  }
+  function paintEdge(view) {
+    const edge = edges.get(view), image = view.querySelector('img');
+    const venue = venueByImage.get(image.src);
+    const geometry = artModule && image.getAttribute('src') && !image.hidden && edgeGeometry(view);
+    if (!geometry?.frameWidth || !geometry.frameHeight) {
+      edge.hidden = true;
+      delete edge.dataset.made;
+      return;
+    }
+    const style = getComputedStyle(image);
+    const align = style.objectPosition.split(' ').map(value => parseFloat(value) / 100);
+    // A venue already dressed draws its edge from the dressed picture, which is never dimmed.
+    const source = edgeSources.get(venue);
+    const dim = !source && /brightness\(([\d.]+)\)/.exec(style.filter)?.[1];
+    const key = [source ? venue.label : image.src, align, dim, Object.values(geometry).map(Math.round)].join();
+    if (edge.dataset.made === key) return;
+    // The same venue keeps its old edge until the new one is ready; another venue goes without meanwhile.
+    if (edge.dataset.venue !== venue?.label) edge.hidden = true;
+    edge.dataset.made = key;
+    edge.dataset.venue = venue?.label ?? '';
+    if (!edgeCache.has(key)) edgeCache.set(key, makeEdge(source ?? image, geometry, align, dim));
+    edgeCache.get(key).then(made => {
+      if (!made || edge.dataset.made !== key) return;
+      edge.width = made.width;
+      edge.height = made.height;
+      edge.getContext('2d').drawImage(made, 0, 0);
+      edge.hidden = false;
+    });
+  }
+  async function makeEdge(source, geometry, [alignX = .5, alignY = .5], dim) {
+    if (source instanceof HTMLImageElement && !(source.complete && source.naturalWidth)) source = await loadArt(source.src);
+    if (!source) return null;
+    await artModule.spareTime();
+    return artModule.softEdge((ink, width, height) => {
+      artModule.drawCover(ink, source, 0, 0, width, height, alignX, alignY);
+      if (!dim) return;
+      // The plain room shows dimmed until it is lit (gameday-loadout.css).
+      ink.globalCompositeOperation = 'multiply';
+      ink.fillStyle = `rgb(${[dim, dim, dim].map(value => value * 255).join(' ')})`;
+      ink.fillRect(0, 0, width, height);
+    }, geometry.viewWidth, geometry.viewHeight, geometry);
+  }
+  // The other venues' edges, made while the first one is up, so a swipe finds them ready. The card that waits
+  // under the one in front lends its style for each.
+  async function prepareEdges() {
+    await artTools();
+    for (const venue of stages[0].options) {
+      if (step !== 0 || !underCard.hidden || locationDrag || nextStep !== null) return;
+      if (!venue.image || location.src === venue.image) continue;
+      setVenue(underLocation, venue);
+      paintEdge(underLocation.parentElement);
+      await edgeCache.get(edges.get(underLocation.parentElement).dataset.made);
+    }
+  }
+  const edgeResize = new ResizeObserver(() => { for (const view of views) paintEdge(view); });
+  edgeResize.observe(scene);
+  edgeResize.observe(postView.parentElement);
 
   const gearArt = new Map();
 
@@ -441,8 +604,10 @@
   }
 
   async function renderTeamGear(option) {
-    const art = await loadArt(option.image);
+    const [art, {slicer}] = await Promise.all([loadPixels(option.image), artTools()]);
     if (!art) return null;
+    const pause = slicer();
+    await pause();
     const canvas = document.createElement('canvas');
     canvas.width = art.width;
     canvas.height = art.height;
@@ -460,6 +625,7 @@
     const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
     const midtone = foam ? .24 : .42;
     for (let i = 0; i < pixels.data.length; i += 4) {
+      if (i % 65536 === 0) await pause();
       if (!pixels.data[i + 3]) continue;
       const light = (.2126 * pixels.data[i] + .7152 * pixels.data[i + 1] + .0722 * pixels.data[i + 2]) / 255;
       const tone = light < midtone ? 0 : 1;
@@ -486,7 +652,10 @@
     const image = document.createElement('img');
     image.alt = '';
     image.draggable = false;
-    image.addEventListener('load', () => clock.whenPlaying(() => image.classList.add('is-art-ready')), {once:true});
+    image.addEventListener('load', () => clock.whenPlaying(() => {
+      image.classList.add('is-art-ready');
+      image.parentElement?.classList.add('has-art');
+    }), {once:true});
     image.addEventListener('error', () => image.remove(), { once:true });
     if (option.theme) {
       getTeamGearArt(option).catch(() => null).then(src => { image.src = src || option.image; });
@@ -503,6 +672,7 @@
     canvas.getContext('2d').drawImage(uniformSource, offset, offset, size, size, 0, 0, 480, 480);
     canvas.hidden = false;
     canvas.classList.add('is-art-ready');
+    canvas.parentElement?.classList.add('has-art');
   }
 
   // The chosen-item shine needs the uniform as an image URL to mask its light to the garment.
@@ -692,7 +862,7 @@
   }
 
   function dragLocation(distance, { index, fadeLabel = true } = {}) {
-    const width = scene.clientWidth;
+    const width = sceneWidth();
     const offset = Math.max(-width, Math.min(width, distance));
     const venues = stages[0].options;
     index ??= (preview + (offset < 0 ? 1 : -1) + venues.length) % venues.length;
@@ -762,7 +932,7 @@
       lastTap = null;
       locationDemo.classList.toggle('is-interruptible', swipeDemoCompleted);
       locationDemo.hidden = false;
-      const width = scene.clientWidth;
+      const width = sceneWidth();
       // Time, horizontal travel as a fraction of the card, hand opacity, and grip.
       const beats = [[0, 0, 0, 0], [160, 0, 1, 0], [390, 0, 1, 1], [820, -.14, 1, 1],
         [1430, .17, 1, 1], [1810, 0, 1, 1], [2010, 0, 0, 1]];
@@ -840,7 +1010,7 @@
     }
     const timing = { duration:commit ? 250 : 210, easing:'cubic-bezier(.22,.72,.25,1)', fill:'forwards' };
     // Allow the tilted corners to clear the viewport before swapping the cards.
-    const end = commit ? Math.sign(drag.offset) * (drag.width + scene.clientHeight * .055) : 0;
+    const end = commit ? Math.sign(drag.offset) * (drag.width + (sceneSize.height || scene.clientHeight) * .055) : 0;
     const { transform, borderRadius } = currentCard.style;
     locationSettle = [
       currentCard.animate([
@@ -954,6 +1124,7 @@
     nextStep = null;
     preview = choices[step] ?? 0;
     content.classList.remove('is-changing-step');
+    releaseAnimations(heldForStep);
     content.classList.toggle('is-arriving-step', motion.matches);
     render(true);
   }
@@ -969,6 +1140,8 @@
     clock.cancel(ringFrame);
     clock.cancel(demoTimer);
     content.style.setProperty('--loadout-leave-opacity', getComputedStyle(content).getPropertyValue('--loadout-step-opacity'));
+    // The step fades out as it stands: its letters, items and hints stop where they are.
+    holdAnimations(content.getAnimations({subtree:true}), heldForStep, target => target === content);
     content.classList.remove('is-arriving-step');
     content.classList.add('is-changing-step');
   }
@@ -1009,7 +1182,7 @@
     } else if (motion.matches) {
       press.ringStart ??= ringPosition;
       clock.cancel(ringFrame);
-      const travel = Math.max(-.88, Math.min(.88, dx / (scene.clientWidth * .36)));
+      const travel = Math.max(-.88, Math.min(.88, dx / (sceneWidth() * .36)));
       paintItemRing(press.ringStart + travel);
     }
   });
@@ -1027,7 +1200,7 @@
     const distance = Math.abs(dx);
     const flick = distance >= 22 && distance >= (event.timeStamp - press.time) * .32;
     const pickerSwipe = press.axis !== 'vertical' &&
-      distance >= Math.abs(dy) * .9 && (distance >= Math.min(52, scene.clientWidth * .13) || flick);
+      distance >= Math.abs(dy) * .9 && (distance >= Math.min(52, sceneWidth() * .13) || flick);
     const itemDragged = step > 0 && press.axis === 'horizontal';
     press = null;
     if (locationDrag && !locationDemo.hidden) {
@@ -1100,6 +1273,11 @@
     heading.focus({ preventScroll:true });
     presentQuestion();
   }
+  intro.addEventListener('animationstart', event => {
+    if (event.target !== intro || event.animationName !== 'loadout-intro-backdrop') return;
+    sceneShown = true;
+    syncVenues();
+  });
   intro.addEventListener('animationend', event => {
     if (event.target !== intro) return;
     if (event.animationName === 'loadout-intro-backdrop') clock.whenPlaying(() => { introContinue.hidden = false; });
@@ -1126,7 +1304,17 @@
     clearTimeout(watchTimeout);
     stopwatch.pause();
     intro.classList.add('is-watch-still');
-    intro.classList.remove('is-watch-waiting');
+    setWatchWaiting(false);
+  }
+  // The intro waits on its stopwatch clip: its words and backdrop hold until the clip plays, or its still stands in.
+  function setWatchWaiting(waiting) {
+    intro.classList.toggle('is-watch-waiting', waiting);
+    if (waiting) holdAnimations(intro.getAnimations({subtree:true}), heldForWatch);
+    else if (playing) releaseAnimations(heldForWatch);
+    else {
+      for (const animation of heldForWatch) heldForPause.add(animation);
+      heldForWatch.clear();
+    }
   }
   function syncStopwatch() {
     if (!onChapter || !slide.classList.contains('active') || intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
@@ -1145,7 +1333,7 @@
   stopwatch.addEventListener('playing', () => {
     if (!slide.classList.contains('active')) return;
     clearTimeout(watchTimeout);
-    intro.classList.remove('is-watch-waiting');
+    setWatchWaiting(false);
   });
   stopwatch.addEventListener('seeked', syncStopwatch);
   stopwatch.addEventListener('error', showStopwatchStill);
@@ -1161,7 +1349,7 @@
     for (const fading of slide.querySelectorAll('.loadout-choice-label.is-leaving,.loadout-previous-art')) fading.remove();
     finishStepChange();
     content.classList.remove('is-arriving-step');
-    intro.classList.remove('is-watch-waiting');
+    setWatchWaiting(false);
     if (!locationDemo.classList.contains('is-confirming')) stopLocationDemo();
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
     if (intro.hidden) return;
@@ -1174,47 +1362,66 @@
   slide.addEventListener('dragstart', event => {
     if (step === stages.length) event.preventDefault();
   });
-  let warmed = false;
-  frame.addEventListener('slideenter', event => {
-    if (!introSeen && (event.detail === slide || event.detail === slide.previousElementSibling)) preloadStopwatch();
-    if (!warmed && (event.detail === slide || event.detail === slide.previousElementSibling)) {
-      warmed = true;
-      if (stadium) {
-        stadiumReady = import(new URL('loadout-stadium.js', base)).then(async ({prepareStadiumLighting, setupStadiumAir}) => {
-          const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadArt).catch(() => null);
-          setupStadiumAir(slide, season.colors, lighting);
-          return lighting;
-        });
-      }
-      if (sharedRoom) {
-        roomReady = import(new URL('fan-cave.js', base))
-          .then(({renderFanCave}) => renderFanCave(season, roomUrl, stadium?.image, loadArt))
-          .then(art => installVenue(sharedRoom, art)).catch(() => {});
-      }
-      if (sharedTailgate) {
-        tailgateReady = import(new URL('loadout-tailgate.js', base))
-          .then(({renderTailgate}) => renderTailgate(season, tailgateUrl, loadArt))
-          .then(art => installVenue(sharedTailgate, art)).catch(() => {});
-      }
+  // The venues are dressed and lit ahead of time, starting once the chapter before has settled: each is the work of
+  // seconds on a slow phone, and its own entrance should not share them. It runs in slices between frames (see
+  // loadout-art.js), the first venue first. Arriving here before it is done, it hurries.
+  let warming, warmTimer;
+  function warmUp() {
+    clearTimeout(warmTimer);
+    if (warming) return warming;
+    if (!introSeen) preloadStopwatch();
+    stadiumReady = stadium && import(new URL('loadout-stadium.js', base)).then(async ({prepareStadiumLighting, setupStadiumAir}) => {
+      const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadPixels).catch(() => null);
+      venueSyncs.add(setupStadiumAir(slide, season.colors, lighting, venueDrawing));
+      syncVenues();
+      return lighting;
+    });
+    const build = (venue, module, render) => {
+      const art = import(new URL(module, base)).then(render).catch(() => null);
+      return art.then(made => installVenue(venue, made)).catch(() => {});
+    };
+    warming = (async () => {
+      await artTools();
+      for (const view of views) paintEdge(view);
+      await stadiumReady;
       for (const {options} of stages) {
         for (const option of options) {
-          if (option.theme) getTeamGearArt(option);
+          if (option.theme) await getTeamGearArt(option).catch(() => null);
           else if (option.image) new Image().src = option.image;
         }
       }
+      if (sharedRoom) await (roomReady = build(sharedRoom, 'fan-cave.js', ({renderFanCave}) =>
+        renderFanCave(season, roomUrl, stadium?.image, loadPixels)));
+      if (sharedTailgate) await (tailgateReady = build(sharedTailgate, 'loadout-tailgate.js', ({renderTailgate}) =>
+        renderTailgate(season, tailgateUrl, loadPixels)));
+      prepareEdges();
+    })();
+    // The result waits on each of these; until their turn comes, it waits on the whole run.
+    roomReady ??= warming;
+    tailgateReady ??= warming;
+    return warming;
+  }
+  frame.addEventListener('slideenter', event => {
+    if (event.detail === slide.previousElementSibling && !warming) {
+      clearTimeout(warmTimer);
+      warmTimer = setTimeout(warmUp, 3500);
     }
     if (event.detail !== slide) return;
+    warmUp();
+    artTools().then(module => module.hurry());
+    if (!introSeen) preloadStopwatch();
     onChapter = true;
     syncPlayback();
     if (initialized) return;
     initialized = true;
     loadResult();
     introContinue.hidden = motion.matches;
-    intro.classList.toggle('is-watch-waiting', motion.matches);
     intro.hidden = false;
     content.inert = true;
+    setWatchWaiting(motion.matches);
     syncStopwatch();
     render();
+    if (!playing) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;

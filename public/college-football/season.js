@@ -161,11 +161,12 @@
     const awayLogo = asset(away.logo || highlight.opponentLogo);
     if (homeLogo) moment.style.setProperty('--score-home-mark', `url("${homeLogo}")`);
     if (awayLogo) moment.style.setProperty('--score-away-mark', `url("${awayLogo}")`);
+    // Settles once the decal is printed, or can't be
     function printDecal(canvas, source, direction) {
-      if (!source) return;
+      if (!source) return Promise.resolve();
       canvas.style.setProperty('--decal-image', `url("${source}")`);
       const logo = new Image();
-      logo.onload = () => {
+      function print() {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
         const size = Math.min(canvas.width * .94 / logo.naturalWidth, canvas.height * .82 / logo.naturalHeight);
@@ -189,11 +190,233 @@
           ctx.drawImage(logo, i * sourceWidth, 0, sourceWidth, logo.naturalHeight, x, y, stripWidth, stripHeight);
         }
         canvas.style.removeProperty('--decal-image');
-      };
-      logo.src = source;
+      }
+      return new Promise(resolve => {
+        logo.onload = () => { print(); resolve(); };
+        logo.onerror = resolve;
+        logo.src = source;
+      });
     }
-    printDecal(scene.querySelector('.rivalry-decal.rivalry-home'), homeLogo, 1);
-    printDecal(scene.querySelector('.rivalry-decal.rivalry-away'), awayLogo, -1);
+    const decalsPrinted = Promise.all([
+      printDecal(scene.querySelector('.rivalry-decal.rivalry-home'), homeLogo, 1),
+      printDecal(scene.querySelector('.rivalry-decal.rivalry-away'), awayLogo, -1),
+    ]);
+
+    // The scene's depth of field (football.css: the stadium softened behind the helmets, the near turf falling out
+    // of focus) is backdrop blurs, which the browser works out again on every frame the fireworks light the field,
+    // and the helmets are the photo recoloured through full-screen masks, composited on every frame too. None of it
+    // moves, so it is drawn once into one picture with the same blurs, recolouring and fade, and those layers rest
+    // (.is-baked). The fireworks' light and the helmets' shadows stay live on top. A browser without canvas filters
+    // (Safari before 18) has no backdrop blur either, and keeps the layers as they are.
+    let picture = null, bakes = 0;
+    // Ahead of the chapter, whenever the phone is idle. Once it is up and showing the costly layers, as soon as can be.
+    const idle = (work, later = 1500) => {
+      const timeout = moment.classList.contains('active') ? 50 : later;
+      return window.requestIdleCallback ? requestIdleCallback(work, { timeout }) : setTimeout(work, Math.min(timeout, 200));
+    };
+    const urlOf = value => value?.match(/url\(["']?(.*?)["']?\)/)?.[1];
+    const blurOf = style => Number(style.backdropFilter?.match(/^blur\(([\d.]+)px\)$/)?.[1]);
+    const decoded = url => {
+      if (!url) return Promise.reject(new Error('No picture'));
+      const image = new Image();
+      image.src = url;
+      return image.decode().then(() => image);
+    };
+    const sheet = (width, height) => {
+      const context = document.createElement('canvas').getContext('2d');
+      context.canvas.width = width;
+      context.canvas.height = height;
+      return context;
+    };
+    const release = context => { context.canvas.width = context.canvas.height = 0; };
+    // A blurred copy of part of a picture, at a given size. The edges are carried outward first, so the blur has
+    // picture to draw on past them and the rim stays solid, as a backdrop blur's does.
+    function blurred(source, sx, sy, sw, sh, width, height, radius) {
+      const edge = Math.ceil(radius * 3);
+      const padded = sheet(width + edge * 2, height + edge * 2), across = padded.canvas.width;
+      padded.drawImage(source, sx, sy, sw, sh, edge, edge, width, height);
+      padded.drawImage(padded.canvas, edge, edge, 1, height, 0, edge, edge, height);
+      padded.drawImage(padded.canvas, edge + width - 1, edge, 1, height, edge + width, edge, edge, height);
+      padded.drawImage(padded.canvas, 0, edge, across, 1, 0, 0, across, edge);
+      padded.drawImage(padded.canvas, 0, edge + height - 1, across, 1, 0, edge + height, across, edge);
+      const soft = sheet(width, height);
+      soft.filter = `blur(${radius}px)`;
+      soft.drawImage(padded.canvas, -edge, -edge);
+      soft.filter = 'none';
+      release(padded);
+      return soft;
+    }
+    // A vertical fade for masking, from top down the given height: [at, alpha] stops
+    function fade(context, top, height, stops) {
+      const gradient = context.createLinearGradient(0, top, 0, top + height);
+      for (const [at, alpha] of stops) gradient.addColorStop(at, `rgba(0,0,0,${alpha})`);
+      return gradient;
+    }
+    // The part of a mask that shows anything, as fractions of it, a little generous. The helmets fill a small part of
+    // the picture, so only that part is recoloured. A browser that scrambles what a page reads back gets all of it.
+    function extent(mask) {
+      const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      probe.canvas.width = 48;
+      probe.canvas.height = 72;
+      probe.drawImage(mask, 0, 0, 48, 72);
+      const alpha = probe.getImageData(0, 0, 48, 72).data;
+      let left = 48, top = 72, right = -1, bottom = -1;
+      for (let i = 0; i < 48 * 72; i++) {
+        if (!alpha[i * 4 + 3]) continue;
+        const x = i % 48, y = Math.floor(i / 48);
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+      if (right < 0) return [0, 0, 1, 1];
+      return [Math.max(0, left - 1) / 48, Math.max(0, top - 1) / 72, Math.min(48, right + 2) / 48, Math.min(72, bottom + 2) / 72];
+    }
+    function paintScene(photo, masks) {
+      const width = scene.clientWidth, height = scene.clientHeight;
+      const context = document.createElement('canvas').getContext('2d');
+      const stadiumBlur = blurOf(getComputedStyle(scene, '::before'));
+      const focus = scene.querySelector('.rivalry-focus');
+      const focusBlurs = [...focus.children].map(layer => blurOf(getComputedStyle(layer)));
+      if (!width || !height || !context || !('filter' in context) || !stadiumBlur || !focusBlurs.every(Boolean)) return;
+      const shells = [...scene.querySelectorAll('.rivalry-shell')].map((element, i) => masks[i] && {
+        mask: masks[i], color: getComputedStyle(element).getPropertyValue('--shell-color').trim() || '#77787b',
+      });
+      const decals = [...scene.querySelectorAll('.rivalry-decal')].map(decal => {
+        const style = getComputedStyle(decal);
+        const [left, top, decalWidth, decalHeight] = [style.left, style.top, style.width, style.height].map(parseFloat);
+        // Centred where football.css places it: translated back by half its size
+        return { decal, x: left - decalWidth / 2, y: top - decalHeight / 2, width: decalWidth, height: decalHeight,
+          filter: style.filter, opacity: Number(style.opacity) };
+      });
+      const focusTop = parseFloat(getComputedStyle(focus).top), focusHigh = height - focusTop;
+      // As sharp as the screen shows the photo at the top level. A still picture costs the same to show at any
+      // sharpness, so the lower levels give up only a little of it, for memory and drawing time (perf.js).
+      const scale = Math.min(window.devicePixelRatio || 1, photo.naturalWidth / width, window.storyPerf?.pick(9, 2, 1.5) ?? 9);
+      const pixelsWide = context.canvas.width = Math.round(width * scale);
+      const pixelsHigh = context.canvas.height = Math.round(height * scale);
+      // The blurs hold no fine detail, so they are worked out at half a pixel per CSS pixel and stretched
+      const soft = Math.min(.5, scale), softWide = Math.round(width * soft);
+      const run = ++bakes;
+      // In short steps, so none holds up a frame for long
+      const steps = [() => context.drawImage(photo, 0, 0, pixelsWide, pixelsHigh), () => {
+        // The stadium and far turf, softened under two overlapping masks: a band, and an ellipse between the
+        // facemasks. Only the rows they reach are blurred, with room to spare above and below.
+        const from = .2, rows = .65, softHigh = Math.round(height * rows * soft);
+        const stadium = blurred(context.canvas, 0, from * pixelsHigh, pixelsWide, rows * pixelsHigh,
+          softWide, softHigh, stadiumBlur * soft);
+        const band = sheet(softWide, softHigh), full = softHigh / rows, top = -from * full;
+        band.fillStyle = fade(band, top, full, [[.29, 0], [.39, 1], [.55, 1], [.62, 0]]);
+        band.fillRect(0, 0, softWide, softHigh);
+        const across = .15 * softWide, down = .24 * full;
+        band.translate(.5 * softWide, top + .52 * full);
+        band.scale(1, down / across);
+        const ellipse = band.createRadialGradient(0, 0, 0, 0, 0, across);
+        ellipse.addColorStop(.5, '#000');
+        ellipse.addColorStop(1, 'rgba(0,0,0,0)');
+        band.fillStyle = ellipse;
+        band.fillRect(-across, -across, across * 2, across * 2);
+        stadium.globalCompositeOperation = 'destination-in';
+        stadium.drawImage(band.canvas, 0, 0);
+        release(band);
+        context.drawImage(stadium.canvas, 0, from * pixelsHigh, pixelsWide, rows * pixelsHigh);
+        release(stadium);
+      }, ...shells.map(shell => () => {
+        // A helmet: the photo laid over its team's colour (a 64% mix with grey), through the shell's mask
+        if (!shell) return;
+        const [left, top, right, bottom] = extent(shell.mask);
+        const x = Math.floor(left * pixelsWide), y = Math.floor(top * pixelsHigh);
+        const w = Math.ceil(right * pixelsWide) - x, h = Math.ceil(bottom * pixelsHigh) - y;
+        const part = (image, dx = 0, dy = 0) => [image, x / pixelsWide * image.naturalWidth, y / pixelsHigh * image.naturalHeight,
+          w / pixelsWide * image.naturalWidth, h / pixelsHigh * image.naturalHeight, dx, dy, w, h];
+        const helmet = sheet(w, h);
+        helmet.fillStyle = '#77787b';
+        helmet.fillRect(0, 0, w, h);
+        helmet.globalAlpha = .64;
+        helmet.fillStyle = shell.color;
+        helmet.fillRect(0, 0, w, h);
+        helmet.globalAlpha = 1;
+        helmet.globalCompositeOperation = 'overlay';
+        helmet.drawImage(...part(photo));
+        helmet.globalCompositeOperation = 'destination-in';
+        helmet.drawImage(...part(shell.mask));
+        context.drawImage(helmet.canvas, x, y);
+        release(helmet);
+      }), () => {
+        // The printed decals, each through its own filter, kept to its own box so the filter works on no more
+        for (const { decal, x, y, width: w, height: h, filter, opacity } of decals) {
+          context.save();
+          context.beginPath();
+          context.rect(Math.floor(x * scale), Math.floor(y * scale), Math.ceil(w * scale) + 2, Math.ceil(h * scale) + 2);
+          context.clip();
+          context.filter = filter;
+          context.globalAlpha = opacity;
+          context.drawImage(decal, x * scale, y * scale, w * scale, h * scale);
+          context.restore();
+        }
+      }, () => {
+        // The near turf: three blurs, each of what the one before left, each fading in further down
+        const near = sheet(softWide, Math.round(focusHigh * soft)), nearHigh = near.canvas.height;
+        near.drawImage(context.canvas, 0, focusTop * scale, pixelsWide, focusHigh * scale, 0, 0, softWide, nearHigh);
+        [[[0, 0], [.35, 1]], [[.25, 0], [.65, 1]], [[.55, 0], [.95, 1]]].forEach((stops, i) => {
+          const layer = blurred(near.canvas, 0, 0, softWide, nearHigh, softWide, nearHigh, focusBlurs[i] * soft);
+          layer.globalCompositeOperation = 'destination-in';
+          layer.fillStyle = fade(layer, 0, nearHigh, stops);
+          layer.fillRect(0, 0, softWide, nearHigh);
+          near.drawImage(layer.canvas, 0, 0);
+          context.drawImage(layer.canvas, 0, focusTop * scale, pixelsWide, focusHigh * scale);
+          release(layer);
+        });
+        release(near);
+      }, () => {
+        // The scene's own fade into the night above and at the foot of the screen, worked on those rows alone
+        context.save();
+        context.beginPath();
+        context.rect(0, 0, pixelsWide, Math.ceil(.23 * pixelsHigh));
+        context.rect(0, Math.floor(.94 * pixelsHigh), pixelsWide, pixelsHigh);
+        context.clip();
+        context.globalCompositeOperation = 'destination-in';
+        context.fillStyle = fade(context, 0, pixelsHigh, [[0, 0], [.23, 1], [.94, 1], [1, .8]]);
+        context.fillRect(0, 0, pixelsWide, pixelsHigh);
+        context.restore();
+        context.canvas.className = 'rivalry-picture';
+        context.canvas.setAttribute('aria-hidden', 'true');
+        if (picture) {
+          picture.replaceWith(context.canvas);
+          release(picture.getContext('2d'));
+        } else scene.prepend(context.canvas);
+        picture = context.canvas;
+        scene.classList.add('is-baked');
+      }];
+      const next = () => {
+        if (run !== bakes) return release(context);
+        steps.shift()();
+        if (steps.length) idle(next, 250);
+      };
+      next();
+    }
+    let sceneSize = '';
+    function bakeScene() {
+      const size = `${scene.clientWidth}x${scene.clientHeight}`;
+      if (size === sceneSize) return;
+      sceneSize = size;
+      decalsPrinted.then(() => Promise.all([
+        decoded(urlOf(getComputedStyle(scene).backgroundImage)),
+        ...[...scene.querySelectorAll('.rivalry-shell')].map(shell => {
+          const style = getComputedStyle(shell);
+          return decoded(urlOf(style.maskImage || style.webkitMaskImage)).catch(() => null);
+        }),
+      ])).then(([photo, ...masks]) => idle(() => paintScene(photo, masks)), () => {});
+    }
+    // Drawn as the chapter before it opens, when the phone is idle, and again for a new size (a turned phone)
+    let bakeSoon = 0;
+    function prepareScene({ detail }) {
+      if (detail !== moment && detail !== moment.previousElementSibling) return;
+      frame.removeEventListener('slideenter', prepareScene);
+      idle(bakeScene);
+      new ResizeObserver(() => {
+        if (!sceneSize || bakeSoon) return;
+        bakeSoon = idle(() => { bakeSoon = 0; bakeScene(); });
+      }).observe(scene);
+    }
+    frame.addEventListener('slideenter', prepareScene);
 
     let videoId = '';
     try {
@@ -570,12 +793,36 @@
     }
   }
 
-  // A departing slide remains visible until its CSS visibility transition finishes.
-  // Read that same state on reversals, instant cuts and changes to playback controls.
+  // A departing slide remains visible until its CSS visibility transition finishes, and the transition's end says so.
+  // Read that same state on reversals, instant cuts and changes to playback controls. The slide's style is only asked
+  // for once it has been drawn without .active (and when its travel ends): asked on every change of class, it had the
+  // browser work out the whole story early, inside every chapter change, the Start tap and the jersey's own moves.
+  // Until then a slide that has just left counts as still showing, as it is on its way out; one that left a cut ago
+  // (no travel: reduced motion, the jump back to the start) is known hidden a frame later.
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function watchSceneVisibility(scene, update) {
-    const sync = () => update(!frame.classList.contains('is-picking') &&
-      (scene.classList.contains('active') || getComputedStyle(scene).visibility === 'visible'));
-    const observer = new MutationObserver(sync);
+    let active = scene.classList.contains('active'), visible = active, settle = 0;
+    const report = () => update(!frame.classList.contains('is-picking') && visible);
+    function sync() {
+      active = scene.classList.contains('active');
+      visible = active || getComputedStyle(scene).visibility === 'visible';
+      report();
+    }
+    function changed() {
+      const was = active;
+      active = scene.classList.contains('active');
+      if (active) visible = true;
+      else if (was) {
+        // Slides cut with no travel (transitions.css) on the jump back to the start and with reduced motion
+        if (frame.classList.contains('snap') || reducedMotion.matches) visible = false;
+        settle ||= requestAnimationFrame(() => setTimeout(() => {
+          settle = 0;
+          if (!scene.classList.contains('active')) sync();
+        }));
+      }
+      report();
+    }
+    const observer = new MutationObserver(changed);
     observer.observe(scene, { attributeFilter: ['class'] });
     observer.observe(frame, { attributeFilter: ['class', 'data-active-slide'] });
     for (const type of ['transitionend', 'transitioncancel']) scene.addEventListener(type, event => {
@@ -944,10 +1191,15 @@
     }
     slide.style.setProperty('--intro-letters', count);
     slide.style.setProperty('--intro-step', `${Math.min(30, 200 / Math.max(1, count - 1)).toFixed(1)}ms`);
+    // The observer measures as the page is laid out for the next frame, before it is drawn, and again whenever the
+    // slide or a slot changes size. Measured here, straight after the letters went in, the page was laid out once
+    // early for it and again for the frame. Every box is read before any is moved, so one reading can't lay the
+    // page out again for the next.
     function position() {
       const bounds = slide.getBoundingClientRect();
+      const boxes = slots.map(slot => slot.getBoundingClientRect());
       slots.forEach((slot, index) => {
-        const box = slot.getBoundingClientRect();
+        const box = boxes[index];
         if (!box.width || !box.height) return;
         const word = slot.firstElementChild;
         if (!word) return;
@@ -960,7 +1212,6 @@
     const resize = new ResizeObserver(position);
     resize.observe(slide);
     slots.forEach(slot => resize.observe(slot));
-    position();
     return resize;
   }
   prepareTitleIntro(gamesSlide, [...gamesSlide.querySelectorAll('.attendance-intro-part')], [.412, .54]);

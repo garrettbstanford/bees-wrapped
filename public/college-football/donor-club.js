@@ -59,6 +59,7 @@
               const letter = document.createElement('span');
               letter.className = 'supporter-char';
               letter.style.setProperty('--at', `${at}ms`);
+              letter.dataset.char = character;   // its lit copy (donor-club.css)
               letter.textContent = character;
               word.append(letter);
               at += LETTER;
@@ -84,10 +85,13 @@
   const finalLetter = [...finalBeat.element.querySelectorAll('.supporter-char')].at(-1);
   // app.js paints the note as its clock runs. The member card comes in with the line marked data-card and stays. On
   // the last line the story waits with it (data-hold), for the viewer to turn it over, until they move on.
+  // Each line plays by itself once it is up (donor-club.css), so the note only changes when the next line is due:
+  // painting answers how many ms of the clock that is (Infinity on the last), for the clock to look in then.
   const cardFrom = beats.find(item => item.element.hasAttribute('data-card'))?.startsAt ?? Infinity;
   window.storyTheme.paintSupporterNote = elapsed => {
     const beat = beats.find(item => elapsed < item.endsAt) ?? beats.at(-1);
-    if (beat === currentBeat) return;
+    const due = beat === beats.at(-1) ? Infinity : beat.endsAt - elapsed;
+    if (beat === currentBeat) return due;
     note.classList.toggle('shows-card', beat.startsAt >= cardFrom);
     placeCard();
     const hold = beat === finalBeat && beat.startsAt >= cardFrom;
@@ -102,6 +106,7 @@
       item.element.setAttribute('aria-hidden', String(item !== beat));
     }
     currentBeat = beat;
+    return due;
   };
 
   // ---------- The member card ----------
@@ -154,8 +159,13 @@
     loadImage(asset(club.logo || season.artwork.openingEmblem || season.artwork.emblem)),
     ...['900', '800', '700', '600'].map(weight => document.fonts.load(`${weight} 100px Barlow`).catch(() => {})),
   ]).then(([stadium, logo]) => {
-    printSide(sides.front.querySelector('canvas'), stadium, logo, printFront);
-    printSide(sides.back.querySelector('canvas'), stadium, logo, printBack);
+    // Each side is a moment's drawing, made while the loading screen or the story moves: each waits for a gap between
+    // frames (or a little while, where the browser has no idle callbacks). The card is dealt seconds into the note.
+    const idle = draw => window.requestIdleCallback ? requestIdleCallback(draw, { timeout:2000 }) : setTimeout(draw, 120);
+    idle(() => {
+      printSide(sides.front.querySelector('canvas'), stadium, logo, printFront);
+      idle(() => printSide(sides.back.querySelector('canvas'), stadium, logo, printBack));
+    });
   });
 
   // The trading cards' print kit (athlete-pack.js printFace), in the metal: foil, type that fits, a photo cover, the mark
@@ -555,9 +565,9 @@
   const mainGift = shownGifts.find(gift => gift.classList.contains('is-main')) ?? shownGifts[0];
   const centerOn = gift => gift ? clamp((placement[gift.dataset.gift][0] / 100 * panW - viewW / 2) / Math.max(1, panW - viewW)) : .5;
 
+  // The room's size comes from its observer, which reads it once the page is laid out anyway: read as the room
+  // opens, it had the browser work out the whole chapter change on the spot, and again for the frame.
   function layout() {
-    viewW = view.clientWidth || 1;
-    viewH = view.clientHeight || 1;
     panH = viewH * 1.08;   // a little over the screen's height, to tilt up and down into
     panW = Math.max(viewW * 1.4, panH * aspect);
     pan.style.width = `${panW}px`;
@@ -569,7 +579,18 @@
     layout();
     locker.classList.add('is-photo-ready');
   });
-  new ResizeObserver(layout).observe(view);
+  let sized = false;
+  new ResizeObserver(([entry]) => {
+    viewW = entry.contentRect.width || 1;
+    viewH = entry.contentRect.height || 1;
+    layout();
+    // A link straight to the room opens it before it has a size: it starts on its main gift once it has one
+    if (!sized && locker.classList.contains('active')) {
+      look = shown = centerOn(mainGift);
+      paint();
+    }
+    sized = true;
+  }).observe(view);
 
   function paint() {
     const x = -shown * (panW - viewW), y = -shownY * (panH - viewH);
@@ -1037,12 +1058,11 @@
         currentBeat?.element.classList.remove('is-showing');
         currentBeat = null;
         resetCard();
-        void note.offsetWidth;
+        // Its lines play again from the first: they key on the note being up, which it has just become
         window.storyTheme.paintSupporterNote(0);
       }
     }
     if (detail === locker) {
-      layout();
       look = shown = centerOn(mainGift);
       lookY = shownY = .5;
       velocity = 0;

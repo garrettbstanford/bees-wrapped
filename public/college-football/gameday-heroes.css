@@ -98,13 +98,11 @@
   translate:0 -50%;
   overflow:hidden;
   padding-block:5px;
-  /* The portraits are dimmed a strip at a time, in the pass that fades the strip's ends, not one by one. */
-  filter:brightness(.84) saturate(.9);
   mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
 }
-/* Short of power, the strips run off the screen's edges undimmed: fading and dimming them redraws each strip on
-   every frame of its scroll. */
-html:not([data-perf="high"]) .heroes-carousel {filter:none;mask-image:none}
+/* On a weak phone the strips run off the screen's edges unfaded: the fade is cut again on every frame of the
+   scroll. */
+html[data-perf="low"] .heroes-carousel {mask-image:none}
 .heroes-carousel-top {top:26%}
 .heroes-carousel-bottom {top:74%}
 .heroes-track {
@@ -124,6 +122,9 @@ html:not([data-perf="high"]) .heroes-carousel {filter:none;mask-image:none}
   border-radius:9px;
   background:var(--hero-deep);
   box-shadow:0 3px 9px #02040a;
+  /* Dimmed card by card, still inside their moving strip, so each is drawn dim once rather than the strip being
+     dimmed again on every frame of its scroll. */
+  filter:brightness(.84) saturate(.9);
 }
 .heroes-track .heroes-monogram {font-size:min(9cqw,36px)}
 .heroes-game-marks {position:absolute;inset:0;z-index:1;pointer-events:none}
@@ -363,12 +364,14 @@ html:not([data-perf="high"]) .heroes-carousel {filter:none;mask-image:none}
   outline:2px solid var(--hero-glow);
   outline-offset:3px;
 }
+/* The arrow nudges inside a box of its own, glow and all: an SVG element's own moves are worked out on the phone's
+   main thread, and a glow cast from the moving box would be blurred again on every frame. */
 .heroes-swipe-arrow {
   width:clamp(35px,11cqw,48px);
   margin-bottom:8px;
   color:var(--hero-glow);
-  filter:drop-shadow(0 0 5px var(--team-accent));
 }
+.heroes-swipe-arrow svg {display:block;width:100%;filter:drop-shadow(0 0 5px var(--team-accent))}
 .heroes-share.recap-action {
   z-index:2;
   display:inline-flex;
@@ -453,12 +456,16 @@ html:not([data-perf="high"]) .heroes-carousel {filter:none;mask-image:none}
   font:italic 900 clamp(18px,5.9cqw,29px)/.94 Barlow,sans-serif;
   text-transform:uppercase;
 }
-.football:has(.s-heroes.active:not([data-phase="summary"])) .chapter-next {visibility:hidden}
-.frame.paused .s-heroes *,.frame.paused .s-heroes *::before,.frame.paused .s-heroes *::after {animation-play-state:paused!important}
+/* gameday-heroes.js marks the frame while the heroes are up and before their summary */
+.football[data-heroes-hold] .chapter-next {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
-  .s-heroes.active .heroes-fog canvas {animation:heroes-fog 10s -2s ease-in-out infinite alternate}
+  .s-heroes.active .heroes-fog canvas {animation:heroes-fog 10s -2s linear infinite alternate}
   .s-heroes.active .heroes-fog canvas + canvas {animation-duration:13s;animation-delay:-5s}
-  /* on a weak phone the smoke hangs still: two half-screen sheets are a lot to move on every frame */
+  /* Short of power the smoke moves on 30 times a second, which smoke this slow shows no differently: each tenth of
+     the drift in steps of a thirtieth of a second, falling together for both sheets, so the screen is drawn again
+     half as often while the viewer reads. On a weak phone it hangs still. */
+  html[data-perf="mid"] .s-heroes.active .heroes-fog canvas {animation-timing-function:steps(30)}
+  html[data-perf="mid"] .s-heroes.active .heroes-fog canvas + canvas {animation-timing-function:steps(39)}
   html[data-perf="low"] .s-heroes.active .heroes-fog canvas {animation:none}
   .s-heroes.active .heroes-opening:not([hidden]) {
     animation:heroes-intro-clock 2.24s linear both;
@@ -524,22 +531,39 @@ html:not([data-perf="high"]) .heroes-carousel {filter:none;mask-image:none}
   .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-name-lit {
     animation:heroes-name-light .7s 1.15s ease-out both;
   }
-  /* Each is out of reach until it comes in (heroes-unseen), kept apart from the move so the phone can run the move
-     without redrawing the piece. */
+  /* Each is out of reach until it comes in: hidden, and shown by a step of a moment (heroes-reachable) as its move
+     starts. A step that waits gives the phone nothing to work out until then, where one that ran the whole wait was
+     worked out on every frame of it; and kept apart from the move, it leaves the move to run without redrawing the
+     piece. */
   .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-performance {
-    animation:heroes-details-in .49s 1.58s cubic-bezier(.18,.75,.24,1) both,heroes-unseen 1.58s;
+    visibility:hidden;
+    animation:heroes-details-in .49s 1.58s cubic-bezier(.18,.75,.24,1) both,heroes-reachable 1ms 1.58s forwards;
   }
   .s-heroes:not([data-resumed]) .heroes-player:not([hidden]) .heroes-continue {
-    animation:heroes-details-in .35s 2.1s ease-out both,heroes-unseen 2.1s;
+    visibility:hidden;
+    animation:heroes-details-in .35s 2.1s ease-out both,heroes-reachable 1ms 2.1s forwards;
   }
   .s-heroes.active .heroes-reveal .pack-tap-hint {animation:heroes-tap 1.9s ease-in-out infinite}
   .s-heroes.active .heroes-reveal .pack-tap-hint::before {animation:pack-tap-ring 1.9s ease-out infinite both}
   .s-heroes.active .heroes-swipe-arrow {animation:heroes-swipe 1.9s ease-in-out infinite}
+  /* The arrow starts to nudge as its button comes in. A hidden piece's moves are left to the page, on every frame,
+     so one nudging unseen through the reveal kept the page drawing all the way. */
+  .s-heroes.active:not([data-resumed]) .heroes-player:not([hidden]) .heroes-swipe-arrow {animation-delay:2.1s}
   .s-heroes:not([data-resumed]) .heroes-summary:not([hidden]) {animation:heroes-details-in .52s ease-out both}
 }
+/* An ease in and out, as ten straight stretches: the same drift, which a phone short of power can take in steps */
 @keyframes heroes-fog {
-  from {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
-  to {transform:translate3d(var(--smoke-to,16%),-5%,0) scale(1.12)}
+  0% {transform:translate3d(var(--smoke-from,-18%),1%,0) scale(1.02)}
+  10% {transform:translate3d(calc(var(--smoke-from,-18%) * .98 + var(--smoke-to,16%) * .02),.88%,0) scale(1.022)}
+  20% {transform:translate3d(calc(var(--smoke-from,-18%) * .918 + var(--smoke-to,16%) * .082),.508%,0) scale(1.0282)}
+  30% {transform:translate3d(calc(var(--smoke-from,-18%) * .813 + var(--smoke-to,16%) * .187),-.122%,0) scale(1.0387)}
+  40% {transform:translate3d(calc(var(--smoke-from,-18%) * .668 + var(--smoke-to,16%) * .332),-.992%,0) scale(1.0532)}
+  50% {transform:translate3d(calc(var(--smoke-from,-18%) * .5 + var(--smoke-to,16%) * .5),-2%,0) scale(1.07)}
+  60% {transform:translate3d(calc(var(--smoke-from,-18%) * .332 + var(--smoke-to,16%) * .668),-3.008%,0) scale(1.0868)}
+  70% {transform:translate3d(calc(var(--smoke-from,-18%) * .187 + var(--smoke-to,16%) * .813),-3.878%,0) scale(1.1013)}
+  80% {transform:translate3d(calc(var(--smoke-from,-18%) * .082 + var(--smoke-to,16%) * .918),-4.508%,0) scale(1.1118)}
+  90% {transform:translate3d(calc(var(--smoke-from,-18%) * .02 + var(--smoke-to,16%) * .98),-4.88%,0) scale(1.118)}
+  100% {transform:translate3d(var(--smoke-to,16%),-5%,0) scale(1.12)}
 }
 @keyframes heroes-scroll {to {transform:translateX(-50%)}}
 @keyframes heroes-intro-clock {0% {opacity:0} 11%,82% {opacity:1} to {opacity:0}}
@@ -581,7 +605,7 @@ html:not([data-perf="high"]) .heroes-carousel {filter:none;mask-image:none}
 }
 @keyframes heroes-name-light {from,to {opacity:0} 42% {opacity:1}}
 @keyframes heroes-details-in {from {opacity:0;transform:translateY(13px) scale(.98)} to {opacity:1;transform:none}}
-@keyframes heroes-unseen {from,to {visibility:hidden}}
+@keyframes heroes-reachable {from,to {visibility:visible}}
 @keyframes heroes-tap {
   0%,52%,100% {transform:translateY(3px) rotate(-9deg)}
   27% {transform:translateY(-2px) rotate(-9deg) scale(.92)}

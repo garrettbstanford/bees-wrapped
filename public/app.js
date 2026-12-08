@@ -215,14 +215,15 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useOpeningCutFrames(video); });
   }
   function paintHandoff(slide, progress) {
-    // These inherit through the whole chapter, and for most of the cut none of them changes: only a new value is
-    // written, so the chapter is restyled only while the two cross.
-    const set = (name, value) => {
-      if (slide.style.getPropertyValue(name) !== String(value)) slide.style.setProperty(name, value);
+    // For most of the cut none of these changes: only a new value is written. The two showings inherit through the
+    // whole chapter and change once each. The two fades change on every frame of the cross, so each is written on
+    // its own layer, where it restyles only that layer (football.css).
+    const set = (name, value, element = slide) => {
+      if (element && element.style.getPropertyValue(name) !== String(value)) element.style.setProperty(name, value);
     };
     // Solid from its first frame, as it rises in on its screen (transitions.css), and fading out over its last quarter
-    set('--cut-clip-opacity', Math.max(0, Math.min(1, (1 - progress) / .24)));
-    set('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)));
+    set('--cut-clip-opacity', Math.max(0, Math.min(1, (1 - progress) / .24)), slide.querySelector(':scope > .moment-cut'));
+    set('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)), slide.querySelector(':scope > .moment-content'));
     set('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
     set('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
     // The cut leads into its chapter and isn't one of its own: the chapter dots step aside while it plays, still on
@@ -371,6 +372,12 @@
   for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) {
     frame.addEventListener(type, event => checkDeparture(event.target));
   }
+  // A cut with no travel (reduced motion, the jump back to the start) hides the slide at once, with no transition to
+  // end. Its style is read once the change has been drawn, when the page's style is worked out already: read inside
+  // go(), it had the browser work out the whole chapter change early, and again for the frame.
+  function checkDepartureSoon(slide) {
+    if (departures.has(slide)) requestAnimationFrame(() => setTimeout(() => checkDeparture(slide)));
+  }
   function navigate(i, chapterGesture = false) {
     if (document.documentElement.classList.contains('page-exiting')) return;
     if (!closed && i === slides.length && atSchoolHandoff()) {
@@ -492,6 +499,7 @@
     openingCardIndex = 0;
     openingCardRemaining = 0;
     openingLeadRemaining = 0;
+    if (theme) frame.classList.toggle('is-opening-lead', false);   // "Sound on" goes with the lead (football.css)
     openingLeadAnims = [];
     openingResumeCue = openingResumeWait = 0;
     if (theme) {
@@ -515,6 +523,7 @@
       handoffTime = handoffWait = 0;
       paintHandoff(slides[i], 0);
     }
+    if (leaving !== slides[i]) leftSlide = leaving;
     cur = i; elapsed = 0; last = null;
     if (theme) closeButton.disabled = shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next');
     if (introSkip) introSkip.hidden = !(introWatched && slides[cur].matches('.intro-film') && (fromCover || leaving !== slides[cur]));
@@ -528,7 +537,10 @@
     });
     // Themes style the frame by which slide is up through this attribute, not :has(.slide.active):
     // :has() on the frame makes the browser restyle every element on each slide change.
-    if (!theme || sameSlide) {
+    // Start, from the opening screen, plays the same slide on: it waited under the screen with nothing of its own
+    // under way, and the swap of the screen's classes restarts what keys on them, so the page isn't worked out an
+    // extra time for it inside the tap.
+    if (!theme || (sameSlide && !fromCover)) {
       frame.removeAttribute('data-active-slide');
       void frame.offsetWidth;               // replay the animations when reopening the same slide
     }
@@ -596,6 +608,7 @@
         bottomToolbar.style.setProperty('--opening-lead-offset', '0ms');
         v.pause();
         slides[cur].querySelector('.opening-cards').classList.add('is-leading');
+        frame.classList.add('is-opening-lead');
       }
     }
     setPaused(returningToVideo, false);
@@ -603,7 +616,7 @@
     startChapterVideo(v);
     if (!v && openingCards.length) showOpeningCard();
     if (theme) frame.dispatchEvent(new CustomEvent('slideenter', { detail: slides[cur] }));
-    checkDeparture(leaving);   // instant cuts, including reduced motion
+    checkDepartureSoon(leaving);   // instant cuts, including reduced motion
   }
 
   const pauseAnims = (anims, p) => anims.forEach(a => {
@@ -611,9 +624,21 @@
     if (!p && a.playState === 'paused') a.play();
   });
 
+  // Paused, the story's animations hold still (slides.css, styles.css) under a mark on what can be showing: the slide
+  // that's up, one still leaving and the finale's backdrop. A rule for everything under a paused frame had the browser
+  // restyle every element of every chapter each time the story paused or went on.
+  const finaleBg = frame.querySelector('.finale-bg');
+  let pausedMarks = [], leftSlide = null;
+  function markPaused(p) {
+    const marks = p ? [...new Set([slides[cur], leftSlide, ...departures, finaleBg])].filter(Boolean) : [];
+    for (const el of pausedMarks) if (!marks.includes(el)) el.removeAttribute('data-paused');
+    for (const el of marks) if (!el.hasAttribute('data-paused')) el.setAttribute('data-paused', '');
+    pausedMarks = marks;
+  }
   function setPaused(p, updateMedia = true) {
     paused = p;
     frame.classList.toggle('paused', p);
+    markPaused(p);
     pauseBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
     frame.querySelectorAll('[data-video-pause]').forEach(button => button.setAttribute('aria-label', p ? 'Play' : 'Pause'));
     if (introRunning) pauseAnims(introAnims, p);
@@ -734,6 +759,7 @@
       if (!openingLeadRemaining) {
         showOpeningCard(v);
         slides[cur].querySelector('.opening-cards').classList.remove('is-leading');
+        frame.classList.remove('is-opening-lead');
       }
     } else if (openingCardRemaining > 0) {
       const heldFilm = openingHoldsFilm();
@@ -1103,6 +1129,9 @@
     const GOLD = theme?.accent || '#E9B949', CREAM = theme?.paper || '#F4EAD5';
     const fontFamily = theme?.fontFamily || 'Archivo';
     const displayStyle = theme?.fontFamily ? 'italic 900' : '900 extra-condensed';
+    // Drawing the image and turning it into a file each hold the page for a moment, so each waits for a gap between
+    // frames (or a little while, where the browser has no idle callbacks), rather than landing on a moving screen
+    const idle = () => new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 4000 }) : setTimeout(ok, 200));
 
     async function make(kind) {
       const fan = kind === 'fan' ? theme?.fanShare : null;
@@ -1114,6 +1143,7 @@
       const [wordmark, logo, fanIcon] = await Promise.all(theme
         ? [theme.wordmark, fan?.emblem || theme.emblem, fan?.icon].map(src => src && load(src).catch(() => null))
         : [load('bees-wordmark.png'), load('bees-circle-logo.png')]);
+      await idle();
 
       // The season, read off the slides so the image always matches the story
       const recap = [...frame.querySelectorAll('.att-recap .wheel')].map(w => Number(w.dataset.value).toLocaleString('en-US'));
@@ -1140,6 +1170,7 @@
         g.fillText(text, x, y);
       }
       async function imageFile(filename) {
+        await idle();
         const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
         return blob && new File([blob], filename, { type: 'image/png' });
       }

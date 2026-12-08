@@ -236,6 +236,7 @@
   const pullInterval = .19;
   const pullDuration = .21;
   const impactDuration = 170;
+  let titleHit = null;
   const driftVariation = [
     { angle:-.10, radius:.91, start:.73, tilt:-8, enter:.10 },
     { angle:.09, radius:1, start:.82, tilt:7, enter:.16 },
@@ -274,13 +275,13 @@
     tile.append(pulled);
     tile.addEventListener('animationend', event => {
       if (event.animationName !== 'heroes-magnet') return;
-      gameTitle.getAnimations().filter(animation => animation.id === 'heroes-impact').forEach(animation => animation.cancel());
-      const hit = gameTitle.animate([
+      // The last knock is kept to hand, as asking the title for its animations had the page work out its style first.
+      titleHit?.cancel();
+      titleHit = gameTitle.animate([
         { transform:'scale(.961)' },
         { transform:'scale(1.045)', offset:.39 },
         { transform:'scale(1)' },
       ], { duration:impactDuration, easing:'ease-out' });
-      hit.id = 'heroes-impact';
     });
     marks.append(tile);
   });
@@ -445,18 +446,29 @@
     if (!shareFile) prepareShare();
   }
 
+  // Until the summary, a swipe or tap moves through the heroes rather than on, so the frame hides its chapter arrow
+  // (gameday-heroes.css). A mark on the frame, set only when this changes, rather than a rule that looks into the
+  // recap for the chapter: that one had the browser restyle the whole recap on every tap anywhere in it.
+  function holdArrow(hold) {
+    if (frame.hasAttribute('data-heroes-hold') !== hold) frame.toggleAttribute('data-heroes-hold', hold);
+  }
+
   function show(name) {
     clearTimeout(timer);
     finishCount();
     slide.removeAttribute('data-resumed');
+    const again = !beat[name].hidden;
     for (const node of Object.values(beat)) node.hidden = true;
     phase = name;
     slide.dataset.phase = name;
+    holdArrow(name !== 'summary' && slide.classList.contains('active'));
     if (name === 'teaser') renderTeaser();
     if (name === 'player') renderPlayer();
     if (name === 'summary') renderSummary();
-    // The same panel is reused between players and its entrance needs a fresh CSS animation.
-    void beat[name].offsetWidth;
+    // A panel shown again while it is up needs a fresh entrance: the page is made to see it hidden for a moment. Only
+    // then, and only its style, is worked out now. Laying the page out here each time took the chapter's first frame,
+    // coming as it does when the page has just changed chapters.
+    if (again) void getComputedStyle(beat[name]).display;
     beat[name].hidden = false;
     if (reduce.matches && (name === 'opening' || name === 'games')) {
       timer = setTimeout(advance, name === 'opening' ? 1500 : 1050);
@@ -492,7 +504,9 @@
   });
 
   function start() {
-    if (root.classList.contains('is-loading') || !slide.classList.contains('active')) return;
+    if (!slide.classList.contains('active')) return;
+    holdArrow(phase !== 'summary');
+    if (root.classList.contains('is-loading')) return;
     if (!phase) show('opening');
     else if (slide.hasAttribute('data-resumed') && (phase === 'opening' || phase === 'games')) show('teaser');
   }
@@ -505,6 +519,7 @@
   frame.addEventListener('slideenter', ({ detail }) => { if (detail === slide) start(); });
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== slide) return;
+    holdArrow(false);
     clearTimeout(timer);
     finishCount();
     if (phase) slide.setAttribute('data-resumed', '');

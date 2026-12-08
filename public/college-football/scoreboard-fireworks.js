@@ -145,10 +145,24 @@
         // Project the shell silhouette from its contact with the turf, away from
         // the burst and toward the camera. A higher light makes a shorter shadow.
         const shear=.93*nx*w/h, depth=.39+.19*ny;
-        shadow.setTransform(1,0,shear,-depth,-shear*contact,contact-groundTop+depth*contact);
-        shadow.filter='blur('+Math.max(1.5,w*.009)+'px)';
+        const cast=[1,0,shear,-depth,-shear*contact,contact-groundTop+depth*contact];
         shadow.globalAlpha=.55+.45*near;
-        shadow.drawImage(mask,0,0,w,h);
+        if ('filter' in shadow) {
+          shadow.setTransform(...cast);
+          shadow.filter='blur('+Math.max(1.5,w*.009)+'px)';
+          shadow.drawImage(mask,0,0,w,h);
+        } else {
+          // Safari before 18 has no canvas filters: the shadow is cast a quarter the size each way and stretched
+          // back, which softens it about as much
+          const soft=document.createElement('canvas').getContext('2d');
+          soft.canvas.width=Math.ceil(w/4);
+          soft.canvas.height=Math.ceil(shadow.canvas.height/4);
+          soft.scale(.25,.25);
+          soft.transform(...cast);
+          soft.drawImage(mask,0,0,w,h);
+          shadow.resetTransform();
+          shadow.drawImage(soft.canvas,0,0,w,shadow.canvas.height);
+        }
         const rim=layer();
         rim.drawImage(mask,0,0,w,h);
         rim.globalCompositeOperation='destination-out';
@@ -187,10 +201,45 @@
       return {flash:map.canvas,tint:tint.canvas,shadow:shadow.canvas,rgb:burst.layers[0].color.split(',').map(Number)};
     }
 
+    // Each shell's light is built ahead, one at a time when the phone is idle, rather than as the shell breaks
+    let baking=0;
+    function bakeAhead(bursts, whiteGlow) {
+      const next=bursts.find(burst => !maps.has(burst));
+      if (baking || !next) return;
+      const work=() => {
+        baking=0;
+        if (field && !maps.has(next)) maps.set(next,bake(next,whiteGlow));
+        bakeAhead(bursts,whiteGlow);
+      };
+      baking=window.requestIdleCallback ? requestIdleCallback(work,{timeout:2000}) : setTimeout(work,100);
+    }
+    // The rim on the lettering is set only when it changes: each change restyles everything under the layout
+    const rims=['',''];
+    function rim(i, color) {
+      if (rims[i]===color) return;
+      rims[i]=color;
+      layout.style.setProperty(i===0?'--burst-left':'--burst-right',color);
+    }
+    // The slowest phones leave the field, the helmets and the lettering unlit: the glints are decoration
+    let dark=false;
+    function goDark(on) {
+      if (on===dark) return;
+      dark=on;
+      for (const surface of [canvas,ground?.canvas]) if (surface) surface.style.visibility=on ? 'hidden' : '';
+      if (!on) return;
+      light.clearRect(0,0,canvas.width,canvas.height);
+      if (ground) ground.clearRect(0,0,ground.canvas.width,ground.canvas.height);
+      rim(0,'transparent');
+      rim(1,'transparent');
+      lastFrame=-1;
+    }
+
     return (clock, bursts, whiteGlow) => {
+      goDark(window.storyPerf.low);
       const frame=Math.floor(clock*30);
-      if (!field || frame===lastFrame) return;
+      if (!field || dark || frame===lastFrame) return;
       lastFrame=frame;
+      bakeAhead(bursts,whiteGlow);
       light.clearRect(0,0,canvas.width,canvas.height);
       if (ground) ground.clearRect(0,0,ground.canvas.width,ground.canvas.height);
       light.globalCompositeOperation='lighter';
@@ -219,8 +268,7 @@
       }
       light.globalAlpha=1;
       sides.forEach(([r,g,b,power],i) => {
-        const color=power ? 'rgba('+[r,g,b].map(v=>Math.round(v/power)).join(',')+','+Math.min(.95,power).toFixed(2)+')' : 'transparent';
-        layout.style.setProperty(i===0?'--burst-left':'--burst-right',color);
+        rim(i,power ? 'rgba('+[r,g,b].map(v=>Math.round(v/power)).join(',')+','+Math.min(.95,power).toFixed(2)+')' : 'transparent');
       });
     };
   }

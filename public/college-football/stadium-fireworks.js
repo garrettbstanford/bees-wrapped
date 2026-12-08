@@ -16,9 +16,15 @@
     chrysanthemum: { stars:104, drag:2.4, sink:.32, life:1.75, trail:.4, segments:4, line:.85, head:.8 },
     willow: { stars:80, drag:1.6, sink:.44, life:2.9, trail:.8, segments:5, line:.8, head:.5, glitter:true },
   };
-  window.createStadiumFireworks = function (canvas, show, { colors, repeat = 0, reflect, distant = false, cloudTop = 0 }) {
+  // fade: for a canvas whose page drops its mask and screen blend on the slowest phones (the finale), where the
+  // canvas fades in from its top and out at its bottom ([end of the fade in, start of the fade out], fractions of
+  // its height). There the canvas fades its own edges and leaves out the vapor, whose dark smoke would darken the
+  // sky without the screen blend instead of catching the light.
+  window.createStadiumFireworks = function (canvas, show, { colors, repeat = 0, reflect, distant = false, cloudTop = 0, fade }) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const perf = window.storyPerf;
+    const plain = () => fade && perf?.low;
     const drawAir = window.createFireworkAir(cloudTop);
     if (!colors?.length) colors = ['255,202,142', '255,238,206'];
     const sprites = new Map();
@@ -52,31 +58,69 @@
         return { x: Math.cos(turn) * ring * speed, y: Math.sin(turn) * ring * speed, life: life * random(.8, 1.08), seed: Math.random() };
       });
     }
-    const bursts = show.map(shot => {
-      const kind = KINDS[shot.kind];
-      const color = shot.kind === 'willow' ? GOLD : colors[shot.color % colors.length];
-      const layers = [{ stars: sphere(kind.stars, 1, kind.life), life: kind.life, color }];
-      if (shot.pistil !== undefined) {
-        layers.push({ stars: sphere(Math.round(kind.stars * .34), .44, kind.life * .72), life: kind.life * .72,
-          color: colors[shot.pistil % colors.length] });
+    // Slower phones get sparser shells, each with its shape and timing; a shell is filled again if the level drops
+    let level = perf?.level;
+    const starCount = n => perf ? perf.count(n, .8, .6) : n;
+    function fill(burst) {
+      const { kind } = burst;
+      burst.layers = [{ stars: sphere(starCount(kind.stars), 1, kind.life), life: kind.life, color: burst.color }];
+      if (burst.pistil !== undefined) {
+        burst.layers.push({ stars: sphere(starCount(Math.round(kind.stars * .34)), .44, kind.life * .72), life: kind.life * .72,
+          color: colors[burst.pistil % colors.length] });
       }
-      for (const layer of layers) {
+      for (const layer of burst.layers) {
         layer.sprite = sprite(layer.color);
         if (kind.glitter) for (const star of layer.stars) {
           star.glitterDelays = [kind.trail * hash(star.seed, 1), kind.trail * hash(star.seed, 2)];
         }
       }
+    }
+    const bursts = show.map(shot => {
+      const kind = KINDS[shot.kind];
+      const color = shot.kind === 'willow' ? GOLD : colors[shot.color % colors.length];
       const done = kind.life * 1.08 + kind.trail + (shot.finish === 'crackle' ? .5 : 0);
-      return { ...shot, kind, layers, light: sprite(color).glow, rise: .55 + .6 * shot.size, done, gone: done + 1.2 };
+      const burst = { ...shot, kind, color, light: sprite(color).glow, rise: .55 + .6 * shot.size, done, gone: done + 1.2, age: -Infinity };
+      fill(burst);
+      return burst;
     });
     const smoke = bursts.map(b => ({ rgb:b.layers[0].color, life:b.kind.life, gone:b.gone, t:-1 }));
     const end = repeat ? Infinity : Math.max(...bursts.map(burst => burst.time + burst.gone));
 
-    let width = 0, height = 0, unit = 0, skyHeight = 0;
-    function glow(image, x, y, radius, alpha) {
-      if (alpha < .004) return;
-      ctx.globalAlpha = Math.min(1, alpha);
-      ctx.drawImage(image, x - radius, y - radius, radius * 2, radius * 2);
+    // The canvas covers the scene's sky from skyTop down to skyHeight (scene pixels): all of it from the top, or a
+    // band of it where only that band shows
+    let width = 0, height = 0, unit = 0, skyTop = 0, skyHeight = 0, edges = null;
+    function glow(image, x, y, radius, alpha, target = ctx) {
+      if (alpha < .004) return false;
+      target.globalAlpha = Math.min(1, alpha);
+      target.drawImage(image, x - radius, y - radius, radius * 2, radius * 2);
+      return true;
+    }
+    // How far the drag has let a burst's stars spread, how far they have sunk and drifted, at a star's age a
+    function placeOf(burst, a) {
+      const { kind } = burst, reach = burst.size * unit;
+      const spread = 1 - Math.exp(-kind.drag * a);
+      return [reach * spread, reach * kind.sink * (a - spread / kind.drag), reach * WIND * a];
+    }
+
+    // The sky lights up in a burst's colour while its stars burn. The smoke they leave hangs and drifts, dimly
+    // lit, until it thins out. Both are soft, so they are drawn into the air's picture at its resolution (and its
+    // 30 frames a second) rather than each at full size here. Returns the rows they reached.
+    function skyLight(target) {
+      let top = Infinity, bottom = -Infinity;
+      const reached = (y, radius) => { top = Math.min(top, y - radius); bottom = Math.max(bottom, y + radius); };
+      for (const burst of bursts) {
+        const { age, kind } = burst;
+        if (age < 0 || age > burst.gone) continue;
+        const ox = burst.x * width, oy = burst.y * height, reach = burst.size * unit;
+        const lit = Math.max(0, 1 - age / (kind.life * 1.1));
+        const y = oy + placeOf(burst, age)[1] * .5, radius = reach * (.7 + .6 * (1 - Math.exp(-kind.drag * age)));
+        if (glow(burst.light, ox, y, radius, .2 * lit * lit, target)) reached(y, radius);
+        const smoke = Math.min(1, age / .8) * Math.max(0, 1 - age / burst.gone);
+        if (glow(burst.light, ox + reach * WIND * age * 1.5, oy + reach * .18, reach * 1.15, .05 * smoke, target)) {
+          reached(oy + reach * .18, reach * 1.15);
+        }
+      }
+      return top <= bottom ? [top, bottom] : null;
     }
 
     // The shell climbs on a fading gold tail, slowing to a stop where it breaks
@@ -102,42 +146,35 @@
     function open(burst, age) {
       const { kind } = burst;
       const ox = burst.x * width, oy = burst.y * height, reach = burst.size * unit;
-      // How far the drag has let the stars spread, how far they have sunk and drifted, at a star's age a
-      const place = a => {
-        const spread = 1 - Math.exp(-kind.drag * a);
-        return [reach * spread, reach * kind.sink * (a - spread / kind.drag), reach * WIND * a];
-      };
+      const place = a => placeOf(burst, a);
 
-      // The sky lights up white, then in the burst's colour while the stars burn. The smoke they leave
-      // hangs and drifts, dimly lit, until it thins out.
+      // The sky flashes white the instant the shell breaks (its colour and smoke are in skyLight)
       glow(white.glow, ox, oy, reach * 1.5, .34 * Math.exp(-age * 10));
-      const lit = Math.max(0, 1 - age / (kind.life * 1.1));
-      glow(burst.light, ox, oy + place(age)[1] * .5, reach * (.7 + .6 * (1 - Math.exp(-kind.drag * age))), .2 * lit * lit);
-      const smoke = Math.min(1, age / .8) * Math.max(0, 1 - age / burst.gone);
-      glow(burst.light, ox + reach * WIND * age * 1.5, oy + reach * .18, reach * 1.15, .05 * smoke);
       if (age > burst.done) return;
 
-      const step = kind.trail / kind.segments;
-      const points = Array.from({ length: kind.segments + 1 }, (_, j) => place(Math.max(0, age - j * step)));
+      // The slowest phones draw each trail in about half as many strokes
+      const segments = perf?.low ? Math.round(kind.segments / 2) : kind.segments;
+      const step = kind.trail / segments;
+      const points = Array.from({ length: segments + 1 }, (_, j) => place(Math.max(0, age - j * step)));
       const head = unit * .04 * kind.head;
       for (const layer of burst.layers) {
         const fade = a => Math.max(0, 1 - (a / (layer.life * 1.08)) ** 3);
 
         // Trails: one stroke per segment for the whole layer, fainter and thinner towards the tail
         ctx.strokeStyle = `rgb(${layer.color})`;
-        for (let j = 0; j < kind.segments; j++) {
+        for (let j = 0; j < segments; j++) {
           const older = age - (j + 1) * step;
-          const alpha = (1 - j / kind.segments) ** 1.4 * fade(Math.max(0, older));
+          const alpha = (1 - j / segments) ** 1.4 * fade(Math.max(0, older));
           if (older <= -step || alpha < .01) continue;
           const [f1, g1, d1] = points[j], [f2, g2, d2] = points[j + 1];
           ctx.beginPath();
-          const lineWidth = unit * .0056 * kind.line * (1 - .5 * j / kind.segments);
+          const lineWidth = unit * .0056 * kind.line * (1 - .5 * j / segments);
           const margin = lineWidth / 2 + 1;
           for (const star of layer.stars) {
             if (older >= star.life) continue;   // burnt out before this stretch of its trail
             const x1 = ox + star.x * f1 + d1, y1 = oy + star.y * f1 + g1;
             const x2 = ox + star.x * f2 + d2, y2 = oy + star.y * f2 + g2;
-            if ((y1 < -margin && y2 < -margin) || (y1 > skyHeight + margin && y2 > skyHeight + margin) ||
+            if ((y1 < skyTop - margin && y2 < skyTop - margin) || (y1 > skyHeight + margin && y2 > skyHeight + margin) ||
                 (x1 < -margin && x2 < -margin) || (x1 > width + margin && x2 > width + margin)) continue;
             ctx.moveTo(x1, y1);
             ctx.lineTo(x2, y2);
@@ -153,7 +190,7 @@
         for (const star of layer.stars) {
           const burnt = age / star.life;
           const x = ox + star.x * f + d, y = oy + star.y * f + g;
-          if (y < -margin || y > skyHeight + margin || x < -margin || x > width + margin) continue;
+          if (y < skyTop - margin || y > skyHeight + margin || x < -margin || x > width + margin) continue;
           if (burnt >= 1) {
             // A crackle finish: each star bursts into a white pop a moment after it burns out
             const pop = age - star.life - star.seed * .4;
@@ -186,26 +223,41 @@
     }
 
     function draw(clock, reflections = true) {
+      if (perf && perf.level !== level) {
+        // The level dropped while the show was up: a lighter canvas and sparser shells from here on
+        level = perf.level;
+        bursts.forEach(fill);
+        resize();
+      }
       ctx.clearRect(0, 0, width, height);
       bursts.forEach((burst, i) => {
-        const age = clock - burst.time;
-        smoke[i].t = repeat && age >= 0 ? age % repeat : age;
-      });
-      drawAir(ctx, clock, width, height, skyHeight, smoke);
-      if (reflections) reflect?.(clock, bursts, white.glow);
-      for (const burst of bursts) {
         let age = clock - burst.time;
+        smoke[i].t = repeat && age >= 0 ? age % repeat : age;
         // Looping, each shell climbs again `repeat` seconds after its last launch
         if (repeat && age > repeat - burst.rise) age -= Math.floor((age + burst.rise) / repeat) * repeat;
+        burst.age = age;
+      });
+      if (!drawAir(ctx, clock, width, height, skyHeight, smoke, 1, skyLight, !plain())) skyLight(ctx);
+      if (reflections) reflect?.(clock, bursts, white.glow);
+      for (const burst of bursts) {
+        const { age } = burst;
         if (age < -burst.rise || age > burst.gone) continue;
         if (age < 0) climb(burst, age);
         else open(burst, age);
       }
       ctx.globalAlpha = 1;
+      if (plain()) {
+        const band = skyHeight - skyTop;
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = edges;
+        ctx.fillRect(0, skyTop, width, band * fade[0]);
+        ctx.fillRect(0, skyTop + band * fade[1], width, band * (1 - fade[1]));
+        ctx.globalCompositeOperation = 'lighter';
+      }
     }
 
-    // Positions are fractions of the whole scene: the canvas's parent. The canvas covers only its sky,
-    // from the top.
+    // Positions are fractions of the whole scene: the canvas's parent. The canvas covers only its sky: from the
+    // top, or a band of it where only that band shows.
     function resize() {
       const scene = canvas.parentElement;
       width = scene.clientWidth;
@@ -214,16 +266,26 @@
       bursts.forEach((burst, i) => {
         Object.assign(smoke[i], { x:burst.x * width, y:burst.y * height, radius:burst.size * unit });
       });
-      const dpr = Math.min(devicePixelRatio || 1, 1.5);
-      skyHeight = canvas.clientHeight;
-      const pixelsWide = Math.round(canvas.clientWidth * dpr), pixelsHigh = Math.round(skyHeight * dpr);
+      const dpr = perf ? perf.ratio(1.5) : Math.min(devicePixelRatio || 1, 1.5);
+      skyTop = canvas.offsetParent === scene ? canvas.offsetTop : 0;
+      skyHeight = skyTop + canvas.clientHeight;
+      const pixelsWide = Math.round(canvas.clientWidth * dpr), pixelsHigh = Math.round(canvas.clientHeight * dpr);
       if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
         canvas.width = pixelsWide;
         canvas.height = pixelsHigh;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, -skyTop * dpr);
+      if (fade) {
+        // Clears what is drawn, all of it at the band's edges and none of it between the fades
+        edges = ctx.createLinearGradient(0, skyTop, 0, skyHeight);
+        edges.addColorStop(0, '#000');
+        edges.addColorStop(fade[0], 'rgba(0,0,0,0)');
+        edges.addColorStop(fade[1], 'rgba(0,0,0,0)');
+        edges.addColorStop(1, '#000');
+      }
       ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
+      // Square ends are much quicker to draw; the round ones fill the joins along a trail more smoothly
+      ctx.lineCap = perf?.low ? 'butt' : 'round';
     }
 
     const cues = bursts.flatMap(burst => {

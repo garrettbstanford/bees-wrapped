@@ -30,6 +30,7 @@
     const art = window.footballSeason.artwork;
     const emblem = new Image();
     let panels, lines, glyphs, mesh, grain, largeDots, smallDots, scale, layout, project, branding;
+    let sweepSpan = [0,1];   // where the sweep finds the first glyph and the last, 0 to 1 across the board
     // The face's size, the rig's, and the part of the rig the screen canvas covers (in the canvas's pixels): the
     // board with the soft edge round it, not the whole photo, so the phone keeps and blends that much less.
     let flat = null, rigSize = null, crop = null;
@@ -150,6 +151,9 @@
     // soft, so below the top tier it's kept at fewer pixels; the slowest phones go without it (football.css) and
     // keep only the board's own glow, which needs the photo read at no more than half size.
     let lastLightFrame = -1, lightShown = false;
+    // The light itself is soft (each shell's is a glow stretched over most of the rig), so it's worked out on a
+    // canvas a quarter the size each way and stretched once over the steel: only the cut to the steel is full size
+    const glow = document.createElement('canvas'), haze = glow.getContext('2d');
     function buildReflectors() {
       if (!material || !light) return;
       const { w:rw, h:rh } = rigSize;
@@ -159,8 +163,11 @@
       metalwork = { w, h, lights };
       lastLightFrame = -1;
       lightShown = false;
+      reflections.style.visibility = 'hidden';
       reflections.width = trim.width = lights ? w : 0;
       reflections.height = trim.height = lights ? h : 0;
+      glow.width = lights ? Math.ceil(w/4) : 0;
+      glow.height = lights ? Math.ceil(h/4) : 0;
       if (lights) {
         material.setTransform(w/rw, 0, 0, h/rh, 0, 0);
         material.lineJoin = 'round';
@@ -321,7 +328,7 @@
     // applying the cached material, so independently colored reflections can coexist.
     window.storyTheme.drawScoreboardReflections = (clock, bursts, whiteGlow) => {
       const frame = Math.floor(clock*30);
-      if (!light || !material || frame === lastLightFrame) return;
+      if (!light || !material || !haze || frame === lastLightFrame) return;
       lastLightFrame = frame;
       const w = reflections.width, h = reflections.height;
       let lit = false;
@@ -332,8 +339,9 @@
         const color = .95*Math.exp(-2.6*age)*(1-age/burst.kind.life)**2, white = .9*Math.exp(-age*9);
         if (color < .004 && white < .004) continue;   // too faint to show
         if (!lit) {
-          light.clearRect(0,0,w,h);
-          light.globalCompositeOperation = 'lighter';
+          haze.setTransform(glow.width/w,0,0,glow.height/h,0,0);   // drawn in the reflections' own pixels
+          haze.clearRect(0,0,w,h);
+          haze.globalCompositeOperation = 'lighter';
           lit = true;
         }
         const reach = burst.size*Math.min(w,h*.6);
@@ -342,19 +350,22 @@
         const spread = .54*w + .42*reach;
         const x = w*burst.x-spread, y = h*burst.y-radius;
         if (color >= .004) {
-          light.globalAlpha = color;
-          light.drawImage(burst.light,x,y,2*spread,2*radius);
+          haze.globalAlpha = color;
+          haze.drawImage(burst.light,x,y,2*spread,2*radius);
         }
         if (white >= .004) {
-          light.globalAlpha = white;
-          light.drawImage(whiteGlow,x,y,2*spread,2*radius);
+          haze.globalAlpha = white;
+          haze.drawImage(whiteGlow,x,y,2*spread,2*radius);
         }
       }
       if (lit) {
-        light.globalAlpha = 1;
+        light.globalCompositeOperation = 'copy';   // in place of what was there: no clearing first
+        light.drawImage(glow,0,0,w,h);
         light.globalCompositeOperation = 'destination-in';
         light.drawImage(trim,0,0);
       } else if (lightShown) light.clearRect(0,0,w,h);   // between shells the steel is dark, and nothing is drawn
+      // Dark, the canvas is put away, so the phone doesn't blend a screen of nothing over the rig every frame
+      if (lit !== lightShown) reflections.style.visibility = lit ? '' : 'hidden';
       lightShown = lit;
     };
 
@@ -398,6 +409,7 @@
         });
       });
       glyphs = lines.flat();
+      sweepSpan = [Math.min(...glyphs.map(glyph=>glyph.order)),Math.max(...glyphs.map(glyph=>glyph.order))];
       const starts = glyphs.map(glyph=>glyph.start);
       lastLit = Math.max(...starts)+LIT;
       end = Math.max(...starts)+FLASH;
@@ -909,13 +921,45 @@
       }
     }
 
+    // Between sweeps the lit board holds still for over a second: the clock waits that out on a timer (nap), so the
+    // phone draws no frames for it. How long until the next sweep reaches its first glyph, or 0 while one crosses.
+    let nap = 0, napFrom = 0;
+    function lull() {
+      if (clock<end || glyphs.some(glyph=>glyph.heat)) return 0;
+      const t = clock-end-SWEEP.wait, first = sweepSpan[0]*SWEEP.across;
+      if (t<first) return first-t;
+      const phase = t%SWEEP.every;
+      return phase<first ? first-phase : phase>=sweepSpan[1]*SWEEP.across+SWEEP.rise+SWEEP.fall ? SWEEP.every-phase+first : 0;
+    }
+    function napOver() {
+      clearTimeout(nap);
+      nap=0;
+      clock+=performance.now()-napFrom;
+    }
+    const wake = () => { napOver(); raf=requestAnimationFrame(tick); };
+    // Stops the board's clock where it is, in a frame or a nap
+    function halt() {
+      cancelAnimationFrame(raf);
+      raf=0;
+      if (nap) napOver();
+      previous=0;
+    }
+
     function tick(time) {
       raf=0;
       if(previous && time-previous<41) { raf=requestAnimationFrame(tick); return; }
       clock+=previous?Math.min(100,time-previous):0;
       previous=time;
       draw();
-      if(clock<end || !resting()) raf=requestAnimationFrame(tick);
+      if(clock<end) raf=requestAnimationFrame(tick);
+      else if(!resting()) {
+        const gap=lull();
+        if(gap>80) {
+          napFrom=performance.now();
+          nap=setTimeout(wake,gap-30);
+          previous=0;
+        } else raf=requestAnimationFrame(tick);
+      }
     }
 
     // The power-down plays out whatever the story's pause, while the screen travels away
@@ -936,11 +980,10 @@
           previous=0;
           glitchFrame=-1;
           clearTimeout(tearing);
-          cancelAnimationFrame(raf);
+          halt();
           if (perf.low) {   // on the slowest phones it only goes dark
             mend();
             offClock=offEnd;
-            raf=0;
             draw();
           } else {
             let from=clock>=end ? lit : null;   // as it was left: lit and settled, or else as last drawn
@@ -955,8 +998,7 @@
             raf=requestAnimationFrame(fade);
           }
         } else if(!leaving) {   // going back, the board stays lit as the camera pulls away
-          cancelAnimationFrame(raf);
-          raf=0;
+          halt();
           mend();
         }
         if (active) later(setup);   // a change of drawing level while the board was up waits until it has gone
@@ -967,20 +1009,15 @@
         active=true;
         leaving=false;
         mend();
-        cancelAnimationFrame(raf);   // a power-down cut short by coming straight back
-        raf=0;
+        halt();   // a power-down cut short by coming straight back
         setup();
         clock=reduced.matches?end:0;
-        previous=0;
         settled=false;
         fresh=true;
         draw();
       }
-      if(frame.classList.contains('paused')||document.hidden) {
-        cancelAnimationFrame(raf);
-        raf=0;
-        previous=0;
-      } else if(!raf && (clock<end || !resting())) raf=requestAnimationFrame(tick);
+      if(frame.classList.contains('paused')||document.hidden) halt();
+      else if(!raf && !nap && (clock<end || !resting())) raf=requestAnimationFrame(tick);
     }
     new ResizeObserver(setup).observe(rig);
     const updates=new MutationObserver(sync);
@@ -996,34 +1033,30 @@
     sync();
   }
 
-  // Confetti, drawn on one canvas. It used to be 44 elements with two CSS animations each, which
-  // the browser re-styled on every frame the fireworks drew. The motion below is those animations'
-  // maths, value for value: a fall along five waypoints with a fade at each end, and a 3D tumble.
-  // Each piece is drawn once at 1x and then projected into place, which is how the browser drew
-  // the elements and what gives the pieces their soft edges.
-  // confetti-paint:start
+  // Confetti: 44 pieces of paper, each falling along five waypoints with a fade at each end while it tumbles in 3D.
+  // A piece is one element with two motions, the fall (translate, rotate, scale and opacity) and the tumble (its
+  // transform), and the browser's compositor plays both by itself, so the paper needs no drawing between frames.
+  // It was drawn on a full-screen canvas before, which had to be cleared, drawn and handed over every frame. The page
+  // still restyles a moving element on each frame something else draws (the fireworks), so a piece is one element,
+  // not two. Browsers without the separate transform properties fall back to two: an outer one falls, an inner tumbles.
+  const nested = !window.CSS?.supports?.('translate','1px');
   const FALL = [[0,0,0,0],[.27,.55,26,.31],[.54,.20,55,.62],[.78,.98,83,.83],[1,.77,111,1]];   // progress, drift, cqh, spin
-  const RAD = Math.PI/180;
-  function easeInOut(x) {   // cubic-bezier(.42,0,.58,1)
-    let t = x;
-    for (let i = 0; i < 8; i += 1) {
-      const u = 1-t;
-      const slope = 3*u*u*.42 + 6*u*t*.16 + 3*t*t*.42;
-      if (slope < 1e-6) break;
-      t = Math.max(0,Math.min(1,t - (3*u*u*t*.42 + 3*u*t*t*.58 + t*t*t - x)/slope));
-    }
-    return 3*(1-t)*t*t + t*t*t;
-  }
+  const STOPS = [0,.08,.27,.54,.78,.88,1];   // the waypoints, and where the fade in ends and the fade out starts
+  const TUMBLE = [
+    { transform:'perspective(40px) rotateX(-49deg) rotateY(-38deg)' },
+    { transform:'perspective(40px) rotateX(54deg) rotateY(148deg)' },
+  ];
   // linear-gradient(135deg,#fffc,color 32% 82%,#0005) inside the clipped corner shape, the colour
   // lifted a little toward white so the pieces read bright against the night. CSS blends colours
   // with their transparency multiplied in, so the two fades are built from short steps.
-  function confettiSprite(piece) {
-    const w = piece.size, h = piece.size*.68, pad = 2;
+  // Drawn once at 1x, which is what gives the pieces their soft edges; x and y are the shape's centre.
+  function confettiSprite(color, size) {
+    const w = size, h = size*.68, pad = 2;
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(w) + pad*2;
     canvas.height = Math.ceil(h) + pad*2;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = piece.color;
+    ctx.fillStyle = color;
     const [r,g,b] = ctx.fillStyle.match(/[\da-f]{2}/gi).map(part => { const value = parseInt(part,16); return Math.round(value + (255-value)*.14); });
     const reach = (w+h)/4;
     const paint = ctx.createLinearGradient(pad+w/2-reach,pad+h/2-reach,pad+w/2+reach,pad+h/2+reach);
@@ -1041,79 +1074,10 @@
     for (const [x,y] of [[0,.11],[.95,0],[1,.95],[.09,1]]) ctx.lineTo(pad+x*w,pad+y*h);
     ctx.closePath();
     ctx.fill();
-    return { canvas, x:-w/2-pad, y:-h/2-pad };
+    return { url:canvas.toDataURL(), width:canvas.width, height:canvas.height, x:pad+w/2, y:pad+h/2, size };
   }
-  // Pieces share their tumble strip by color and size. The final transform preserves each
-  // piece's actual dimensions; two source sizes keep the perspective close for small paper.
-  const TILE = 24, POSES = 96;   // room for the largest piece at its widest pose
-  function confettiPose(piece, pose) {
-    const strip = piece.strip ||= Object.assign(document.createElement('canvas'),{ width:TILE*POSES, height:TILE }).getContext('2d');
-    const eased = pose/(POSES-1);
-    const tiltX = (-49 + 103*eased)*RAD, tiltY = (-38 + 186*eased)*RAD;
-    const sinX = Math.sin(tiltX), cosX = Math.cos(tiltX), sinY = Math.sin(tiltY), cosY = Math.cos(tiltY);
-    const left = pose*TILE;
-    // perspective(40px) rotateX() rotateY() about the piece's centre.
-    const point = (x, y) => {
-      const x1 = x*cosY, z1 = -x*sinY;
-      const depth = 1/(1 - (y*sinX + z1*cosX)/40);
-      return [left + TILE/2 + x1*depth, TILE/2 + (y*cosX - z1*sinX)*depth];
-    };
-    const sprite = piece.sprite ||= confettiSprite(piece);
-    const { canvas, x, y } = sprite, sw = canvas.width, sh = canvas.height;
-    const tl = point(x,y), tr = point(x+sw,y), bl = point(x,y+sh), br = point(x+sw,y+sh);
-    strip.save();
-    strip.beginPath();
-    strip.rect(left,0,TILE,TILE);
-    strip.clip();
-    // A canvas can't draw an image in perspective, so the piece goes on as two triangles.
-    for (const [origin, across, down, sx, sy, sign] of [[tl,tr,bl,0,0,1],[br,bl,tr,sw,sh,-1]]) {
-      const a = (across[0]-origin[0])/sw*sign, b = (across[1]-origin[1])/sw*sign;
-      const c = (down[0]-origin[0])/sh*sign, d = (down[1]-origin[1])/sh*sign;
-      const mx = (origin[0]+across[0]+down[0])/3, my = (origin[1]+across[1]+down[1])/3;
-      strip.save();
-      strip.beginPath();
-      // The small overlap avoids a fine seam where the triangles meet.
-      for (const [u,v] of [origin,across,down]) strip.lineTo(mx+(u-mx)*1.03,my+(v-my)*1.03);
-      strip.closePath();
-      strip.clip();
-      strip.transform(a,b,c,d,origin[0]-a*sx-c*sy,origin[1]-b*sx-d*sy);
-      strip.drawImage(canvas,0,0);
-      strip.restore();
-    }
-    strip.restore();
-    (piece.posed ||= new Uint8Array(POSES))[pose] = 1;
-  }
-  function paintConfetti(ctx, pieces, clock, width, cqw, cqh, scale) {
-    for (const piece of pieces) {
-      const time = clock - piece.delay;
-      if (time < 0) continue;
-      const progress = time % piece.fall / piece.fall;
-      const opacity = progress < .08 ? progress/.08 : progress <= .88 ? 1 : (1-progress)/.12;
-      if (opacity <= 0) continue;
-      let stop = 1;
-      while (progress > FALL[stop][0]) stop += 1;
-      const from = FALL[stop-1], to = FALL[stop], mix = (progress-from[0])/(to[0]-from[0]);
-      const at = index => from[index] + (to[index]-from[index])*mix;
-      const cx = piece.left*width + piece.size/2 + piece.drift*cqw*at(1), cy = -2*cqh + piece.size*.34 + cqh*at(2);
-      const spin = piece.spin*at(3)*RAD, sinSpin = Math.sin(spin), cosSpin = Math.cos(spin);
-      const turns = time/piece.tumble, turn = Math.floor(turns), part = turns-turn;
-      const pose = Math.round(easeInOut(turn % 2 ? 1-part : part)*(POSES-1));
-      const art = piece.art;
-      if (!art.posed?.[pose]) confettiPose(art,pose);
-      // Two steps, as the browser composited them: the tumble on a 1x tile, then the tile spun and moved into place.
-      const size = scale*piece.size/art.size;
-      ctx.setTransform(size*cosSpin,size*sinSpin,-size*sinSpin,size*cosSpin,scale*cx,scale*cy);
-      ctx.globalAlpha = opacity;
-      ctx.drawImage(art.strip.canvas,pose*TILE,0,TILE,TILE,-TILE/2,-TILE/2,TILE,TILE);
-    }
-    ctx.globalAlpha = 1;
-    ctx.setTransform(scale,0,0,scale,0,0);
-  }
-  // confetti-paint:end
 
-  const sheet = document.createElement('canvas');
-  const paper = sheet.getContext('2d');
-  if (paper) {
+  if (confetti && Element.prototype.animate) {
     const random = (min, max) => min + (max - min) * Math.random();
     const palette = ['--team-red', '--team-accent', '--team-paper', '#d7dce7'];
     const pieces = Array.from({ length: 44 }, (_, i) => {
@@ -1129,48 +1093,108 @@
         spin: +(side * random(155, 370)).toFixed(0),
       };
     });
-    let width = 0, height = 0, cqw = 0, cqh = 0, dpr = 1, colored = false;
-    // Slower phones drop some of the paper, evenly from first piece to last, so it still falls for as long
-    let falling = pieces, fallingAt = -1;
-
-    function paint(clock) {
-      if (!colored) {   // the team colours are set on the frame by season.js
-        const styles = getComputedStyle(frame);
-        const strips = new Map();
-        for (const piece of pieces) {
-          const color = piece.color.startsWith('--') ? styles.getPropertyValue(piece.color).trim() || '#d7dce7' : piece.color;
-          const size = piece.size < 10 ? 8 : 12;
-          const key = color + '/' + size;
-          if (!strips.has(key)) strips.set(key,{color,size});
-          piece.art = strips.get(key);
-        }
-        colored = true;
-      }
-      if (fallingAt !== perf.level) {
-        fallingAt = perf.level;
-        const share = perf.count(pieces.length)/pieces.length;
-        falling = pieces.filter((_, i) => Math.floor((i+1)*share) > Math.floor(i*share));
-      }
-      paper.clearRect(0, 0, width, height);
-      paintConfetti(paper, falling, clock, width, cqw, cqh, dpr);
-    }
-    function resize() {
-      width = sheet.clientWidth;
-      height = sheet.clientHeight;
-      cqw = frame.clientWidth/100;
-      cqh = frame.clientHeight/100;
-      // The pieces are drawn from 1x tiles and never hold still, so past 1.5x the full-screen sheet only adds pixels
-      // to clear and send every frame. Slower phones draw it at fewer still (perf.js).
-      dpr = perf.ratio(1.5);
-      sheet.width = Math.round(width * dpr);
-      sheet.height = Math.round(height * dpr);
-      paper.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    confetti.append(sheet);
-    resize();
+    // The paper falls, again and again, until the last piece has fallen once, and then holds still where it is
     const end = Math.max(...pieces.map(piece => piece.delay + piece.fall));
-    const repaint = window.storyTheme.animateScene(slide, paint, end);
-    new ResizeObserver(() => { resize(); repaint(); }).observe(sheet);
-    perf.onChange(() => { resize(); repaint(); });
+    let flights = null, shown = false, playing = false;
+
+    // Where a piece is at each waypoint: its shape's centre moved into place, spun, and scaled from the sprite's size
+    // to its own
+    function fallFrames(piece, sprite) {
+      const width = confetti.clientWidth, cqw = frame.clientWidth/100, cqh = frame.clientHeight/100;
+      return STOPS.map(progress => {
+        let stop = 1;
+        while (progress > FALL[stop][0]) stop += 1;
+        const from = FALL[stop-1], to = FALL[stop], mix = (progress-from[0])/(to[0]-from[0]);
+        const at = index => from[index] + (to[index]-from[index])*mix;
+        const cx = piece.left*width + piece.size/2 + piece.drift*cqw*at(1), cy = -2*cqh + piece.size*.34 + cqh*at(2);
+        const x = (cx-sprite.x).toFixed(2), y = (cy-sprite.y).toFixed(2), spin = (piece.spin*at(3)).toFixed(1), scale = (piece.size/sprite.size).toFixed(3);
+        return {
+          offset:progress,
+          opacity:progress < .08 ? progress/.08 : progress <= .88 ? 1 : (1-progress)/.12,
+          ...nested ? { transform:`translate(${x}px,${y}px) rotate(${spin}deg) scale(${scale})` } : { translate:`${x}px ${y}px`, rotate:`${spin}deg`, scale },
+        };
+      });
+    }
+    // Slower phones drop some of the paper, evenly from first piece to last, so it still falls for as long
+    function thin() {
+      const share = perf.count(pieces.length)/pieces.length;
+      flights.forEach((flight, i) => { flight.element.hidden = Math.floor((i+1)*share) === Math.floor(i*share); });
+      settle();
+    }
+    // Every piece kept plays while the show does, at the show's time: the furthest any piece has got, as they all start
+    // together and a piece the last level put away stopped where it was. A piece put away is stopped: the compositor
+    // can't play a motion with nothing to show, and the page would tick it every frame. A motion at its end is left
+    // there, as playing it again would start it over.
+    function settle() {
+      const time = Math.max(...flights.map(({ animations }) => animations[0].currentTime));
+      for (const { element, animations } of flights) for (const animation of animations) {
+        if (!playing || element.hidden) {
+          if (animation.playState === 'running') animation.pause();
+        } else if (animation.playState === 'paused') {
+          const last = animation.effect.getComputedTiming().endTime;
+          animation.currentTime = Math.min(time, last);
+          if (time < last) animation.play();
+        }
+      }
+    }
+    function build() {
+      if (flights) return;
+      const styles = getComputedStyle(frame);   // the team colours are set on the frame by season.js
+      const sprites = new Map();
+      flights = pieces.map(piece => {
+        const color = piece.color.startsWith('--') ? styles.getPropertyValue(piece.color).trim() || '#d7dce7' : piece.color;
+        const size = piece.size < 10 ? 8 : 12;   // two sprite sizes keep the perspective close for small paper
+        const key = color + '/' + size;
+        if (!sprites.has(key)) sprites.set(key, confettiSprite(color, size));
+        const sprite = sprites.get(key);
+        const element = document.createElement('i'), paper = nested ? element.appendChild(document.createElement('i')) : element;
+        element.style.cssText = `width:${sprite.width}px;height:${sprite.height}px;transform-origin:${sprite.x}px ${sprite.y}px`;
+        paper.style.backgroundImage = `url(${sprite.url})`;
+        // Each piece's motions run from its own start to the same end, where they hold
+        const timing = { delay:piece.delay*1000, fill:'both' };
+        const fall = element.animate(fallFrames(piece, sprite), { ...timing, duration:piece.fall*1000, iterations:(end-piece.delay)/piece.fall });
+        const tumble = paper.animate(TUMBLE, { ...timing, duration:piece.tumble*1000, iterations:(end-piece.delay)/piece.tumble,
+          direction:'alternate', easing:'ease-in-out' });
+        fall.pause();
+        tumble.pause();
+        return { piece, sprite, element, animations:[fall, tumble] };
+      });
+      thin();
+      confetti.append(...flights.map(flight => flight.element));
+    }
+    // The show plays while the chapter is up and the story is playing
+    function run() {
+      const going = shown && slide.classList.contains('active') && !document.hidden && !reduced.matches && !frame.classList.contains('paused');
+      if (!flights || going === playing) return;
+      playing = going;
+      settle();
+    }
+    window.storyTheme.watchSceneVisibility(slide, visible => {
+      if (visible && !shown && !reduced.matches) {   // arriving: the paper falls from the top again
+        build();
+        // Back to the start, stopped (a motion that had finished would otherwise set off again by itself)
+        for (const { animations } of flights) for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = 0;
+        }
+      }
+      shown = visible;
+      run();
+    });
+    document.addEventListener('visibilitychange', run);
+    reduced.addEventListener('change', () => {
+      if (shown && !reduced.matches) build();   // motion allowed again while the chapter is up: the paper falls from now
+      run();
+    });
+    // The pieces are made while the chapter before this one is up, in a quiet moment, so arriving here doesn't wait for them
+    frame.addEventListener('slideenter', function before({ detail }) {
+      if (detail !== slide.previousElementSibling && detail !== slide) return;
+      frame.removeEventListener('slideenter', before);
+      if (detail !== slide && !reduced.matches) setTimeout(() => window.requestIdleCallback ? requestIdleCallback(build, { timeout:3000 }) : build(), 700);
+    });
+    new ResizeObserver(() => {
+      if (flights) for (const { piece, sprite, animations } of flights) animations[0].effect.setKeyframes(fallFrames(piece, sprite));
+    }).observe(confetti);
+    perf.onChange(() => { if (flights) thin(); });
   }
 })();

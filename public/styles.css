@@ -36,7 +36,7 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
 .bg{position:absolute;inset:0}
 .bg *{animation-play-state:paused}
 .slide.active .bg *{animation-play-state:running}
-.frame.paused .slide .bg *{animation-play-state:paused}
+.slide[data-paused] .bg *{animation-play-state:paused}   /* app.js marks the slides showing while paused */
 .page-hidden *,.page-hidden *::before,.page-hidden *::after{animation-play-state:paused!important}
 
 .frame{container-type:size}

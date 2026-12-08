@@ -94,8 +94,54 @@
   }
 
   // A spare moment between the frames of whatever is on screen (soon enough, where the browser can't say)
-  const whenIdle = work => window.requestIdleCallback ?
-    requestIdleCallback(() => work(), { timeout:2000 }) : setTimeout(work, 120);
+  const whenIdle = (work, timeout) => window.requestIdleCallback ?
+    requestIdleCallback(work, { timeout }) : setTimeout(work, Math.min(timeout, 120));
+  const stopIdle = window.requestIdleCallback ? id => cancelIdleCallback(id) : clearTimeout;
+  // Work done to the end at once, from a generator, which pauses between small pieces of it
+  function finish(work) {
+    for (;;) {
+      const piece = work.next();
+      if (piece.done) return piece.value;
+    }
+  }
+  // The same work done in the page's spare moments: as many pieces as each has room for, then on in the next. A
+  // moment that came late (the page is busy), or that the browser can't measure, takes up to a frame's worth, a tenth
+  // of a second apart, so the jersey is still ready within a few seconds. When the viewer arrives at the jersey the
+  // rest is done straight through: it can't show without it.
+  function spareWork(work) {
+    return new Promise((resolve, reject) => {
+      let wait = 0, hurry = slide.classList.contains('active');
+      function next(deadline) {
+        wait = 0;
+        const idle = deadline && !deadline.didTimeout;
+        const until = performance.now() + (idle ? 30 : 10);   // a long idle moment still ends well short of a long task
+        const room = () => hurry || (performance.now() < until && (!idle || deadline.timeRemaining() > 2));
+        try {
+          for (;;) {
+            const piece = work.next();
+            if (piece.done) {
+              frame.removeEventListener('slideenter', arrive);
+              return resolve(piece.value);
+            }
+            if (!room()) { wait = whenIdle(next, 100); return; }
+          }
+        } catch (error) {
+          frame.removeEventListener('slideenter', arrive);
+          reject(error);
+        }
+      }
+      function arrive(event) {
+        if (event.detail !== slide) return;
+        hurry = true;
+        if (!wait) return;
+        stopIdle(wait);
+        next();
+      }
+      frame.addEventListener('slideenter', arrive);
+      if (hurry) next();
+      else wait = whenIdle(next, 2000);
+    });
+  }
 
   function readFields() {
     return {
@@ -106,8 +152,8 @@
   }
 
   // The blank uniform as photographed, read once: where it sits in the case, its pixels, and how light each one is
-  // (its folds and mesh), which shades both its colors and the lettering.
-  function readFabric(source) {
+  // (its folds and mesh), which shades both its colors and the lettering. A generator: it pauses every few rows.
+  function* readFabric(source) {
     const scale = Math.min(720 / source.width, 720 / source.height);
     const width = source.width * scale;
     const height = source.height * scale;
@@ -122,10 +168,12 @@
     ink.drawImage(source, x - left, y - top, width, height);
     const fabric = ink.getImageData(0, 0, sheet.width, sheet.height);
     const light = new Uint8ClampedArray(size * size);
+    yield;
     for (let row = 0, i = 0; row < fabric.height; row++) {
       for (let at = (row + top) * size + left, end = at + fabric.width; at < end; at++, i += 4) {
         if (fabric.data[i + 3]) light[at] = .2126 * fabric.data[i] + .7152 * fabric.data[i + 1] + .0722 * fabric.data[i + 2];
       }
+      if (row % 24 === 23) yield;
     }
     return { fabric, light, x, y, left, top, width, height };
   }
@@ -140,13 +188,14 @@
 
   // The uniform in one of its colors, kept once made, so going back to a color costs nothing: a color takes the
   // fabric's own light and shade, and the sleeve stripes are projected across the sleeves at the same angle as the
-  // cuff.
-  function dyeUniform(name, { fabric, light, x, y, left, top, width, height, dyes } = artwork) {
-    let dyed = dyes.get(name);
-    if (dyed) return dyed;
-    dyed = new ImageData(new Uint8ClampedArray(fabric.data), fabric.width, fabric.height);
-    dyes.set(name, dyed);
-    if (settings.preserveArtworkColors && name === 'team') return dyed;
+  // cuff. Kept only once it is done (dyeing pauses every few rows).
+  const dyeUniform = (name, art = artwork) => art.dyes.get(name) ?? finish(dyeing(name, art));
+  function* dyeing(name, { fabric, light, x, y, left, top, width, height, dyes }) {
+    const dyed = new ImageData(new Uint8ClampedArray(fabric.data), fabric.width, fabric.height);
+    if (settings.preserveArtworkColors && name === 'team') {
+      dyes.set(name, dyed);
+      return dyed;
+    }
     const palette = uniforms[name];
     // each color at every lightness the fabric has: darker in the folds, with a sheen where it is lightest
     const tints = [palette.color, ...palette.stripes].map(color => {
@@ -182,7 +231,9 @@
         data[i + 1] = tint[level + 1];
         data[i + 2] = tint[level + 2];
       }
+      if (row % 24 === 23) yield;
     }
+    dyes.set(name, dyed);
     return dyed;
   }
 
@@ -204,7 +255,7 @@
     ink.drawImage(source, x * scale - aside, y * scale, width * scale, height * scale);
   }
 
-  function applyLettering(design) {
+  function* applyLettering(design, art) {
     printInk.clearRect(0, 0, printWidth, print.height);
     printInk.textAlign = 'center';
     printInk.textBaseline = 'middle';
@@ -223,9 +274,11 @@
 
     const flat = printInk.getImageData(0, 0, printWidth, print.height).data;
     const shaped = printInk.createImageData(printWidth, print.height);
-    const { light } = artwork;
+    const { light } = art;
+    yield;
     // Warp the transfer around folds, then light it with the photographed fabric and its mesh.
     for (let y = 2; y < print.height - 2; y++) {
+      if (y % 24 === 0) yield;
       for (let x = 8; x < printWidth - 8; x++) {
         const fabricIndex = (y + printTop) * size + x + printX;
         const dx = Math.max(-5, Math.min(5, Math.round((light[fabricIndex + 8] - light[fabricIndex - 8]) / 24)));
@@ -247,19 +300,29 @@
     context.drawImage(print, printX, printTop);
   }
 
-  function renderJersey(design = saved ?? readFields()) {
+  function describeJersey(design) {
     canvas.setAttribute('aria-label', `${design.name}, number ${design.number}, on a ${design.color === 'team' ? 'team color' : design.color} jersey in a display case`);
+  }
+  function renderJersey(design = saved ?? readFields()) {
+    describeJersey(design);
     if (!artwork) return;
+    finish(drawJersey(design, artwork));
+    showJersey();
+  }
+  // The jersey drawn on its canvas (a generator: the lettering pauses every few rows)
+  function* drawJersey(design, art) {
     context.clearRect(0, 0, size, size);
-    context.putImageData(dyeUniform(uniformColor), artwork.left, artwork.top);
-    applyLettering(design);
-    if (settings.backNeckMark && artwork.logo) {
-      const mark = artwork.logo;
+    context.putImageData(dyeUniform(uniformColor, art), art.left, art.top);
+    yield* applyLettering(design, art);
+    if (settings.backNeckMark && art.logo) {
+      const mark = art.logo;
       const scale = Math.min(95 / mark.width, 55 / mark.height);
       const width = mark.width * scale;
       const height = mark.height * scale;
       context.drawImage(mark, (size - width) / 2, size * .22 - height / 2, width, height);
     }
+  }
+  function showJersey() {
     canvas.dataset.rendered = '';
     canvas.dispatchEvent(new Event('jerseyrendered'));
   }
@@ -808,30 +871,27 @@
       if (!slide.classList.contains('active') && getComputedStyle(slide).visibility === 'visible') {
         await new Promise(resolve => slide.addEventListener('slidehidden', resolve, { once:true }));
       }
-      // Warmed a chapter ahead, the jersey is made a piece at a time in that chapter's spare moments, so none of
-      // its frames wait on it. Once the viewer is here it is made straight through: it can't show without it.
-      const spareMoment = () => slide.classList.contains('active') ? null : new Promise(resolve => {
-        const arrive = event => { if (event.detail === slide) ready(); };
-        const ready = () => {
-          frame.removeEventListener('slideenter', arrive);
-          resolve();
-        };
-        frame.addEventListener('slideenter', arrive);
-        whenIdle(ready);
-      });
-      await spareMoment();
-      const fabric = { ...readFabric(uniform), dyes:new Map() };
-      await spareMoment();
-      dyeUniform(uniformColor, fabric);
-      await spareMoment();
-      artwork = { cabinet:caseImage, logo, ...fabric };
-      castShadow(uniform, fabric);
-      uniform.close?.();   // read and done with: its pixels are in the fabric now
+      // Warmed a chapter ahead, the jersey is made a little at a time in that chapter's spare moments, so none of
+      // its frames wait on it (spareWork).
+      const design = () => saved ?? readFields();
+      const art = await spareWork(function* () {
+        const fabric = { ...(yield* readFabric(uniform)), dyes:new Map() };
+        yield* dyeing(uniformColor, fabric);
+        castShadow(uniform, fabric);
+        uniform.close?.();   // read and done with: its pixels are in the fabric now
+        const art = { cabinet:caseImage, logo, ...fabric };
+        yield;
+        yield* drawJersey(design(), art);
+        return art;
+      }());
+      artwork = art;
       cabinet.style.backgroundImage = `url("${caseImage.src}")`;
       shine.style.maskImage = `url("${new URL(uniformPath, assetRoot)}")`;
       shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
-      renderJersey();
-      prepareShare();
+      describeJersey(design());
+      showJersey();
+      if (slide.classList.contains('active')) prepareShare();
+      else whenIdle(prepareShare, 2000);
       revealArtwork();
     }).catch(() => {
       status.textContent = 'The jersey artwork is temporarily unavailable.';

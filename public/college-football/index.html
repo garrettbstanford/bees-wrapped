@@ -33,16 +33,6 @@
 <div class="site-loading" role="status" aria-live="polite"><div class="site-loading-content"><span class="site-loading-mark" aria-hidden="true"><span class="site-loading-spinner"></span><img src="/college-football/art/suu-thunderbird.png" alt=""></span><span class="loading-label" aria-label="Season Wrapped"><span class="loading-character" aria-hidden="true" style="--char-index:0">S</span><span class="loading-character" aria-hidden="true" style="--char-index:1">e</span><span class="loading-character" aria-hidden="true" style="--char-index:2">a</span><span class="loading-character" aria-hidden="true" style="--char-index:3">s</span><span class="loading-character" aria-hidden="true" style="--char-index:4">o</span><span class="loading-character" aria-hidden="true" style="--char-index:5">n</span><span class="loading-character" aria-hidden="true" style="--char-index:6">&nbsp;</span><span class="loading-character" aria-hidden="true" style="--char-index:7">W</span><span class="loading-character" aria-hidden="true" style="--char-index:8">r</span><span class="loading-character" aria-hidden="true" style="--char-index:9">a</span><span class="loading-character" aria-hidden="true" style="--char-index:10">p</span><span class="loading-character" aria-hidden="true" style="--char-index:11">p</span><span class="loading-character" aria-hidden="true" style="--char-index:12">e</span><span class="loading-character" aria-hidden="true" style="--char-index:13">d</span></span><span class="loading-percent" aria-hidden="true">0%</span></div></div>
 <main class="frame football" id="frame" aria-roledescription="story">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-    <defs>
-      <filter id="loadout-edge-focus" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox"
-        x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-        <feGaussianBlur in="SourceGraphic" stdDeviation=".018 .012" edgeMode="duplicate" result="soft"/>
-        <feFlood x=".115" y=".115" width=".77" height=".77" flood-color="white"/>
-        <feGaussianBlur stdDeviation=".04" x="0" y="0" width="1" height="1" result="center"/>
-        <feComposite in="SourceGraphic" in2="center" operator="in" result="sharp"/>
-        <feMerge><feMergeNode in="soft"/><feMergeNode in="sharp"/></feMerge>
-      </filter>
-    </defs>
     <symbol id="recap-tap-hand" viewBox="0 0 32 36">
       <path fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 19V7a2.25 2.25 0 0 1 4.5 0v9l2.4-.8 3.4 1 2.9.3a3 3 0 0 1 2.6 3.2l-.5 5.4a11 11 0 0 1-2.7 6.3l-.4 1.3h-12l-.4-2.1-6.3-7.9a2.4 2.4 0 0 1 3.5-3.2l3 2.6Z"/>
     </symbol>
@@ -401,7 +391,7 @@
   <section class="slide story s-loadout" data-hold aria-label="Build your Gameday Loadout">
     <div class="loadout-presentation">
     <div class="loadout-intro" hidden>
-      <h2 aria-label="It’s time… to build your Gameday Loadout.">
+      <h2 class="loadout-intro-heading" aria-label="It’s time… to build your Gameday Loadout.">
         <span class="loadout-intro-time" aria-hidden="true">
           <span class="loadout-time-words"><span>It’s</span> <span>time…</span></span>
           <span class="loadout-stopwatch">
@@ -652,7 +642,7 @@
         <p class="heroes-highlight" hidden></p>
       </div>
       <button class="heroes-action heroes-continue" type="button">
-        <svg class="heroes-swipe-arrow" viewBox="0 0 48 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h39m-8-7 8 7-8 7"/></svg>
+        <span class="heroes-swipe-arrow" aria-hidden="true"><svg viewBox="0 0 48 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h39m-8-7 8 7-8 7"/></svg></span>
         <span>Swipe right</span>
       </button>
     </div>
@@ -744,7 +734,7 @@
       <video class="coach-video" data-video-intro="2480" data-video-end-hold="950" playsinline preload="metadata" tabindex="-1" aria-label="Coach message video"></video>
       <div class="coach-sample" hidden>
         <span class="coach-sample-label">Sample Video</span>
-        <div class="coach-sample-portrait"><img src="/college-football/art/coach-sample-avatar.webp" alt=""></div>
+        <div class="coach-sample-portrait"><span class="coach-sample-outline"><i></i></span><img src="/college-football/art/coach-sample-avatar.webp" alt=""></div>
         <p class="coach-sample-copy">
           <span>Send your fans a</span>
           <strong>VIDEO</strong>
@@ -773,6 +763,7 @@
         <p>Incoming call</p>
       </div>
       <button type="button" class="coach-accept" data-video-accept aria-label="Accept coach call">
+        <span class="coach-accept-glass" aria-hidden="true"></span>
         <span class="coach-accept-thumb" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M7.2 3.5H4.5c-.7 0-1.2.6-1.1 1.3.6 8.6 7.2 15.2 15.8 15.8.7.1 1.3-.4 1.3-1.1v-2.7c0-.5-.3-.9-.8-1.1l-3.8-1.4c-.4-.1-.9 0-1.2.3l-1.3 1.3a13.4 13.4 0 0 1-5.3-5.3l1.3-1.3c.3-.3.4-.8.3-1.2L8.3 4.3c-.2-.5-.6-.8-1.1-.8Z"/>
@@ -782,7 +773,7 @@
         <svg class="coach-accept-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         <span class="coach-answer-hint" aria-hidden="true" hidden>
           <span class="coach-hint-beam"></span>
-          <span class="coach-hint-finger"><svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span>
+          <span class="coach-hint-finger"><span class="coach-hint-hand"><svg class="tutorial-hand" viewBox="0 0 32 36"><use href="#recap-tap-hand"/></svg></span></span>
         </span>
       </button>
     </div>
@@ -840,8 +831,8 @@
           <span class="locker-gift-label">Game film</span>
         </button>
       </div>
-      <span class="locker-edge locker-edge-left" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></span>
-      <span class="locker-edge locker-edge-right" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+      <span class="locker-edge locker-edge-left" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></i></span>
+      <span class="locker-edge locker-edge-right" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></i></span>
     </div>
     <header class="locker-heading">
       <p class="eyebrow" data-club="membersOnly"></p>
@@ -849,7 +840,7 @@
       <p class="locker-count" aria-live="polite">Three gifts inside</p>
     </header>
     <button class="locker-hint" type="button">
-      <svg class="locker-hint-phone" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>
+      <i class="locker-hint-phone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg></i>
       <span>Swipe to look around</span>
     </button>
     <div class="locker-sheet" role="dialog" aria-modal="true" aria-labelledby="locker-sheet-title" hidden>

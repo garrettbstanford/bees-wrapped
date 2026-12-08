@@ -632,10 +632,16 @@ window.sound = (() => {
   // ---------- Cues ----------
   const slideOf = el => el.closest('.slide') || (finaleBg.contains(el) ? finaleBg : null);
   const isOn = key => key === finaleBg ? frame.classList.contains('finale') : key.classList.contains('active');
-  // where an element sits across the frame, as a stereo position (kept off the far edges)
+  // where an element sits across the frame, as a stereo position (kept off the far edges). Each element is measured
+  // once, until the frame changes size: measuring at every cue had the browser lay the page out there and then.
+  let pans = new WeakMap(), frameBox = null;
+  new ResizeObserver(() => { pans = new WeakMap(); frameBox = null; }).observe(frame);
   function panOf(el) {
-    const f = frame.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return f.width ? Math.max(-1, Math.min(1, ((r.left + r.width / 2 - f.left) / f.width * 2 - 1) * .7)) : 0;
+    if (pans.has(el)) return pans.get(el);
+    const f = frameBox ??= frame.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const pan = f.width ? Math.max(-1, Math.min(1, ((r.left + r.width / 2 - f.left) / f.width * 2 - 1) * .7)) : 0;
+    pans.set(el, pan);
+    return pan;
   }
   const nth = el => [...el.parentElement.children].indexOf(el);
   function cue(name, el, opts = {}) {
@@ -667,15 +673,28 @@ window.sound = (() => {
     'fx-reveal': el => cue('night', el),
   };
   if (recordings) {
-    function playAnimationCue(event) {
+    // A cue that repeats sounds again at each turn of its animation, counted from the animation's own clock. Listening
+    // for animationiteration instead had the browser stop at every turn of every endless animation in the story.
+    function followTurns(el, name, effect) {
+      const animation = el.getAnimations().find(a => a.animationName === name);
+      let turn = 0;
+      (function next() {
+        if (!animation || animation.playState === 'idle' || animation.playState === 'finished') return;
+        const { currentIteration, duration, delay, localTime } = animation.effect.getComputedTiming();
+        if (currentIteration > turn) { turn = currentIteration; cue(effect, el); }
+        const left = (delay + (turn + 1) * duration - localTime) / Math.abs(animation.playbackRate || 1);
+        // Paused (the story or the page), it is looked at again now and then.
+        setTimeout(next, Math.max(16, animation.playState === 'running' ? left : Math.min(left, 250)));
+      })();
+    }
+    frame.addEventListener('animationstart', event => {
       const spec = recordings.animations[event.animationName];
       if (!spec) return;
       const [effect, selector, repeats] = spec;
-      if (event.type === 'animationiteration' && !repeats) return;
-      if (!selector || event.target.matches(selector)) cue(effect, event.target);
-    }
-    frame.addEventListener('animationstart', playAnimationCue);
-    frame.addEventListener('animationiteration', playAnimationCue);
+      if (selector && !event.target.matches(selector)) return;
+      cue(effect, event.target);
+      if (repeats) followTurns(event.target, event.animationName, effect);
+    });
   } else {
     frame.addEventListener('animationstart', e => {
       const c = live() && CUES[e.animationName];

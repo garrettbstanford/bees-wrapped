@@ -1,4 +1,9 @@
 @property --loadout-dot-focus {syntax:"<number>";inherits:true;initial-value:0}
+/* Where an item stands on the ring (paintItemRing, gameday-loadout.js). Only the item reads these, so its label's
+   letters and its picture need not be restyled each frame of a drag. */
+@property --ring-x {syntax:"<number>";inherits:false;initial-value:0}
+@property --ring-lift {syntax:"<number>";inherits:false;initial-value:0}
+@property --ring-scale {syntax:"<number>";inherits:false;initial-value:1}
 
 .football.hold[data-active-slide~="s-loadout"]:not(.shared,.is-picking) .progress {opacity:1;visibility:visible}
 @container (max-width:360px) {
@@ -50,7 +55,7 @@
   inset:0 calc(-1 * var(--loadout-edge));
   background:radial-gradient(ellipse at 50% 52%,color-mix(in srgb,var(--team-red) 22%,#070507),#070507 69%);
 }
-.loadout-intro h2 {position:relative;display:grid;place-items:center;margin:0}
+.loadout-intro .loadout-intro-heading {position:relative;display:grid;place-items:center;margin:0}
 .loadout-intro-continue:not([hidden]) {
   --continue-pad:calc(clamp(116px,21cqh,204px) + var(--loadout-build-lift) + env(safe-area-inset-bottom,0px));
   position:absolute;
@@ -106,6 +111,9 @@
   filter:drop-shadow(0 3px 8px #0007);
   pointer-events:none;
 }
+/* The bubbles bob on until the intro ends, and a filter on a moving layer is drawn again each frame: short of power,
+   the round bubble casts the same shadow as a box shadow, painted once, and only its small tail goes without. */
+html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px 8px #0007}
 .loadout-title-bubble::before {
   content:"";
   position:absolute;
@@ -161,12 +169,6 @@
 .loadout-stopwatch img,.loadout-intro.is-watch-still .loadout-stopwatch video {visibility:hidden}
 .loadout-intro.is-watch-waiting .loadout-stopwatch video {opacity:0}
 .loadout-intro.is-watch-still .loadout-stopwatch img {visibility:visible}
-html.is-loading :is(.loadout-intro,.loadout-intro *),
-:is(.paused,.page-hidden) :is(.loadout-intro,.loadout-intro *),
-:is(.loadout-intro.is-watch-waiting,.loadout-intro.is-watch-waiting *),
-html.is-loading .loadout-intro::before,
-:is(.paused,.page-hidden) .loadout-intro::before,
-.loadout-intro.is-watch-waiting::before {animation-play-state:paused}
 .loadout-content {position:absolute;inset:0}
 .loadout-content[inert] :is(.loadout-hit,.loadout-question,.loadout-details,.loadout-back) {opacity:0;visibility:hidden}
 .loadout-scene,.loadout-venue-stack,.loadout-location-card,.loadout-location-view,.loadout-post-view,.loadout-location-card img,.loadout-venue-motion,.loadout-scene-shade,.loadout-hit {
@@ -181,7 +183,6 @@ html.is-loading .loadout-intro::before,
   background:linear-gradient(155deg,color-mix(in srgb,var(--team-red) 36%,#242129),#100e13);
 }
 .loadout-venue-stack,.loadout-location-card {background:inherit;overflow:hidden}
-.loadout-venue-stack,.loadout-post-background {filter:url(#loadout-edge-focus)}
 .loadout-current-card {z-index:1}
 .loadout-location-card img,.loadout-venue-motion {object-fit:cover;object-position:center}
 .loadout-venue-motion {pointer-events:none}
@@ -213,8 +214,11 @@ html.is-loading .loadout-intro::before,
 }
 .loadout-location-card.is-shared-fan-cave :is(img,canvas) {object-position:48% 16%}
 .loadout-location-card.is-shared-tailgate :is(img,canvas) {object-position:24% center}
-.loadout-stadium-air {display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.loadout-stadium-air {display:none;position:absolute;z-index:4;inset:0;width:100%;height:100%;pointer-events:none}
 .is-stadium .loadout-stadium-air {display:block}
+.loadout-stadium-air:not(.is-painted) {visibility:hidden}
+/* The venue's soft edges (gameday-loadout.js, paintEdge), over the venue and its moving parts. */
+.loadout-venue-edge {position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none}
 .loadout-content[inert] .loadout-scene[data-stage="0"] .loadout-location-view,
 .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-current-card .loadout-location-view {
   filter:blur(8px);
@@ -282,6 +286,9 @@ html.is-loading .loadout-intro::before,
   color:color-mix(in srgb,var(--hint-ink) 65%,white);
   filter:drop-shadow(0 0 12px var(--team-accent)) drop-shadow(0 4px 24px #0009);
 }
+/* A weak phone keeps the heart's glow and leaves out the wide dark shadow under it: each is drawn again on every
+   frame of its pop. */
+html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--team-accent))}
 .is-select-demo {
   --select-cue-lead:.8s;
   --loadout-heart-end-opacity:1;
@@ -397,7 +404,7 @@ html.is-loading .loadout-intro::before,
 }
 .loadout-prop > :is(img,canvas,span) {grid-area:1 / 1}
 .loadout-prop > span {align-self:center}
-.loadout-prop:has(.is-art-ready) > span {opacity:0}
+.loadout-prop.has-art > span {opacity:0}
 .loadout-prop img:not(.is-art-ready) {opacity:0}
 .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-items {
   z-index:3;
@@ -891,14 +898,14 @@ html.is-loading .loadout-intro::before,
   /* A finger or the mouse coming down anywhere on the intro (.is-pressed, haptics.js) draws all its words in toward
      the middle of the screen and dims them. Letting go, they pop back out a little past their size as the intro fades
      on into the questions; let go without tapping (a drag), they ease back. */
-  .loadout-intro :is(h2,.loadout-intro-press) {
+  .loadout-intro :is(.loadout-intro-heading,.loadout-intro-press) {
     transition:scale var(--press-in) var(--press-in-ease),opacity var(--press-in) var(--press-in-ease);
   }
-  .loadout-intro:not(.is-continuing):has(> .loadout-intro-continue.is-pressed) :is(h2,.loadout-intro-press) {
+  .loadout-intro:not(.is-continuing):has(> .loadout-intro-continue.is-pressed) :is(.loadout-intro-heading,.loadout-intro-press) {
     scale:.9;
     opacity:.45;
   }
-  .loadout-intro.is-continuing :is(h2,.loadout-intro-press) {
+  .loadout-intro.is-continuing :is(.loadout-intro-heading,.loadout-intro-press) {
     scale:1.06;
     transition:scale .36s cubic-bezier(.25,1.8,.45,1),opacity .12s ease-out;
   }
@@ -919,6 +926,16 @@ html.is-loading .loadout-intro::before,
   .loadout-location-demo:not([hidden]) .loadout-demo-swipe-copy .pack-char::after {
     animation:pack-char-flare 2.8s calc(.5s + var(--char-index) * 30ms) infinite;
   }
+  /* As the pack's instruction does (transitions.css), a weak phone keeps the pulse and leaves out the float and the
+     scrawl through the letters, which would keep something moving on every frame while the cue waits. */
+  html[data-perf="low"] :is(.loadout-intro-continue:not([hidden]) .pack-instruction,
+    .loadout-location-demo:not([hidden]) .loadout-demo-swipe-copy) {
+    animation-name:pack-instruction-in,none,pack-instruction-pulse;
+  }
+  html[data-perf="low"] .loadout-intro-continue:not([hidden]) .pack-char,
+  html[data-perf="low"] .loadout-intro-continue:not([hidden]) .pack-char::after,
+  html[data-perf="low"] .loadout-location-demo:not([hidden]) .loadout-demo-swipe-copy .pack-char,
+  html[data-perf="low"] .loadout-location-demo:not([hidden]) .loadout-demo-swipe-copy .pack-char::after {animation:none}
   /* "Double tap to select" pops in with the hand, then pulses and scrawls once as the hand taps: the pulse squeezes
      at 27% of its 2.8s (.756s in), when the first tap touches down (loadout-demo-tap's 45%, .1s after it starts). */
   .is-select-demo {--select-tap-at:calc(var(--select-cue-lead) + .25s + .1s - .756s)}
@@ -997,6 +1014,15 @@ html.is-loading .loadout-intro::before,
     --letter-delay:calc(var(--word-at) + var(--i) * var(--letter-step,30ms));
     animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
+  }
+  /* as the opening's letters do (football.css): the bloom in two steps short of power, none on a weak phone, where
+     the letters land in the glow they settle to and only scale and fade */
+  html[data-perf="mid"] :is(.loadout-intro,.s-loadout .loadout-content:not([inert])) .opening-letter {
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+  }
+  html[data-perf="low"] :is(.loadout-intro,.s-loadout .loadout-content:not([inert])) .opening-letter {
+    animation-name:intro-letter-in;
+    text-shadow:var(--title-afterglow);
   }
   .loadout-content {
     --word-at:.08s;
@@ -1142,13 +1168,9 @@ html.is-loading .loadout-intro::before,
   .loadout-result-actions .pack-cta {width:100%;height:44px;font-size:1rem}
 }
 
-/* Keep the chapter's own reveals separate from its reversible exit. */
+/* Keep the chapter's own reveals separate from its reversible exit. Its animations hold while it is paused, while
+   its intro waits on the stopwatch clip and while one question fades out (gameday-loadout.js, holdAnimations). */
 .loadout-presentation {position:absolute;inset:0}
-:is(.s-loadout.is-loadout-paused,.loadout-content.is-changing-step) *,
-:is(.s-loadout.is-loadout-paused,.loadout-content.is-changing-step) *::before,
-:is(.s-loadout.is-loadout-paused,.loadout-content.is-changing-step) *::after {
-  animation-play-state:paused!important;
-}
 @property --loadout-step-opacity {syntax:"<number>";inherits:true;initial-value:1}
 @media (prefers-reduced-motion:no-preference) {
   .loadout-presentation {transition:opacity .3s ease-out}

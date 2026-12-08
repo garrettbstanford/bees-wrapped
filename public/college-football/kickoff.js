@@ -485,6 +485,10 @@
       raf = requestAnimationFrame(animate);
       return;
     }
+    if (impactClock === undefined) {
+      impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock') ?? null;
+      numbersPass = !!impactClock;
+    }
     const delta = last === null ? 0 : Math.max(0, time - last);
     const step = heading ? Math.min(delta, MAX_FLIGHT_STEP) : delta;
     elapsed += step;
@@ -518,8 +522,11 @@
         heading = -1;
         if (out === 1) elapsed = Math.max(elapsed, LANDED);
       } else {
-        impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock');
-        numbersPass = !!impactClock;
+        // Thrown through the opening's numbers (transitions.css), the pass keeps time with their clock. The clock is
+        // found on the first frame (undefined until then): asked for here, in the middle of the chapter change, it had
+        // the browser lay the page out early, and again once the change was done.
+        numbersPass = !reduce.matches && slide.classList.contains('breaking-numbers') && !!slide.querySelector('.numbers-break');
+        impactClock = numbersPass ? undefined : null;
         out = heading = elapsed = rolled = 0;
         close = false;
       }
@@ -549,7 +556,7 @@
       cancelAnimationFrame(raf);
       raf = 0;
       last = null;
-      if (active && !document.hidden && !frame.classList.contains('is-picking') && (reduce.matches || impactClock)) draw();
+      if (active && !document.hidden && !frame.classList.contains('is-picking') && (reduce.matches || impactClock !== null)) draw();
     } else if (!raf) {
       draw();
       raf = requestAnimationFrame(animate);
