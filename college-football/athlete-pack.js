@@ -693,49 +693,13 @@
     if (await show(shopPicture, canvas, { opaque:true })) shop.classList.add('is-baked');
   }
 
-  // The sealed pack is the film's first frame cut out along the foil's edge, over the shadow that outline casts
-  // (.pack-film-matte and .pack-subjects, athlete-pack.css). Cut out and shadowed live, that is a mask and a blur over
-  // the whole pack on every frame it bobs. Both are drawn once here instead, and shown until the film rolls.
-  // Both canvases keep their place in the page, empty and unseen without the picture (.has-pack-still).
-  const still = document.createElement('canvas'), shade = document.createElement('canvas');
-  still.className = 'pack-film-still';
-  shade.className = 'pack-film-shade';
-  filmMatte.prepend(shade, still);
-  const SHADE_ROOM = 32;   // CSS pixels around the film for the shadow to fall in (.pack-film-shade)
-  let stillArt, stillWidth = 0;
-  async function bakeStill() {
-    if (phase !== 'sealed' || !slide.classList.contains('has-pack-film')) return;
-    stillArt ||= Promise.all([film.poster, 'art/pack-opening-mask.webp'].map(loadImage));
-    const [poster, matte] = await stillArt;
-    const width = filmMatte.offsetWidth, height = filmMatte.offsetHeight;
-    if (!poster || !matte || !width || phase !== 'sealed' || stillWidth === width) return;
-    const tile = [0, 0, matte.naturalWidth / 8, matte.naturalHeight / 6];   // the sealed foil: the sheet's first frame
-    const cut = scratch(Math.min(poster.naturalWidth, Math.ceil(width * sharpness())), 1);
-    cut.height = Math.round(cut.width * height / width);
-    const ctx = cut.getContext('2d');
-    ctx.drawImage(poster, 0, 0, cut.width, cut.height);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(matte, ...tile, 0, 0, cut.width, cut.height);
-    // drop-shadow(0 12px 12px #0008), which was cast from this same outline. Drawn small, as it is all blur, from an
-    // outline held above the canvas so that only its shadow lands on it.
-    const fine = .42, above = 4000;
-    const cast = scratch((width + SHADE_ROOM * 2) * fine, (height + SHADE_ROOM * 2) * fine);
-    const castCtx = cast.getContext('2d');
-    castCtx.shadowColor = '#0008';
-    castCtx.shadowBlur = 12 * fine;
-    castCtx.shadowOffsetY = 12 * fine + above;
-    castCtx.drawImage(matte, ...tile, SHADE_ROOM * fine, SHADE_ROOM * fine - above, width * fine, height * fine);
-    stillWidth = width;
-    const shown = await Promise.all([show(still, cut), show(shade, cast)]);
-    if (phase !== 'sealed' || shown.includes(false)) return dropStill();
-    slide.classList.add('has-pack-still');
-  }
-  function dropStill() {
-    slide.classList.remove('has-pack-still');
-    still.width = still.height = shade.width = shade.height = stillWidth = 0;
-  }
+  // Keep an ordinary, decoded image on screen until the film presents a moving frame.
+  // Its foil cutout and shadow come from the first film frame and its matte.
+  const sealedImage = filmMatte.querySelector('.pack-film-still');
+  sealedImage.decode().then(() => {
+    if (phase === 'sealed') slide.classList.add('has-pack-still');
+  }).catch(() => {}); // The video poster and matte also show the sealed pack.
   later(bakeShop);
-  later(bakeStill);
 
   let phase = 'sealed', focusReveal = false, filmCallback = 0, filmGuard = 0;
   const hasVideoFrameCallback = typeof film.requestVideoFrameCallback === 'function';
@@ -887,7 +851,7 @@
   function tickFilm(_now, metadata) {
     const index = metadata ? Math.round(metadata.mediaTime * 24) : Math.floor(film.currentTime * 24 + .08);
     if (lastFilmFrame < foilTearFrame && index >= foilTearFrame) window.sound?.effect('foilRip', wrapper);
-    if (index > 0 && stillWidth) dropStill();   // the film itself is showing now
+    if (index > 0) slide.classList.remove('has-pack-still');   // the film itself is showing now
     paintFilm(Math.min(lastTrackedFrame, index));
     scheduleFilmFrame();
   }
@@ -929,7 +893,7 @@
   function filmFailed() {
     if (phase === 'revealed' || (phase === 'opening' && !slide.classList.contains('active'))) return;
     stopFilm();
-    dropStill();
+    slide.classList.remove('has-pack-still');
     slide.classList.remove('has-pack-film', 'has-film-card', 'is-filming');
     flight.style.clipPath = '';
   }
@@ -1125,7 +1089,7 @@
     settleTitle?.();
     settleTitle = null;
     stopFilm();
-    dropStill();
+    slide.classList.remove('has-pack-still');
     // The film has played its one time: let go of its decoder, which phones have few of
     film.removeAttribute('src');
     film.load();
@@ -1393,7 +1357,6 @@
     clearTimeout(resized);
     resized = setTimeout(() => {
       later(bakeShop);
-      later(bakeStill);
       later(() => deck.forEach(card => {
         printFront(card);
         if (card.backWidth) printBack(card);

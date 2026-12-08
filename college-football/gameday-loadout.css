@@ -493,11 +493,15 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   pointer-events:none;
 }
 .loadout-post-card {
+  position:relative;
   width:min(100%,var(--loadout-art-width),calc((100cqh - var(--loadout-post-top) - var(--loadout-post-bottom)
     - var(--loadout-post-header) - var(--loadout-post-footer)) * .8));
   border-radius:18px;
-  box-shadow:0 14px 40px #0009;
   pointer-events:auto;
+}
+.loadout-post-card::before {
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  box-shadow:0 14px 40px #0009;pointer-events:none;
 }
 .loadout-post-header {
   display:flex;
@@ -1080,12 +1084,13 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   .loadout-gesture {transition:opacity .35s ease-out}
   .is-presenting-question .loadout-result-title {animation:loadout-result-title-dock var(--loadout-question-duration) both}
   .has-loadout .loadout-content:not(.is-presenting-question,.is-result-ready) .loadout-result-title .opening-letter {
-    animation:none;
+    animation:none;opacity:0;
   }
-  .is-presenting-question .loadout-post-card {box-shadow:none;pointer-events:none}
-  .is-presenting-question .loadout-post-art {background:transparent}
-  .is-presenting-question :is(.loadout-post-header,.loadout-post-background,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
-  .is-presenting-question .loadout-post-art::before {visibility:hidden}
+  .loadout-content:not(.is-result-ready) .loadout-post-card {pointer-events:none}
+  .loadout-content:not(.is-result-ready) .loadout-post-card::before {opacity:0}
+  .loadout-content:not(.is-result-ready) .loadout-post-art {background:transparent}
+  .loadout-content:not(.is-result-ready) :is(.loadout-post-header,.loadout-post-background,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
+  .loadout-content:not(.is-result-ready) .loadout-post-art::before {visibility:hidden}
   .is-result-ready :is(.loadout-post-header,.loadout-post-background,.loadout-portrait,.loadout-post-items,.loadout-post-cheer,.loadout-post-actions,.loadout-result-actions),
   .is-result-ready .loadout-post-art::before {
     animation:loadout-result-fade .58s ease-out both;
@@ -1195,7 +1200,7 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   .loadout-previous-art {z-index:2;pointer-events:none;animation:loadout-art-out .32s ease-out both}
   .loadout-stadium-air,.loadout-venue-motion,.loadout-prop .is-art-ready {animation:loadout-result-fade .24s ease-out both}
   .fan-cave-tv,.loadout-prop > span {transition:opacity .24s ease-out}
-  .loadout-post-card {transition:box-shadow .58s ease-out}
+  .loadout-post-card::before {transition:opacity .58s ease-out}
   .loadout-post-art {transition:background-color .58s ease-out}
   .loadout-choice-label.is-leaving {animation:loadout-label-out .16s ease-in both}
   .loadout-choice-label.is-leaving .opening-letter {animation-play-state:paused!important}

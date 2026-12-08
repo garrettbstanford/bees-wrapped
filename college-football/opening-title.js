@@ -105,12 +105,13 @@
     picking = !picking;
     const run = ++leaving;
     if (picking) return frame.classList.remove('opening-leaving');
-    // The picker's own transitions; reading them brings the styles up to date, with the class already on
-    const fades = picker.getAnimations().filter(fade => 'transitionProperty' in fade).map(fade => fade.finished.catch(() => {}));
+    const fade = picker.getAnimations().find(animation => animation.animationName === 'opening-cover-out');
     const swap = tag ? tag.getAnimations({ subtree: true }).filter(part => SWAP.test(part.animationName)) : [];
     const into = swap[0]?.effect.getComputedTiming().progress;   // null before the first
     if (!(into > 0 && into < SWAP_ENDS)) swap.forEach(part => part.pause());
-    Promise.all(fades).then(() => { if (run === leaving) frame.classList.remove('opening-leaving'); });
+    const finish = () => { if (run === leaving) frame.classList.remove('opening-leaving'); };
+    if (fade) fade.finished.then(finish, finish);
+    else finish();
   }).observe(frame, { attributes: true, attributeFilter: ['class'] });
 
   // The name's glint (football.css, opening-name-glint) is one crossing, played again here every 9 s while the
