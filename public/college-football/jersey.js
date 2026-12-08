@@ -26,7 +26,8 @@
   const displayCase = slide.querySelector('.jersey-case');
   const nameField = editor.elements['jersey-name'];
   const numberField = editor.elements['jersey-number'];
-  const swatches = slide.querySelectorAll('.jersey-swatches button');
+  const swatchGroup = slide.querySelector('.jersey-swatches');
+  const swatches = swatchGroup.querySelectorAll('button');
   const schoolColor = season.colors.red;
   const uniforms = {
     team: {
@@ -105,7 +106,7 @@
     }
   }
   // The same work done in the page's spare moments: as many pieces as each has room for, then on in the next. A
-  // moment that came late (the page is busy), or that the browser can't measure, takes up to a frame's worth, a tenth
+  // moment that came late (the page is busy), or that the browser can't measure, takes a small slice, a tenth
   // of a second apart, so the jersey is still ready within a few seconds. When the viewer arrives at the jersey the
   // rest is done straight through: it can't show without it.
   function spareWork(work) {
@@ -114,7 +115,7 @@
       function next(deadline) {
         wait = 0;
         const idle = deadline && !deadline.didTimeout;
-        const until = performance.now() + (idle ? 30 : 10);   // a long idle moment still ends well short of a long task
+        const until = performance.now() + 5;
         const room = () => hurry || (performance.now() < until && (!idle || deadline.timeRemaining() > 2));
         try {
           for (;;) {
@@ -425,7 +426,9 @@
     clearTimeout(shareTimer);
     if (!artwork || !saved) return;
     const design = saved;
-    renderStory().toBlob(blob => {
+    const output = renderStory();
+    output.toBlob(blob => {
+      output.width = output.height = 0;
       if (saved !== design) return;
       if (!blob) { status.textContent = 'The story image couldn’t be prepared.'; return; }
       file = new File([blob], `${season.slug}-jersey-story.png`, { type:'image/png' });
@@ -488,7 +491,7 @@
     [spotlights, '::before', ['opacity']],
     [spotlights, '::after', ['opacity', 'translate']],
     [glare, null, ['opacity']],
-    [glare, '::before', ['scale']],
+    [glare, '::before', ['opacity']],
   ];
   let lightBlends = [], returningLight = null;
 
@@ -577,7 +580,9 @@
     renderJersey();
     const focusEditor = editor.contains(document.activeElement);
     editor.inert = true;
+    swatchGroup.inert = true;
     reopen.hidden = false;
+    actions.classList.add('is-revealing');
     actions.inert = false;
     story.removeAttribute('aria-hidden');
     holdPreview(true);
@@ -601,6 +606,7 @@
     reopen.hidden = true;
     actions.inert = true;
     editor.inert = false;
+    swatchGroup.inert = false;
     story.setAttribute('aria-hidden', 'true');
     carry(() => slide.classList.remove('is-jersey-preview'));
     stopHeartFlurries();
@@ -617,7 +623,6 @@
   nameField.placeholder = season.mascot;
   numberField.value = defaultNumber;
   numberField.placeholder = defaultNumber;
-  const swatchGroup = slide.querySelector('.jersey-swatches');
   const selectedSwatch = () => [...swatches].findIndex(swatch => swatch.dataset.uniform === uniformColor);
   // A swipe through the colors changes the jersey as it passes each one, and shines once it lets go (shine = false)
   function selectUniform(index, shine = true) {
@@ -650,7 +655,7 @@
   // before the story's own swipe handling sees it (app.js, which registers after this).
   const lastSwatch = swatches.length - 1;
   const swipeReady = () => slide.classList.contains('active') && !saved && !editor.contains(document.activeElement) &&
-    getComputedStyle(swatchGroup).visibility === 'visible';
+    getComputedStyle(swatches[0]).visibility === 'visible';
   let swipe = null, wheelSwipe = null, swiped = false;
   function startSwipe(along) {
     const ring = new DOMMatrix(getComputedStyle(swatchGroup, '::after').transform);   // from wherever it is now
@@ -808,6 +813,9 @@
     });
   });
   reopen.addEventListener('click', () => showEditor(true));
+  actions.addEventListener('transitionend', event => {
+    if (event.target === actions && event.propertyName === 'opacity' && actions.inert) actions.classList.remove('is-revealing');
+  });
   slide.addEventListener('storymove', event => {
     if (event.detail > 0 && !saved) {
       event.preventDefault();
@@ -871,8 +879,7 @@
       if (!slide.classList.contains('active') && getComputedStyle(slide).visibility === 'visible') {
         await new Promise(resolve => slide.addEventListener('slidehidden', resolve, { once:true }));
       }
-      // Warmed a chapter ahead, the jersey is made a little at a time in that chapter's spare moments, so none of
-      // its frames wait on it (spareWork).
+      // Build the uniform in idle slices until its editor actually needs it.
       const design = () => saved ?? readFields();
       const art = await spareWork(function* () {
         const fabric = { ...(yield* readFabric(uniform)), dyes:new Map() };
@@ -907,12 +914,18 @@
     ink.drawImage(canvas, inset, inset, side, side, 0, 0, thumbnail.width, thumbnail.height);
     thumbnail.hidden = false;
   };
-  // Warm the artwork one chapter before the editor opens.
+  // Start once the cover assets have loaded. The loading screen can finish independently.
+  const fullRecap = !new URLSearchParams(location.search).has('s');
+  if (fullRecap) window.addEventListener('wrappedopeningloaded', () => whenIdle(loadArtwork, 250), { once:true });
   // The first visit opens on the spotlight swinging through the camera (.is-first-visit, transitions.css). The mark
   // stays until the next visit, so that entrance keeps its timing all the way through.
   let visited = false;
   frame.addEventListener('slideenter', event => {
-    if (event.detail === slide || event.detail === slide.previousElementSibling || event.detail?.matches('.s-loadout')) loadArtwork();
+    if (event.detail === slide || event.detail?.matches('.s-loadout')) loadArtwork();
+    else if (fullRecap && !loading && event.detail === slide.previousElementSibling) {
+      const pack = event.detail;
+      setTimeout(() => { if (pack.classList.contains('active')) loadArtwork(); }, 750);
+    }
     if (event.detail !== slide) return;
     slide.classList.toggle('is-first-visit', !visited);
     visited = true;

@@ -180,10 +180,18 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
 .loadout-scene {
   overflow:hidden;
   isolation:isolate;
-  background:linear-gradient(155deg,color-mix(in srgb,var(--team-red) 36%,#242129),#100e13);
+  background:#08080a;
 }
-.loadout-venue-stack,.loadout-location-card {background:inherit;overflow:hidden}
-.loadout-current-card {z-index:1}
+.loadout-venue-stack {--location-gap:10px;--location-stride:calc(100% + var(--location-gap))}
+.loadout-location-card {visibility:hidden;overflow:hidden;contain:paint;background:#08080a}
+.loadout-scene[data-stage="0"] .loadout-location-card {border-radius:14px}
+.loadout-current-card,.loadout-location-card[data-side] {visibility:inherit}
+.loadout-location-card[data-side="right"] {translate:var(--location-stride)}
+.loadout-location-card[data-side="left"] {translate:calc(-1 * var(--location-stride))}
+.loadout-scene.is-location-dragging .loadout-venue-stack {will-change:transform}
+@media (prefers-reduced-motion:no-preference) {
+  .is-location-dragging :is(.loadout-current-card,.loadout-location-card[data-side]) {will-change:transform}
+}
 .loadout-location-card img,.loadout-venue-motion {object-fit:cover;object-position:center}
 .loadout-venue-motion {pointer-events:none}
 .fan-cave-tv {
@@ -221,7 +229,7 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
    .16s a step change may hold it), it hides the photo and soft edges under it in a card: as the card is swiped they
    would be drawn again, unseen, on every frame. */
 .is-stadium > .loadout-location-view:has(> .loadout-stadium-air.is-opaque.is-painted) >
-  :is(.loadout-location,.loadout-location-under,.loadout-venue-edge) {
+  :is(.loadout-location,.loadout-venue-edge) {
   animation:loadout-covered 0s .4s both;
 }
 @keyframes loadout-covered {to {visibility:hidden}}
@@ -881,7 +889,6 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
 @media (prefers-reduced-motion:no-preference) {
   .loadout-location-view {transition:filter .28s ease-out,scale .28s ease-out}
   .loadout-dots button {transition:--loadout-dot-focus .22s ease-out}
-  .loadout-scene.is-location-dragging ~ .loadout-details .loadout-dots button {transition:none}
   .loadout-intro:not([hidden]) {
     /* The hand crosses twelve between frames 49 and 50 of the 60 fps clip, which ends at rest on frame 68. */
     --watch-hit:.827s;

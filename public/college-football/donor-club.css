@@ -93,7 +93,7 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s;
 }
 .football[data-member-card="open"] .member-card-backdrop {opacity:1;visibility:visible;transition-delay:0s}
-.football[data-member-card="open"] :is(.top,.bottom,.progress) {opacity:0;visibility:hidden}
+.football[data-member-card="open"] :is(.top,.progress) {opacity:0;visibility:hidden}
 .supporter-card {
   --club-metal:#c9a45c;
   position:absolute;left:0;right:0;top:calc(46cqh - min(58.3cqw,33cqh));margin-inline:auto;
@@ -177,7 +177,7 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   .member-card-close {transition:opacity .2s ease,scale .3s cubic-bezier(.3,1.5,.5,1),visibility 0s .2s}
   .football[data-member-card="open"] .member-card-close {transition-delay:.25s,.25s,0s}
   .football[data-member-card="open"] .supporter-card.is-dragging .member-card-close {transition-delay:0s}
-  .football[data-member-card="open"] :is(.top,.bottom,.progress) {transition:opacity .3s ease,visibility 0s .3s}
+  .football[data-member-card="open"] :is(.top,.progress) {transition:opacity .3s ease,visibility 0s .3s}
   .football:is([data-member-card="note"],[data-member-card="open"]) .club-card-front::after {
     animation:club-card-shine 5s ease-in-out 1.6s infinite;
   }
@@ -426,9 +426,6 @@ html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop
 .locker-film-player[hidden] {display:none}
 .locker-film-player :is(iframe,video) {display:block;width:100%;height:100%;border:0;background:#000}
 .locker-film-title {margin:0;padding-inline:4px;font:800 18px/1.2 Barlow,sans-serif}
-
-/* While a gift is open, its close button is the way back to the room. */
-.football.is-locker-sheet .chapter-next {opacity:0;pointer-events:none}
 
 @media (prefers-reduced-motion:no-preference) {
   .s-locker.active .locker-heading {animation:club-rise .7s cubic-bezier(.2,.8,.2,1) .2s both}

@@ -25,6 +25,16 @@
     spill.alt = '';
     spill.src = new URL('art/scoreboard-spill.webp', document.currentScript.src);
     spill.className = 'scoreboard-spill';
+    // The spill is the last layer of the board's entrance. Once it lands, the canvases
+    // and confetti hold their own frames and the rig can take its ordinary CSS exit.
+    spill.addEventListener('animationend', event => {
+      if (event.animationName === 'scoreboard-spill-on' && slide.classList.contains('active')) {
+        slide.dataset.scoreboardSettled = '';
+      }
+    });
+    frame.addEventListener('slideenter', ({detail}) => {
+      if (detail === slide) delete slide.dataset.scoreboardSettled;
+    });
     spill.setAttribute('aria-hidden','true');
     face.after(screen, spill, reflections);
     face.classList.add('is-projected');
@@ -1076,7 +1086,7 @@
         element.style.cssText = `width:${sprite.width}px;height:${sprite.height}px;transform-origin:${sprite.x}px ${sprite.y}px`;
         paper.style.backgroundImage = `url(${sprite.url})`;
         // Each piece's motions run from its own start to the same end, where they hold
-        const timing = { delay:piece.delay*1000, fill:'both' };
+        const timing = { id:'scoreboard-confetti', delay:piece.delay*1000, fill:'both' };
         const fall = element.animate(fallFrames(piece, sprite), { ...timing, duration:piece.fall*1000, iterations:(end-piece.delay)/piece.fall });
         const tumble = paper.animate(TUMBLE, { ...timing, duration:piece.tumble*1000, iterations:(end-piece.delay)/piece.tumble,
           direction:'alternate', easing:'ease-in-out' });

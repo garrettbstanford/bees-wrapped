@@ -23,23 +23,25 @@
     { time:7.04, x:.16, y:.1, size:.44, kind:'chrysanthemum', color:2, pistil:0, finish:'strobe' },
   ];
 
-  // rate paces the drawing (perf.js, pacer)
-  function shells(canvas, show, repeat, reflect, rate) {
+  function shells(canvas, show, repeat, reflect) {
+    const rivalry = canvas.classList.contains('rivalry-fireworks');
     const scene = window.createStadiumFireworks(canvas, show, {
       colors:window.footballSeason.colors.fireworks, repeat, reflect,
-      distant:canvas.classList.contains('rivalry-fireworks'),
+      distant:rivalry,
     });
     if (!scene) return;
     reflect?.ahead?.(scene.bursts, scene.whiteGlow);
     const playCue = ({effect, pan, strength}) => window.sound?.effect(effect, canvas, {pan, strength});
     const chapter = canvas.closest('.slide');
-    const adaptSky = canvas.classList.contains('scoreboard-fireworks') && devicePixelRatio > 1 && matchMedia('(pointer: coarse)').matches;
-    let pixelRatio = 1.5, frames = 0, late = 0;
-    scene.resize();
+    const adaptSky = devicePixelRatio > 1 && matchMedia('(pointer: coarse)').matches;
+    // Spend the phone's drawing budget on moving the sparks every frame. The photo and type stay full resolution.
+    let pixelRatio = rivalry && adaptSky ? window.storyPerf.pick(1.25, 1) : 1.5;
+    let frames = 0, late = 0;
+    scene.resize(pixelRatio);
     const repaint = window.storyTheme.animateScene(chapter, (clock, before) => {
       // Several missed frames in a short stretch indicate that the phone needs a smaller
       // transparent surface to blend. Keep every particle and draw on the same clock.
-      if (adaptSky && pixelRatio > 1) {
+      if (adaptSky && pixelRatio > 1 && !window.storyPerf.low) {
         if (clock === 0) { frames = 0; late = 0; }
         if (clock > before) {
           frames++;
@@ -55,7 +57,7 @@
         }
       }
       scene.paint(clock, before, playCue);
-    }, scene.end, rate);
+    }, scene.end);
     new ResizeObserver(() => { scene.resize(pixelRatio); repaint(); }).observe(canvas);
     scene.ready.then(repaint);
     const motion = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -130,7 +132,7 @@
     const maps = new Map();
     function fit() {
       if (!scene.clientWidth || !scene.clientHeight) return;
-      const w = canvas.width = Math.min(384,scene.clientWidth);
+      const w = canvas.width = Math.min(window.storyPerf.pick(384,256),scene.clientWidth);
       full = Math.round(w * scene.clientHeight / scene.clientWidth);
       boxes = masks.map(mask => mask && box(mask,w,full));
       top = Math.min(Math.floor(full*FIELD),...boxes.map(b => b ? b.y : full));
@@ -271,10 +273,11 @@
     let baking=0, show=null, building=null;
     const motion=matchMedia('(prefers-reduced-motion: no-preference)');
     function bakeAhead() {
-      if (baking || !show || !field || dark || !motion.matches) return;
+      if (baking || !show || !field || dark || !motion.matches || maps.size===show.bursts.length) return;
       const work=deadline => {
         baking=0;
         if (!field || dark || !motion.matches) return;
+        const start=performance.now();
         do {
           if (!building) {
             const next=show.bursts.find(burst => !maps.has(burst));
@@ -283,20 +286,15 @@
           }
           building.steps.shift()();
           if (!building.steps.length) building=null;
-        } while (deadline?.timeRemaining() > 12);
+        } while (performance.now()-start < 3 && deadline?.timeRemaining() > 4);
         bakeAhead();
       };
-      baking=window.requestIdleCallback ? requestIdleCallback(work,{timeout:250}) : setTimeout(work,100);
-    }
-    // A shell that breaks before the phone had a moment to build its light has the rest of it built at once
-    function bakeNow(burst) {
-      if (building?.burst!==burst) building={ burst, steps:bake(burst,show.whiteGlow) };
-      while (building.steps.length) building.steps.shift()();
-      building=null;
+      baking=window.requestIdleCallback ? requestIdleCallback(work,{timeout:80}) : setTimeout(work,20);
     }
     // The rim on the lettering is set only when it changes: each change restyles everything under the layout.
     // Below the top level football.css leaves the rim off, and it is left transparent here.
     const rims=['',''];
+    let lastRimFrame=-1;
     function rim(i, color) {
       if (rims[i]===color) return;
       rims[i]=color;
@@ -325,19 +323,21 @@
       light.clearRect(0,0,canvas.width,canvas.height);
       if (ground) ground.clearRect(0,0,ground.canvas.width,ground.canvas.height);
       light.globalCompositeOperation='lighter';
-      const sides=[[0,0,0,0],[0,0,0,0]];
-      let baked=false;
+      // The very soft rim on the lettering can change less often than the ground light or the sparks.
+      const rimFrame=Math.floor(clock*15);
+      const sides=window.storyPerf.high && rimFrame!==lastRimFrame ? [[0,0,0,0],[0,0,0,0]] : null;
+      lastRimFrame=rimFrame;
+      if (!window.storyPerf.high) {
+        rim(0,'transparent');
+        rim(1,'transparent');
+      }
       for (const burst of bursts) {
         const elapsed=clock-burst.time;
         const age=elapsed<0 ? elapsed : elapsed%repeat;
         if (age<0 || age>=burst.kind.life) continue;
-        // One a frame at most
-        if (!maps.has(burst)) {
-          if (baked) continue;
-          bakeNow(burst);
-          baked=true;
-        }
-        const {flash,tint,shadow,rgb}=maps.get(burst);
+        const map=maps.get(burst);
+        if (!map) continue;
+        const {flash,tint,shadow,rgb}=map;
         const embers=(1-age/burst.kind.life)**2, ignition=Math.exp(-age*9);
         const color=.19*embers, white=.08*ignition;
         if (ground) {
@@ -348,6 +348,7 @@
         light.drawImage(tint,0,0);
         light.globalAlpha=white;
         light.drawImage(flash,0,0);
+        if (!sides) continue;
         for (const [side,mix] of sides.entries()) {
           const falloff=1/(1+((side-burst.x)/.4)**2);
           for (let c=0;c<3;c++) mix[c]+=falloff*(color*rgb[c]+white*255);
@@ -355,9 +356,8 @@
         }
       }
       light.globalAlpha=1;
-      const rimmed=window.storyPerf.high;
-      sides.forEach(([r,g,b,power],i) => {
-        rim(i,rimmed && power ? 'rgba('+[r,g,b].map(v=>Math.round(v/power)).join(',')+','+Math.min(.95,power).toFixed(2)+')' : 'transparent');
+      sides?.forEach(([r,g,b,power],i) => {
+        rim(i,power ? 'rgba('+[r,g,b].map(v=>Math.round(v/power)).join(',')+','+Math.min(.95,power).toFixed(2)+')' : 'transparent');
       });
     }
     // The show's shells, from the start, so their light can be built before the chapter
@@ -370,6 +370,5 @@
 
   const RIVALRY_REPEAT = 7.5;
   const rivalry = document.querySelector('.rivalry-fireworks');
-  // The rivalry's shells are the backdrop to its score and highlights: below the top level they are drawn 30 times a second
-  if (rivalry) shells(rivalry, RIVALRY_SHOW, RIVALRY_REPEAT, rivalryReflections(document.querySelector('.rivalry-glints'), RIVALRY_REPEAT), 'ambient');
+  if (rivalry) shells(rivalry, RIVALRY_SHOW, RIVALRY_REPEAT, rivalryReflections(document.querySelector('.rivalry-glints'), RIVALRY_REPEAT));
 })();

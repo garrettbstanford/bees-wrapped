@@ -229,6 +229,7 @@
      the board itself leaves with the screen, its glow on the frame flickering out with it. Going back the camera
      pulls away from a board that stays lit. */
   .scoreboard:not(.active) :is(.stadium-optics,.scoreboard-confetti) {animation:story-fade-out .24s ease-in both}
+  .football.story-back .scoreboard.is-exiting[data-scoreboard-settled] .scoreboard-spill {opacity:.7}
   .football:not(.story-back) .scoreboard:not(.active) .scoreboard-spill {animation:scoreboard-spill-glitch .27s step-end both}
   @keyframes scoreboard-spill-glitch {   /* in the glitch's 45ms frames */
     0% {opacity:.7}
@@ -287,7 +288,6 @@
   .s-jersey:not(.active) .jersey-spotlights i {opacity:0;transform:rotate(12deg);--beam-spread:12deg}
   .s-jersey:not(.active) .jersey-spotlights::before {opacity:1}
   .s-jersey:not(.active) .jersey-spotlights::after,.s-jersey:not(.active) .jersey-glare {opacity:0}
-  .s-jersey:not(.active) .jersey-glare::before {scale:.1}
   .s-jersey:not(.active) .jersey-tap {animation:story-fade-out .16s ease-in both}
   .s-jersey:not(.active) .jersey-case {animation:jersey-case-out .32s var(--exit) .04s both}
   @keyframes jersey-case-out {to {opacity:0;transform:translateY(calc(var(--away) * 4cqh)) scale(.9)}}
@@ -527,10 +527,9 @@
   }
   .s-jersey.active.is-first-visit .jersey-glare::before {animation:jersey-bloom-on 1.5s linear .2s backwards}
   @keyframes jersey-bloom-on {
-    0% {scale:.1}
-    14% {scale:.3;animation-timing-function:cubic-bezier(.5,0,.7,1)}
-    34% {scale:3.2;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
-    80% {scale:.24}
+    0%,14% {opacity:0;animation-timing-function:cubic-bezier(.5,0,.7,1)}
+    34% {opacity:1;animation-timing-function:cubic-bezier(.25,.6,.35,1)}
+    80%,100% {opacity:0}
   }
   .s-jersey.active.is-first-visit .jersey-spotlights::before {animation:jersey-room-up .7s ease-out .62s backwards}
   @keyframes jersey-room-up {from {opacity:1}}

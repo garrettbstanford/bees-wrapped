@@ -7,7 +7,6 @@
   color:var(--team-paper);
   isolation:isolate;
 }
-.football[data-active-slide~="s-jersey"] #share {visibility:hidden}
 .football[data-active-slide~="s-jersey"] .shared-pill {display:none}
 .football.hold[data-active-slide~="s-jersey"]:not(.shared) .progress {opacity:1;visibility:visible}
 
@@ -85,26 +84,22 @@
 /* A phone drawing less goes without the few motes in front of the case, and a weak one without dust at all: it is
    two screen-wide canvases redrawn for as long as the room is up. */
 html:not([data-perf="high"]) .jersey-dust.is-near,html[data-perf="low"] .jersey-dust {display:none}
-/* The lamp's glare: a white-hot bloom about the lamp, above the top edge. At rest just a glow at the edge; turned
-   on the camera it swells to fill the screen. */
+/* Crossfade the flash over the resting glow. Both gradients fit the viewport even at peak brightness. */
 .jersey-glare {
   position:absolute;
   inset:0;
   overflow:hidden;
   pointer-events:none;
   opacity:.14;
+  --bloom-stops:#fffdf6,#fff6de 12%,#ffe9b8d9 28%,#ffd48c5c 52%,transparent;
+  background:radial-gradient(circle 24.2cqh at 16% calc(-1 * var(--lamp-rise)),var(--bloom-stops));
 }
 .jersey-glare::before {
   content:"";
   position:absolute;
-  left:16%;
-  top:calc(-1 * var(--lamp-rise));
-  translate:-50% -50%;
-  border-radius:50%;
-  width:220cqh;
-  aspect-ratio:1;
-  scale:.22;
-  background:radial-gradient(closest-side,#fffdf6,#fff6de 12%,#ffe9b8d9 28%,#ffd48c5c 52%,transparent);
+  inset:0;
+  opacity:0;
+  background:radial-gradient(circle 352cqh at 16% calc(-1 * var(--lamp-rise)),var(--bloom-stops));
 }
 
 /* The entrance, in order, each part starting as the one before it finishes: the light comes up (transitions.css), the
@@ -126,6 +121,7 @@ html:not([data-perf="high"]) .jersey-dust.is-near,html[data-perf="low"] .jersey-
   inset:max(58px,8.3cqh) 5cqw max(42px,6.3cqh);
   container-type:size;
   --jersey-center:50%;
+  --jersey-story-center:51%;
   --jersey-case-width:min(91cqw,75cqh);
   --jersey-case-top:calc(100% - var(--jersey-center) + var(--jersey-case-width) / 2);
   --jersey-hint-gap:clamp(8px,1.8cqh,13px);
@@ -133,7 +129,7 @@ html:not([data-perf="high"]) .jersey-dust.is-near,html[data-perf="low"] .jersey-
   --jersey-story-width:min(79cqw,48cqh,max(110px,calc((54cqh - 104px) * 9 / 8)));
   --jersey-preview-case-width:calc(var(--jersey-story-width) * .89);
 }
-.is-jersey-preview .jersey-content {--jersey-center:46%}
+.is-jersey-preview .jersey-content {--jersey-center:var(--jersey-story-center)}
 .jersey-content.is-keyboard-compact {
   --jersey-keyboard-top:clamp(38px,14cqh,56px);
   top:calc(var(--jersey-viewport-top) + var(--jersey-keyboard-top));
@@ -419,7 +415,7 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
   font-size:max(16px,23cqw);
 }
 .jersey-reopen {top:44%;width:37%;height:37%;cursor:pointer}
-.jersey-content [inert] {visibility:hidden}
+.jersey-editor[inert] {visibility:hidden}
 .is-jersey-entering .jersey-editor {animation:jersey-controls-in .34s var(--jersey-controls-at) both}
 @keyframes jersey-controls-in {from {visibility:hidden;opacity:0}}
 .jersey-edit-hint {
@@ -445,20 +441,25 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
 
 .jersey-footer {
   position:absolute;
-  inset-inline:0;
-  top:calc(var(--jersey-center) + var(--jersey-case-width) / 2 + clamp(10px,2.5cqh,17px));
-  display:grid;
-  place-items:start center;
+  inset:0;
+  pointer-events:none;
 }
-.is-jersey-preview .jersey-footer {
-  top:calc(var(--jersey-center) + var(--jersey-story-width) * 8 / 9 + 10px);
+/* Keep both rows at their own final positions while one fades into the other. */
+.jersey-footer > div {
+  position:absolute;
+  left:50%;
+  translate:-50% 0;
+  width:max-content;
+  max-width:100%;
+  pointer-events:auto;
+  transition:opacity .34s ease-in-out;
 }
+.jersey-footer > [inert] {opacity:0;pointer-events:none}
 .jersey-swatches {
   --swatch-size:clamp(50px,13.5cqw,58px);   /* each color's tap target; its dot and the ring that marks it scale with it */
-  position:relative;
+  top:calc(50% + var(--jersey-case-width) / 2 + clamp(10px,2.5cqh,17px));
   display:flex;
   justify-content:center;
-  grid-area:1 / 1;
 }
 .jersey-swatches::after {
   content:"";
@@ -476,8 +477,10 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
   transition:transform .32s cubic-bezier(.22,.85,.22,1.09);
 }
 .jersey-swatches.is-swiping::after {transition:none}
-.is-jersey-preview .jersey-swatches {display:none}
-.is-jersey-entering .jersey-swatches {animation:jersey-controls-in .34s var(--jersey-controls-at) both}
+.s-jersey:is(.is-jersey-entering,.has-seen-jersey-reveal) .jersey-swatches > button,
+.s-jersey:is(.is-jersey-entering,.has-seen-jersey-reveal) .jersey-swatches::after {
+  animation:jersey-controls-in .34s var(--jersey-controls-at) backwards;
+}
 .jersey-swatches button {
   display:grid;
   place-items:center;
@@ -515,8 +518,8 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
 .is-jersey-entering .jersey-tap {animation:jersey-rise .42s var(--jersey-controls-at) both ease-out}
 .is-jersey-preview .jersey-tap {visibility:hidden}
 .jersey-actions {
+  top:calc(var(--jersey-story-center) + var(--jersey-story-width) * 8 / 9 + 10px);
   display:grid;
-  grid-area:1 / 1;
   justify-items:center;
   gap:8px;
   --jersey-social-size:clamp(34px,6cqh,44px);
@@ -541,6 +544,10 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
 }
 .jersey-share svg {width:1rem;height:1rem}
 .jersey-socials {display:flex;gap:var(--jersey-social-gap);padding-top:3px}
+@container recap (max-width:350px) {
+  /* Center the social icons between the chapter arrow and the two playback controls. */
+  .football:not(.shared) .jersey-socials {translate:-25px 0}
+}
 .jersey-social {
   position:relative;
   width:var(--jersey-social-size);
@@ -589,9 +596,9 @@ html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
   --bubble-tilt:15deg;
   --social-delay:.52s;
 }
-.is-jersey-preview .jersey-share {animation:jersey-rise .32s .18s both ease-out}
-.is-jersey-preview .jersey-social {animation:jersey-social-pop .78s var(--social-delay,.36s) both ease-out}
-.is-jersey-preview .jersey-social::after {
+.jersey-actions.is-revealing .jersey-share {animation:jersey-rise .32s .18s backwards ease-out}
+.jersey-actions.is-revealing .jersey-social {animation:jersey-social-pop .78s var(--social-delay,.36s) backwards ease-out}
+.jersey-actions.is-revealing .jersey-social::after {
   animation:jersey-social-shimmer .44s calc(var(--social-delay,.36s) + .42s) both ease-in-out;
 }
 /* a weak phone leaves the sheen off the share buttons: it is repainted on every frame it crosses them, just as the
@@ -612,6 +619,7 @@ html[data-perf="low"] .jersey-social::after {content:none}
   100% {transform:none}
 }
 .jersey-share:disabled,.jersey-social:disabled {opacity:.55;cursor:default}
+.jersey-share,.jersey-social {transition:opacity .24s ease}
 .jersey-actions button:focus-visible,.jersey-reopen:focus-visible,.jersey-editor input:focus-visible {
   outline:2px solid var(--team-paper);
   outline-offset:2px;
@@ -631,22 +639,24 @@ html[data-perf="low"] .jersey-social::after {content:none}
 @media (prefers-reduced-motion:reduce) {
   .jersey-previous {display:none}
   .jersey-swatches::after,.jersey-swatches button::before {transition:none}
-  .s-jersey *,.jersey-social::after,.jersey-edit-hint::before,.jersey-shine::before {animation:none!important;transition:none!important}
+  .s-jersey *,.jersey-social::after,.jersey-edit-hint::before,.jersey-shine::before {animation:none!important}
+  .s-jersey :not(.jersey-swatches,.jersey-actions),.jersey-social::after,.jersey-edit-hint::before,.jersey-shine::before {transition:none!important}
+  .jersey-footer > div {transition-duration:.16s}
 }
 @container recap (max-height:460px) {
-  .is-jersey-preview .jersey-content {
-    --jersey-center:39%;
+  .jersey-content {
+    --jersey-story-center:42%;
     --jersey-story-width:min(50cqw,48cqh);
   }
   .jersey-actions {gap:3px;--jersey-social-size:30px}
   .jersey-footer {z-index:2}
 }
 @container recap (max-height:460px) and (min-width:330px) {
-  .is-jersey-preview .jersey-content {
-    --jersey-center:56%;
+  .jersey-content {
+    --jersey-story-center:60%;
     --jersey-story-width:min(37cqw,51cqh);
   }
   .is-jersey-preview .jersey-stage {width:49%}
-  .is-jersey-preview .jersey-footer {inset:30% 6% auto 49%}
+  .jersey-footer > .jersey-actions {inset:34% 6% auto 49%;width:auto;translate:none}
   .is-jersey-preview .jersey-share {padding-inline:10px;--action-size:.9rem;text-wrap:balance}
 }

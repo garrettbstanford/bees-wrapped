@@ -1153,7 +1153,7 @@ html[data-perf="low"] .pack-film-shine {display:none}
   html[data-perf="low"] .is-pull-lit:not(.is-pull-title) .pack-card-mount:first-child .pack-pull-light {display:none}
   html[data-perf="low"] .is-pull-lit:not(.is-pull-title) .pack-card-flight::before,
   html[data-perf="low"] .is-pull-lit:not(.is-pull-title) .pack-card-flight::after {content:none}
-  .s-pack.active.is-pull-lit ~ :is(.top,.bottom,.progress) {animation:pack-light-clear var(--pull-white-time) var(--pull-white-at) ease-in-out both}
+  .s-pack.active.is-pull-lit ~ :is(.top,.progress) {animation:pack-light-clear var(--pull-white-time) var(--pull-white-at) ease-in-out both}
   .s-pack.is-pull-title {
     --intro-start:.06s;
     --intro-settle-at:var(--pull-settle-at);
@@ -1175,12 +1175,12 @@ html[data-perf="low"] .pack-film-shine {display:none}
     animation:pack-light-clear var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
   }
   @keyframes pack-light-clear {from {opacity:1} to {opacity:0}}
-  .s-pack.active.is-pull-title ~ :is(.top,.bottom,.progress) {
+  .s-pack.active.is-pull-title ~ :is(.top,.progress) {
     animation:pack-light-white var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
   }
   /* Held under app.js's mark on the showing chapter rather than the frame's paused class: each time the story pauses
      or goes on, the browser restyles whatever a rule under that class names, in every chapter */
-  .s-pack.is-pull-lit[data-paused] ~ :is(.top,.bottom,.progress) {animation-play-state:paused}
+  .s-pack.is-pull-lit[data-paused] ~ :is(.top,.progress) {animation-play-state:paused}
 }
 @media (prefers-reduced-motion:reduce) {
   .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {animation:none}

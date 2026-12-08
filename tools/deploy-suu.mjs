@@ -17,18 +17,26 @@ const landing = process.argv.includes('--landing');
 const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
 
 function versionRecapAssets() {
-  const assets = [
-    'app.js', 'slides.js', 'college-football/football.css', 'college-football/opening-title.js', 'college-football/donor-club.js',
-    'college-football/scoreboard.js', 'college-football/scoreboard-fireworks.js', 'college-football/stadium-fireworks.js',
-    'college-football/gameday-heroes.css', 'college-football/gameday-heroes.js',
-    'college-football/gameday-loadout.css', 'college-football/gameday-loadout.js',
-    'college-football/southern-utah.js', 'college-football/suu-demo-heroes.js',
+  function versioned(url) {
+    const hash = createHash('sha256').update(readFileSync(join(checkout, url.slice(1)))).digest('hex');
+    return `${url}?v=${hash.slice(0, 12)}`;
+  }
+  // The picker imports its scenes on demand. Map their nested imports too so
+  // every scene gets the same instance of the swipe and artwork scheduler.
+  const loadoutModules = [
+    'animated-marker.js', 'fan-cave.js', 'fan-cave-lighting.js', 'gameday-result.js',
+    'loadout-art.js', 'loadout-stadium.js', 'loadout-tailgate.js', 'tailgate-lights.js',
   ];
-  const versions = assets.map(path => [path, createHash('sha256').update(readFileSync(join(checkout, path))).digest('hex').slice(0, 12)]);
+  const imports = Object.fromEntries(loadoutModules.map(name => {
+    const url = '/college-football/' + name;
+    return [url, versioned(url)];
+  }));
   for (const path of ['college-football/index.html', 'byu-preview/index.html', 'byu-preview/college-football/index.html']) {
     const page = join(checkout, path);
     let html = readFileSync(page, 'utf8');
-    for (const [asset, version] of versions) html = html.replaceAll(`"/${asset}"`, `"/${asset}?v=${version}"`);
+    html = html.replace(/\b(src|href)="(\/(?!\/)[^"?#]+\.(?:css|js))"/g, (_, attribute, url) =>
+      `${attribute}="${versioned(url)}"`);
+    html = html.replace('<head>', `<head>\n<script type="importmap">${JSON.stringify({ imports })}</script>`);
     writeFileSync(page, html);
   }
 }

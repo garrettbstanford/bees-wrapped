@@ -331,7 +331,7 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
     }
     sync();
   });
-  const views = [...slide.querySelectorAll('.loadout-location-view,.loadout-post-view')];
+  const views = slide.querySelectorAll('.is-stadium > .loadout-location-view,.loadout-post-view');
   for (const view of views) {
     const canvas = document.createElement('canvas');
     // A sheet over the lit photo covers its view edge to edge: a card hides what it covers (gameday-loadout.css).

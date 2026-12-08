@@ -26,9 +26,21 @@ export async function firstImage(paths, loadArt) {
 let urgent = false;
 export function hurry() { urgent = true; }
 
+// Hold the next slice of image work until the cards have settled. This also
+// covers an idle callback scheduled just before the finger touched the screen.
+let swipeFinished, finishSwipe;
+export function setLocationMoving(moving) {
+  if (moving && !swipeFinished) swipeFinished = new Promise(resolve => { finishSwipe = resolve; });
+  if (!moving && swipeFinished) {
+    finishSwipe();
+    swipeFinished = finishSwipe = null;
+  }
+}
+
 export function spareTime() {
   return new Promise(resolve => {
     const begin = deadline => {
+      if (swipeFinished) { resolve(swipeFinished.then(spareTime)); return; }
       const budget = deadline && !deadline.didTimeout ? Math.min(12, deadline.timeRemaining()) : urgent ? 14 : 8;
       const end = performance.now() + Math.max(2, budget);
       resolve(() => performance.now() < end);

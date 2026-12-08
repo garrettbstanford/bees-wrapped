@@ -487,8 +487,6 @@ html[data-perf="low"] .heroes-carousel {mask-image:none}
   font:italic 900 clamp(18px,5.9cqw,29px)/.94 Barlow,sans-serif;
   text-transform:uppercase;
 }
-/* gameday-heroes.js marks the frame while the heroes are up and before their summary */
-.football[data-heroes-hold] .chapter-next {visibility:hidden}
 .frame.paused .s-heroes *,.frame.paused .s-heroes *::before,.frame.paused .s-heroes *::after {animation-play-state:paused!important}
 :is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *,
 :is(.frame.is-picking .s-heroes,.s-heroes:not(.active)) .heroes-player *::before,

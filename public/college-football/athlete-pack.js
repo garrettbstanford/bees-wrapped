@@ -1409,7 +1409,7 @@
     if (phase === 'opening') stopFilm();
     if (slide.classList.contains('is-pull-lit') && !reduce.matches) {
       // The reveal also lights up the player controls, which live outside the slide.
-      for (const bar of frame.querySelectorAll(':scope > :is(.top,.bottom,.progress)')) {
+      for (const bar of frame.querySelectorAll(':scope > :is(.top,.progress)')) {
         const opacity = getComputedStyle(bar).opacity;
         queueMicrotask(() => {
           if (!slide.classList.contains('active')) bar.animate([{opacity}, {}], {duration:240, easing:'ease-out'});

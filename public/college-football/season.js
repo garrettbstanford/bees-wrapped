@@ -1251,8 +1251,11 @@
     function settled(event) {
       if (event.target === line && event.animationName === 'attendance-intro-settle') finishBuild();
     }
+    let entered = slide.classList.contains('active');
     function returned(event) {
-      if (event.detail === slide) finishBuild();
+      if (event.detail !== slide) return;
+      if (entered) finishBuild();
+      entered = true;
     }
     heading.addEventListener('animationend', settled);
     frame.addEventListener('slideenter', returned);
@@ -1261,12 +1264,16 @@
 
   // Animate on first visit; keep the same letter boxes for the settled title and subsequent swipes.
   const seenTitles = new WeakSet();
-  frame.addEventListener('slideenter', ({ detail: slide }) => {
+  function prepareFirstTitle(slide) {
     const heading = slide.querySelector('.chapter-intro-heading');
-    if (!heading || seenTitles.has(heading) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!heading || seenTitles.has(heading) || reducedMotion.matches) return;
     seenTitles.add(heading);
     buildChapterTitle(slide, heading);
-  });
+  }
+  frame.addEventListener('slideenter', ({detail}) => prepareFirstTitle(detail));
+  // Lay out the sealed pack's letters during loading. Only the active slide plays their entrance.
+  const firstPack = frame.querySelector('.s-pack');
+  if (firstPack && season.athletes?.length) prepareFirstTitle(firstPack);
 
   const { accent, red, deep, background, paper, fireworks } = season.colors;
   for (const [name, color] of Object.entries({ accent, red, deep, background, paper })) {

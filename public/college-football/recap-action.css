@@ -1,4 +1,7 @@
-:root { --finale-toolbar-height:64px; } /* The recap controls and the embedded finale share this bottom row. */
+:root { --recap-toolbar-height:76px; }
+@container recap (max-height:460px) {
+  .football .bottom, .finale-credit-row { --recap-toolbar-height:58px; }
+}
 
 .recap-action, .recap-action:is(:hover, :active) {
   --ticket-edge:color-mix(in srgb,var(--team-accent) 31%,var(--team-paper));

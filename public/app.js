@@ -158,11 +158,25 @@
   let openingCards = [];
   const openingLeadDuration = 3400;
   const bottomToolbar = frame.querySelector('.bottom');
+  const shareButton = document.getElementById('share');
+  const pauseBtn = document.getElementById('pause');
+  const packSlide = frame.querySelector('.s-pack');
   const loadoutContent = frame.querySelector('.s-loadout .loadout-content');
   function syncBottomToolbar() {
-    if (theme) bottomToolbar.inert = slides[cur].classList.contains('s-pack') ||
-      Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
+    if (!theme) return;
+    const soundOnly = slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe');
+    // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
+    // pack's outgoing slide to clear before revealing the toolbar behind it.
+    bottomToolbar.toggleAttribute('inert', frame.matches('.is-picking,[data-member-card="open"]') ||
+      slides[cur] === packSlide || departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready')));
+    shareButton.toggleAttribute('inert', soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'));
+    pauseBtn.toggleAttribute('inert', soundOnly);
+    updateNextChapter();
   }
+  if (theme) new MutationObserver(syncBottomToolbar).observe(frame, {
+    attributes:true, attributeFilter:['class','data-member-card','data-heroes-hold'],
+  });
+  packSlide?.addEventListener('slidehidden', syncBottomToolbar);
   if (loadoutContent) {
     new MutationObserver(syncBottomToolbar).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
   }
@@ -368,9 +382,12 @@
   function updateNextChapter() {
     if (!nextChapter) return;
     const jerseyEditor = slides[cur].matches('.s-jersey:not([data-hold])');
-    nextChapter.hidden = (cur === slides.length - 1 && !atSchoolHandoff()) || (shared && !jerseyEditor);
-    nextChapter.setAttribute('aria-label', atSchoolHandoff() ? schoolInfo.getAttribute('aria-label') :
-      jerseyEditor ? 'Preview jersey story' : 'Next chapter');
+    const handoff = atSchoolHandoff();
+    nextChapter.toggleAttribute('inert', slides[cur].matches('.opening-chapter') ||
+      frame.matches('[data-heroes-hold],.is-locker-sheet') ||
+      (cur === slides.length - 1 && !handoff) || (shared && !jerseyEditor));
+    const label = handoff ? schoolInfo.getAttribute('aria-label') : jerseyEditor ? 'Preview jersey story' : 'Next chapter';
+    if (nextChapter.getAttribute('aria-label') !== label) nextChapter.setAttribute('aria-label', label);
   }
 
   // The nudge only starts over if the browser works out the arrow's style without it in between, which makes it work
@@ -384,7 +401,7 @@
   function cueNextChapter(delay) {
     if (!nextChapter) return;
     dropChapterCue();
-    if (nextChapter.hidden || delay == null) return;
+    if (nextChapter.inert || delay == null) return;
     nextChapter.style.setProperty('--chapter-cue-delay', `${delay}s`);
     nextChapter.classList.add('is-nudging');
   }
@@ -601,7 +618,6 @@
     } else if (announcement && (fromCover || !sameSlide)) {
       announcement.textContent = slides[cur].getAttribute('aria-label') || '';
     }
-    syncBottomToolbar();
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     // Skipping a timed chapter, its bubble fills the rest of the way, then shrinks as the next one opens; stepping
@@ -628,7 +644,7 @@
     if (theme && shortViewport.matches) keepCurrentSegmentVisible();
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
-    updateNextChapter();
+    syncBottomToolbar();
     const cue = slides[cur].dataset.nextCue;
     cueNextChapter(cue ? Number(cue) + (hasCut ? 1.1 : 0) :
       slides[cur].matches('.s-pack.is-revealed, .is-jersey-preview') ? .5 : null);
@@ -970,7 +986,7 @@
     if (editingInput()) event.preventDefault();
   });
   nextChapter?.addEventListener('click', () => {
-    if (closed || nextChapter.hidden || editingInput() || chapterTapPending) return;
+    if (closed || nextChapter.closest('[inert]') || editingInput() || chapterTapPending) return;
     if (reduceMotion) {
       navigate(cur + 1);
       return;
@@ -1138,7 +1154,6 @@
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove('show'), 1600);
   }
 
-  const pauseBtn = document.getElementById('pause');
   pauseBtn.addEventListener('click', () => setPaused(!paused));
   // A chapter video's own pause button (data-video-pause, the coach's message) is the story's pause too
   frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) setPaused(!paused); });
@@ -1395,7 +1410,7 @@
     if (!wasPaused && !closed) setPaused(false);
     shareCard.prepare(kind);   // in case it wasn't ready yet
   }
-  document.getElementById('share').addEventListener('click', () => shareStory('season'));
+  shareButton.addEventListener('click', () => shareStory('season'));
   frame.querySelector('[data-share-fan]')?.addEventListener('click', () => shareStory('fan'));
 
   // ---------- Fan-type pennant lettering ----------

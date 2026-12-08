@@ -534,9 +534,7 @@
     if (!shareFile) prepareShare();
   }
 
-  // Until the summary, a swipe or tap moves through the heroes rather than on, so the frame hides its chapter arrow
-  // (gameday-heroes.css). A mark on the frame, set only when this changes, rather than a rule that looks into the
-  // recap for the chapter: that one had the browser restyle the whole recap on every tap anywhere in it.
+  // Until the summary, a swipe or tap advances through the heroes. The toolbar reads this mark to hide its arrow.
   function holdArrow(hold) {
     if (frame.hasAttribute('data-heroes-hold') !== hold) frame.toggleAttribute('data-heroes-hold', hold);
   }

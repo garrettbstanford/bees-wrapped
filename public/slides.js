@@ -601,11 +601,10 @@
   // Loadout keeps its live scene mounted and pauses its own effects. Only the
   // chapter's travel needs sampling here, even during a rapid reversal.
   const animations = root => root.getAnimations({ subtree:!root.classList.contains('s-loadout') }).filter(a =>
-    a.effect?.target && (football || a instanceof CSSAnimation));
+    a.effect?.target && a.id !== 'scoreboard-confetti' && (football || a instanceof CSSAnimation));
   const NOT_STYLES = new Set(['offset', 'computedOffset', 'easing', 'composite']);
   // What an animation moves. A CSS animation moves what its @keyframes rule names, the same on every element it runs
-  // on, so that is read once per name: read out of every animation of a leaving chapter (the social hearts alone are
-  // dozens of 41-step animations), it was the costliest part of a chapter change.
+  // on, so that is read once per name. Scoreboard confetti holds its own pose while its container fades out.
   const moves = new Map();
   function movedBy(a) {
     const name = a instanceof CSSAnimation ? a.animationName : null;
@@ -673,6 +672,7 @@
     const roots = finaleBg && isOn(finaleBg) ? [slide, finaleBg] : [slide];
     left = new Map();
     for (const root of roots) {
+      if (root.hasAttribute('data-scoreboard-settled')) continue;
       const before = new Map(), samples = new Map();
       const inView = football && departureBounds(root);
       left.set(root, { before, samples });

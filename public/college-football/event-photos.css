@@ -125,7 +125,7 @@
 }
 .event-photos button:disabled,.event-photos-dialog button:disabled {opacity:.45;cursor:default}
 .event-photos [hidden],.event-photos-dialog [hidden],.event-photos-memory[hidden] {display:none}
-.football[data-active-slide~="s-photos"] :is(#share,#share-tip),.football[data-active-slide~="s-photos"] .shared-pill {display:none}
+.football[data-active-slide~="s-photos"] .shared-pill {display:none}
 
 .event-photos-dialog {
   box-sizing:border-box;

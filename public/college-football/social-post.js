@@ -62,6 +62,26 @@
   }
   for (const target of [slide, title, card]) titleLayout.observe(target);
   centerTitle();
+  const root = document.documentElement;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let visited = false;
+  let postRevealed = false;
+  function prepareEntrance() {
+    if (!slide.classList.contains('active') || root.classList.contains('is-loading')) return;
+    if (reducedMotion.matches) postRevealed = true;
+    slide.classList.toggle('is-revealing-post', !postRevealed);
+  }
+  card.addEventListener('animationend', event => {
+    // Let the first visit's shine and counts finish even after the card has landed.
+    if (event.target === card && event.animationName === 'social-card-in') postRevealed = true;
+  });
+  frame.addEventListener('slideenter', ({detail}) => {
+    if (detail !== slide) return;
+    slide.classList.toggle('is-social-return', visited);
+    visited = true;
+    prepareEntrance();
+  });
+  reducedMotion.addEventListener('change', prepareEntrance);
 
   for (const event of ['pointerdown', 'click', 'wheel']) {
     caption.addEventListener(event, e => {
@@ -71,9 +91,9 @@
 
   if (post.video) {
     const video = document.createElement('video');
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const defaultDuration = Number(slide.dataset.duration);
     let resumeOnUnpause = false;
+    let resumeOnReturn = true;
     // The card starts its own media after the reveal. Keep it out of the chapter video clock.
     video.setAttribute('data-entry-clip', '');
     video.setAttribute('aria-label', post.imageAlt);
@@ -97,7 +117,7 @@
     function showVideo() {
       if (video.error || !slide.classList.contains('active')) return;
       video.classList.add('is-shown');
-      if (!reducedMotion.matches) {
+      if (resumeOnReturn && !video.ended && !reducedMotion.matches) {
         if (frame.classList.contains('paused')) resumeOnUnpause = true;
         else video.play().catch(() => {});
       }
@@ -106,14 +126,14 @@
       if (event.animationName === 'social-shine') showVideo();
     });
     frame.addEventListener('slideenter', event => {
-      if (event.detail === slide && reducedMotion.matches) showVideo();
+      if (event.detail === slide && (postRevealed || reducedMotion.matches)) showVideo();
     });
+    reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) showVideo(); });
     frame.addEventListener('slideleave', event => {
       if (event.detail !== slide) return;
+      if (video.classList.contains('is-shown')) resumeOnReturn = !video.paused || resumeOnUnpause;
       resumeOnUnpause = false;
       video.pause();
-      video.currentTime = 0;
-      video.classList.remove('is-shown');
     });
     new MutationObserver(() => {
       if (video.hidden || !video.classList.contains('is-shown') || !slide.classList.contains('active')) return;
@@ -157,16 +177,17 @@
   const streams = ['left', 'right'].map(side => {
     const stream = document.createElement('div');
     stream.className = 'social-heart-stream social-hearts-' + side;
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 12; i++) {
       const heart = new Image();
       heart.alt = '';
       heart.src = heartArt[i % 3];
       heart.style.setProperty('--heart-x', (i * 37 % 67) + '%');
-      heart.style.setProperty('--heart-delay', (i * .115 + (side === 'right' ? .06 : 0)) + 's');
+      heart.style.setProperty('--heart-delay', (i * .27 + (side === 'right' ? .14 : 0)) + 's');
       heart.style.setProperty('--heart-size', (13 + (i * 7 % 19)) + 'px');
-      heart.style.setProperty('--heart-life', (1.85 + (i % 5) * .18) + 's');
+      heart.style.setProperty('--heart-life', (3.05 + (i % 5) * .19) + 's');
       heart.style.setProperty('--heart-height', (46 + (i * 7 % 22)) + 'cqh');
       heart.style.setProperty('--drift', (-15 + (i * 13 % 29)) + 'px');
+      heart.style.setProperty('--sway', ((i % 2 ? -1 : 1) * (5 + i % 5)) + 'px');
       stream.append(heart);
     }
     return stream;
@@ -174,11 +195,10 @@
   hearts.append(...streams);
 
   // Let the shared reel clock see the reveal start after the loading curtain clears.
-  const root = document.documentElement;
   const loading = new MutationObserver(ready);
   function ready() {
     if (root.classList.contains('is-loading')) return;
-    slide.classList.add('is-social-ready');
+    prepareEntrance();
     loading.disconnect();
   }
   loading.observe(root, { attributes:true, attributeFilter:['class'] });

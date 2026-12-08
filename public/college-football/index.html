@@ -426,8 +426,7 @@
     <div class="loadout-content">
       <div class="loadout-scene" aria-hidden="true">
         <div class="loadout-venue-stack">
-          <div class="loadout-location-card loadout-under-card" hidden><div class="loadout-location-view"><img class="loadout-location-under" alt="" draggable="false"></div></div>
-          <div class="loadout-location-card loadout-current-card"><div class="loadout-location-view"><img class="loadout-location" alt="" draggable="false"></div></div>
+          <div class="loadout-location-card"><div class="loadout-location-view"><img class="loadout-location" alt="" decoding="async" draggable="false"></div></div>
         </div>
         <div class="loadout-scene-shade"></div>
         <div class="loadout-items"></div>
@@ -951,7 +950,7 @@
   <nav class="progress" id="progress" aria-label="Season chapters"></nav>
 
   <div class="bottom">
-    <button class="btn chapter-arrow chapter-next" type="button" aria-label="Next chapter" hidden>
+    <button class="btn chapter-arrow chapter-next" type="button" aria-label="Next chapter" inert>
       <!-- The arrow in pieces, each only moved, turned or drawn out along its line as the arrow squashes and stretches
            (football.css): the stem, its rounded top, the point, then each side of the head and its rounded end -->
       <span class="chapter-arrow-icon" aria-hidden="true">
@@ -965,7 +964,7 @@
       </span>
     </button>
     <div class="share-tip" id="share-tip" aria-hidden="true">Share your story here!</div>
-    <button class="btn" id="share" aria-label="Share">
+    <button class="btn" id="share" aria-label="Share" inert>
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#recap-share-icon"/></svg>
     </button>
     <button class="btn" id="mute" aria-label="Mute">
@@ -976,7 +975,7 @@
       </svg>
       <span class="intro-sound-label" aria-hidden="true">Sound on</span>
     </button>
-    <button class="btn" id="pause" aria-label="Pause">   <!-- bars while playing, a play triangle while paused -->
+    <button class="btn" id="pause" aria-label="Pause" inert>   <!-- bars while playing, a play triangle while paused -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
         <path class="ic-pause" d="M9 5.5v13M15 5.5v13"/>
         <path class="ic-play" d="M8 5.5v13l10.5-6.5z"/>
