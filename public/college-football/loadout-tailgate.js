@@ -298,6 +298,8 @@ async function prepareForegroundSmoke(billow, vapor, ribbon, pause) {
     await pause();
     warp.clearRect(0, 0, w, h);
     warp.drawImage(plume.image, 0, 0, w, h);
+    plume.aspect = plume.image.height / plume.image.width;
+    delete plume.image;
     const pixels = warp.getImageData(0, 0, w, h).data;
     plume.density = new Uint8Array(w * h);
     for (let i = 0; i < plume.density.length; i++) {
@@ -326,7 +328,7 @@ async function prepareForegroundSmoke(billow, vapor, ribbon, pause) {
   return function drawSmoke(frame, seconds, lamps = []) {
     air.setTransform(.5, 0, 0, .5, 0, -top / 2);
     air.clearRect(0, top, 1024, layer.height * 2);
-    for (const {image, density, phase, x, y, span, opacity, tilt} of plumes) {
+    for (const {aspect, density, phase, x, y, span, opacity, tilt} of plumes) {
       const t = seconds + phase;
       for (let col = 1; col < w - 1; col++) {
         const u = col / (w - 1);
@@ -348,7 +350,7 @@ async function prepareForegroundSmoke(billow, vapor, ribbon, pause) {
       }
       warp.putImageData(fog, 0, 0);
       const width = span * (1 + .025 * Math.sin(.31 * seconds + phase));
-      const height = width * image.height / image.width * .79;
+      const height = width * aspect * .79;
       air.save();
       air.translate(x + 40 * Math.sin(.18 * seconds + phase), y + 14 * Math.cos(.21 * seconds + phase));
       air.rotate(tilt + .022 * Math.sin(.26 * seconds + phase));
@@ -406,6 +408,7 @@ export async function renderTailgate(season, url, loadArt) {
   const still = canvasAt(base.width, base.height);
   still.getContext('2d').drawImage(base, 0, 0);
   const canvas = canvasAt(base.width, base.height), frame = canvas.getContext('2d');
+  base.width = base.height = 0;
   function drawFrame(seconds) {
     frame.drawImage(still, 0, 0);
     breeze?.(frame, seconds);

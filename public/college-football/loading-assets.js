@@ -31,7 +31,7 @@
           ...(season.championship?.honors ?? []).map(honor => honor.photo)),
       },
       chapter('.s-pack') && {
-        images: [...art('pack-team-store.webp', 'pack-store-fabric.webp', 'pack-opening-poster.webp',
+        images: [...art('pack-team-store.webp', 'pack-store-fabric.webp', 'pack-sealed.webp', 'pack-opening-poster.webp',
           'pack-opening-mask.webp', 'athlete-card-back.webp'), ...images(artwork.cardPack || 'art/athlete-pack.webp')],
         videos: art('pack-opening.mp4'),
       },

@@ -1,3 +1,4 @@
+html:has(> body[data-load-recap="true"]),body[data-load-recap="true"] {overscroll-behavior:none}
 .football {
   font-family:Barlow,sans-serif;
   /* the fan's name, in the team's color lifted to read on dark (season.js): on the opening screen and at kickoff */
@@ -361,8 +362,14 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
   .football .picker .picker-art {overflow:visible;clip-path:inset(-100% 0 0)}   /* the night above, when tilted */
   .football.is-picking .picker .picker-art {animation:var(--opening-camera-in) both}
   .football.opening-leaving:not(.is-picking) .picker .picker-art {animation:var(--opening-camera)}
+  .football:is(.is-picking,.opening-leaving) .picker {will-change:opacity}
   .football.is-picking .picker {transition:opacity .9s ease-out,visibility .9s}
   .football:not(.is-picking) .picker {transition:var(--opening-fade-out)}
+  .football.opening-leaving:not(.is-picking) .picker {animation:opening-cover-out .45s ease-out both;transition:none}
+}
+@keyframes opening-cover-out {
+  from {opacity:1;visibility:visible}
+  to {opacity:0;visibility:hidden}
 }
 @keyframes opening-camera-up {to {translate:0 12%}}
 @keyframes opening-camera-down {from {translate:0 4%}}
@@ -1403,13 +1410,14 @@ html[data-perf="low"] .opening-cards[data-meter-level] .opening-meter i {animati
   70% {transform:translate(calc(-.15 * var(--rebound)),0)}
 }
 @media (prefers-reduced-motion:reduce) {.opening-cards {display:none}}
-.intro-film .opening-motion,.moment-cut canvas {
+.intro-film :is(.opening-motion,.opening-stadium-frame),.moment-cut canvas {
   position:absolute;
   inset:0;
   width:100%;
   height:100%;
   object-fit:cover;
 }
+.intro-film :is(.opening-motion,.opening-stadium-frame) {background:#000}
 .moment-cut canvas {visibility:hidden}
 .cut-using-frames > video {visibility:hidden}
 .cut-using-frames > canvas {visibility:visible}
@@ -2787,11 +2795,16 @@ html[data-perf="low"] .scoreboard.active .scoreboard-rig {animation-name:scorebo
   font-variant-numeric:tabular-nums;
   text-shadow:0 2px 9px #000d;
 }
-.rivalry-score-preview.is-showing-score .rivalry-preview-points {visibility:hidden}
-.shows-highlights .rivalry-preview-points {animation:moment-arrive .28s .39s ease-out both}
+.rivalry-score-preview.is-showing-score .rivalry-preview-points {opacity:0;visibility:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  .rivalry-preview-points {transition:opacity .28s .39s ease-out,visibility 0s}
+  .rivalry-score-preview.is-showing-score .rivalry-preview-points {
+    transition:opacity .24s ease-in,visibility 0s .24s;
+  }
+  @starting-style {.shows-highlights .rivalry-preview-points {opacity:0}}
+}
 @media (prefers-reduced-motion:reduce) {
   .rivalry-flipper {transition:none}
-  .shows-highlights .rivalry-preview-points {animation:none}
   .rivalry-fireworks,.rivalry-glints,.rivalry-shadows {display:none}
   .s-moment.active .rivalry-winner-stamp {animation:none}
 }

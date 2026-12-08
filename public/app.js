@@ -193,13 +193,50 @@
   }
   let openingCardIndex = 0, openingCardRemaining = 0, openingCardDuration = 0, openingLeadRemaining = 0;
   let openingCardOverlap = 0;
-  let openingResumeCue = 0, openingResumeWait = 0;
+  let openingResumeWait = 0;
+  let openingSplit = null;
   function openingHoldsFilm() {
-    return openingLeadRemaining > 0 || openingCardRemaining > openingCardOverlap;
+    return openingLeadRemaining > 0 || (openingCardRemaining > openingCardOverlap && !openingResumeWait);
+  }
+  // The media compositor can advance while the story clock is busy. Keep the
+  // stadium on an opaque surface that can only receive frames before the cut.
+  function guardOpeningCut(video, cue) {
+    const cover = document.createElement('canvas');
+    cover.className = 'opening-stadium-frame';
+    cover.setAttribute('aria-hidden', 'true');
+    const context = cover.getContext('2d', {alpha:false});
+    video.after(cover);
+    let request = 0, painted = -1;
+    const shot = {cover, cue, released:false, unavailable:false, frameTime:-1, sample, stop};
+    function sample(time) {
+      if (video.seeking || video.readyState < 2) return;
+      shot.frameTime = time;
+      if (!shot.released && (time >= cue || video.currentTime >= cue)) {
+        if (!video.paused) video.pause();
+        return;
+      }
+      if (!context || shot.released || time === painted || !video.videoWidth) return;
+      if (cover.width !== video.videoWidth || cover.height !== video.videoHeight) {
+        cover.width = video.videoWidth;
+        cover.height = video.videoHeight;
+      }
+      context.drawImage(video, 0, 0);
+      painted = time;
+    }
+    function presented(_, metadata) {
+      sample(metadata.mediaTime);
+      request = video.requestVideoFrameCallback(presented);
+    }
+    function stop() {
+      if (request) video.cancelVideoFrameCallback(request);
+      request = 0;
+    }
+    if (video.requestVideoFrameCallback) request = video.requestVideoFrameCallback(presented);
+    return shot;
   }
   function openingShotReady(video) {
-    if (openingFallback) return !openingFallback.frames || openingFallback.image.naturalWidth > 0;
-    return !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime >= openingResumeCue;
+    if (openingFallback) return openingFallback.frames?.lastFrame >= Math.floor(openingSplit.cue * 24);
+    return !video.paused && !video.seeking && openingSplit.frameTime > openingSplit.cue + .01;
   }
   // What the cards' holder is showing is marked on the holder (football.css). Its styles used to ask whether it
   // :has() a showing card, and each card coming or going then had the browser look again at most of the page.
@@ -311,15 +348,17 @@
     video.play().catch(error => { if (error.name !== 'AbortError') useHandoffFrames(video); });
   }
   function playChapterVideo(video) {
-    if (!video || videoIntro > 0 || openingHoldsFilm() || waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (!video || openingFallback || openingSplit?.unavailable || videoIntro > 0 || openingHoldsFilm() ||
+        waitingForVideoAccept() || (video.ended && video.dataset.videoEndHold)) return;
+    if (openingSplit && !openingSplit.released && video.currentTime >= openingSplit.cue) return;
     if (!video.getAttribute('src') && video.dataset.src) video.src = video.dataset.src;
     video.play().catch(error => {
-      if (error.name === 'AbortError' || paused || closed || videoOf(cur) !== video) return;
+      if (error.name === 'AbortError' || paused || closed || document.hidden || openingHoldsFilm() || videoOf(cur) !== video) return;
       if (video.muted) useOpeningImage(video);
       else {
         video.muted = true;
         video.play().catch(retry => {
-          if (retry.name !== 'AbortError' && !paused && !closed) useOpeningImage(video);
+          if (retry.name !== 'AbortError' && !paused && !closed && !document.hidden && !openingHoldsFilm()) useOpeningImage(video);
         });
       }
     });
@@ -342,8 +381,9 @@
     sound.showing(video.hasAttribute('data-silent') ? null : video);
   }
   function useOpeningImage(video, useSheet = true, startAt = video.currentTime) {
-    if (videoOf(cur) !== video || openingFallback || (!video.dataset.motionImage && !video.dataset.frameSheet)) return;
-    const image = new Image();
+    if (videoOf(cur) !== video || openingFallback || openingSplit?.unavailable ||
+        (!openingSplit && !video.dataset.motionImage && !video.dataset.frameSheet)) return;
+    const image = (useSheet && openingSplit?.sheet) || new Image();
     let surface = image, frames = null;
     if (useSheet && video.dataset.frameSheet) {
       const canvas = document.createElement('canvas');
@@ -355,13 +395,24 @@
         frames = { canvas, context, image, frameCount:Number(video.dataset.frameCount), lastFrame:-1 };
       }
     }
+    if (openingSplit) {
+      openingSplit.stop();
+      if (!frames) {
+        // An animated image cannot seek to the player or pause for the titles.
+        openingSplit.unavailable = true;
+        video.pause();
+        sound.showing(null);
+        return;
+      }
+    }
     image.alt = '';
     surface.className = 'opening-motion';
     surface.setAttribute('aria-hidden', 'true');
-    image.src = frames ? video.dataset.frameSheet : video.dataset.motionImage;
+    const source = frames ? video.dataset.frameSheet : video.dataset.motionImage;
+    if (image.src !== source) image.src = source;
     openingFallback = { image, surface, frames, time:frames ? startAt * 1000 : 0,
       duration:(Number(video.dataset.frameCount) / 24 || 4.1) * 1000, wait:0 };
-    video.after(surface);
+    (openingSplit?.cover.isConnected ? openingSplit.cover : video).after(surface);
     video.pause();
     sound.showing(null);
   }
@@ -543,10 +594,14 @@
     if (theme && i !== cur) leaving.classList.toggle('was-watching', leaving.classList.contains('has-video-started'));
     if (!videoAccept) leaving.classList.remove('has-video-started');
     const surface = openingFallback?.surface;
+    const stadiumFrame = openingSplit?.cover;
+    openingSplit?.stop();
+    openingSplit = null;
     const clearPicture = () => {
       leaving.classList.remove('is-call-ready', 'cut-using-frames');
       leaving.querySelectorAll('.cut-using-frames').forEach(cut => cut.classList.remove('cut-using-frames'));
       surface?.remove();
+      stadiumFrame?.remove();
       leaving.querySelectorAll('.opening-card.is-showing').forEach(card => card.classList.remove('is-showing'));
       const cards = leaving.querySelector('.opening-cards');
       cards?.classList.remove('is-leading');
@@ -566,7 +621,7 @@
     openingLeadRemaining = 0;
     if (theme) frame.classList.toggle('is-opening-lead', false);   // "Sound on" goes with the lead (football.css)
     openingLeadAnims = [];
-    openingResumeCue = openingResumeWait = 0;
+    openingResumeWait = 0;
     if (theme) {
       frame.classList.toggle('story-back', i < cur);   // which way the story is travelling
       frame.classList.toggle('film-handoff', slides[cur].classList.contains('intro-film') && slides[i].classList.contains('kickoff'));
@@ -663,6 +718,8 @@
     if (videoProgress) showBar(videoProgress, returningToVideo ? v.currentTime / v.duration || 0 : 0);
     // a phone that won't play it with sound still shows it, silently
     if (v) {
+      const cut = Array.from(openingCards).find(card => Number(card.dataset.filmCue) > 0);
+      if (cut) openingSplit = guardOpeningCut(v, Number(cut.dataset.filmCue));
       if (!returningToVideo) v.currentTime = 0;
       v.muted = muted;
       if (openingCards[0]?.dataset.filmCue === '0') {
@@ -816,8 +873,11 @@
       }
     }
     const nextCard = openingCards[openingCardIndex];
-    const filmEnded = openingFallback ? openingFallback.time >= openingFallback.duration :
-      v?.ended || (v?.error && !v.dataset.frameSheet && !v.dataset.motionImage);
+    if (openingSplit && !openingFallback && !v.requestVideoFrameCallback) {
+      openingSplit.sample(Math.floor(v.currentTime * 24) / 24);
+    }
+    const filmEnded = openingSplit?.unavailable || (openingFallback ? openingFallback.time >= openingFallback.duration :
+      v?.ended || (v?.error && !v.dataset.frameSheet && !v.dataset.motionImage));
     const filmTime = openingFallback ? openingFallback.time / 1000 : v?.currentTime;
     if (openingLeadRemaining > 0) {
       openingLeadRemaining = Math.max(0, openingLeadRemaining - dt);
@@ -833,20 +893,28 @@
       if (openingCardRemaining && heldFilm && !openingHoldsFilm() && !openingFallback) playChapterVideo(v);
       if (!openingCardRemaining) {
         const finishedCard = openingCards[openingCardIndex - 1];
-        let skipUnavailableShot = false;
-        // Keep the last title over the paused stadium frame until the player shot is ready to paint.
-        if (finishedCard.dataset.resumeSound && openingResumeCue && !filmEnded && !openingShotReady(v)) {
-          if (!openingResumeWait && !openingFallback) playChapterVideo(v);
-          openingResumeWait += dt;
-          if (openingResumeWait < 2000 && !openingFallback?.image.complete) {
-            if (openingResumeWait >= 350 && v.dataset.frameSheet) useOpeningImage(v, true, openingResumeCue);
-            openingCardRemaining = 1;
-          } else skipUnavailableShot = true;
+        // Hold the last title until the decoder presents motion in the player shot.
+        if (finishedCard.dataset.resumeSound && openingSplit && !filmEnded) {
+          if (!openingSplit.released) {
+            openingSplit.released = true;
+            openingSplit.frameTime = -1;
+            openingTime = openingWait = 0;
+            if (!openingFallback) playChapterVideo(v);
+          }
+          if (!openingShotReady(v)) {
+            openingResumeWait += dt;
+            if (openingResumeWait < 2000) openingCardRemaining = 1;
+            else {
+              openingSplit.unavailable = true;
+              v.pause();
+            }
+          } else if (!openingFallback) openingSplit.cover.remove();
         }
         if (!openingCardRemaining) {
+          openingResumeWait = 0;
           stopOpeningCut();
           finishedCard.classList.remove('is-showing');
-          if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && (filmEnded || skipUnavailableShot))) showOpeningCard(v);
+          if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && (filmEnded || openingSplit?.unavailable))) showOpeningCard(v);
           else {
             markOpeningCards(finishedCard.parentElement, null);
             if (!filmEnded && finishedCard.dataset.resumeSound) sound.effect(finishedCard.dataset.resumeSound, slides[cur]);
@@ -858,12 +926,18 @@
         filmTime >= Number(nextCard.dataset.filmCue) - 1 / 24))) {
       // Cover the last stadium frame, then cue the first player frame behind the titles.
       const cue = Number(nextCard.dataset.filmCue);
-      if (cue > 0 && !filmEnded) {
+      if (cue > 0 && !openingSplit.unavailable && (!Number.isFinite(v.duration) || cue < v.duration)) {
         const frameRate = Number(v.dataset.frameCount) && v.duration ? Number(v.dataset.frameCount) / v.duration : 24;
         const target = cue + .5 / frameRate;
-        openingResumeCue = cue;
         if (openingFallback) openingFallback.time = target * 1000;
-        else { v.pause(); v.currentTime = target; }
+        else {
+          if (!v.error) { v.pause(); v.currentTime = target; }
+          if (v.dataset.frameSheet) {
+            // Give the recovery frames the duration of the titles to arrive.
+            openingSplit.sheet = new Image();
+            openingSplit.sheet.src = v.dataset.frameSheet;
+          }
+        }
       }
       showOpeningCard(v);
     }
@@ -881,17 +955,29 @@
       openingDraws ||= !!theme?.drawOpeningLightning?.(openingCards[openingCardIndex - 1],
         openingCardDuration - openingCardRemaining, openingCardDuration);
     }
-    if ((v?.dataset.motionImage || v?.dataset.frameSheet) && !openingFallback && !openingHoldsFilm()) {
-      openingWait = v.currentTime > openingTime ? 0 : openingWait + dt;
-      openingTime = v.currentTime;
-      if (v.error || openingWait > 6500) useOpeningImage(v);
+    if ((openingSplit || v?.dataset.motionImage || v?.dataset.frameSheet) && !openingSplit?.unavailable &&
+        !openingFallback && !openingHoldsFilm() && !v.ended) {
+      const position = openingSplit ? openingSplit.frameTime : v.currentTime;
+      openingWait = position > openingTime ? 0 : openingWait + dt;
+      openingTime = position;
+      const stallLimit = openingSplit?.released ? 350 : openingSplit && v.dataset.frameSheet ? 1200 : 6500;
+      if (v.error || openingWait > stallLimit) {
+        const at = Math.max(openingSplit?.released ? openingSplit.cue : 0, position);
+        useOpeningImage(v, true, at);
+      }
     }
     if (introducingVideo || waitingForVideoAccept()) {
       prog = 0;
+    } else if (openingSplit?.unavailable) {
+      prog = 1;
     } else if (openingFallback) {
       const { image } = openingFallback;
       if (image.complete && image.naturalWidth) {
-        if (openingFallback.frames) drawCutFrame(openingFallback.frames, openingFallback.time);
+        if (openingFallback.frames) {
+          const visibleTime = openingSplit && !openingSplit.released
+            ? Math.min(openingFallback.time, openingSplit.cue * 1000 - .01) : openingFallback.time;
+          drawCutFrame(openingFallback.frames, visibleTime);
+        }
         if (!openingHoldsFilm()) openingFallback.time += dt;
       } else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) {
         if (openingFallback.frames && v.dataset.motionImage) {
@@ -900,7 +986,7 @@
           useOpeningImage(v, false);
         } else openingFallback.time = openingFallback.duration;
       }
-      prog = openingFallback.time / openingFallback.duration;
+      prog = openingFallback ? openingFallback.time / openingFallback.duration : 1;
     } else if (v && !v.error && isFinite(v.duration) && v.duration > 0) {
       prog = v.currentTime / v.duration;
       if (v.ended) prog = 1;
@@ -2120,7 +2206,7 @@
     closed = false;
     playedCuts.clear();
     go(index, true);
-    requestAnimationFrame(() => { void frame.offsetWidth; frame.classList.remove('snap'); });
+    requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove('snap')));
     // Keep the football cover's running animations matched while its opacity fades.
     if (theme) frame.classList.replace('is-picking', 'opening-leaving');
     else frame.classList.remove('is-picking');
@@ -2142,9 +2228,9 @@
   document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('page-hidden', document.hidden);
-    if (openingCardRemaining && !openingHoldsFilm() && !openingFallback) {
+    if (slides[cur].matches('.intro-film') && !openingFallback) {
       const film = videoOf(cur);
-      if (document.hidden || paused || closed) film?.pause(); else playChapterVideo(film);
+      if (document.hidden || paused || closed) film?.pause(); else if (!film?.ended) playChapterVideo(film);
     }
     if (openingCutVideo) paused || closed || document.hidden ? openingCutVideo.pause() : playOpeningCut();
     const handoff = handoffVideoOf(cur);

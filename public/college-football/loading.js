@@ -159,7 +159,7 @@
   const retainedImages = [];
   const imageReady = (src, decode = true) => new Promise(resolve => {
     const image = new Image();
-    retainedImages.push(image);
+    if (decode) retainedImages.push(image);
     image.onload = () => { if (decode && image.decode) image.decode().catch(() => {}).finally(resolve); else resolve(); };
     image.onerror = resolve;
     image.src = src;
@@ -180,13 +180,13 @@
     }
     return new Blob(chunks, { type: response.headers.get('content-type') || '' });
   }).then(blob => {
-    const url = URL.createObjectURL(blob);
+    let url;
     document.querySelectorAll('video').forEach(video => {
       if (video.currentTime > 0 || !video.paused) return;
       // season.js leaves the opening film without an address (only data-src) so it isn't fetched twice.
       if (new URL(video.currentSrc || video.src || video.dataset.src || '', location.href).href !== new URL(path, location.href).href) return;
-      video.preload = 'auto';   // the copy is local, so have its first frame ready
-      video.src = url;
+      video.preload = onProgress ? 'auto' : 'metadata';
+      video.src = url ??= URL.createObjectURL(blob);
     });
   }, error => {
     // No local copy is coming, so a video that was waiting for one streams from the site instead.
@@ -248,6 +248,7 @@
     clearTimeout(timeout);
     dispatchEvent(new Event('wrappedopeningloaded'));   // sound.js fetches the music from here
     reveal();
+    retainedImages.length = 0;
     if (assets?.later) loadLater(assets.later);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

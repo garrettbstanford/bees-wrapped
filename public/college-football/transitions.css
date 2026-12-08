@@ -420,11 +420,12 @@
   .s-pack.is-revealed .pack-card-flight:not(.is-deck-rebounding) > .pack-card-shades > .pack-card-mount {
     transition:transform .4s cubic-bezier(.34,1.45,.6,1);
   }
+  .is-card-press {--pack-press-scale:.9}
   .football .s-pack.is-pack-pressed.has-pack-film:not(.is-opening,.is-revealed) .pack-film-matte,
   .football .s-pack.is-pack-pressed:not(.has-pack-film,.is-opening,.is-revealed) .pack-foil-press,
   .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-mount[aria-hidden="false"],
   .s-pack.is-revealed .is-card-press:has(> .pack-card-turn.is-pressed) > .pack-card-shades > .is-current {
-    transform:perspective(700px) scale(.8) rotateY(calc(var(--press-x,0) * 26deg))
+    transform:perspective(700px) scale(var(--pack-press-scale,.8)) rotateY(calc(var(--press-x,0) * 26deg))
               rotateX(calc(var(--press-y,0) * -22deg)) rotateZ(calc(var(--press-x,0) * -5deg));
     transition:transform var(--press-in) var(--press-in-ease);
   }

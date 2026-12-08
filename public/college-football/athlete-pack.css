@@ -271,7 +271,7 @@
 /* One soft shadow falls from the pack and from the cards. Cast live from everything here (a blur of the whole stage
    on every frame that anything in it moves) only where there is no other way: while the film tears the pack open, its
    outline changing with every frame, on phones drawing at full quality (below that the tear goes without), and for a
-   sealed pack before its picture is drawn. The sealed pack otherwise has a picture of its shadow (.pack-film-shade),
+   sealed pack before its picture is ready. The sealed image includes its shadow,
    and the cards carry theirs (.pack-card-shades). */
 .pack-subjects {position:absolute;inset:0;z-index:1;display:grid;place-items:center;perspective:inherit}
 .s-pack:not(.has-pack-still,.is-opening,.is-revealed) .pack-subjects,
@@ -907,28 +907,15 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   64% {rotate:-.8deg}
   66% {rotate:.5deg}
 }
-/* Until the film rolls, the sealed pack is a picture of the film's first frame already cut out along the foil, over a
-   picture of the shadow it casts (athlete-pack.js draws both): a bobbing pack then costs a phone two pictures to
-   move, with no mask to cut and no shadow to blur on every frame. The matte and the film take over as the pack is
-   opened, from the same frame. */
-.pack-film-still,.pack-film-shade {display:none;position:absolute;pointer-events:none}
-.has-pack-still :is(.pack-film-still,.pack-film-shade) {display:block}
-.pack-film-still {inset:0;width:100%;height:100%}
-.pack-film-shade {inset:-32px;width:calc(100% + 64px);height:calc(100% + 64px)}   /* SHADE_ROOM, athlete-pack.js */
-.s-pack.has-pack-still:not(.is-opening,.is-revealed) .pack-film-matte {mask:none}
-.s-pack.has-pack-still:not(.is-opening,.is-revealed) .pack-film-video {visibility:hidden}
-/* A speck of the matte's sheet behind the sealed pack keeps the sheet decoded, ready for the film's first frame. It
-   sits outside the sway, which is otherwise empty of anything to repaint as it moves. */
-.s-pack.has-pack-still:not(.is-opening,.is-revealed) .pack-film::before {
-  content:"";
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:2px;
-  height:2px;
-  background:#000;
-  mask:url("art/pack-opening-mask.webp") 0 0 / calc(var(--film-w) * 8) calc(var(--film-h) * 6) no-repeat;
+/* The 840 × 1260 foil has 84 source pixels of transparent padding on every
+   side for its baked shadow. Keep it aligned with the masked film beneath. */
+.pack-film-still {
+  display:none;position:absolute;pointer-events:none;
+  left:-10%;top:-6.666667%;width:120%;height:113.333333%;max-width:none;
 }
+.has-pack-still .pack-film-still {display:block}
+.s-pack.has-pack-still .pack-film-matte {mask:none}
+.s-pack.has-pack-still .pack-film-video {opacity:0}
 /* A band of light crosses the foil once as the pack lands. The band is a strip wider than the pack, slid across
    inside the foil's outline: sliding a painted strip is the GPU's work, where moving a gradient through a fixed box
    had the phone repaint the pack on every frame. Plain light over the foil, with no blend: it is all but white. */

@@ -187,26 +187,46 @@
   const stadium = stages[0].options.find(option => option.label.toLowerCase() === stadiumLabel.toLowerCase())
     ?? (settings?.replaceStadium && settings.locations?.length && stages[0].options.find(option =>
       option !== sharedRoom && option !== sharedTailgate && option.label === settings.locations[0].label?.trim()));
-  let roomReady, tailgateReady, stadiumReady, result;
+  const preparedVenues = new Map();
+  let venueQueue = Promise.resolve(), result;
   function prepareVenue(venue) {
+    if (!preparedVenues.has(venue)) {
+      // A quick swipe can request the next location while another is still
+      // assembling its layers. Give only one scene the scratch buffers at a time.
+      const ready = venueQueue.then(() => buildVenue(venue)).catch(() => null);
+      preparedVenues.set(venue, ready);
+      venueQueue = ready;
+    }
+    return preparedVenues.get(venue);
+  }
+  async function buildVenue(venue) {
     if (venue === stadium) {
-      return stadiumReady ??= import(new URL('loadout-stadium.js', base)).then(async ({prepareStadiumLighting, setupStadiumAir}) => {
-        const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadPixels).catch(() => null);
-        venueSyncs.add(setupStadiumAir(slide, season.colors, lighting, venueDrawing));
-        syncVenues();
-        return lighting;
-      }).catch(() => null);
+      const {prepareStadiumLighting, setupStadiumAir} = await import(new URL('loadout-stadium.js', base));
+      const lighting = await prepareStadiumLighting(stadium.image, settings?.stadiumLightMap, season.colors, loadPixels).catch(() => null);
+      venueSyncs.add(setupStadiumAir(slide, season.colors, lighting, venueDrawing));
+      syncVenues();
+      return lighting;
     }
-    if (venue === sharedRoom) {
-      return roomReady ??= import(new URL('fan-cave.js', base))
-        .then(({renderFanCave}) => renderFanCave(season, roomUrl, stadium?.image, loadPixels))
-        .then(art => installVenue(sharedRoom, art)).catch(() => {});
+    if (venue !== sharedRoom && venue !== sharedTailgate) return;
+    const sources = [];
+    async function read(path) {
+      const picture = await loadPixels(path);
+      if (picture?.close) sources.push(picture);
+      return picture;
     }
-    if (venue === sharedTailgate) {
-      return tailgateReady ??= import(new URL('loadout-tailgate.js', base))
-        .then(({renderTailgate}) => renderTailgate(season, tailgateUrl, loadPixels))
-        .then(art => installVenue(sharedTailgate, art)).catch(() => {});
+    let sceneArt;
+    try {
+      if (venue === sharedRoom) {
+        const {renderFanCave} = await import(new URL('fan-cave.js', base));
+        sceneArt = await renderFanCave(season, roomUrl, stadium?.image, read);
+      } else {
+        const {renderTailgate} = await import(new URL('loadout-tailgate.js', base));
+        sceneArt = await renderTailgate(season, tailgateUrl, read);
+      }
+    } finally {
+      for (const bitmap of sources) bitmap.close();
     }
+    return installVenue(venue, sceneArt);
   }
   function loadResult() {
     return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
@@ -420,18 +440,21 @@
     const art = await artTools();
     await art.spareTime();
     const encoded = encodeArt(sceneArt.canvas, .9);
-    if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
+    // The low tier shows the same still for the rest of the recap. Its PNG
+    // and preview only need the encoded picture, so release the live layers.
+    if (!window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) playVenue(venue, sceneArt);
     const decorated = await encoded;
     if (!decorated) return;
-    // The dressed picture, decoded away from the page's thread, is also what its soft edges are made from.
-    const [still, pixels] = await Promise.all([loadArt(decorated), loadPixels(decorated)]);
+    const still = await loadArt(decorated);
     if (!still) { URL.revokeObjectURL(decorated); return; }
     if (initialized) await new Promise(resolve => clock.whenPlaying(resolve));
     await art.spareTime();
-    if (pixels) {
-      edgeSources.set(venue, pixels);
-      for (const view of views) paintEdge(view);
-    }
+    // The blur itself is at most 384 pixels along its longest side.
+    const ratio = Math.min(1, 384 / Math.max(still.naturalWidth, still.naturalHeight));
+    const thumbnail = art.canvasAt(Math.max(1, Math.round(still.naturalWidth * ratio)), Math.max(1, Math.round(still.naturalHeight * ratio)));
+    thumbnail.getContext('2d').drawImage(still, 0, 0, thumbnail.width, thumbnail.height);
+    edgeSources.set(venue, thumbnail);
+    for (const view of views) paintEdge(view);
     const original = venue.image;
     venue.image = decorated;
     venueByImage.set(decorated, venue);
@@ -502,7 +525,6 @@
   // The venue goes a little soft toward the sides of its frame (loadout-art.js, softEdge): a small blurred copy of
   // it, faded in toward the edges, lies over each view.
   const edgeSources = new Map();   // venue → a small copy of its dressed picture
-  const edgeCache = new Map();     // what an edge was made from → the edge, once made
   const edges = new Map(views.map(view => {
     const edge = document.createElement('canvas');
     edge.className = 'loadout-venue-edge';
@@ -541,13 +563,15 @@
     if (edge.dataset.venue !== venue?.label) edge.hidden = true;
     edge.dataset.made = key;
     edge.dataset.venue = venue?.label ?? '';
-    if (!edgeCache.has(key)) edgeCache.set(key, makeEdge(source ?? image, geometry, align, dim));
-    edgeCache.get(key).then(made => {
-      if (!made || edge.dataset.made !== key) return;
-      edge.width = made.width;
-      edge.height = made.height;
-      edge.getContext('2d').drawImage(made, 0, 0);
-      edge.hidden = false;
+    makeEdge(source ?? image, geometry, align, dim).then(made => {
+      if (!made) return;
+      if (edge.dataset.made === key) {
+        edge.width = made.width;
+        edge.height = made.height;
+        edge.getContext('2d').drawImage(made, 0, 0);
+        edge.hidden = false;
+      }
+      made.width = made.height = 0;
     });
   }
   async function makeEdge(source, geometry, [alignX = .5, alignY = .5], dim) {
@@ -1229,6 +1253,14 @@
     content.inert = false;
     heading.focus({ preventScroll:true });
     presentQuestion();
+    artTools().then(async art => {
+      for (const venue of stages[0].options) {
+        await new Promise(resolve => clock.whenPlaying(resolve));
+        await art.spareTime();
+        if (window.storyPerf?.low) return; // showScene prepares each location when selected.
+        await prepareVenue(venue);
+      }
+    });
   }
   intro.addEventListener('animationstart', event => {
     if (event.target !== intro || event.animationName !== 'loadout-intro-backdrop') return;
@@ -1321,8 +1353,19 @@
   slide.addEventListener('dragstart', event => {
     if (step === stages.length) event.preventDefault();
   });
+  // Warm the actual configured posters a chapter ahead. The lighting and
+  // animated artwork can wait until the viewer opens the location picker.
+  const previousChapter = slide.previousElementSibling;
+  let postersStarted = false;
+  function warmPosters() {
+    if (postersStarted) return;
+    postersStarted = true;
+    for (const [i, venue] of stages[0].options.entries()) setVenue(locationImages[i], venue);
+  }
   frame.addEventListener('slideenter', event => {
+    if (event.detail === previousChapter) warmPosters();
     if (event.detail !== slide) return;
+    warmPosters();
     artTools().then(module => module.hurry());
     if (!introSeen) preloadStopwatch();
     onChapter = true;
@@ -1332,22 +1375,11 @@
     introContinue.hidden = motion.matches;
     intro.hidden = false;
     content.inert = true;
-    for (const [i, venue] of stages[0].options.entries()) {
-      const image = locationImages[i];
-      setVenue(image, venue);
-      if (venue.image) image.decode().catch(() => {});
-    }
     setWatchWaiting(motion.matches);
     syncStopwatch();
     render();
-    artTools().then(async art => {
+    artTools().then(() => {
       for (const view of views) paintEdge(view);
-      // Decode each location in its own card before the first swipe. Build the
-      // lit versions in turn so their setup doesn't compete for the same frame.
-      for (const venue of stages[0].options) {
-        await art.spareTime();
-        await prepareVenue(venue);
-      }
     });
     if (!playing) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);
   });
