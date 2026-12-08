@@ -1178,7 +1178,9 @@ html[data-perf="low"] .pack-film-shine {display:none}
   .s-pack.active.is-pull-title ~ :is(.top,.bottom,.progress) {
     animation:pack-light-white var(--pull-settle-time) var(--pull-settle-at) ease-in-out both;
   }
-  .football.paused .s-pack.is-pull-lit ~ :is(.top,.bottom,.progress) {animation-play-state:paused}
+  /* Held under app.js's mark on the showing chapter rather than the frame's paused class: each time the story pauses
+     or goes on, the browser restyles whatever a rule under that class names, in every chapter */
+  .s-pack.is-pull-lit[data-paused] ~ :is(.top,.bottom,.progress) {animation-play-state:paused}
 }
 @media (prefers-reduced-motion:reduce) {
   .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {animation:none}

@@ -234,7 +234,9 @@
   // them, and only the renderers that show are drawn.
   const fireworks = (() => {
     const wrap = frame.querySelector('.fireworks');
-    if (!wrap) return null;
+    // A school's own closing page (season.js) takes the place of this backdrop, which then never shows: its canvases
+    // are left unsized and undrawn
+    if (!wrap || frame.querySelector('.s-next.has-custom-finale')) return null;
     const canvas = wrap.querySelector('.sharp'), softCanvas = wrap.querySelector('.soft');
     const photoEl = frame.querySelector('.ballpark-photo'), lightCanvas = frame.querySelector('.ballpark-light');
     const ctx = canvas.getContext('2d'), stx = softCanvas.getContext('2d'), ltx = lightCanvas.getContext('2d');
@@ -598,6 +600,19 @@
   const animations = root => root.getAnimations({ subtree:!root.classList.contains('s-loadout') }).filter(a =>
     a.effect?.target && (football || a instanceof CSSAnimation));
   const NOT_STYLES = new Set(['offset', 'computedOffset', 'easing', 'composite']);
+  // What an animation moves. A CSS animation moves what its @keyframes rule names, the same on every element it runs
+  // on, so that is read once per name: read out of every animation of a leaving chapter (the social hearts alone are
+  // dozens of 41-step animations), it was the costliest part of a chapter change.
+  const moves = new Map();
+  function movedBy(a) {
+    const name = a instanceof CSSAnimation ? a.animationName : null;
+    let keys = name && moves.get(name);
+    if (!keys) {
+      keys = new Set(a.effect.getKeyframes().flatMap(Object.keys));
+      if (name) moves.set(name, keys);
+    }
+    return keys;
+  }
   const holds = new Map();
   let left = null;
 
@@ -669,7 +684,7 @@
         const sample = parts.get(pseudo);
         sample.sources.push(a);
         const style = getComputedStyle(target, pseudoElement);
-        for (const key of new Set(a.effect.getKeyframes().flatMap(Object.keys))) {
+        for (const key of movedBy(a)) {
           if (NOT_STYLES.has(key) || Object.hasOwn(sample.values, key)) continue;
           sample.values[key] = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
         }
@@ -728,7 +743,7 @@
               // Hold just its painted properties so the row's horizontal transition stays free.
               const values = samples.get(target).get(pseudo).values, pose = {};
               const style = getComputedStyle(target, pseudoElement);
-              for (const key of new Set(a.effect.getKeyframes().flatMap(Object.keys))) {
+              for (const key of movedBy(a)) {
                 if (!Object.hasOwn(values, key)) continue;
                 const current = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
                 if (current !== values[key]) pose[key] = values[key];

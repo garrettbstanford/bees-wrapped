@@ -13,6 +13,10 @@
   let ignoreSwipeUntil = -Infinity, wheelBlockedUntil = -Infinity;
   let tickRaf = 0, tickTimer = 0;
   let videoIntro = 0, videoEndElapsed = 0, videoProgress = null, videoAccept = null;
+  // How wide each film's playback bar is (tick), kept as it changes rather than measured while the clock runs
+  const barWidths = new WeakMap();
+  const barSizes = new ResizeObserver(entries => entries.forEach(entry => barWidths.set(entry.target, entry.contentRect.width)));
+  frame.querySelectorAll('[data-video-progress]').forEach(bar => barSizes.observe(bar));
   let introAnims = [], idleAnims = [], introRunning = false, awaitingScroll = false;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shortViewport = matchMedia('(max-height:520px)');
@@ -363,20 +367,36 @@
   // Stop playback on slideleave. Reset visible chapter content only once its travel has
   // finished, or immediately before a quick return starts the next visit.
   const departures = new Set();
+  // Departures to look into once the frame is drawn, each noting whether the slide is already known to be hidden
+  const departureChecks = new Map();
   function finishDeparture(slide) {
+    departureChecks.delete(slide);
     if (departures.delete(slide)) slide.dispatchEvent(new CustomEvent('slidehidden', { bubbles:true, detail:slide }));
   }
-  function checkDeparture(slide) {
-    if (departures.has(slide) && getComputedStyle(slide).visibility === 'hidden') finishDeparture(slide);
+  // A slide's travel ends with its own visibility transition, to hidden (styles.css, transitions.css): that ending is
+  // the answer. Its other transitions and animations ending or cut short may have hidden it too (a fade of its own), and
+  // a cut with no travel (reduced motion, the jump back to the start) hides it at once, with no transition to end: for
+  // those its style is read. Both wait until the change has been drawn, when the page's style is worked out already.
+  // Read as each event came or inside go(), or with the chapters' clean-up (slidehidden) reading it there, the browser
+  // worked out the page early, and again for the frame.
+  function checkDepartureSoon(slide, hidden = false) {
+    if (!departures.has(slide)) return;
+    const pending = departureChecks.get(slide);
+    if (pending) {
+      pending.hidden ||= hidden;
+      return;
+    }
+    const check = { hidden };
+    departureChecks.set(slide, check);
+    requestAnimationFrame(() => setTimeout(() => {
+      if (departureChecks.get(slide) !== check) return;
+      departureChecks.delete(slide);
+      if (check.hidden || getComputedStyle(slide).visibility === 'hidden') finishDeparture(slide);
+    }));
   }
-  for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) {
-    frame.addEventListener(type, event => checkDeparture(event.target));
-  }
-  // A cut with no travel (reduced motion, the jump back to the start) hides the slide at once, with no transition to
-  // end. Its style is read once the change has been drawn, when the page's style is worked out already: read inside
-  // go(), it had the browser work out the whole chapter change early, and again for the frame.
-  function checkDepartureSoon(slide) {
-    if (departures.has(slide)) requestAnimationFrame(() => setTimeout(() => checkDeparture(slide)));
+  frame.addEventListener('transitionend', event => checkDepartureSoon(event.target, event.propertyName === 'visibility'));
+  for (const type of ['transitioncancel', 'animationend', 'animationcancel']) {
+    frame.addEventListener(type, event => checkDepartureSoon(event.target));
   }
   function navigate(i, chapterGesture = false) {
     if (document.documentElement.classList.contains('page-exiting')) return;
@@ -850,7 +870,8 @@
         pace = duration;
         if (elapsed < duration) wait = Math.min(wait, duration - elapsed);
       }
-      if (slides[cur].classList.contains('supporter-note')) theme.paintSupporterNote(elapsed);
+      // The thank-you note's lines play by themselves once up: the clock looks in when the next one is due
+      if (slides[cur].classList.contains('supporter-note')) wait = Math.min(wait, theme.paintSupporterNote(elapsed));
       prog = elapsed / duration;
     }
     if (openingCards.length && openingCardIndex) {
@@ -901,9 +922,14 @@
     // times a second on the same timer, so the phone isn't made to work out the page for every refresh of the lead.
     const slowLead = openingLeadRemaining > 0 && !(window.storyPerf?.high ?? true);
     if (slowLead) wait = Math.min(wait, 33);
+    // A film's playback bar (the coach's message) is moved along by the clock, each move a restyle and repaint of the
+    // bar. At the top level the clock looks in as the bar comes to move a pixel and a half, from every other frame
+    // for a short film to ten times a second; below it, as often as the clock looks in.
+    if (videoProgress && pace && (window.storyPerf?.high ?? true)) {
+      wait = Math.min(wait, Math.max(16, Math.min(100, 1.5 * pace / (barWidths.get(videoProgress) || 300))));
+    }
     const everyFrame = (!slowLead && (openingDraws || (!openingCardRemaining && openingCards[openingCardIndex]))) ||
-      (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden') ||
-      slides[cur].classList.contains('supporter-note') || (videoProgress && pace && (window.storyPerf?.high ?? true));
+      (handoff && slides[cur].style.getPropertyValue('--cut-clip-visibility') !== 'hidden');
     requestTick(everyFrame ? 0 : Math.max(4, wait));
   }
 

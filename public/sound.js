@@ -533,18 +533,21 @@ window.sound = (() => {
   }
 
   const live = () => ctx && begun && !muted && !paused && !highlightPlaying && !pageAway && !document.hidden && !reduceMotion && ctx.state === 'running';
-  function play(name, key, opts = {}) {
+  // `el`, when given, is what sounded: it places the sound across the stereo field, measured only for a sound that plays
+  function play(name, key, opts = {}, el = null) {
     if (!live()) return;
     if (recordings) {
       const spec = recordings.effects[name];
       const now = ctx.currentTime;
       if (!spec || now - (lastSample.get(name) ?? -Infinity) < (spec[2] ?? 0)) return;
+      if (el) opts = { pan: panOf(el), ...opts };
       const g = group(key);
       if (!playRecording(name, ctx, g.level, now + .005, opts, g)) return;
       lastSample.set(name, now);
       if (api.log) console.log('sound:', name, opts);
       return;
     }
+    if (el) opts = { pan: panOf(el), ...opts };
     if (api.log) console.log('sound:', name, opts);
     FX[name](kit, group(key).level, ctx.currentTime + .005, opts);
   }
@@ -646,7 +649,7 @@ window.sound = (() => {
   const nth = el => [...el.parentElement.children].indexOf(el);
   function cue(name, el, opts = {}) {
     const key = slideOf(el);
-    if (key && isOn(key)) play(name, key, { pan: panOf(el), ...opts });
+    if (key && isOn(key)) play(name, key, opts, el);
   }
 
   // What each slides.css spawn sounds like as it starts. Plain text fading or rising in stays quiet,

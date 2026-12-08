@@ -57,23 +57,38 @@
 }
 .football .chapter-next {margin-inline-end:auto}
 .football .chapter-arrow[hidden] {display:none}
-.football .chapter-arrow svg {
+.football .chapter-arrow > :is(svg,.chapter-arrow-icon) {
   filter:drop-shadow(0 2px 4px #0009);
   transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
 }
-.football .chapter-arrow.is-pressed svg {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
-.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-head) {transform-origin:12px 19.25px}
+.football .chapter-arrow.is-pressed > :is(svg,.chapter-arrow-icon) {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
+/* The next-chapter arrow is drawn in pieces (index.html) laid over one another on the arrow's 24px square. Each side of
+   the head is a line from the point, turned to the side's angle, and its rounded end. The square keeps what's drawn
+   inside it, as the drawing it replaces did: with its shadow's edge free to follow the pieces, the page worked the
+   arrow out again every frame of the nudge. */
+.chapter-arrow-icon {position:relative;display:block;width:24px;height:24px;contain:paint}
+.chapter-arrow-icon svg {position:absolute;inset:0;fill:currentColor;stroke:currentColor;stroke-width:2.2px}
+.chapter-arrow-icon circle {stroke:none}
+.chapter-arrow-wing {transform:rotate(-135deg)}
+.chapter-arrow-icon .is-mirrored {scale:-1 1}
+.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-wing,.chapter-arrow-end) {transform-origin:12px 19.25px}
 .chapter-arrow.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
 .chapter-arrow.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
-.football .chapter-arrow.is-tapping svg {filter:drop-shadow(0 0 6px var(--team-accent))}
-.chapter-arrow:is(.is-nudging,.is-tapping) svg {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
+.football .chapter-arrow.is-tapping > :is(svg,.chapter-arrow-icon) {filter:drop-shadow(0 0 6px var(--team-accent))}
+.chapter-arrow:is(.is-nudging,.is-tapping) > :is(svg,.chapter-arrow-icon) {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
-.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(svg,path) {animation-play-state:paused}
-/* The squash and stretch reshapes the arrow's lines (they keep their width as they stretch, which no moved or scaled
-   picture of them can), so the page redraws them frame by frame while it plays. Below the high level the arrow keeps
-   the bounce, which is only moved. */
-html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.chapter-arrow-stem,.chapter-arrow-head) {animation:none}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-cap {animation:chapter-arrow-cap var(--arrow-time) var(--arrow-delay) both}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-wing {animation:chapter-arrow-wing var(--arrow-time) var(--arrow-delay) both}
+.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-end {animation:chapter-arrow-end var(--arrow-time) var(--arrow-delay) both}
+/* Named by class: a tag here (svg, path) had every drawing in the recap restyled each time the story paused or went on.
+   The loadout's back arrow holds with the rest of its chapter (slides.css). */
+.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(.chapter-arrow-icon,.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation-play-state:paused}
+/* The squash and stretch keeps the lines' width as they stretch. The next-chapter arrow's pieces are only moved, turned
+   and drawn out along their lines, which the compositor does by itself; the loadout's back arrow is one drawing, which
+   the page redraws frame by frame while it plays. Below the high level the arrows keep the bounce, which is only
+   moved. */
+html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation:none}
 @keyframes chapter-arrow-bounce {
   0%,100% {transform:none;animation-timing-function:cubic-bezier(.3,.04,.5,1)}
   22% {transform:translateY(-7px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
@@ -96,10 +111,33 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
   67% {transform:scale(1.07,1.14);animation-timing-function:ease-out}
   82% {transform:scale(.98,.94);animation-timing-function:ease-out}
 }
+/* The pieces follow the stem and head above: the stem's rounded top stays on the stem's end, and each side of the head
+   turns and draws out to where the scaled head puts its end */
+@keyframes chapter-arrow-cap {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:translateY(6.6px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:translateY(-3.45px);animation-timing-function:ease-out}
+  67% {transform:translateY(2.25px);animation-timing-function:ease-out}
+  82% {transform:translateY(-.9px);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-wing {
+  0%,100% {transform:rotate(-135deg) scaleX(1);animation-timing-function:ease-out}
+  22% {transform:rotate(-130.88deg) scaleX(1.2532);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:rotate(-142.04deg) scaleX(.8161);animation-timing-function:ease-out}
+  67% {transform:rotate(-133.19deg) scaleX(1.1056);animation-timing-function:ease-out}
+  82% {transform:rotate(-136.19deg) scaleX(.9602);animation-timing-function:ease-out}
+}
+@keyframes chapter-arrow-end {
+  0%,100% {transform:none;animation-timing-function:ease-out}
+  22% {transform:translate(-1px,-2.125px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
+  46% {transform:translate(.5625px,1.8125px);animation-timing-function:ease-out}
+  67% {transform:translate(-.4375px,-.875px);animation-timing-function:ease-out}
+  82% {transform:translate(.125px,.375px);animation-timing-function:ease-out}
+}
 @media (prefers-reduced-motion:reduce) {
-  .football .chapter-arrow svg {transition:none}
-  .football .chapter-arrow.is-pressed svg {scale:none}
-  .chapter-arrow:is(.is-nudging,.is-tapping) :is(svg,path) {animation:none}
+  .football .chapter-arrow > :is(svg,.chapter-arrow-icon) {transition:none}
+  .football .chapter-arrow.is-pressed > :is(svg,.chapter-arrow-icon) {scale:none}
+  .chapter-arrow:is(.is-nudging,.is-tapping) :is(svg,path,.chapter-arrow-icon) {animation:none}
 }
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
