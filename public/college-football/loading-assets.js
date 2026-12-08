@@ -9,9 +9,6 @@
   // season.js has already removed optional chapters and populated their media.
   const chapter = selector => document.querySelector(selector);
   const athleteCuts = [...document.querySelectorAll('.opening-athlete-cut video, .moment-cut video')];
-  const oldFinale = season.finalePage && !finale;
-  const flag = oldFinale ? { apple: 'art/finale-flag-apple.mov', other: 'art/finale-flag.webm' } :
-    finale?.flagWebm ? { apple: finale.flagApple, other: finale.flagWebm } : null;
   const moment = chapter('.s-moment');
   const opponent = moment && [...season.homeGames, ...(season.otherGames ?? [])].find(game =>
     String(game.id ?? game.date) === moment.dataset.gameId);
@@ -50,7 +47,6 @@
       chapter('.s-coach') && { images: images(coachMessage?.headshot, coachMessage?.poster) },
       season.finalePage && {
         images: images(finale?.stadium, finale?.flagStill),
-        videos: flag ? [{ apple: asset(flag.apple), other: asset(flag.other) }] : [],
         pages: images(season.finalePage),
       },
     ].filter(Boolean),
