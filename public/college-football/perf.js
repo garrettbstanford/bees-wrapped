@@ -15,7 +15,9 @@
     if (host) {
       window.storyPerf = host;
       root.dataset.perf = host.tier;
-      host.onChange(({ tier }) => { root.dataset.perf = tier; });
+      // The recap reloads this page each time its chapter comes back: let go of the recap when it is put away.
+      const off = host.onChange(({ tier }) => { root.dataset.perf = tier; });
+      addEventListener('pagehide', () => off?.(), { once:true });
       return;
     }
   } catch {}
