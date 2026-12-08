@@ -217,6 +217,14 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
 .loadout-stadium-air {display:none;position:absolute;z-index:4;inset:0;width:100%;height:100%;pointer-events:none}
 .is-stadium .loadout-stadium-air {display:block}
 .loadout-stadium-air:not(.is-painted) {visibility:hidden}
+/* A lit stadium sheet is opaque (loadout-stadium.js). Once painted, and faded in where it fades in (its .24s, and the
+   .16s a step change may hold it), it hides the photo and soft edges under it in a card: as the card is swiped they
+   would be drawn again, unseen, on every frame. */
+.is-stadium > .loadout-location-view:has(> .loadout-stadium-air.is-opaque.is-painted) >
+  :is(.loadout-location,.loadout-location-under,.loadout-venue-edge) {
+  animation:loadout-covered 0s .4s both;
+}
+@keyframes loadout-covered {to {visibility:hidden}}
 /* The venue's soft edges (gameday-loadout.js, paintEdge), over the venue and its moving parts. */
 .loadout-venue-edge {position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none}
 .loadout-content[inert] .loadout-scene[data-stage="0"] .loadout-location-view,
@@ -867,7 +875,7 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   top:clamp(62px,9.8cqh,84px);
   left:var(--loadout-edge);
 }
-.loadout-back svg {rotate:90deg}
+.loadout-back .chapter-arrow-icon {rotate:90deg}
 .has-loadout .loadout-back {top:clamp(49px,7.4cqh,62px)}
 .loadout-content [hidden] {display:none}
 .loadout-content .opening-letter {color:inherit}

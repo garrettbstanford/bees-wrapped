@@ -439,11 +439,18 @@
           <span class="loadout-question-line">the big game?<span class="loadout-marker" aria-hidden="true"></span></span>
         </span>
       </h3>
+      <!-- In pieces, as the next-chapter arrow is, so its squash and stretch runs on the compositor; turned to point back
+           (gameday-loadout.css) -->
       <button class="btn chapter-arrow loadout-back" type="button" aria-label="Back" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path class="chapter-arrow-stem" d="M12 4.25v15" vector-effect="non-scaling-stroke"/>
-          <path class="chapter-arrow-head" d="m5.75 13 6.25 6.25L18.25 13" vector-effect="non-scaling-stroke"/>
-        </svg>
+        <span class="chapter-arrow-icon" aria-hidden="true">
+          <svg class="chapter-arrow-stem" viewBox="0 0 24 24"><path d="M12 4.25v15"/></svg>
+          <svg class="chapter-arrow-cap" viewBox="0 0 24 24"><circle cx="12" cy="4.25" r="1.1"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="19.25" r="1.1"/></svg>
+          <svg class="chapter-arrow-wing" viewBox="0 0 24 24"><path d="M12 19.25h8.839"/></svg>
+          <svg class="chapter-arrow-end" viewBox="0 0 24 24"><circle cx="5.75" cy="13" r="1.1"/></svg>
+          <svg class="chapter-arrow-wing is-mirrored" viewBox="0 0 24 24"><path d="M12 19.25h8.839"/></svg>
+          <svg class="chapter-arrow-end is-mirrored" viewBox="0 0 24 24"><circle cx="5.75" cy="13" r="1.1"/></svg>
+        </span>
       </button>
       <div class="loadout-details">
         <div class="loadout-browser">

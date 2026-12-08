@@ -334,7 +334,8 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
   const views = [...slide.querySelectorAll('.loadout-location-view,.loadout-post-view')];
   for (const view of views) {
     const canvas = document.createElement('canvas');
-    canvas.className = 'loadout-stadium-air';
+    // A sheet over the lit photo covers its view edge to edge: a card hides what it covers (gameday-loadout.css).
+    canvas.className = lighting ? 'loadout-stadium-air is-opaque' : 'loadout-stadium-air';
     canvas.setAttribute('aria-hidden', 'true');
     view.append(canvas);
     resize.observe(canvas);

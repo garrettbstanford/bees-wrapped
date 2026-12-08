@@ -31,7 +31,7 @@
 
   // ---------- The thank-you ----------
   // Past the "Psst!", the lines scrawl in a word at a time, each word's letters rising in one after another, lit in
-  // the team accent, and settling (donor-club.css). A card's lines share one clock, so its second line follows the
+  // the team accent, and settling (scrawl, below). A card's lines share one clock, so its second line follows the
   // first. A screen reader reads each line whole, from a hidden copy.
   const LETTER = 22, WORD = 55, LINE = 180;   // ms from one letter, word or line to the next
   // The team can put its own words to the thanks and the last line (donorClub.thanksLine, donorClub.nextLine);
@@ -39,8 +39,11 @@
   for (const [selector, line] of [['.supporter-thanks h2', club.thanksLine], ['.supporter-saved h2', club.nextLine]]) {
     if (line?.trim()) note.querySelector(selector).textContent = line.trim();
   }
+  const writing = new Map();   // each card's letters, with the ms into its lines that each one rises
   for (const beat of note.querySelectorAll('.supporter-beat')) {
     let at = 0;
+    const letters = [];
+    writing.set(beat, letters);
     for (const line of beat.querySelectorAll('[data-words]')) {
       const said = document.createElement('span');
       said.className = 'supporter-said';
@@ -56,12 +59,16 @@
             word.className = 'supporter-word';
             word.setAttribute('aria-hidden', 'true');
             for (const character of part) {
+              // The letter, and its copy lit in the accent laid over it (donor-club.css)
               const letter = document.createElement('span');
               letter.className = 'supporter-char';
-              letter.style.setProperty('--at', `${at}ms`);
-              letter.dataset.char = character;   // its lit copy (donor-club.css)
-              letter.textContent = character;
+              const glyph = document.createElement('span');
+              const lit = document.createElement('span');
+              lit.className = 'supporter-lit';
+              glyph.textContent = lit.textContent = character;
+              letter.append(glyph, lit);
               word.append(letter);
+              letters.push({ glyph, lit, at });
               at += LETTER;
             }
             at += WORD;
@@ -78,14 +85,102 @@
   const beats = [...note.querySelectorAll('.supporter-beat')].map(element => {
     const startsAt = noteLength;
     noteLength += Number(element.dataset.duration);
-    return { element, startsAt, endsAt:noteLength };
+    return { element, startsAt, endsAt:noteLength, letters:writing.get(element), scrawl:[], way:'' };
   });
   note.dataset.duration = noteLength;
   const finalBeat = beats.at(-1);
-  const finalLetter = [...finalBeat.element.querySelectorAll('.supporter-char')].at(-1);
+  const finalLetter = finalBeat.letters.at(-1)?.glyph;
+
+  // A letter rises in lit in the accent, with a glow, and settles to the line's own color. Leaving, the line runs it
+  // backwards in the same word-by-word order, twice as fast: each letter lights up again and lifts away. The lit copy
+  // makes the motion: it rises and fades in where the letter will be, the letter shows under it once it has settled,
+  // and the copy fades off it; leaving, the copy fades back in over the letter, which goes from under it, and lifts
+  // away. Each one's motion spans its whole line, with the letter's own moment marked inside it, so a line's letters
+  // start and stop together: started and stopped a few hundredths of a second apart, they had the phone's main thread
+  // look in, and work out the style of every letter still moving, dozens of times a second. The copy is laid beside
+  // the letter rather than inside it: the letter moving with its copy moving inside it kept that going on every frame.
+  // A letter's ms rising in, and the share of them it takes to settle; its ms lifting away, and the share of them it
+  // takes to light up first
+  const RISE = 500, SETTLED = .35, LEAVE = 350, LIT = .45;
+  const LOW = 'translateY(.16em)', HIGH = 'translateY(-.16em)';
+  // The letter shows, or goes, at a moment of its line
+  const swap = (at, from, to) => [
+    { offset:0, opacity:from }, { offset:at, opacity:from }, { offset:at, opacity:to }, { offset:1, opacity:to },
+  ];
+  // Paused, or in a tab out of sight, the story holds its animations still (app.js marks the note data-paused and the
+  // page page-hidden: slides.css, styles.css), and these with them
+  const heldStill = () => note.hasAttribute('data-paused') || document.hidden;
+  const heldByPause = new Set();
+  function scrawl(item, way) {
+    if (item.way === way) return;
+    for (const animation of item.scrawl) animation.cancel();
+    item.scrawl = [];
+    item.way = way;
+    if (!way || !item.letters.length || !motion.matches) return;
+    const play = (element, keyframes, duration, fill) => {
+      const animation = element.animate(keyframes, { duration, fill });
+      if (heldStill()) {
+        animation.pause();
+        heldByPause.add(animation);
+      }
+      item.scrawl.push(animation);
+    };
+    const last = item.letters.at(-1).at;
+    if (way === 'in') {
+      // A line written behind another's exit waits for the last of its letters to lift away
+      const from = item.element.previousElementSibling?.querySelector('[data-words]') ? 450 : 120;
+      const length = from + last + RISE;
+      for (const { glyph, lit, at } of item.letters) {
+        const start = (from + at) / length, settled = (from + at + RISE * SETTLED) / length;
+        play(glyph, swap(settled, 0, 1), length, 'backwards');
+        play(lit, [
+          { offset:0, opacity:0, transform:LOW }, { offset:start, opacity:0, transform:LOW, easing:'ease-out' },
+          { offset:settled, opacity:1, transform:'none', easing:'ease-out' },
+          { offset:(from + at + RISE) / length, opacity:0, transform:'none' }, { offset:1, opacity:0, transform:'none' },
+        ], length, 'backwards');
+      }
+    } else {
+      const length = last * .4 + LEAVE;
+      for (const { glyph, lit, at } of item.letters) {
+        const lifts = (at * .4 + LEAVE * LIT) / length;
+        play(glyph, swap(lifts, 1, 0), length, 'forwards');
+        play(lit, [
+          { offset:0, opacity:0, transform:'none' }, { offset:at * .4 / length, opacity:0, transform:'none', easing:'ease-in' },
+          { offset:lifts, opacity:1, transform:'none', easing:'ease-in' },
+          { offset:(at * .4 + LEAVE) / length, opacity:0, transform:HIGH }, { offset:1, opacity:0, transform:HIGH },
+        ], length, 'forwards');
+      }
+    }
+  }
+  const stopScrawls = () => beats.forEach(item => scrawl(item, ''));
+  function holdScrawls() {
+    if (heldStill()) {
+      for (const item of beats) for (const animation of item.scrawl) {
+        if (animation.playState !== 'running') continue;
+        animation.pause();
+        heldByPause.add(animation);
+      }
+    } else {
+      for (const animation of heldByPause) if (animation.playState === 'paused') animation.play();
+      heldByPause.clear();
+    }
+  }
+  new MutationObserver(holdScrawls).observe(note, { attributeFilter:['data-paused'] });
+  document.addEventListener('visibilitychange', holdScrawls);
+  // Asked for less motion, the lines stand written; asked again for motion, the lines on screen play again
+  motion.addEventListener('change', () => {
+    stopScrawls();
+    if (!motion.matches || !note.classList.contains('active') || note.classList.contains('is-returning')) return;
+    for (const item of beats) {
+      const { classList } = item.element;
+      scrawl(item, classList.contains('is-showing') ? 'in' : classList.contains('is-leaving') ? 'out' : '');
+    }
+  });
+  // Gone from the screen, the note's lines stop where they are; they start again from the first when it comes back
+  note.addEventListener('slidehidden', stopScrawls);
   // app.js paints the note as its clock runs. The member card comes in with the line marked data-card and stays. On
   // the last line the story waits with it (data-hold), for the viewer to turn it over, until they move on.
-  // Each line plays by itself once it is up (donor-club.css), so the note only changes when the next line is due:
+  // Each line plays by itself once it is up (scrawl), so the note only changes when the next line is due:
   // painting answers how many ms of the clock that is (Infinity on the last), for the clock to look in then.
   const cardFrom = beats.find(item => item.element.hasAttribute('data-card'))?.startsAt ?? Infinity;
   window.storyTheme.paintSupporterNote = elapsed => {
@@ -101,9 +196,11 @@
     }
     for (const item of beats) {
       // Only the card just before leaves; starting over, the last one is simply gone
-      item.element.classList.toggle('is-leaving', item === currentBeat && item.endsAt === beat.startsAt);
+      const leaving = item === currentBeat && item.endsAt === beat.startsAt;
+      item.element.classList.toggle('is-leaving', leaving);
       item.element.classList.toggle('is-showing', item === beat);
       item.element.setAttribute('aria-hidden', String(item !== beat));
+      scrawl(item, item === beat ? 'in' : leaving ? 'out' : '');
     }
     currentBeat = beat;
     return due;
@@ -168,10 +265,15 @@
     });
   });
 
-  // The trading cards' print kit (athlete-pack.js printFace), in the metal: foil, type that fits, a photo cover, the mark
+  // The trading cards' print kit (athlete-pack.js printFace), in the metal: foil, type that fits, a photo cover, the mark.
+  // A side is drawn on a sheet of its own and handed to the card's canvas as a bitmap, which a browser keeps the way it
+  // keeps a photo, as the trading cards are: a canvas drawn on can be copied out again for every frame the page draws,
+  // however still it is, on a phone that draws canvases without its graphics chip.
   function printSide(canvas, stadium, logo, draw) {
-    const ctx = canvas.getContext('2d');
-    const foil = ctx.createLinearGradient(0, 0, canvas.width, canvas.height * .55);
+    const sheet = window.createImageBitmap ?
+      Object.assign(document.createElement('canvas'), { width:canvas.width, height:canvas.height }) : canvas;
+    const ctx = sheet.getContext('2d');
+    const foil = ctx.createLinearGradient(0, 0, sheet.width, sheet.height * .55);
     [[0, mix(metal, '#000000', .3)], [.19, mix(metal, '#ffffff', .62)], [.43, mix(metal, '#000000', .38)],
       [.72, mix(metal, '#ffffff', .42)], [1, mix(metal, '#000000', .32)]].forEach(([at, color]) => foil.addColorStop(at, color));
     const block = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
@@ -241,11 +343,18 @@
     }
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
+    ctx.roundRect(0, 0, sheet.width, sheet.height, 12);
     ctx.clip();
-    block(0, 0, canvas.width, canvas.height, body);
-    draw({ ctx, foil, block, type, memberName, mark, scene, width:canvas.width, height:canvas.height });
+    block(0, 0, sheet.width, sheet.height, body);
+    draw({ ctx, foil, block, type, memberName, mark, scene, width:sheet.width, height:sheet.height });
     ctx.restore();
+    if (sheet === canvas) return;
+    createImageBitmap(sheet).then(bitmap => {
+      const sink = canvas.getContext('bitmaprenderer');
+      if (sink) sink.transferFromImageBitmap(bitmap);
+      else canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      sheet.width = sheet.height = 0;   // hands its memory back at once
+    }, () => canvas.getContext('2d').drawImage(sheet, 0, 0));
   }
 
   // The front, line for line the trading card's: the twill spine, the shoulder with the mark, the tab (the level, where
@@ -1050,6 +1159,7 @@
     if (detail === note) {
       note.classList.toggle('is-returning', noteComplete);
       if (noteComplete) {
+        stopScrawls();   // its last line is simply there, written
         for (const item of beats) item.element.classList.remove('is-leaving');   // the line before it has gone
         growCardBack();
         note.dispatchEvent(new CustomEvent('chapterreveal', { bubbles:true, detail:1.3 }));   // the cue on (app.js)
@@ -1058,7 +1168,8 @@
         currentBeat?.element.classList.remove('is-showing');
         currentBeat = null;
         resetCard();
-        // Its lines play again from the first: they key on the note being up, which it has just become
+        // Its lines play again from the first, wherever they had got to
+        stopScrawls();
         window.storyTheme.paintSupporterNote(0);
       }
     }

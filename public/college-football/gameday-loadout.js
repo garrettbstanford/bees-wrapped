@@ -936,7 +936,7 @@
       // Time, horizontal travel as a fraction of the card, hand opacity, and grip.
       const beats = [[0, 0, 0, 0], [160, 0, 1, 0], [390, 0, 1, 1], [820, -.14, 1, 1],
         [1430, .17, 1, 1], [1810, 0, 1, 1], [2010, 0, 0, 1]];
-      let previous = clock.now(), elapsed = 0, beat = 1;
+      let previous = clock.now(), elapsed = 0, beat = 1, shownGrip;
       function tick(now) {
         const delta = Math.min(now - previous, 80);
         elapsed += delta;
@@ -958,16 +958,21 @@
         const grip = mix(fromGrip, toGrip);
         demoHand.style.transform = `translateX(${offset}px) rotate(${offset / width * 22}deg)`;
         locationDemo.style.opacity = opacity;
-        const fingerTop = 4.75 + 9.5 * grip;
-        const thumbX = 5.5 + 3.75 * grip;
-        const thumbY = 22.7 + 1.6 * grip;
-        const thumbRadius = 2.4 - .8 * grip;
-        demoOutline.setAttribute('d', `M12 19 V${fingerTop + 2.25}
-          C12 ${fingerTop - .75} ${16.5 + 1.4 * grip} ${fingerTop - .75} ${16.5 + .75 * grip} ${fingerTop + 2.25}
-          L16.5 16 l2.4-.8 3.4 1 2.9.3 a3 3 0 0 1 2.6 3.2 l-.5 5.4 a11 11 0 0 1-2.7 6.3
-          l-.4 1.3h-12l-.4-2.1 L${thumbX} ${thumbY}
-          A${thumbRadius} ${thumbRadius} 0 0 1 ${9 + 2 * grip} ${19.5 + 2.4 * grip} L12 ${22.1 - 1.9 * grip} Z`);
-        demoKnuckles.style.opacity = grip;
+        // The hand closes once, then holds its grip through the swipe: a path set again, even to the same shape, is
+        // laid out and drawn again.
+        if (grip !== shownGrip) {
+          shownGrip = grip;
+          const fingerTop = 4.75 + 9.5 * grip;
+          const thumbX = 5.5 + 3.75 * grip;
+          const thumbY = 22.7 + 1.6 * grip;
+          const thumbRadius = 2.4 - .8 * grip;
+          demoOutline.setAttribute('d', `M12 19 V${fingerTop + 2.25}
+            C12 ${fingerTop - .75} ${16.5 + 1.4 * grip} ${fingerTop - .75} ${16.5 + .75 * grip} ${fingerTop + 2.25}
+            L16.5 16 l2.4-.8 3.4 1 2.9.3 a3 3 0 0 1 2.6 3.2 l-.5 5.4 a11 11 0 0 1-2.7 6.3
+            l-.4 1.3h-12l-.4-2.1 L${thumbX} ${thumbY}
+            A${thumbRadius} ${thumbRadius} 0 0 1 ${9 + 2 * grip} ${19.5 + 2.4 * grip} L12 ${22.1 - 1.9 * grip} Z`);
+          demoKnuckles.style.opacity = grip;
+        }
 
         dragLocation(offset, { fadeLabel:false });
         demoFrame = clock.frame(tick);
