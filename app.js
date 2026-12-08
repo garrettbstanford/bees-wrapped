@@ -60,8 +60,6 @@
   // the page: while a chapter plays on its timer the fill costs no script, style or paint (tick, showFill). The pill
   // is an element, not a ::before, because animating a pseudo-element makes the browser lay the page out first.
   const fillRest = fills.map(() => 0), fillMoves = fills.map(() => null);
-  // Football chapters that wait for a swipe show a stationary starting dot.
-  const untimedFill = theme ? 0 : 1;
   let fillRun = null;   // the current dot's, while it runs on with its chapter (showFill)
   // A football dot empties completely. A Bees dot keeps a dot of fill, as wide as it is (--seg-size).
   const fillPose = f => ({ translate: theme ? `0 ${+((f - 1) * 100).toFixed(3)}%` :
@@ -687,7 +685,7 @@
     }
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
-    // Finish the outgoing timed segment before handing over. The incoming segment starts at its own beginning.
+    // An untimed chapter opens with a full marker. A timed chapter starts its fill at zero on every visit.
     finishSegHandover();
     holdFill();
     const step = cur - leavingIndex, leftFill = fillNow(leavingIndex);
@@ -695,7 +693,7 @@
     segs.forEach((s, k) => {
       if (theme && k === cur) s.setAttribute('aria-current', 'step');
       else s.removeAttribute('aria-current');
-      if (k === cur) setFill(k, slides[cur].hasAttribute('data-hold') ? untimedFill : 0);
+      if (k === cur) setFill(k, slides[cur].hasAttribute('data-hold') ? 1 : 0);
       else if (k > cur && !(finishing && k === leavingIndex)) setFill(k, 0, fromCover ? 0 : 350);
     });
     if (finishing) setFill(leavingIndex, step === 1 ? 1 : 0, 240, 'cubic-bezier(.3,0,.2,1)');
@@ -835,7 +833,7 @@
     frame.classList.toggle('hold', held);
     elapsed = 0;
     last = null;
-    setFill(cur, held ? untimedFill : 0);
+    setFill(cur, held ? 1 : 0);
     updateNextChapter();
     cueNextChapter(slides[cur].hasAttribute('data-hold') ? 1.3 : .45);
     requestTick();
@@ -1066,7 +1064,7 @@
       videoEndElapsed = 0;
     }
     const held = slides[cur].hasAttribute('data-hold');
-    showFill(held ? untimedFill : Math.min(1, prog), held ? 0 : pace, t);
+    showFill(held ? 1 : Math.min(1, prog), held ? 0 : pace, t);
     if ((held && !v) || (videoIntro <= 0 && waitingForVideoAccept())) return;
     // An opening card plays by itself once it is up, so unless the opening is drawing, the clock only looks in on the
     // card, as often as a frame would but on a timer: called every frame, it had the page work out each frame of
