@@ -684,23 +684,31 @@
       document.fonts.load('900 100px Barlow').catch(() => []),
       document.fonts.load('800 54px Barlow').catch(() => []),
       document.fonts.load('600 43px Barlow').catch(() => []),
-    ]).then(([caseImage, uniform, logo]) => {
-      const paint = () => {
-        artwork = { cabinet:caseImage, source:uniform, ...makeUniform(uniform), logo };
-        cabinet.style.backgroundImage = `url("${caseImage.src}")`;
-        shine.style.maskImage = `url("${uniform.src}")`;
-        shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
-        renderJersey();
-        prepareShare();
-        revealArtwork();
-      };
+    ]).then(async ([caseImage, uniform, logo]) => {
       if (!slide.classList.contains('active') && getComputedStyle(slide).visibility === 'visible') {
-        slide.addEventListener('slidehidden', paint, { once:true });
-      } else paint();
+        await new Promise(resolve => slide.addEventListener('slidehidden', resolve, { once:true }));
+      }
+      artwork = { cabinet:caseImage, source:uniform, ...makeUniform(uniform), logo };
+      cabinet.style.backgroundImage = `url("${caseImage.src}")`;
+      shine.style.maskImage = `url("${uniform.src}")`;
+      shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
+      renderJersey();
+      prepareShare();
+      revealArtwork();
     }).catch(() => {
       status.textContent = 'The jersey artwork is temporarily unavailable.';
     });
   }
+  window.storyTheme.drawGearJersey = async thumbnail => {
+    await loadArtwork();
+    if (!artwork || !thumbnail.isConnected) return;
+    const side = Math.max(artwork.width, artwork.height);
+    const inset = (size - side) / 2;
+    const ink = thumbnail.getContext('2d');
+    ink.imageSmoothingQuality = 'high';
+    ink.drawImage(canvas, inset, inset, side, side, 0, 0, thumbnail.width, thumbnail.height);
+    thumbnail.hidden = false;
+  };
   // Warm the artwork one chapter before the editor opens.
   // The first visit opens on the spotlight swinging through the camera (.is-first-visit, transitions.css). The mark
   // stays until the next visit, so that entrance keeps its timing all the way through.

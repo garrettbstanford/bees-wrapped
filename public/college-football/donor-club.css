@@ -83,18 +83,34 @@
 }
 
 /* ---------- The member card ----------
-   A gold edition of the trading cards, printed on both sides by donor-club.js. It slides up from the foot of the screen
-   under "Thanks for backing…" and settles at the bottom. A tap turns it over to the member's season, as the trading
-   cards do (athlete-pack.css): the press tilts it toward the finger, and it turns the same way each time. */
+   A gold edition of the trading cards, printed on both sides by donor-club.js. It slides up under "Thanks for backing…"
+   and settles at the foot of the thank-you. A tap turns it over to the member's season, as the trading cards do
+   (athlete-pack.css): the press tilts it toward the finger, and it turns the same way each time.
+   It stays into the locker room, tucked down at the bottom of the window with only its top showing, under the toolbar
+   where they overlap (it goes on the closing screens, whose buttons sit there). A tap (or a swipe up) brings it up
+   over the screen; the close button, a tap outside it or a swipe down puts it back. donor-club.js sets where it is on the frame (data-member-card: note, peek, open) and the transforms to each
+   place (--note, --peek, --away); the card is laid out at its open size so it is sharp there. */
+.member-card-pocket {   /* outside the story screens, so it takes the team's colors from the frame */
+  --paper:var(--team-paper,#F8F0DF);
+  position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;color:var(--paper);   /* under the toolbar */
+}
+.member-card-backdrop {
+  position:absolute;inset:0;z-index:4;padding:0;border:0;background:#000b;cursor:default;
+  opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s;
+}
+.football[data-member-card="open"] .member-card-backdrop {opacity:1;visibility:visible;transition-delay:0s}
+.football[data-member-card="open"] :is(.top,.bottom,.progress) {opacity:0;visibility:hidden}
 .supporter-card {
   --club-metal:#c9a45c;
-  --card-foot:calc(max(78px,10.6cqh) + 40px);   /* clear of the toolbar, with the label under it */
-  position:absolute;left:0;right:0;bottom:var(--card-foot);z-index:2;margin-inline:auto;
-  width:min(80cqw,calc((65cqh - var(--card-foot)) * .72));
-  perspective:1300px;container-type:inline-size;
-  visibility:hidden;
+  position:absolute;left:0;right:0;top:calc(46cqh - min(58.3cqw,33cqh));margin-inline:auto;
+  width:min(84cqw,47.5cqh);
+  perspective:1300px;container-type:inline-size;pointer-events:auto;
+  transform:var(--away);visibility:hidden;
 }
-.supporter-note.shows-card .supporter-card {visibility:visible}
+.football[data-member-card] .supporter-card {visibility:visible}
+.football[data-member-card="note"] .supporter-card {transform:var(--note)}
+.football[data-member-card="peek"] .supporter-card {transform:var(--peek)}
+.football[data-member-card="open"] .supporter-card {transform:translateY(var(--drag,0px))}
 .club-card-mount {transform-style:preserve-3d}
 .club-card {
   position:relative;aspect-ratio:864/1200;transform-style:preserve-3d;
@@ -117,8 +133,20 @@
 }
 .supporter-card-turn {
   position:absolute;inset:0;z-index:3;padding:0;border:0;border-radius:1.4% / 1%;background:none;cursor:pointer;
+  touch-action:none;
 }
 .supporter-card-turn:focus-visible {outline:2px solid var(--club-metal);outline-offset:5px}
+.member-card-close {
+  position:absolute;top:-17px;right:-17px;z-index:4;display:grid;place-items:center;width:44px;height:44px;padding:0;
+  border:0;border-radius:50%;background:var(--paper);color:#0b0709;cursor:pointer;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--club-metal) 60%,transparent),0 6px 18px #0009;
+  opacity:0;visibility:hidden;scale:.6;
+}
+.member-card-close svg {width:20px;height:20px}
+.member-card-close:focus-visible {outline:2px solid var(--club-metal);outline-offset:3px}
+.football[data-member-card="open"] .member-card-close {opacity:1;visibility:visible;scale:1}
+.football[data-member-card="open"] .member-card-close.is-pressed {scale:.88}
+.football[data-member-card="open"] .supporter-card.is-dragging .member-card-close {opacity:0}
 .supporter-card-hint {left:60%;top:55%}
 .supporter-card-label {
   position:absolute;left:0;right:0;bottom:max(78px,10.6cqh);z-index:2;margin:0;text-align:center;
@@ -126,14 +154,34 @@
   visibility:hidden;opacity:0;
 }
 .supporter-note.shows-card:not(.has-turned-card) .supporter-card-label {visibility:visible;opacity:1}
+.frame.paused :is(.supporter-card,.supporter-card *,.supporter-card *::before,.supporter-card *::after) {animation-play-state:paused}
 
 @media (prefers-reduced-motion:no-preference) {
-  .supporter-note.active.shows-card .supporter-card {animation:supporter-card-in .85s cubic-bezier(.2,.8,.25,1) .35s both}
-  .supporter-note.active.shows-card .club-card-front::after {animation:club-card-shine 5s ease-in-out 1.6s infinite}
-  .supporter-note.active.shows-card:not(.has-turned-card) .supporter-card-hint {
+  .supporter-card {transition:transform .45s cubic-bezier(.5,0,.75,0),visibility 0s .45s}
+  .football[data-member-card] .supporter-card {transition-delay:0s}
+  .football[data-member-card="note"] .supporter-card {
+    transition:none;animation:supporter-card-in .85s cubic-bezier(.2,.8,.25,1) .35s both;
+  }
+  /* Back from the locker room on a note seen through, the card grows back up from the bottom instead (donor-club.js)
+     and the last line is simply there, written, as the screen comes back down */
+  .football[data-member-card="note"] .supporter-card.is-returning {animation:none}
+  .supporter-note.active.is-returning .supporter-beat.is-showing .supporter-char {animation:none}
+  .football[data-member-card="peek"] .supporter-card {
+    transition:transform .6s cubic-bezier(.3,.8,.2,1);animation:member-card-nudge 3.2s ease-in-out 1.4s 2 both;
+  }
+  .football[data-member-card="open"] .supporter-card {transition:transform .5s cubic-bezier(.2,.9,.25,1.06)}
+  .football[data-member-card="open"] .supporter-card.is-dragging {transition:none}
+  .member-card-close {transition:opacity .2s ease,scale .3s cubic-bezier(.3,1.5,.5,1),visibility 0s .2s}
+  .football[data-member-card="open"] .member-card-close {transition-delay:.25s,.25s,0s}
+  .football[data-member-card="open"] .supporter-card.is-dragging .member-card-close {transition-delay:0s}
+  .football[data-member-card="open"] :is(.top,.bottom,.progress) {transition:opacity .3s ease,visibility 0s .3s}
+  .football:is([data-member-card="note"],[data-member-card="open"]) .club-card-front::after {
+    animation:club-card-shine 5s ease-in-out 1.6s infinite;
+  }
+  .football:is([data-member-card="note"],[data-member-card="open"]) .supporter-card:not(.has-turned) .supporter-card-hint {
     visibility:visible;animation:pack-tap-prompt 2.8s 1.5s ease-in-out infinite both;
   }
-  .supporter-note.active.shows-card:not(.has-turned-card) .supporter-card-hint::before {
+  .football:is([data-member-card="note"],[data-member-card="open"]) .supporter-card:not(.has-turned) .supporter-card-hint::before {
     animation:pack-tap-ring 2.8s 1.5s ease-out infinite both;
   }
   .supporter-card-label {transition:opacity .25s ease,visibility 0s .25s}
@@ -146,8 +194,12 @@
               rotateX(calc(var(--press-y,0) * -22deg)) rotateZ(calc(var(--press-x,0) * -5deg));
     transition:transform var(--press-in) var(--press-in-ease);
   }
+  .football[data-member-card="peek"] .supporter-card:has(> .supporter-card-turn.is-pressed) .club-card-mount {
+    transform:translateY(-6%);   /* tucked away, a press lifts it a little instead */
+  }
   @keyframes club-rise {from {opacity:0;translate:0 1.2em}}
   @keyframes supporter-card-in {from {translate:0 75cqh;rotate:4deg}}
+  @keyframes member-card-nudge {0%,70%,100% {translate:0 0} 80% {translate:0 -9%} 90% {translate:0 -2%}}
   @keyframes club-card-shine {
     from {transform:translateX(-70%)}
     26%,to {transform:translateX(70%)}
@@ -155,7 +207,9 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .club-card,.club-card-back {transition:none}
-  .supporter-note.shows-card:not(.has-turned-card) .supporter-card-hint {visibility:visible;opacity:.85}
+  .football:is([data-member-card="note"],[data-member-card="open"]) .supporter-card:not(.has-turned) .supporter-card-hint {
+    visibility:visible;opacity:.85;
+  }
 }
 
 /* ---------- The locker room ---------- */

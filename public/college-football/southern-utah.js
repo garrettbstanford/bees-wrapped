@@ -47,34 +47,46 @@ window.footballSeason = {
     poster: 'art/suu-coach-preview.webp',
     preview: 'animated',
   },
-  // The donor series at the end (donor-club.js), for a recipient with a club membership. Sample content for the
-  // demo until SUU supplies its club, levels, member events and messages.
+  // The donor series at the end (donor-club.js), for a recipient with a club membership. The demo pretends the fan
+  // is in the Touchdown Club, football's giving club in the Thunderbird Athletic Fund, at its third level, in the
+  // words of TAF's 2024-25 Membership Guide. The guide lists the TD Club's four levels by amount only ($1,000,
+  // $2,500, $5,000, $10,000): "Level 1" to "Level 4" and the card color are ours until SUU confirms them.
   donorClub: {
-    name: 'Thunderbird Athletic Foundation',
-    shortName: 'TAF',
+    name: 'Touchdown Club',
+    shortName: 'TD Club',
+    foundation: { name: 'Thunderbird Athletic Fund', shortName: 'TAF' },
     sample: true,
-    levels: [{ id: 'gold', label: 'Gold', color: '#c9a45c' }],
+    thanksLine: 'Thanks for backing T-Bird Football.',
+    nextLine: 'What’s next is TD Club only.',
+    levels: [
+      { id: 'level-1', label: 'Level 1', color: '#c9a45c' },
+      { id: 'level-2', label: 'Level 2', color: '#c9a45c' },
+      { id: 'level-3', label: 'Level 3', color: '#c9a45c' },
+      { id: 'level-4', label: 'Level 4', color: '#c9a45c' },
+    ],
     locker: {
-      image: 'art/donor/locker-room.webp',
+      name: 'suite',
+      image: 'art/donor/suu-eccles-suite.webp',
       // Where each gift sits in the photo, in percent from its left and top edges.
       gifts: { events: [14, 51], messages: [46.5, 46], footage: [84.5, 52] },
       credit: {
-        author: 'Maureen.allen',
-        source: 'https://commons.wikimedia.org/wiki/File:University_of_Houston-_Athletic_Locker_Room.jpg',
-        license: 'CC BY-SA 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        author: 'Southern Utah University Athletics',
+        source: 'https://s3.us-east-2.amazonaws.com/sidearm.nextgen.sites/suuni.sidearmsports.com/documents/2024/8/7/Updated_Membership_Guide__9_.pdf#page=12',
       },
     },
+    // Level 3 benefits from the guide (sideline access, the President's Tailgate, the pre-game team meal), on sample dates
     events: [
-      { title: 'Spring practice visit', start: '2027-04-10T10:00', end: '2027-04-10T12:00', location: 'Eccles Coliseum' },
       { title: 'Spring game sideline pass', start: '2027-04-24T13:00', end: '2027-04-24T16:00', location: 'Eccles Coliseum' },
-      { title: 'Kickoff dinner with the coaches', start: '2027-08-26T18:30', end: '2027-08-26T20:30', location: 'Cedar City, Utah' },
+      { title: 'President’s Tailgate', start: '2027-09-04T14:00', end: '2027-09-04T16:30', location: 'Eccles Coliseum',
+        detail: 'Before the home opener.' },
+      { title: 'Pre-game team meal', start: '2027-10-02T11:00', end: '2027-10-02T12:00', location: 'Cedar City, Utah',
+        detail: 'With the team before the home game.' },
     ],
     messages: [
-      { from: 'coach', quote: 'You showed up for this team all season. We noticed, and we’re grateful.' },
-      { athlete: 'floyd-chalk', quote: 'Thanks for being in our corner all season.' },
+      { from: 'coach', quote: 'T-Bird Family, thank you for your continued commitment to this team. We felt it all season.' },
+      { athlete: 'floyd-chalk', quote: 'You help us be elite in competition, in the classroom and in the community.' },
       { athlete: 'will-burns', quote: 'We felt it every Saturday. Thank you.' },
-      { athlete: 'parker-vance', quote: 'None of this happens without people like you.' },
+      { athlete: 'parker-vance', quote: 'Thank you for backing us all season. Go T-Birds!' },
     ],
     footage: {
       title: 'Beehive Bowl highlights',
@@ -235,5 +247,5 @@ window.footballSeason = {
 window.footballFan = {
   name: 'John Doe',
   attended: ['2026-09-05', '2026-09-26', '2026-10-17', '2026-11-07'],
-  donorClub: { level: 'gold', since: 2019 },   // sample membership: remove to leave the donor series out of the demo
+  donorClub: { level: 'level-3', since: 2019 },   // sample membership: remove to leave the donor series out of the demo
 };

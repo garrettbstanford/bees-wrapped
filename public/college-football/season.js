@@ -759,7 +759,10 @@
       const gear = doc.querySelector('.finale-merch');
       if (gear && storeUrl && merchSlide && !new URLSearchParams(location.search).has('s')) {
         gear.hidden = false;
-        gear.textContent = `See ${season.shortTeam || season.team} gear`;
+        const label = gear.querySelector('span') ?? gear;
+        label.textContent = `See ${season.shortTeam || season.team} gear`;
+        const thumbnail = gear.querySelector('.gear-jersey');
+        if (thumbnail) window.storyTheme.drawGearJersey?.(thumbnail);
         gear.addEventListener('click', () => frame.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
       }
