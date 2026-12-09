@@ -42,6 +42,12 @@ export const optionalStatTables = new Set(['GameStatSources', 'GameStats']);
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp'];
 const VIDEO = ['mp4', 'webm'];
 export const assetFilename = /^[a-z0-9][a-z0-9_.-]*\.(?:png|jpe?g|webp|mp4|webm|mov|mp3|vtt|ico)$/i;
+const cutMedia = { video: 'video', poster: 'image', frames: 'image' };
+const transitionChapters = ['games', 'photos', 'championship', 'numbers', 'pack', 'jersey', 'loadout', 'moment', 'heroes', 'fan', 'social', 'coach', 'next', 'merch'];
+const suggestedCutJoins = ['numbers-to-pack', 'jersey-to-loadout', 'loadout-to-moment', 'moment-to-fan', 'fan-to-social'];
+const cutSettings = (group, slots) => slots.flatMap(slot =>
+  Object.entries(cutMedia).map(([field, type]) => [`${group}.${slot}.${field}`, type]));
+const introCallSlots = ['film', 'gamesClip', 'moments', 'resume'];
 
 export const SETTINGS = {
   'artwork.emblem': 'image',
@@ -83,6 +89,7 @@ export const SETTINGS = {
   'gamedayLoadout.fanCaveScreen': 'image',
   'gamedayLoadout.fanCaveVideo': 'video',
   'gamedayLoadout.fanCaveMascotPlush': 'cutout',
+  'introTeamVideo': 'video',
   'introVideo': 'video',
   'introStartsWithFilm': 'boolean',
   'introTextOnly': 'boolean',
@@ -91,6 +98,12 @@ export const SETTINGS = {
   'introFrames.count': 'positive-integer',
   'introTitleCue': 'seconds',
   'introMusicCue': 'seconds',
+  ...Object.fromEntries(cutSettings('introCuts', ['games', 'moments', 'memories'])),
+  ...Object.fromEntries(introCallSlots.flatMap(slot => [
+    [`introCalls.${slot}.audio`, 'audio'], [`introCalls.${slot}.at`, 'seconds'],
+  ])),
+  'introCalls.moments.titleSeconds': 'seconds',
+  ...Object.fromEntries(cutSettings('chapterTransitions', suggestedCutJoins)),
   'music.track': 'audio',
   'music.start': 'seconds',
   'music.loopStart': 'seconds',
@@ -121,6 +134,7 @@ export const SETTINGS = {
   'coachMessage.name': 'text',
   'coachMessage.preview': 'coach-preview',
   'coachMessage.headshot': 'image',
+  'coachMessage.headshotFocus': 'position',
   'coachMessage.video': 'video',
   'coachMessage.poster': 'image',
   'coachMessage.captions': 'captions',
@@ -256,6 +270,15 @@ function setPath(record, path, value) {
   parent[keys.at(-1)] = value;
 }
 
+function settingType(key) {
+  if (Object.hasOwn(SETTINGS, key)) return SETTINGS[key];
+  const match = /^chapterTransitions\.([a-z]+)-to-([a-z]+)\.(video|poster|frames)$/.exec(key);
+  if (!match) return;
+  const [, from, to, field] = match;
+  const start = transitionChapters.indexOf(from);
+  if (start >= 0 && transitionChapters.indexOf(to) > start) return cutMedia[field];
+}
+
 export function compilePacket(packet, { campaignBase = '' } = {}) {
   if (packet?.version !== 1) fail('Packet', 'expected football intake version 1');
   const requiredAnswer = key => text(packet.answers?.[FORM[key]]) || fail(FORM[key], 'required');
@@ -321,10 +344,17 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
 
   const settings = unique(table(packet, 'Settings', true), 'key', 'Settings');
   const honors = table(packet, 'Honors');
+  const teamIntro = settings.get('introTeamVideo')?.value;
   for (const [key, row] of settings) {
-    if (!Object.hasOwn(SETTINGS, key)) fail(`Settings row ${row.row}`, `unknown key "${key}"`);
+    const type = settingType(key);
+    if (!type) fail(`Settings row ${row.row}`, `unknown key "${key}"`);
     if (!honors.length && key.startsWith('championship.')) continue;
-    if (row.value) setPath(season, key, parse(row.value, SETTINGS[key], key));
+    if (teamIntro && key.startsWith('intro')) continue;
+    if (row.value) setPath(season, key, parse(row.value, type, key));
+  }
+  if (teamIntro) {
+    season.introVideo = asset(teamIntro, TYPES.video, 'Hype Intro video');
+    season.introUsesTeamFilm = true;
   }
   if (season.socialPost) {
     const post = season.socialPost;
@@ -364,11 +394,34 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
   }
   if (season.artwork.openingSkyline && season.artwork.openingSkyline.at === undefined) fail('artwork.openingSkyline.at', 'height is required when supplying a tilt');
   if (season.introFrames && (!season.introFrames.image || !season.introFrames.count)) fail('introFrames', 'supply both image and count');
-  if (!season.introVideo && (season.introFrames || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined || season.introStartsWithFilm)) {
+  if (!season.introVideo && (season.introFrames || season.introCuts || season.introCalls || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined || season.introStartsWithFilm)) {
     fail('introVideo', 'required when supplying a film fallback or cue');
   }
-  for (const key of ['highlightTransition', 'highlightExitTransition']) {
-    if (season[key] && !season[key].video) fail(`${key}.video`, 'required when supplying a transition poster or frame sheet');
+  for (const [slot, call] of Object.entries(season.introCalls ?? {})) {
+    if (!call.audio || call.at === undefined) fail(`introCalls.${slot}`, 'supply an approved MP3 and a start time in seconds');
+    if (slot === 'gamesClip' && !season.introCuts?.games?.video) {
+      fail(`introCalls.${slot}`, 'supply the matching Games insert');
+    }
+    if (slot === 'resume' && (!(season.introTitleCue > 0) || call.at < season.introTitleCue)) {
+      fail(`introCalls.${slot}`, 'place the call after the opening film’s title cue');
+    }
+    if (slot === 'moments' && call.at >= (call.titleSeconds ?? 1.25)) {
+      fail(`introCalls.${slot}`, 'place the call before the Moments title ends');
+    }
+  }
+  const chapterDestinations = new Set();
+  const chapterCuts = Object.entries(season.chapterTransitions ?? {});
+  for (const [join] of chapterCuts) {
+    const destination = join.split('-to-')[1];
+    if (chapterDestinations.has(destination)) fail(`chapterTransitions.${join}`, 'supply one incoming cut per chapter');
+    chapterDestinations.add(destination);
+  }
+  for (const [key, cut] of [
+    ['highlightTransition', season.highlightTransition], ['highlightExitTransition', season.highlightExitTransition],
+    ...Object.entries(season.introCuts ?? {}).map(([cue, cut]) => [`introCuts.${cue}`, cut]),
+    ...chapterCuts.map(([join, cut]) => [`chapterTransitions.${join}`, cut]),
+  ]) {
+    if (cut && !cut.video) fail(`${key}.video`, 'required when supplying a transition poster or frame sheet');
   }
   if (season.coachMessage?.video) {
     if (!season.coachMessage.name) fail('Coach message', 'supply the speaker name with the recording');
@@ -543,6 +596,6 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
 
   const completed = season.homeGames.filter(game => game.completed).sort((a, b) => a.date.localeCompare(b.date));
   const attended = completed.filter((_, index) => index % 3 !== 1).map(game => game.id);
-  const fan = { id: 'demo-fan', name: 'Alex Taylor', attended };
+  const fan = { name: 'Alex Taylor', attended };
   return { season, fan, files: [...files].sort(), heroStats: compileGameStats(packet, games) };
 }

@@ -1,0 +1,50 @@
+{
+  "id": "utah-state-2026",
+  "team": "Utah State",
+  "shots": [
+    {
+      "id": "watson-catch",
+      "source": "x-texas-senior-day-team",
+      "start": 55.958333,
+      "seconds": 1.666667,
+      "track": [{ "at": 0, "x": 0.39 }, { "at": 0.45, "x": 0.46 }, { "at": 1, "x": 0.44 }, { "at": 1.6, "x": 0.4 }],
+      "direction": "Kaina Watson climbs over the defender to make a contested Senior Day catch against Texas State.",
+      "original": { "url": "https://x.com/USUFootball/status/2128228613816487938", "credit": "Utah State Football", "start": 55.958333, "end": 57.625 }
+    },
+    {
+      "id": "mageo-stop",
+      "source": "fresno-state-team-recap-x",
+      "start": 22,
+      "seconds": 1.875,
+      "direction": "Tight sideline angle of Ronnie Mageo and the Utah State front bringing down the Fresno State runner.",
+      "original": { "url": "https://x.com/USUFootball/status/2119935321559494932", "credit": "Utah State Football", "start": 22, "end": 23.875 }
+    },
+    {
+      "id": "jacobs-go-ahead",
+      "source": "x-wsu-after-dark-team",
+      "start": 34.458333,
+      "seconds": 2.333333,
+      "track": [{ "at": 0, "x": 0.79 }, { "at": 0.25, "x": 0.63 }, { "at": 0.6, "x": 0.45 }, { "at": 1.15, "x": 0.4 }, { "at": 1.6, "x": 0.42 }, { "at": 2.3, "x": 0.57 }],
+      "direction": "Field-level angle of Javen Jacobs taking the ball in for the go-ahead touchdown against Washington State.",
+      "original": { "url": "https://x.com/USUFootball/status/2110143649350885605", "credit": "Utah State Football", "start": 34.458333, "end": 36.791667 }
+    },
+    {
+      "id": "washington-celebration",
+      "source": "x-csu-halloween-team",
+      "start": 18.458333,
+      "seconds": 2.208333,
+      "track": [{ "at": 0, "x": 0.44 }, { "at": 0.55, "x": 0.47 }, { "at": 1.25, "x": 0.53 }, { "at": 2.15, "x": 0.56 }],
+      "direction": "Nehemiah Washington runs into the end zone and celebrates his opening touchdown against Colorado State.",
+      "original": { "url": "https://x.com/USUFootball/status/2117362095427842118", "credit": "Utah State Football", "start": 18.458333, "end": 20.666667 }
+    },
+    {
+      "id": "jennette-fumble-touchdown",
+      "source": "x-texas-senior-day-team",
+      "start": 126.583333,
+      "seconds": 2.041667,
+      "track": [{ "at": 0, "x": 0.4 }, { "at": 0.65, "x": 0.43 }, { "at": 1.25, "x": 0.48 }, { "at": 2, "x": 0.4 }],
+      "direction": "James Jennette dives on the loose ball for his Senior Day touchdown against Texas State.",
+      "original": { "url": "https://x.com/USUFootball/status/2128228613816487938", "credit": "Utah State Football", "start": 126.583333, "end": 128.625 }
+    }
+  ]
+}

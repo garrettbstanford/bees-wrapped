@@ -56,11 +56,13 @@
   }
 
   const titleLayout = new ResizeObserver(centerTitle);
+  const header = frame.querySelector('.top');
   function centerTitle() {
+    slide.style.setProperty('--social-header-height', `${header.offsetHeight}px`);
     const centerOffset = (slide.clientHeight - title.offsetHeight) / 2 - title.offsetTop;
     title.style.setProperty('--title-from-y', `${centerOffset}px`);
   }
-  for (const target of [slide, title, card]) titleLayout.observe(target);
+  for (const target of [slide, title, card, header]) titleLayout.observe(target);
   centerTitle();
   const root = document.documentElement;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

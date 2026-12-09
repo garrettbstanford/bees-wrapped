@@ -289,6 +289,8 @@ For small cohorts, start with four cards (delivered, starts, finale reach, ticke
 
 ### Who to sell to
 
+Use the [Division I football prospect queue](d1-football-prospect-queue.md) for national coverage, current demo order, and account-level planning prices. The sales workbook tracks buyer qualification and orders.
+
 Start with athletics departments that operate ticketed football, have a real distribution channel, and can name one valuable next action. Favor local introductions over mailing a conference list. First-wave follow-up after SUU and BYU includes Weber State, Utah Tech, Utah State, Utah, Idaho State, Idaho, Northern Arizona, Montana State and Montana. Prioritize an actual introduction and a known ticketing window over a school’s reported revenue. The workbook contains a starter account list and stage columns. [Big Sky membership and 2027 schedule](https://bigskyconf.com/news/2026/10/27/big-sky-announces-2027-football-schedule.aspx) · [Pac-12 football members](https://pac-12.com/news/2026/2/9/general-the-new-pac-12-announces-its-2026-football-schedule.aspx)
 
 Score each new account from 0–2 on five dimensions. Score a warm and credible route, actionable inventory or retention goal, reachable school-owned list, data/export readiness, and an owner with timing and budget. Work 8–10 first, investigate 5–7, and revisit the rest at a known trigger. A missing sender or CTA prevents the account from entering proposal. A referral is helpful even before the referring school buys. Once a school has signed and the agreed results are available, ask for two introductions and explicit case-study permission.

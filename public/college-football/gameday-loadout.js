@@ -187,11 +187,10 @@
     if (!sceneArt) return;
     // The personalized still survives the chapter. Rebuild only the moving layers on a return.
     if (!edgeSources.has(venue)) await installVenue(venue, sceneArt.canvas);
-    if (onChapter && !window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) {
+    if (!window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) {
       movingVenues.set(venue, playVenue(venue, sceneArt));
     } else {
       sceneArt.canvas.width = sceneArt.canvas.height = 0;
-      if (!onChapter && !window.storyPerf?.low) preparedVenues.delete(venue);
     }
   }
   function loadResult() {
@@ -450,7 +449,7 @@
     function sync() {
       const target = content.classList.contains('is-result-ready') && isVenue(postVenue, venue) ? postVenue : homeImage;
       const mode = venueDrawing(target.parentElement);
-      const mounted = mode !== 'still' && !content.inert;
+      const mounted = onChapter && mode !== 'still' && !content.inert;
       if (mounted && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
       if (!mounted) canvas.remove();
       rate = mounted && typeof mode === 'number' ? mode : 0;
@@ -614,14 +613,17 @@
     const image = document.createElement('img');
     image.alt = '';
     image.draggable = false;
-    image.addEventListener('load', () => clock.whenPlaying(() => {
+    const show = () => clock.whenPlaying(() => {
       image.classList.add('is-art-ready');
       image.parentElement?.classList.add('has-art');
-    }), {once:true});
+    });
+    image.addEventListener('load', show, {once:true});
     image.addEventListener('error', () => image.remove(), { once:true });
-    if (option.theme) {
+    if (option.preparedImage) image.src = option.preparedImage;
+    else if (option.theme) {
       getTeamGearArt(option).catch(() => null).then(src => { image.src = src || option.image; });
     } else image.src = option.image;
+    if (image.complete && image.naturalWidth) queueMicrotask(show);
     return image;
   }
 
@@ -1107,6 +1109,7 @@
   function commitSelection() {
     if (nextStep !== null || !stages[step]) return;
     choices[step] = preview;
+    if (step === stages.length - 1) window.sound?.crowdCue?.('loadout', slide);
     changeStep(step + 1);
   }
   hit.addEventListener('click', event => {
@@ -1227,7 +1230,7 @@
   });
   intro.addEventListener('animationend', event => {
     if (event.target !== intro) return;
-    if (event.animationName === 'loadout-intro-backdrop') clock.whenPlaying(() => { introContinue.hidden = false; });
+    if (event.animationName === 'loadout-intro-backdrop') enableContinue();
     else if (event.animationName === 'loadout-intro-fade') clock.whenPlaying(finishIntro);
   });
   introContinue.addEventListener('click', () => {
@@ -1303,7 +1306,7 @@
     if (content.classList.contains('is-presenting-question')) revealPresentedQuestion();
     if (intro.hidden) return;
     if (introSeen) finishIntro();
-    else introContinue.hidden = false;
+    else enableContinue();
   });
   for (const image of locationImages) {
     image.addEventListener('error', () => { image.hidden = true; });
@@ -1311,19 +1314,35 @@
   slide.addEventListener('dragstart', event => {
     if (step === stages.length) event.preventDefault();
   });
-  // Warm the actual configured posters a chapter ahead. The lighting and
-  // animated artwork can wait until the viewer opens the location picker.
-  const previousChapter = slide.previousElementSibling;
-  let postersStarted = false;
-  function warmPosters() {
-    if (postersStarted) return;
-    postersStarted = true;
-    for (const [i, venue] of stages[0].options.entries()) setVenue(locationImages[i], venue);
+  // Decode each choice and dress the venues before the intro reveals the picker.
+  let warmup;
+  function warmChoices() {
+    if (warmup) return warmup;
+    const posters = stages[0].options.map((venue, index) => {
+      const image = locationImages[index];
+      setVenue(image, venue);
+      return image.getAttribute('src') ? image.decode().catch(() => {}) : null;
+    });
+    const items = stages.slice(1).flatMap(stage => stage.options).map(async option => {
+      if (option.theme) option.preparedImage = await getTeamGearArt(option).catch(() => null);
+      return loadArt(option.preparedImage || option.image);
+    });
+    warmup = Promise.allSettled([...posters, ...items, ...stages[0].options.map(prepareVenue)])
+      .then(() => { slide.classList.add('has-ready-art'); });
+    return warmup;
   }
+  function enableContinue() {
+    warmChoices().then(() => clock.whenPlaying(() => {
+      if (!introSeen) introContinue.hidden = false;
+    }));
+  }
+  window.addEventListener('wrappedopeningloaded', () => {
+    // Give the opening its full connection before asking for the loadout.
+    warmChoices();
+  }, {once:true});
   frame.addEventListener('slideenter', event => {
-    if (event.detail === previousChapter) warmPosters();
     if (event.detail !== slide) return;
-    warmPosters();
+    warmChoices();
     artTools().then(module => module.hurry());
     if (!introSeen) preloadStopwatch();
     onChapter = true;
@@ -1333,12 +1352,13 @@
       return;
     }
     initialized = true;
-    introContinue.hidden = motion.matches;
+    introContinue.hidden = true;
     intro.hidden = false;
     content.inert = true;
     setWatchWaiting(motion.matches);
     syncStopwatch();
     render();
+    if (!motion.matches) enableContinue();
     artTools().then(() => {
       for (const view of views) paintEdge(view);
     });

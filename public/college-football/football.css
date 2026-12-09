@@ -2517,8 +2517,11 @@ html[data-perf="low"] .scoreboard.active .scoreboard-rig {animation-name:scorebo
 .moment-cut {display:none}
 .moment-content {position:absolute;inset:0}
 .fan-card .moment-content {background:#0c0b14}
-.football .slide.has-current-cut {background:#080b11}
-.football .s-moment.has-current-cut {--moment-lead:1s}
+.football .slide.has-current-cut:not(.has-chapter-cut) {background:#080b11}
+.football .s-moment.has-current-cut:not(.has-chapter-cut) {--moment-lead:1s}
+.is-chapter-cut-pending > .moment-content *,
+.is-chapter-cut-pending > .moment-content *::before,
+.is-chapter-cut-pending > .moment-content *::after {animation-play-state:paused!important}
 /* The cross from the cut to its chapter is written on these two layers each frame (app.js, paintHandoff). Kept to
    the layer they are set on, they restyle just it, not everything in the chapter under it. */
 @property --cut-content-opacity {syntax:"<number>";inherits:false;initial-value:0}
@@ -2536,6 +2539,7 @@ html[data-perf="low"] .scoreboard.active .scoreboard-rig {animation-name:scorebo
   opacity:var(--cut-clip-opacity,0);
   visibility:var(--cut-clip-visibility,visible);
 }
+.has-chapter-cut > .moment-cut {z-index:6}
 .moment-cut::after {
   content:"";
   position:absolute;
@@ -3289,6 +3293,11 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
   scale:1.44;
   transform-origin:61% 0;
 }
+.coach-portrait.has-headshot-focus img {
+  position:absolute;
+  inset:50% auto auto 50%;
+  scale:none;
+}
 /* The color comes up to no filter at all: brightness(1) held on afterwards had the photo's round frame drawn again
    for every frame of its ring. */
 .s-coach.active:not(.was-watching) .coach-portrait {
@@ -3383,6 +3392,18 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
   display:block;
   width:100%;
   filter:grayscale(1);
+}
+.coach-sample-portrait.has-headshot {
+  aspect-ratio:4/5;
+  overflow:hidden;
+  border-radius:16px;
+}
+.coach-sample-portrait.has-headshot .coach-sample-outline {display:none}
+.coach-sample-portrait.has-headshot img {
+  height:100%;
+  object-fit:cover;
+  object-position:center top;
+  filter:none;
 }
 .coach-sample-copy {
   position:absolute;

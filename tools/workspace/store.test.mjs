@@ -63,6 +63,9 @@ test('campaigns keep private, revocable links and publish a stable season separa
   const preview = store.get(campaign).preview;
   const draftConfig = JSON.parse(await readFile(join(directory,'builds',preview,'.season.json'),'utf8'));
   assert.equal(draftConfig.coachMessage.preview,'animated');
+  assert.equal(draftConfig.chapters.eventPhotos,false);
+  assert.equal(draftConfig.chapters.gamedayHeroes,false);
+  assert.equal(draftConfig.championship,undefined);
   await renderCampaign(store,media,directory,enriched,'release');
   const published = store.get(campaign);
   assert.equal(published.status,'published');

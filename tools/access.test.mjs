@@ -1,10 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../infra/access.js', import.meta.url), 'utf8');
-const makeHandler = site => runInNewContext(source.replace('__SITE__', site) + '\nhandler;', {});
+const require = createRequire(import.meta.url);
+const reviewToken = '0123456789abcdef'.repeat(3);
+const reviewHash = createHash('sha256').update(reviewToken).digest('hex');
+const makeHandler = site => runInNewContext(source.replace('__SITE__', site)
+  .replace('__UTAH_STATE_REVIEW_HASH__', reviewHash) + '\nhandler;', { require });
 const handler = makeHandler('wrapped');
 const toteHandler = makeHandler('tote');
 const byuHandler = makeHandler('byu');
@@ -34,7 +40,35 @@ test('SUU serves its recap at the root and its directory link', () => {
   assert.equal(callSuu('/', { headers: { host: { value: 'bees.builtbyaether.com' } } }).statusCode, 403);
 });
 
-test('all sites serve every page and file without a password', () => {
+test('Utah State keeps the review and its media behind the same invite', () => {
+  const football = makeHandler('utah-state');
+  const host = 'usuwrapped.builtbyaether.com';
+  const callReview = (path, options = {}, hostname = host) => football({ request: request(path, hostname, options) });
+  const media = '/college-football/team-media/intro.mp4';
+  for (const path of ['/', '/college-football/', '/college-football/campaign.js', media]) {
+    assert.equal(callReview(path).statusCode, 403, path);
+  }
+  const querystring = { preview: { value: reviewToken } };
+  assert.equal(callReview('/', { querystring }, 'distribution.cloudfront.net').statusCode, 403);
+  assert.equal(callReview(media, { querystring }).statusCode, 403);
+  assert.equal(callReview('/', { querystring: { preview: { value: 'a'.repeat(48) } } }).statusCode, 403);
+
+  const entry = callReview('/', { querystring });
+  assert.equal(entry.statusCode, 302);
+  assert.equal(entry.headers.location.value, '/');
+  const cookie = entry.cookies['__Host-usu-preview'];
+  assert.equal(cookie.value, reviewToken);
+  const attributes = cookie.attributes.toLowerCase().split(';').map(attribute => attribute.trim());
+  for (const attribute of ['secure', 'httponly', 'path=/', 'samesite=lax']) assert.ok(attributes.includes(attribute), attribute);
+
+  const session = { cookies: { '__Host-usu-preview': { value: cookie.value } } };
+  assert.equal(callReview('/', session).uri, '/');
+  assert.equal(callReview(media, { ...session, method: 'HEAD' }).uri, media);
+  assert.equal(callReview('/college-football/', session).uri, '/college-football/index.html');
+  assert.equal(callReview(media, { cookies: { '__Host-usu-preview': { value: 'a'.repeat(48) } } }).statusCode, 403);
+});
+
+test('public sites serve every page and file without a password', () => {
   for (const method of ['GET', 'HEAD']) {
     for (const path of ['/', '/index.html', '/app.js', '/music.mp3', '/big-hit.mp4', '/bobbleheads/player-head.webp']) {
       assert.equal(call(path, { method }).uri, path);

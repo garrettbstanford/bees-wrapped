@@ -76,6 +76,7 @@
   const cues = ticks.map(at => ({ at, sound: () => window.sound?.tick(pointer) }));
   for (let at = drumStart; at < spinEnd; at += 86 - progressAt(at) * 26) cues.push({ at, sound: () => window.sound?.fanDrum(drum) });
   cues.push(
+    { at: answerAt - 500, run: () => window.sound?.crowdCue?.('fanType', slide, spin.currentTime >= answerAt ? { skipped:true } : undefined) },
     { at: shineStart, run: () => { slide.dataset.fanPhase = 'shine'; shine(); } },
     { at: answerAt, run: () => {
       slide.dataset.fanPhase = 'landed';
@@ -347,6 +348,7 @@
   }
 
   function revealResult(returning = false) {
+    if (!returning && slide.dataset.fanPhase !== 'landed') window.sound?.crowdCue?.('fanType', slide, { skipped:true });
     const from = !returning && slide.dataset.fanPhase === 'landed' && !reduced.matches ? title.getBoundingClientRect() : null;
     playing = false;
     stopSpin();

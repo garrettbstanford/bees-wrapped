@@ -23,8 +23,13 @@ const fieldTitles = {
   'artwork.openingEmblem':'Opening emblem', 'artwork.recapField':'Attendance backdrop',
   'artwork.loadingMark':'Loading screen mark', 'artwork.favicon':'Browser icon',
   'colors.redOnDark':'Primary text on dark', 'colors.fireworks':'Fireworks palette (RGB)',
-  'introVideo':'Opening film', 'introStartsWithFilm':'Play film first', 'introTextOnly':'Play opening titles without footage', 'introMotionImage':'Animated film fallback', 'introFrames.image':'Film frame sheet',
+  'introTeamVideo':'Video to play', 'introVideo':'Aether-prepared film', 'introStartsWithFilm':'Play film first', 'introTextOnly':'Play opening titles without footage', 'introMotionImage':'Animated film fallback', 'introFrames.image':'Film frame sheet',
   'introFrames.count':'Film frame count', 'introTitleCue':'Opening title cue (seconds)', 'introMusicCue':'Music entry (seconds)',
+  'introCalls.film.audio':'First play call', 'introCalls.film.at':'First play start (film seconds)',
+  'introCalls.gamesClip.audio':'Games insert call', 'introCalls.gamesClip.at':'Games insert start (clip seconds)',
+  'introCalls.moments.audio':'Moments lead-in call', 'introCalls.moments.at':'Moments lead-in start (title seconds)',
+  'introCalls.moments.titleSeconds':'Moments title length (seconds)',
+  'introCalls.resume.audio':'Closing play call', 'introCalls.resume.at':'Closing play start (film seconds)',
   'socialPost.platform':'Platform', 'socialPost.handle':'Official account handle', 'socialPost.url':'Direct link to post',
   'socialPost.caption':'Full approved post caption', 'socialPost.image':'Approved post image or video still',
   'socialPost.video':'Approved autoplay video (optional)',
@@ -32,7 +37,8 @@ const fieldTitles = {
   'gamedayHeroes.fog':'Optional fog texture', cutout:'Transparent studio cutout', playerId:'Roster ID matched to game stats',
   'highlight.id':'Featured game', 'coachMessage.name':'Coach name', 'coachMessage.video':'Coach video',
   'coachMessage.preview':'Sample coach call',
-  'coachMessage.headshot':'Coach headshot', 'coachMessage.poster':'Coach video poster', 'coachMessage.captions':'Captions (WebVTT)',
+  'coachMessage.headshot':'Coach headshot', 'coachMessage.headshotFocus':'Coach mouth position (e.g. 51% 37%)',
+  'coachMessage.poster':'Coach video poster', 'coachMessage.captions':'Captions (WebVTT)',
   'gamedayLoadout.replaceStadium':'Replace the shared Stadium option', 'finale.style':'Finale style', 'merch.storeUrl':'Shop URL', 'gamedayLoadout.fanCaveScreen':'Fan Cave TV still',
   'gamedayLoadout.fanCaveVideo':'Fan Cave TV clip', 'gamedayLoadout.fanCaveMascotPlush':'Approved mascot plush cutout',
   'gamedayLoadout.stadiumLightMap':'Stadium lighting map', 'gamedayLoadout.tailgatePlateText':'Tailgate vanity plate text',
@@ -46,18 +52,19 @@ const selects = { site:['Home','Away','Neutral'], completed:['Yes','No'], rivalr
   majorWin:['Yes','No'], group:['locations','snacks','gear'], theme:['foam','blanket'],
   type:['rank','national','conference','bowl'] };
 const chapterGroups = [
-  ['Opening film','For the opening, send a few short clips of your best plays, celebrations and stadium atmosphere. Keep the ball and player in frame. An edited opening is welcome if you already have one.',null,'intro'],
+  ['Hype Intro','Use the intro Aether prepared for your school, or upload your finished vertical MP4 or WebM, up to 100 MB. The working preview plays the selected intro after Start.',null,'intro'],
+  ['Chapter transition clips','Optionally place one approved vertical clip between two neighboring chapters. Supply a 31-frame cut at 24 fps. The clip plays as fans move forward through the recap.',null,'chapterTransitions.'],
   ['Athlete cards','Aether prepares the player cards from the official roster and photo library. Add corrections here if needed.','Athletes'],
-  ['Season honors','Add rankings, titles, and celebration photos.','Honors','championship.'],
+  ['Season honors','Leave blank for new campaigns while Season Honors is on hold.','Honors','championship.'],
   ['Featured win','Choose a completed win, with optional highlight and transition media.',null,'highlight','chapters.featuredWin'],
-  ['Gameday Heroes','Supply approved studio cutouts or roster headshots for possible heroes. The opener uses a short selection of portraits and prioritizes the fan’s heroes. Aether matches portraits to the same player IDs used in your game stats.','HeroMedia','gamedayHeroes.','chapters.gamedayHeroes'],
+  ['Gameday Heroes','Leave off for new campaigns while Game Day Heroes is on hold.','HeroMedia','gamedayHeroes.','chapters.gamedayHeroes'],
   ['Jersey','Use the shared uniform, or provide your team’s cutout.',null,'jersey.','chapters.jersey'],
-  ['Gameday Loadout','Aether researches the venue, concession favorites, and fan gear. Add local favorites or corrections if you have them.','Loadout','gamedayLoadout.','gamedayLoadout.enabled'],
-  ['Coach message','Upload a vertical video from the coach. Aether can prepare the poster and captions. A labeled sample call is available for review.',null,'coachMessage.'],
+  ['Gameday Loadout','Aether researches venues, concession favorites, and fan gear. Use actual food photographs for local picks.','Loadout','gamedayLoadout.','gamedayLoadout.enabled'],
+  ['Coach message','Confirm the official head coach photo and upload the vertical coach video. Aether can prepare the poster and captions. The labeled sample call uses the headshot.',null,'coachMessage.'],
   ['Fan type','Show a fan profile based on their attendance.',null,null,'chapters.fanType'],
   ['Post of the Season','Choose one official team post. Include the full caption and capture both engagement counts from the same snapshot. Add a video file if the original post is a clip.',null,'socialPost.'],
-  ['Gameday photos','Let fans select their own photos on their device. Add kickoff or final-whistle times under Season results to improve matching.',null,null,'chapters.eventPhotos'],
-  ['Music','Use the shared soundtrack or provide an approved loop.',null,'music.'],
+  ['Gameday photos','Leave off for new campaigns while Gameday Photos is on hold.',null,null,'chapters.eventPhotos'],
+  ['Music','Confirm the school fight song and supply an approved stereo MP3 and recording credit. The shared soundtrack covers a missing track.',null,'music.'],
   ['Finale & partners','Set the closing message and optional sponsor placements.','Partners','finale.'],
   ['Merchandise','Aether finds the school’s official store and selects products. Add any store or product you prefer.','Merch','merch.'],
 ];
@@ -68,7 +75,17 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g,char =>
 const answer = key => packet.answers[labels[key]] ?? '';
 const settings = () => Object.fromEntries(packet.tables.Settings.slice(1));
 const edit = () => model.status === 'draft';
-const titleFor = key => fieldTitles[key] || key.split('.').at(-1).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,char => char.toUpperCase());
+const cutChapters = { numbers:'Points you saw', pack:'Trading cards', loadout:'Gameday Loadout', moment:'Featured win', fan:'Fan type', social:'Post of the Season' };
+const cutFields = { video:'video', poster:'poster', frames:'frame sheet' };
+const titleFor = key => {
+  const [group, slot, field] = key.split('.');
+  if (group === 'introCuts') return `The ${slot} ${cutFields[field]}`;
+  if (group === 'chapterTransitions') {
+    const [from, to] = slot.split('-to-');
+    return `${cutChapters[from] ?? from} → ${cutChapters[to] ?? to} ${cutFields[field]}`;
+  }
+  return fieldTitles[key] || key.split('.').at(-1).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,char => char.toUpperCase());
+};
 const mediaUrl = filename => base + '/media/' + encodeURIComponent(filename);
 const image = filename => /\.(?:webp|png|jpe?g|ico)$/i.test(filename || '');
 const short = value => value || 'School';
@@ -137,15 +154,15 @@ function theme() {
   if (hero.getAttribute('src') !== url) hero.src = url;
 }
 
-function selectOptions(values,value) {
-  return `<option value="">Select</option>` + values.map(entry => {
+function selectOptions(values,value,placeholder = 'Select') {
+  return `<option value="">${esc(placeholder)}</option>` + values.map(entry => {
     const [key,label] = Array.isArray(entry) ? entry : [entry,entry];
     return `<option value="${esc(key)}"${key === value ? ' selected' : ''}>${esc(label)}</option>`;
   }).join('');
 }
-function htmlField({ key,label = titleFor(key),value = '',attr,type='text',wide=false }) {
+function htmlField({ key,label = titleFor(key),value = '',attr,type='text',wide=false,placeholder }) {
   let input;
-  if (Array.isArray(type)) input = `<select ${attr}>${selectOptions(type,value)}</select>`;
+  if (Array.isArray(type)) input = `<select ${attr}>${selectOptions(type,value,placeholder)}</select>`;
   else if (type === 'color') input = `<div class="color-input"><input aria-label="${esc(label)} picker" type="color" data-pick="${esc(key)}" value="${esc(/^#[\da-f]{6}$/i.test(value) ? value : defaults[key] || '#000000')}" ><input type="text" ${attr} value="${esc(value)}" maxlength="7" placeholder="#000000"></div>`;
   else if (type === 'textarea') input = `<textarea ${attr}>${esc(value)}</textarea>`;
   else input = `<input type="${type}" ${attr} value="${esc(value)}">`;
@@ -159,7 +176,7 @@ function assetChoices(type='image') {
 }
 function settingField(key) {
   const value = settings()[key] ?? '';
-  const schema = SETTINGS[key];
+  const schema = SETTINGS[key] || (key.startsWith('chapterTransitions.') ? key.endsWith('.video') ? 'video' : 'image' : undefined);
   const type = assetTypes.has(schema) ? assetChoices(schema) : schema === 'boolean' ? ['Yes','No'] :
     schema === 'social-platform' ? ['Instagram','Facebook','X','TikTok'] : schema === 'whole-number' ? 'number' :
     schema === 'coach-preview' ? ['animated'] : schema === 'finale-style' ? ['cinematic','standard'] : schema === 'hex' ? 'color' : schema === 'url' ? 'url' : 'text';
@@ -216,25 +233,44 @@ function table(tab) {
     }).join('')}`;
 }
 
+function hypeIntro(opts, keys) {
+  const selected = opts.introTeamVideo || '';
+  const media = packet.tables.Media;
+  const row = media.findIndex(([id],i) => i > 0 && id === selected);
+  const choices = assetChoices('video').filter(([id]) => id !== opts.introVideo || id === selected);
+  const choice = htmlField({ key:'introTeamVideo',value:selected,type:choices,
+    attr:'data-setting="introTeamVideo"',placeholder:'Use Aether’s prepared intro' });
+  return `<div class="section-bar">${choice}<button class="button ghost" data-action="choose-intro" type="button">Upload hype video</button></div>
+    <input type="file" data-intro-upload hidden accept=".mp4,.webm">
+    ${row > 0 ? `<label class="check"><input type="checkbox" data-cell="Media:${row}:2" ${media[row][2] === 'Yes' ? 'checked' : ''}>Approve this video and its audio for the recap</label>` : ''}
+    <details class="subsection"><summary>Aether intro settings</summary><div class="fields">${keys
+      .filter(key => key !== 'introTeamVideo').map(settingField).join('')}</div></details>`;
+}
+
 function chapters() {
   const opts = settings();
   return head('Story chapters','Set up the parts of the recap you want to include. Chapters with shared artwork provide a starting point.') +
     chapterGroups.map(([name,copy,tab,prefix,toggle]) => {
       const keys = Object.keys(SETTINGS).filter(key => prefix && key.startsWith(prefix) && key !== toggle);
+      if (prefix === 'chapterTransitions.') keys.push(...Object.keys(opts).filter(key =>
+        key.startsWith(prefix) && !Object.hasOwn(SETTINGS, key)));
       const value = toggle && (toggle === 'chapters.eventPhotos' ? opts[toggle] === 'Yes' : opts[toggle] !== 'No');
       if (!keys.length && !tab && toggle) return `<label class="feature"><input type="checkbox" data-toggle="${toggle}" ${value ? 'checked' : ''}><span><strong>${name}</strong><small class="hint">${copy}</small></span></label>`;
       return `<details class="accordion" data-chapter="${esc(name)}" ${opened.has(name) ? 'open' : ''}><summary>${esc(name)}</summary>
         <p class="hint">${esc(copy)}</p>${toggle ? `<label class="feature"><input type="checkbox" data-toggle="${toggle}" ${value ? 'checked' : ''}>Include this chapter</label>` : ''}
-        <div ${toggle && !value ? 'hidden' : ''}>${keys.length ? `<div class="fields">${keys.map(settingField).join('')}</div>` : ''}
+        <div ${toggle && !value ? 'hidden' : ''}>${prefix === 'intro' ? hypeIntro(opts, keys) : keys.length ? `<div class="fields">${keys.map(settingField).join('')}</div>` : ''}
         ${tab ? `<div class="subsection">${table(tab)}</div>` : ''}</div></details>`;
     }).join('');
 }
 function review() {
   const approved = answer('approved') === 'Yes';
+  const { introTeamVideo, introVideo } = settings();
+  const introName = introTeamVideo ? assetChoices('video').find(([id]) => id === introTeamVideo)?.[1] : '';
   return head('Review & submit','Open the working recap to check the school branding, media crops, season results, and ticket link. Submit once your team has approved those details.') +
     `<div class="review-block"><h3>${esc(answer('team'))} · ${esc(answer('season'))}</h3><ul class="review-list">
       <li>${packet.tables.Games.length - 1} schedule rows</li><li>${mediaRows().filter(row => row[2] === 'Yes').length} approved media files</li>
-      <li>${packet.tables.Athletes.length - 1} athlete cards</li></ul>
+      <li>${packet.tables.Athletes.length - 1} athlete cards</li>
+      ${introName ? `<li>Hype intro · ${esc(introName)}</li>` : introVideo ? '<li>Aether’s prepared hype intro</li>' : ''}</ul>
       <fieldset class="fields" ${edit() ? '' : 'disabled'}>${Object.keys(OPERATIONS).map(key => htmlField({
         key,label:OPERATIONS[key],value:answer(key),type:{email:'email',launch:'date',notes:'textarea'}[key] || 'text',
         wide:key === 'notes',attr:`data-answer="${key}"`,
@@ -289,7 +325,14 @@ panel.addEventListener('input',event => {
   if (busy || !edit()) return;
   const control = event.target;
   if (control.dataset.answer) setAnswer(control.dataset.answer,control.value);
-  if (control.dataset.setting) setSetting(control.dataset.setting,control.value);
+  if (control.dataset.setting) {
+    setSetting(control.dataset.setting,control.value);
+    if (control.dataset.setting === 'introTeamVideo') {
+      opened.add('Hype Intro');
+      render();
+      panel.querySelector('[data-setting="introTeamVideo"]').focus();
+    }
+  }
   if (control.dataset.pick) {
     const key = control.dataset.pick;
     const counterpart = control.nextElementSibling;
@@ -324,7 +367,8 @@ function parseCsv(input) {
 }
 panel.addEventListener('change',event => {
   const control = event.target;
-  if (control.hasAttribute('data-media-upload') && control.files.length) {
+  if (control.matches('[data-media-upload],[data-intro-upload]') && control.files.length) {
+    const hypeVideo = control.hasAttribute('data-intro-upload');
     const files = [...control.files];
     perform(async () => {
       for (const file of files) {
@@ -335,6 +379,10 @@ panel.addEventListener('change',event => {
         model.assets.push(uploaded);
         packet.tables.Media.push([uploaded.filename,uploaded.filename,'No','','','','','']);
         dirty = true;
+        if (hypeVideo) {
+          setSetting('introTeamVideo', uploaded.filename);
+          opened.add('Hype Intro');
+        }
       }
       await save(); render();
     });
@@ -357,6 +405,7 @@ panel.addEventListener('click',event => {
   if (!target || busy) return;
   const { action,tab,row } = target.dataset;
   if (action === 'choose-media') panel.querySelector('[data-media-upload]').click();
+  if (action === 'choose-intro') panel.querySelector('[data-intro-upload]').click();
   if (action === 'csv') panel.querySelector(`[data-csv="${tab}"]`).click();
   if (action === 'template') {
     const link = document.createElement('a');

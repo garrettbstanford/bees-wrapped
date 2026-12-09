@@ -1,0 +1,39 @@
+{
+  "id": "utah-state-2026",
+  "team": "Utah State",
+  "titleAfter": 2,
+  "musicAfterTitle": 0.125,
+  "shots": [
+    {
+      "id": "stadium",
+      "source": "x-wsu-after-dark-team",
+      "start": 4.416667,
+      "seconds": 1.583333,
+      "focus": 0.56,
+      "direction": "Utah State flags and fire jets open the film from field level at Maverik Stadium.",
+      "original": { "url": "https://x.com/USUFootball/status/2110143649350885605", "credit": "Utah State Football", "start": 4.416667, "end": 6 }
+    },
+    {
+      "id": "watson-catch",
+      "source": "x-texas-senior-day-team",
+      "start": 56.333333,
+      "seconds": 1.25,
+      "zoom": 1.1,
+      "focusY": 0.38,
+      "track": [{ "at": 0, "x": 0.44 }, { "at": 0.28, "x": 0.39 }, { "at": 0.65, "x": 0.47 }, { "at": 1.25, "x": 0.43 }],
+      "direction": "Kaina Watson's contested Senior Day catch leads into the headline and sideline inserts.",
+      "original": { "url": "https://x.com/USUFootball/status/2128228613816487938", "credit": "Utah State Football", "start": 56.333333, "end": 57.583333 }
+    },
+    {
+      "id": "jennette-fumble-touchdown",
+      "source": "x-texas-senior-day-team",
+      "start": 126.958333,
+      "seconds": 1.25,
+      "zoom": 1.07,
+      "focusY": 0.65,
+      "track": [{ "at": 0, "x": 0.39 }, { "at": 0.5, "x": 0.43 }, { "at": 0.83, "x": 0.39 }, { "at": 1.04, "x": 0.34 }, { "at": 1.25, "x": 0.37 }],
+      "direction": "James Jennette's fumble-recovery touchdown resumes the film after The Memories and leads into the closing titles.",
+      "original": { "url": "https://x.com/USUFootball/status/2128228613816487938", "credit": "Utah State Football", "start": 126.958333, "end": 128.208333 }
+    }
+  ]
+}

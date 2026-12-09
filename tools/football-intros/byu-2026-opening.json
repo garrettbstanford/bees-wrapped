@@ -1,0 +1,333 @@
+{
+  "id": "byu-2026",
+  "team": "BYU Football",
+  "titleAfter": 2,
+  "musicAfterTitle": 0.125,
+  "introCalls": {
+    "film": { "file": "glasker-csu-byuradio.mp3", "at": 1.18 },
+    "gamesClip": { "file": "bachmeier-cincinnati-byuradio.mp3", "at": 0.29 },
+    "moments": { "file": "phillips-kansas-byuradio.mp3", "at": 2.25, "titleSeconds": 3.30 },
+    "resume": { "file": "lyons-notre-dame-espn.mp3", "at": 3.29 }
+  },
+  "shots": [
+    {
+      "id": "lavell-edwards-opening",
+      "source": "stadium-asu-drone",
+      "start": 4,
+      "seconds": 1.75,
+      "direction": "Open on the moving aerial of LaVell Edwards Stadium during Arizona State game day.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=0_uiDcc53zQ",
+        "credit": "BYU Athletics",
+        "start": 288,
+        "end": 289.75
+      }
+    },
+    {
+      "id": "glasker-one-handed-reveal",
+      "source": "glasker-one-handed-catch",
+      "start": 0.14,
+      "seconds": 1.25,
+      "zoom": 1.08,
+      "focusY": 0.38,
+      "direction": "See the football arrive and stay with Legend Glasker through the one-handed grab against Colorado State.",
+      "original": {
+        "url": "https://x.com/BYUfootball/status/2102862629756919999",
+        "credit": "BYU Football, camera Brandon Despain",
+        "start": 16.88,
+        "end": 18.13
+      }
+    },
+    {
+      "id": "lyons-diving-score",
+      "source": "notre-dame-lyons-diving-go-ahead",
+      "start": 3.58,
+      "seconds": 1.25,
+      "track": [
+        {
+          "at": 0,
+          "x": 0.17
+        },
+        {
+          "at": 0.35,
+          "x": 0.27
+        },
+        {
+          "at": 0.8,
+          "x": 0.35
+        },
+        {
+          "at": 1.25,
+          "x": 0.39
+        }
+      ],
+      "direction": "Follow Walker Lyons through the catch and dive into the end zone against Notre Dame.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=-0DhkA9Ws9w",
+        "credit": "BYU Athletics",
+        "start": 1357.098833,
+        "end": 1358.348833
+      }
+    }
+  ],
+  "introCuts": {
+    "games": [
+      {
+        "id": "bachmeier-hurdle",
+        "source": "cincinnati-bachmeier-hurdle",
+        "start": 0,
+        "seconds": 1.2916666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.43
+          },
+          {
+            "at": 1.29,
+            "x": 0.515
+          }
+        ],
+        "direction": "Start mid-stride as Bear Bachmeier hurdles a Cincinnati defender.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+          "credit": "BYU Athletics",
+          "start": 836.126958,
+          "end": 837.418625
+        }
+      }
+    ],
+    "moments": [
+      {
+        "id": "phillips-walk-off",
+        "source": "jojo-kansas-walk-off",
+        "start": 1.74,
+        "seconds": 1.2916666667,
+        "zoom": 1.08,
+        "focusY": 0.6,
+        "direction": "Catch JoJo Phillips securing the walk-off conversion against Kansas as contact arrives.",
+        "original": {
+          "url": "https://x.com/BYUfootball/status/2124244334476407092",
+          "credit": "BYU Football",
+          "start": 6.24,
+          "end": 7.531667
+        }
+      }
+    ],
+    "memories": [
+      {
+        "id": "bachmeier-airborne",
+        "source": "tcu-bachmeier-escape",
+        "start": 3.48,
+        "seconds": 1.2916666667,
+        "direction": "Show Bear Bachmeier as he goes airborne through contact against TCU.",
+        "original": {
+          "url": "https://www.instagram.com/p/DeNsg58tAXP/",
+          "credit": "BYU Football. Sydney Vellinga, editor.",
+          "start": 20.33,
+          "end": 21.621667
+        }
+      }
+    ]
+  },
+  "chapterTransitions": {
+    "numbers-to-pack": [
+      {
+        "id": "alexander-interception",
+        "source": "alexander-opening-interception",
+        "start": 0.05,
+        "seconds": 1.2916666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.2
+          },
+          {
+            "at": 0.65,
+            "x": 0.3
+          },
+          {
+            "at": 1.29,
+            "x": 0.38
+          }
+        ],
+        "direction": "Follow Therrian Alexander III as he secures the interception and slides on the turf.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=AO0soCSxDVU",
+          "credit": "BYU Football",
+          "start": 382.59,
+          "end": 383.881667
+        }
+      }
+    ],
+    "jersey-to-loadout": [
+      {
+        "id": "kasper-end-zone",
+        "source": "kasper-asu-end-zone",
+        "start": 0.09,
+        "seconds": 1.2916666667,
+        "direction": "Cut to a field-level view of Kyler Kasper slipping past his defender into the blue end zone.",
+        "original": {
+          "url": "https://www.instagram.com/p/DfQtvyLNmGW/",
+          "credit": "BYU Football. Robert Philpot, videographer.",
+          "start": 20.37,
+          "end": 21.661667
+        }
+      }
+    ],
+    "loadout-to-moment": [
+      {
+        "id": "glasker-iowa-state-breakaway",
+        "source": "glasker-iowa-state-breakaway",
+        "start": 1.64,
+        "seconds": 1.2916666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.59
+          },
+          {
+            "at": 1.29,
+            "x": 0.55
+          }
+        ],
+        "direction": "Keep Legend Glasker in frame as he breaks away from a diving Iowa State defender.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=uBDTbpcWP5E",
+          "credit": "BYU Football",
+          "start": 812.89,
+          "end": 814.181667
+        }
+      }
+    ],
+    "moment-to-fan": [
+      {
+        "id": "arizona-state-quarterback-stop",
+        "source": "asu-quarterback-stop",
+        "start": 0.42,
+        "seconds": 1.2916666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.51
+          },
+          {
+            "at": 1.29,
+            "x": 0.53
+          }
+        ],
+        "direction": "Show the edge rusher reaching the quarterback in his throwing motion against Arizona State.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=0_uiDcc53zQ",
+          "credit": "BYU Football",
+          "start": 753.34,
+          "end": 754.631667
+        }
+      }
+    ],
+    "fan-to-social": [
+      {
+        "id": "glasker-pylon-finish",
+        "source": "glasker-utah-tech-pylon",
+        "start": 1.57,
+        "seconds": 1.2916666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.46
+          },
+          {
+            "at": 1.29,
+            "x": 0.44
+          }
+        ],
+        "direction": "End the cut with Legend Glasker sprinting past the pylon toward the sideline camera.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=AO0soCSxDVU",
+          "credit": "BYU Football",
+          "start": 447.6,
+          "end": 448.891667
+        }
+      }
+    ]
+  },
+  "fanCaveShots": [
+    {
+      "id": "tv-pylon-finish",
+      "source": "glasker-utah-tech-pylon",
+      "start": 1.57,
+      "seconds": 1.5,
+      "direction": "Legend Glasker runs toward the pylon and the camera.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=AO0soCSxDVU",
+        "credit": "BYU Football",
+        "start": 447.6,
+        "end": 449.1
+      }
+    },
+    {
+      "id": "tv-arizona-state-pressure",
+      "source": "asu-quarterback-stop",
+      "start": 0.62,
+      "seconds": 1.5,
+      "direction": "The pass rush catches the Arizona State quarterback.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=0_uiDcc53zQ",
+        "credit": "BYU Football",
+        "start": 753.54,
+        "end": 755.04
+      }
+    },
+    {
+      "id": "tv-iowa-state-breakaway",
+      "source": "glasker-iowa-state-breakaway",
+      "start": 1.64,
+      "seconds": 1.5,
+      "direction": "Legend Glasker beats the diving Iowa State defender.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=uBDTbpcWP5E",
+        "credit": "BYU Football",
+        "start": 812.89,
+        "end": 814.39
+      }
+    },
+    {
+      "id": "tv-lyons-score",
+      "source": "notre-dame-lyons-diving-go-ahead",
+      "start": 3.55,
+      "seconds": 1.5,
+      "direction": "Walker Lyons dives for the go-ahead score in the Notre Dame game.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=-0DhkA9Ws9w",
+        "credit": "BYU Athletics",
+        "start": 1357.068833,
+        "end": 1358.568833
+      }
+    },
+    {
+      "id": "tv-bachmeier-hurdle",
+      "source": "cincinnati-bachmeier-hurdle",
+      "start": 0.16,
+      "seconds": 1.5,
+      "direction": "Bear Bachmeier clears the Cincinnati defender.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "credit": "BYU Athletics",
+        "start": 836.286958,
+        "end": 837.786958
+      }
+    },
+    {
+      "id": "tv-cincinnati-touchdown",
+      "source": "cincinnati-bachmeier-rush-td",
+      "start": 2.33,
+      "seconds": 1.5,
+      "direction": "Bear Bachmeier carries the ball through contact into the end zone.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "credit": "BYU Athletics",
+        "start": 850.844333,
+        "end": 852.344333
+      }
+    }
+  ]
+}

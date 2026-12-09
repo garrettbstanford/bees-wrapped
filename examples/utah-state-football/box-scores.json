@@ -1,0 +1,65 @@
+{
+  "team": "Utah St.",
+  "abbreviation": "USU",
+  "playerIds": {
+    "McCae Hillstead": "mccae-hillstead",
+    "Javen Jacobs": "javen-jacobs",
+    "Eli Wood": "eli-wood",
+    "Kaina Watson": "kaina-watson",
+    "James Jennette": "james-jennette",
+    "Asher Cunningham": "asher-cunningham",
+    "Kian Afrookhteh": "kian-afrookhteh"
+  },
+  "officialBoxes": {
+    "2026-09-05": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/idaho-state/boxscore/16753",
+      "opponent": "Idaho St."
+    },
+    "2026-09-12": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/-19-washington/boxscore/16754",
+      "opponent": "Washington"
+    },
+    "2026-09-19": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/-17-utah/boxscore/16755",
+      "opponent": "Utah"
+    },
+    "2026-09-26": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/troy/boxscore/16756",
+      "opponent": "Troy"
+    },
+    "2026-10-03": {
+      "team": "Utah State",
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/-22-boise-state/boxscore/16757",
+      "opponent": "Boise State"
+    },
+    "2026-10-09": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/washington-state/boxscore/16758",
+      "opponent": "Washington St."
+    },
+    "2026-10-24": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/texas-state/boxscore/16759",
+      "opponent": "Texas St."
+    },
+    "2026-10-31": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/colorado-state/boxscore/16760",
+      "opponent": "Colorado St."
+    },
+    "2026-11-07": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/fresno-state/boxscore/16761",
+      "opponent": "Fresno St."
+    },
+    "2026-11-14": {
+      "team": "Utah State",
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/san-diego-state/boxscore/16762",
+      "opponent": "San Diego State"
+    },
+    "2026-11-21": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/oregon-state/boxscore/16763",
+      "opponent": "Oregon St."
+    },
+    "2026-11-28": {
+      "url": "https://utahstateaggies.com/sports/football/stats/2026/texas-state/boxscore/16764",
+      "opponent": "Texas St."
+    }
+  }
+}

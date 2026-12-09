@@ -38,6 +38,117 @@ const fixture = () => ({
   },
 });
 
+test('the athlete pack can draw every three-card order without duplicates', async () => {
+  const player = await readFile(new URL('../../public/college-football/athlete-pack.js', import.meta.url), 'utf8');
+  const entry = "  const frame = slide.closest('.frame');";
+  assert.ok(player.includes(entry), 'Intercept the draw before setting up the card UI');
+  const render = runInNewContext(`(window, document, localStorage, Math) => ${player.replace(entry,
+    '  return cards.map(card => card.id);')}`);
+  const athletes = Array.from({ length: 8 }, (_, index) => ({ id: `athlete-${index}` }));
+  let removed = false;
+  const document = { querySelector: () => ({ remove() { removed = true; } }) };
+  function draw(fan, pool = athletes, storage, random = .25) {
+    const window = { footballSeason: { slug: 'north-summit', season: 2028, athletes: pool }, footballFan: fan };
+    return Array.from(render(window, document, storage, Object.assign(Object.create(Math), { random: () => random })) ?? []);
+  }
+  const orders = new Set();
+  for (let index = 0; index < 4096; index++) {
+    const cards = draw({ id: `fan-${index}` });
+    assert.equal(cards.length, 3);
+    assert.equal(new Set(cards).size, 3);
+    orders.add(cards.join(','));
+  }
+  assert.equal(orders.size, 8 * 7 * 6);
+
+  const fan = { id: 'fan-1' };
+  const first = draw(fan);
+  const other = athletes.find(athlete => !first.includes(athlete.id));
+  assert.deepEqual(draw({ ...fan, cardId: other.id }, athletes.toReversed()), first);
+  assert.equal(new Set(draw(fan, athletes.slice(0, 2))).size, 2);
+  assert.equal(draw(fan, athletes.slice(0, 1)).length, 1);
+  assert.deepEqual(draw(fan, []), []);
+  assert.ok(removed);
+
+  const browser = new Map();
+  const storage = { getItem: key => browser.get(key), setItem: (key, value) => browser.set(key, value) };
+  assert.deepEqual(draw({}, athletes, storage), draw({}, athletes, storage, .75));
+  assert.equal(browser.get('wrapped-pack-visitor'), (.25).toString(36));
+});
+
+test('packages approved opening beats and exact chapter joins with optional fallbacks', () => {
+  const packet = fixture();
+  const settings = packet.tables.Settings;
+  packet.tables.Media.push(data('Media', [{ id: 'clip', filename: 'play.mp4', approved: 'Yes' }])[1]);
+  settings.push(['introVideo', 'clip'], ['introCuts.games.video', 'clip'], ['introCuts.games.frames', 'venue'],
+    ['chapterTransitions.numbers-to-pack.video', 'clip'], ['chapterTransitions.numbers-to-pack.poster', 'logo']);
+  const { season, files } = compilePacket(packet);
+  assert.deepEqual(season.introCuts.games, { video: 'team-media/play.mp4', frames: 'team-media/venue.webp' });
+  assert.deepEqual(season.chapterTransitions['numbers-to-pack'], { video: 'team-media/play.mp4', poster: 'team-media/logo.webp' });
+  assert.ok(files.includes('play.mp4'));
+  settings.push(['chapterTransitions.games-to-pack.video', 'clip']);
+  assert.throws(() => compilePacket(packet), /one incoming cut per chapter/);
+  settings.pop();
+  settings.push(['chapterTransitions.pack-to-numbers.video', 'clip']);
+  assert.throws(() => compilePacket(packet), /unknown key/);
+  settings.pop();
+  settings.push(['chapterTransitions.fan-to-social.frames', 'logo']);
+  assert.throws(() => compilePacket(packet), /chapterTransitions\.fan-to-social\.video/);
+});
+
+test('uses an approved team hype video without losing the prepared intro choice', () => {
+  const packet = fixture();
+  const [, prepared, upload] = data('Media', [
+    { id: 'prepared', filename: 'prepared.mp4', approved: 'Yes' },
+    { id: 'team-cut', filename: 'team-cut.webm', approved: 'No' },
+  ]);
+  packet.tables.Media.push(prepared, upload);
+  packet.tables.Settings.push(['introVideo', 'prepared'], ['introTitleCue', '2'], ['introMusicCue', '2.25'],
+    ['introFrames.image', 'venue'], ['introFrames.count', '100'], ['introCuts.games.video', 'prepared'],
+    ['chapterTransitions.numbers-to-pack.video', 'prepared'], ['introTeamVideo', 'team-cut']);
+  assert.throws(() => compilePacket(packet), /Hype Intro video: media "team-cut" needs approval/);
+  upload[2] = 'Yes';
+  const { season } = compilePacket(packet);
+  assert.equal(season.introVideo, 'team-media/team-cut.webm');
+  assert.equal(season.introUsesTeamFilm, true);
+  for (const key of ['introTitleCue', 'introMusicCue', 'introFrames', 'introCuts']) assert.equal(season[key], undefined);
+  assert.equal(season.chapterTransitions['numbers-to-pack'].video, 'team-media/prepared.mp4');
+  packet.tables.Settings.pop();
+  const restored = compilePacket(packet);
+  assert.equal(restored.season.introVideo, 'team-media/prepared.mp4');
+  assert.equal(restored.season.introTitleCue, 2);
+  assert.equal(restored.season.introFrames.count, 100);
+  assert.ok(!restored.files.includes('team-cut.webm'));
+});
+
+test('only packages approved play calls for the prepared opening and its matching beats', () => {
+  const packet = fixture();
+  packet.tables.Media.push(...data('Media', [
+    { id: 'opening', filename: 'opening.mp4', approved: 'Yes' },
+    { id: 'call', filename: 'radio-call.mp3', approved: 'Yes' },
+  ]).slice(1));
+  const settings = packet.tables.Settings;
+  settings.push(['introVideo', 'opening'], ['introTitleCue', '3'], ['introCalls.resume.audio', 'call']);
+  assert.throws(() => compilePacket(packet), /start time in seconds/);
+  settings.push(['introCalls.resume.at', '2.95']);
+  assert.throws(() => compilePacket(packet), /after the opening film’s title cue/);
+  settings.at(-1)[1] = '3.29';
+  settings.push(['introCalls.gamesClip.audio', 'call'], ['introCalls.gamesClip.at', '0.29']);
+  assert.throws(() => compilePacket(packet), /matching Games insert/);
+  settings.push(['introCuts.games.video', 'opening']);
+  settings.push(['introCalls.moments.audio', 'call'], ['introCalls.moments.at', '2.25']);
+  assert.throws(() => compilePacket(packet), /before the Moments title ends/);
+  settings.push(['introCalls.moments.titleSeconds', '3.30']);
+  assert.deepEqual(compilePacket(packet).season.introCalls, {
+    resume: { audio: 'team-media/radio-call.mp3', at: 3.29 },
+    gamesClip: { audio: 'team-media/radio-call.mp3', at: 0.29 },
+    moments: { audio: 'team-media/radio-call.mp3', at: 2.25, titleSeconds: 3.30 },
+  });
+  settings.push(['introTeamVideo', 'opening']);
+  const teamEdit = compilePacket(packet);
+  assert.equal(teamEdit.season.introCalls, undefined);
+  assert.ok(!teamEdit.files.includes('radio-call.mp3'));
+});
+
 test('compiles a separate school game schedule, branded finale and approved media', () => {
   const packet = fixture();
   packet.tables.Athletes = data('Athletes', [
@@ -151,12 +262,15 @@ test('Fan Cave accepts an optional school mascot cutout from the approved media'
 test('uses a coach sample for review and selects a recording when supplied', () => {
   const packet = fixture();
   packet.tables.Settings.push(['coachMessage.preview', 'animated'], ['coachMessage.name','Coach Example'], ['coachMessage.headshot','venue']);
+  packet.tables.Settings.push(['coachMessage.headshotFocus', '51% 37%']);
   assert.deepEqual(compilePacket(packet).season.coachMessage, {
-    preview:'animated', name:'Coach Example', headshot:'team-media/venue.webp', video:'art/coach-sample.mp4',
+    preview:'animated', name:'Coach Example', headshot:'team-media/venue.webp', headshotFocus:'51% 37%', video:'art/coach-sample.mp4',
   });
   packet.tables.Media.push(data('Media', [{ id:'coach-film', filename:'coach.mp4', approved:'Yes' }])[1]);
   packet.tables.Settings.push(['coachMessage.video','coach-film']);
-  assert.deepEqual(compilePacket(packet).season.coachMessage, { name:'Coach Example', headshot:'team-media/venue.webp', video:'team-media/coach.mp4' });
+  assert.deepEqual(compilePacket(packet).season.coachMessage, {
+    name:'Coach Example', headshot:'team-media/venue.webp', headshotFocus:'51% 37%', video:'team-media/coach.mp4',
+  });
 });
 
 test('sources athlete photos and official shop metadata without accepting an identity mismatch', () => {

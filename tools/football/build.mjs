@@ -1,4 +1,4 @@
-import { createWriteStream } from 'node:fs';
+import { constants, createWriteStream } from 'node:fs';
 import { cp, lstat, mkdir, mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -141,8 +141,8 @@ export async function validateMedia(path, warnings = []) {
 async function copyRuntime(output) {
   await mkdir(output);
   await Promise.all([
-    ...sharedRoot.map(file => cp(join(publicRoot, file), join(output, file))),
-    cp(footballRoot, join(output, 'college-football'), { recursive: true, filter: source => {
+    ...sharedRoot.map(file => cp(join(publicRoot, file), join(output, file), { mode: constants.COPYFILE_FICLONE })),
+    cp(footballRoot, join(output, 'college-football'), { recursive: true, mode: constants.COPYFILE_FICLONE, filter: source => {
       const file = basename(source);
       if (source === footballRoot) return true;
       return !file.startsWith('.') && !salesFiles.test(file) && !previewAssets.test(file) &&

@@ -72,6 +72,7 @@ export function openStore(root = dataRoot) {
     const previous = from && get(from);
     if (from && (!previous || previous.slug !== slug || previous.year >= year)) throw fail(400, 'Use an earlier season for the same school.');
     const packet = { version: 1, answers: {}, tables: Object.fromEntries(Object.entries(COLUMNS).map(([key, cols]) => [key, [cols]])) };
+    packet.tables.Settings.push(['chapters.eventPhotos', 'No'], ['chapters.gamedayHeroes', 'No']);
     if (previous) {
       const old = JSON.parse(previous.packet);
       for (const key of ['team','shortTeam','mascot','venue','city','primary','accent','deep','background','paper']) {

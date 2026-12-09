@@ -1,0 +1,79 @@
+[
+  {
+    "id": "mccae-hillstead",
+    "kind": "athlete",
+    "name": "McCae Hillstead",
+    "page": "https://utahstateaggies.com/sports/football/roster/mccae-hillstead/11664",
+    "image": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/utahstateaggies.com/images/2026/11/30/PAN_USUFBvsTexasStateFlex1833.jpeg",
+    "portrait": "https://utahstateaggies.com/images/2026/3/30/Hillstead__McCae.jpg"
+  },
+  {
+    "id": "javen-jacobs",
+    "kind": "athlete",
+    "name": "Javen Jacobs",
+    "page": "https://utahstateaggies.com/sports/football/roster/javen-jacobs/11620",
+    "image": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/utahstateaggies.com/images/2026/9/29/Javen_Jacobs.04328.jpg",
+    "portrait": "https://utahstateaggies.com/images/2025/5/7/_DSC4397.jpg"
+  },
+  {
+    "id": "kaina-watson",
+    "kind": "athlete",
+    "name": "Kaina Watson",
+    "page": "https://utahstateaggies.com/sports/football/roster/kaina-watson/11785",
+    "image": "https://utahstateaggies.com/images/2026/7/20/Watson__Kaina.jpg",
+    "portrait": "https://utahstateaggies.com/images/2026/7/20/Watson__Kaina.jpg"
+  },
+  {
+    "id": "james-jennette",
+    "kind": "athlete",
+    "name": "James Jennette",
+    "page": "https://utahstateaggies.com/sports/football/roster/james-jennette/11669",
+    "image": "https://d19fv2ziequ6ig.cloudfront.net/images/2026/9/14/uw-fball-utah-state-2026-174.JPG",
+    "portrait": "https://utahstateaggies.com/images/2026/3/30/Jeanette__James.jpg"
+  },
+  {
+    "id": "asher-cunningham",
+    "kind": "athlete",
+    "name": "Asher Cunningham",
+    "page": "https://utahstateaggies.com/sports/football/roster/asher-cunningham/11658",
+    "image": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/utahstateaggies.com/images/2026/10/13/Asher_Cunningham.0001.jpg",
+    "portrait": "https://utahstateaggies.com/images/2026/3/30/Cunningham__Asher.jpg"
+  },
+  {
+    "id": "eli-wood",
+    "kind": "athlete",
+    "name": "Eli Wood",
+    "page": "https://utahstateaggies.com/sports/football/roster/eli-wood/11691",
+    "image": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/utahstateaggies.com/images/2026/10/13/Eli_Wood_2549.jpg",
+    "portrait": "https://utahstateaggies.com/images/2026/3/30/Wood__Eli.jpg"
+  },
+  {
+    "id": "kian-afrookhteh",
+    "kind": "athlete",
+    "name": "Kian Afrookhteh",
+    "page": "https://utahstateaggies.com/sports/football/roster/kian--afrookhteh/11653",
+    "image": "https://utahstateaggies.com/images/2026/3/30/Afrookhteh__Kian.jpg",
+    "portrait": "https://utahstateaggies.com/images/2026/3/30/Afrookhteh__Kian.jpg"
+  },
+  {
+    "id": "autograph-football",
+    "kind": "merch",
+    "title": "Nike Autograph Football",
+    "page": "https://shop.utahstateaggies.com/Nike-U-State-Football",
+    "image": "https://shop.utahstateaggies.com/Website-Images/Item%20Images/FOOTBALL%20AUTOGRAPH%20USTATE%20LOGO.1.jpg?resizeh=1200&resizeid=16&resizew=1200"
+  },
+  {
+    "id": "ripstop-hat",
+    "kind": "merch",
+    "title": "Nike Aggies Ripstop Cap",
+    "page": "https://shop.utahstateaggies.com/Nike-Aggies-U-State-Ripstop-Adjustable-Cap",
+    "image": "https://shop.utahstateaggies.com/Website-Images/Item%20Images/CAP%20ADJ%20RIPSTOP%20AGGIES%20ON%20FRONT%20USTATE%20ON%20BACK%20NIKE%20-%20BLUE.1.jpg?resizeid=14&resizeh=600&resizew=600"
+  },
+  {
+    "id": "cow-print-blanket",
+    "kind": "merch",
+    "title": "Aggies Cow Print Roamer Blanket",
+    "page": "https://shop.utahstateaggies.com/Beddys-Cow-Print-Roamer-Blanket",
+    "image": "https://shop.utahstateaggies.com/Website-Images/Item%20Images/BEDDYS%20COW%20PRINT%20ROAMER%20BLANKET.1.jpg?resizeid=14&resizeh=600&resizew=600"
+  }
+]

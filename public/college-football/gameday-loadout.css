@@ -170,6 +170,7 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
 .loadout-intro.is-watch-waiting .loadout-stopwatch video {opacity:0}
 .loadout-intro.is-watch-still .loadout-stopwatch img {visibility:visible}
 .loadout-content {position:absolute;inset:0}
+.s-loadout:not(.has-ready-art) .loadout-scene {visibility:hidden}
 .loadout-content[inert] :is(.loadout-hit,.loadout-question,.loadout-details,.loadout-back) {opacity:0;visibility:hidden}
 .loadout-scene,.loadout-venue-stack,.loadout-location-card,.loadout-location-view,.loadout-post-view,.loadout-location-card img,.loadout-venue-motion,.loadout-scene-shade,.loadout-hit {
   position:absolute;

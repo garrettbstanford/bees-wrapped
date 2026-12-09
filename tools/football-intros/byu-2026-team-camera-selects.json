@@ -1,0 +1,653 @@
+{
+  "team": "BYU Football",
+  "season": 2026,
+  "use": "Private demo review. Request original camera masters and team approval for fan release.",
+  "mediaFolder": ".intro-media/byu-2026/team-camera-review",
+  "reel": {
+    "file": "byu-2026-team-camera-reel.mp4",
+    "frames": 1705,
+    "rate": 24,
+    "seconds": 71.041667,
+    "timeline": [
+      {
+        "id": "jojo-kansas-walk-off",
+        "inFrame": 0,
+        "outFrame": 105
+      },
+      {
+        "id": "glasker-one-handed-catch",
+        "inFrame": 105,
+        "outFrame": 213
+      },
+      {
+        "id": "notre-dame-lyons-diving-go-ahead",
+        "inFrame": 213,
+        "outFrame": 350
+      },
+      {
+        "id": "cincinnati-bachmeier-hurdle",
+        "inFrame": 350,
+        "outFrame": 422
+      },
+      {
+        "id": "alexander-opening-interception",
+        "inFrame": 422,
+        "outFrame": 488
+      },
+      {
+        "id": "glasker-utah-tech-pylon",
+        "inFrame": 488,
+        "outFrame": 563
+      },
+      {
+        "id": "devries-kick-return",
+        "inFrame": 563,
+        "outFrame": 652
+      },
+      {
+        "id": "utah-tech-eka-goal-line",
+        "inFrame": 652,
+        "outFrame": 670
+      },
+      {
+        "id": "arizona-akana-sack",
+        "inFrame": 670,
+        "outFrame": 683
+      },
+      {
+        "id": "tcu-bachmeier-escape",
+        "inFrame": 683,
+        "outFrame": 799
+      },
+      {
+        "id": "glasker-iowa-state-breakaway",
+        "inFrame": 799,
+        "outFrame": 888
+      },
+      {
+        "id": "notre-dame-bachmeier-scramble",
+        "inFrame": 888,
+        "outFrame": 1041
+      },
+      {
+        "id": "notre-dame-field-level-tackle",
+        "inFrame": 1041,
+        "outFrame": 1065
+      },
+      {
+        "id": "asu-quarterback-stop",
+        "inFrame": 1065,
+        "outFrame": 1126
+      },
+      {
+        "id": "kasper-asu-end-zone",
+        "inFrame": 1126,
+        "outFrame": 1161
+      },
+      {
+        "id": "baylor-bachmeier-goal-line",
+        "inFrame": 1161,
+        "outFrame": 1187
+      },
+      {
+        "id": "baylor-goal-line-defensive-stop",
+        "inFrame": 1187,
+        "outFrame": 1216
+      },
+      {
+        "id": "jojo-kansas-contested-catch",
+        "inFrame": 1216,
+        "outFrame": 1244
+      },
+      {
+        "id": "cincinnati-glasker-first-td-field",
+        "inFrame": 1244,
+        "outFrame": 1342
+      },
+      {
+        "id": "cincinnati-glasker-second-td",
+        "inFrame": 1342,
+        "outFrame": 1500
+      },
+      {
+        "id": "cincinnati-prassas-pick-six",
+        "inFrame": 1500,
+        "outFrame": 1609
+      },
+      {
+        "id": "cincinnati-bachmeier-rush-td",
+        "inFrame": 1609,
+        "outFrame": 1705
+      }
+    ]
+  },
+  "clips": [
+    {
+      "id": "jojo-kansas-walk-off",
+      "opponent": "Kansas",
+      "gameDate": "2026-11-21",
+      "play": "JoJo Phillips hauls in BYU’s winning two-point conversion in triple overtime",
+      "source": {
+        "url": "https://x.com/BYUfootball/status/2124244334476407092",
+        "collection": "BYU Football on X",
+        "credit": "BYU Football",
+        "inSeconds": 4.5,
+        "outSeconds": 8.85,
+        "resolution": "1080x1920"
+      },
+      "export": {
+        "file": "clips/jojo-kansas-walk-off.mp4",
+        "width": 1080,
+        "height": 1920,
+        "rate": "30/1",
+        "seconds": 4.366667
+      }
+    },
+    {
+      "id": "glasker-one-handed-catch",
+      "opponent": "Colorado State",
+      "gameDate": "2026-09-19",
+      "play": "Legend Glasker hauls in his one-handed catch in Fort Collins",
+      "source": {
+        "url": "https://x.com/BYUfootball/status/2102862629756919999",
+        "collection": "BYU Football on X",
+        "credit": "BYU Football, camera Brandon Despain",
+        "inSeconds": 16.74,
+        "outSeconds": 21.25,
+        "resolution": "1080x1920"
+      },
+      "export": {
+        "file": "clips/glasker-one-handed-catch.mp4",
+        "width": 1080,
+        "height": 1920,
+        "rate": "24000/1001",
+        "seconds": 4.5045
+      }
+    },
+    {
+      "id": "notre-dame-lyons-diving-go-ahead",
+      "opponent": "Notre Dame",
+      "gameDate": "2026-10-17",
+      "play": "Walker Lyons dives for the go-ahead touchdown",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=-0DhkA9Ws9w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 1353.518833,
+        "outSeconds": 1359.232875,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/notre-dame-lyons-diving-go-ahead.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 5.714042
+      }
+    },
+    {
+      "id": "cincinnati-bachmeier-hurdle",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Bear Bachmeier hurdles the defender, close field angle",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 836.126958,
+        "outSeconds": 839.129958,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/cincinnati-bachmeier-hurdle.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 3.003
+      }
+    },
+    {
+      "id": "alexander-opening-interception",
+      "opponent": "Utah Tech",
+      "gameDate": "2026-09-05",
+      "play": "Therrian Alexander III dives for an interception on Utah Tech’s first play",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=AO0soCSxDVU",
+        "collection": "The Cut",
+        "credit": "BYU Football",
+        "inSeconds": 382.54,
+        "outSeconds": 385.28,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/alexander-opening-interception.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 2.75275
+      }
+    },
+    {
+      "id": "glasker-utah-tech-pylon",
+      "opponent": "Utah Tech",
+      "gameDate": "2026-09-05",
+      "play": "Legend Glasker runs the ball to the pylon",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=AO0soCSxDVU",
+        "collection": "The Cut",
+        "credit": "BYU Football",
+        "inSeconds": 446.03,
+        "outSeconds": 449.15,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/glasker-utah-tech-pylon.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 3.128125
+      }
+    },
+    {
+      "id": "devries-kick-return",
+      "opponent": "Utah Tech",
+      "gameDate": "2026-09-05",
+      "play": "Cannon DeVries breaks away on his 100-yard kickoff return",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=AO0soCSxDVU",
+        "collection": "The Cut",
+        "credit": "BYU Football",
+        "inSeconds": 790.5,
+        "outSeconds": 794.2,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/devries-kick-return.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 3.712042
+      }
+    },
+    {
+      "id": "utah-tech-eka-goal-line",
+      "opponent": "Utah Tech",
+      "gameDate": "2026-09-05",
+      "play": "Devaughn Eka dives toward the goal line on his late 11-yard touchdown run",
+      "source": {
+        "url": "https://www.instagram.com/p/Ddc6t8aN1OR/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Robert Philpot, videographer. Sydney Vellinga, editor.",
+        "inSeconds": 16.1,
+        "outSeconds": 16.89,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/utah-tech-eka-goal-line.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "2997/125",
+        "seconds": 0.750751
+      }
+    },
+    {
+      "id": "arizona-akana-sack",
+      "opponent": "Arizona",
+      "gameDate": "2026-09-12",
+      "play": "Tausili Akana (#13) finishes the sack of Noah Fifita (#1), seen at turf level",
+      "source": {
+        "url": "https://www.instagram.com/p/Dd-UyD4t133/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Sydney Vellinga, editor.",
+        "inSeconds": 8.67,
+        "outSeconds": 9.19,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/arizona-akana-sack.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "2997/125",
+        "seconds": 0.542209
+      }
+    },
+    {
+      "id": "tcu-bachmeier-escape",
+      "opponent": "TCU",
+      "gameDate": "2026-10-03",
+      "play": "Bear Bachmeier (#47) breaks free and runs upfield, then goes airborne through contact",
+      "source": {
+        "url": "https://www.instagram.com/p/DeNsg58tAXP/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Sydney Vellinga, editor.",
+        "inSeconds": 16.85,
+        "outSeconds": 21.66,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/tcu-bachmeier-escape.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "2997/125",
+        "seconds": 4.838172
+      }
+    },
+    {
+      "id": "glasker-iowa-state-breakaway",
+      "opponent": "Iowa State",
+      "gameDate": "2026-10-09",
+      "play": "Legend Glasker pulls away from a diving defender on his 75-yard touchdown",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=uBDTbpcWP5E",
+        "collection": "The Cut",
+        "credit": "BYU Football",
+        "inSeconds": 811.25,
+        "outSeconds": 814.95,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/glasker-iowa-state-breakaway.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 3.712042
+      }
+    },
+    {
+      "id": "notre-dame-bachmeier-scramble",
+      "opponent": "Notre Dame",
+      "gameDate": "2026-10-17",
+      "play": "Bear Bachmeier scrambles into the end zone behind lead blockers",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=-0DhkA9Ws9w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 641.932958,
+        "outSeconds": 648.314333,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/notre-dame-bachmeier-scramble.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 6.381375
+      }
+    },
+    {
+      "id": "notre-dame-field-level-tackle",
+      "opponent": "Notre Dame",
+      "gameDate": "2026-10-17",
+      "play": "Isaiah Glasker (#16) wraps up a Notre Dame ball carrier from an end-zone field camera",
+      "source": {
+        "url": "https://www.instagram.com/p/DesokYPup3g/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Robert Philpot, videographer.",
+        "inSeconds": 23.15,
+        "outSeconds": 24.12,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/notre-dame-field-level-tackle.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "11981/500",
+        "seconds": 1.001586
+      }
+    },
+    {
+      "id": "asu-quarterback-stop",
+      "opponent": "Arizona State",
+      "gameDate": "2026-10-31",
+      "play": "BYU wraps up Arizona State quarterback Jake Fette",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=0_uiDcc53zQ",
+        "collection": "The Cut",
+        "credit": "BYU Football",
+        "inSeconds": 752.92,
+        "outSeconds": 755.43,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/asu-quarterback-stop.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 2.544208
+      }
+    },
+    {
+      "id": "kasper-asu-end-zone",
+      "opponent": "Arizona State",
+      "gameDate": "2026-10-31",
+      "play": "Kyler Kasper (#3) slips past an Arizona State defender into the blue end zone, low-angle team camera",
+      "source": {
+        "url": "https://www.instagram.com/p/DfQtvyLNmGW/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Robert Philpot, videographer.",
+        "inSeconds": 20.28,
+        "outSeconds": 21.75,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/kasper-asu-end-zone.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "2997/125",
+        "seconds": 1.459793
+      }
+    },
+    {
+      "id": "baylor-bachmeier-goal-line",
+      "opponent": "Baylor",
+      "gameDate": "2026-11-14",
+      "play": "Bear Bachmeier drives toward the Baylor goal line through contact",
+      "source": {
+        "url": "https://x.com/BYUfootball/status/2122500998791094618",
+        "collection": "BYU Football on X",
+        "credit": "BYU Football",
+        "inSeconds": 16.16,
+        "outSeconds": 17.26,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/baylor-bachmeier-goal-line.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "24000/1001",
+        "seconds": 1.084417
+      }
+    },
+    {
+      "id": "baylor-goal-line-defensive-stop",
+      "opponent": "Baylor",
+      "gameDate": "2026-11-14",
+      "play": "BYU’s defense swarms the Baylor ball carrier near the goal line",
+      "source": {
+        "url": "https://x.com/BYUfootball/status/2122500998791094618",
+        "collection": "BYU Football on X",
+        "credit": "BYU Football",
+        "inSeconds": 33.12,
+        "outSeconds": 34.36,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/baylor-goal-line-defensive-stop.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "24000/1001",
+        "seconds": 1.209542
+      }
+    },
+    {
+      "id": "jojo-kansas-contested-catch",
+      "opponent": "Kansas",
+      "gameDate": "2026-11-21",
+      "play": "JoJo Phillips comes down with a contested catch in the field of play",
+      "source": {
+        "url": "https://x.com/BYUfootball/status/2125043745225900215",
+        "collection": "BYU Football on X",
+        "credit": "BYU Football",
+        "inSeconds": 10.61,
+        "outSeconds": 11.8,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "clips/jojo-kansas-contested-catch.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "24000/1001",
+        "seconds": 1.167833
+      }
+    },
+    {
+      "id": "cincinnati-glasker-first-td-field",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Legend Glasker accelerates away on the opening 77-yard touchdown, field-side angle",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 313.313,
+        "outSeconds": 317.400417,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/cincinnati-glasker-first-td-field.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 4.087417
+      }
+    },
+    {
+      "id": "cincinnati-glasker-second-td",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Legend Glasker catches the second touchdown from the low end-zone camera",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 919.251667,
+        "outSeconds": 925.841583,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/cincinnati-glasker-second-td.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 6.589917
+      }
+    },
+    {
+      "id": "cincinnati-prassas-pick-six",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Tommy Prassas intercepts the pass and turns it upfield, sideline angle",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 970.97,
+        "outSeconds": 975.516208,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/cincinnati-prassas-pick-six.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 4.546208
+      }
+    },
+    {
+      "id": "cincinnati-bachmeier-rush-td",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Bear Bachmeier finishes the rushing touchdown on the next snap, low sideline angle",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 848.514333,
+        "outSeconds": 852.518333,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "clips/cincinnati-bachmeier-rush-td.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 4.004
+      }
+    }
+  ],
+  "alternateAngles": [
+    {
+      "id": "cincinnati-glasker-first-td-sprint",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Legend Glasker races toward the end zone with open grass ahead, alternate angle of the same opening touchdown",
+      "source": {
+        "url": "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "collection": "The Cut",
+        "credit": "BYU Athletics",
+        "inSeconds": 326.284292,
+        "outSeconds": 328.953625,
+        "resolution": "3840x2160"
+      },
+      "export": {
+        "file": "alternate-angles/cincinnati-glasker-first-td-sprint.mp4",
+        "width": 1920,
+        "height": 1080,
+        "rate": "24000/1001",
+        "seconds": 2.669333
+      }
+    },
+    {
+      "id": "kansas-walk-off-instagram",
+      "opponent": "Kansas",
+      "gameDate": "2026-11-21",
+      "play": "Jojo Phillips (#13) makes the contested game-winning catch for two in triple overtime",
+      "source": {
+        "url": "https://www.instagram.com/p/DgMFOvAy0ug/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Robert Philpot, editor.",
+        "inSeconds": 23.19,
+        "outSeconds": 25.88,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "alternate-angles/kansas-walk-off-instagram.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "2997/125",
+        "seconds": 2.669336
+      }
+    },
+    {
+      "id": "cincinnati-prassas-instagram",
+      "opponent": "Cincinnati",
+      "gameDate": "2026-11-28",
+      "play": "Tommy Prassas (#22) dives for the interception that became a 42-yard pick-six",
+      "source": {
+        "url": "https://www.instagram.com/p/Dgi9_Hxy4OT/",
+        "collection": "BYU Football on Instagram",
+        "credit": "BYU Football. Robert Philpot, videographer and editor.",
+        "inSeconds": 7.05,
+        "outSeconds": 8.63,
+        "resolution": "720x1280"
+      },
+      "export": {
+        "file": "alternate-angles/cincinnati-prassas-instagram.mp4",
+        "width": 720,
+        "height": 1280,
+        "rate": "2997/125",
+        "seconds": 1.54321
+      }
+    }
+  ]
+}

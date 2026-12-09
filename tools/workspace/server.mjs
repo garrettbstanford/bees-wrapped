@@ -14,7 +14,7 @@ const publicRoot = resolve(here, '../../public');
 const mime = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8',
   '.woff2':'font/woff2', '.ttf':'font/ttf', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
-  '.webp':'image/webp', '.ico':'image/x-icon', '.mp4':'video/mp4', '.webm':'video/webm', '.mov':'video/quicktime',
+  '.webp':'image/webp', '.ico':'image/x-icon', '.svg':'image/svg+xml', '.mp4':'video/mp4', '.webm':'video/webm', '.mov':'video/quicktime',
   '.mp3':'audio/mpeg', '.vtt':'text/vtt; charset=utf-8',
 };
 const allowedUi = new Set(['intake.js','workspace.css','access.js']);

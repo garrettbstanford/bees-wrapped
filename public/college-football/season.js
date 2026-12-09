@@ -2,7 +2,8 @@
   const season = window.footballSeason;
   const fan = window.footballFan;
   const frame = document.getElementById('frame');
-  const asset = path => path ? new URL(path, document.currentScript.src).href : '';
+  const base = document.currentScript.src;
+  const asset = path => path ? new URL(path, base).href : '';
   // The attendance feed contains game IDs already matched to the attendee
   // from successful entry scans. An order or a duplicate scan adds no games.
   const attended = new Set((fan.attended ?? []).map(String));
@@ -513,7 +514,7 @@
         if (unavailable) return;
         scorePreview.hidden = false;
         // Let the score settle, with the thumbnail available through the Highlights control meanwhile.
-        const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
+        const lead = frame.classList.contains('moment-handoff') && !moment.classList.contains('has-chapter-cut') ? 1050 : 0;
         previewTimer = clock.after(showPreview, 2800 + lead);
       });
       frame.addEventListener('slideleave', event => {
@@ -596,15 +597,28 @@
       cut.append(canvas);
     }
   }
-  function addMomentCut(target, previous, clip) {
+  function addMomentCut(target, previous, clip, chapterCut = false) {
     if (!target || !clip?.video) return;
-    const content = document.createElement('div');
-    content.className = 'moment-content';
-    content.append(...target.children);
-    const cut = document.createElement('div');
-    cut.className = 'moment-cut';
+    let cut = target.querySelector(':scope > .moment-cut');
+    if (cut) cut.replaceChildren();
+    else {
+      const content = document.createElement('div');
+      content.className = 'moment-content';
+      content.append(...target.children);
+      cut = document.createElement('div');
+      cut.className = 'moment-cut';
+      target.append(content, cut);
+    }
     appendCutMedia(cut, previous, clip);
-    target.append(content, cut);
+    if (chapterCut) target.classList.add('has-chapter-cut');
+  }
+  function prepareChapterCuts(slides) {
+    // app.js supplies the final chapter order after optional chapters have been removed.
+    for (const [join, clip] of Object.entries(season.chapterTransitions ?? {})) {
+      const [previous, next] = join.split('-to-');
+      const index = slides.findIndex(slide => slide.classList.contains(`s-${next}`));
+      if (slides[index - 1]?.classList.contains(`s-${previous}`)) addMomentCut(slides[index], previous, clip, true);
+    }
   }
   if (featured) {
     addMomentCut(moment, 'pack', season.highlightTransition);
@@ -626,8 +640,8 @@
       video.dataset.frameSheet = asset(season.introFrames.image);
       video.dataset.frameCount = season.introFrames.count;
     }
-    if (Number.isFinite(season.introMusicCue)) {
-      video.dataset.musicCue = season.introMusicCue;
+    if (season.introUsesTeamFilm || Number.isFinite(season.introMusicCue)) {
+      video.dataset.musicCue = season.introUsesTeamFilm ? 'end' : season.introMusicCue;
       document.body.dataset.musicAfterOpening = '';   // sound.js: fetch the music once the film is in
     }
     // While the loading screen is up, loading.js downloads the film once and hands this video the
@@ -643,13 +657,14 @@
     cards.className = 'opening-cards';
     cards.setAttribute('role', 'img');
     const titleCue = Number.isFinite(season.introTitleCue) && season.introTitleCue > 0 ? season.introTitleCue : 'end';
-    const messages = [
-      { name: 'greeting', cue: 0, duration:3200, sound: 'crowdWelcome', lines: firstName
+    const messages = season.introUsesTeamFilm ? [] : [
+      { name: 'greeting', cue: 0, duration:3200, lines: firstName
         ? [{ word: 'Hey' }, { word: `${firstName},` }]
         : [{ word: 'Hey' }, { word: season.mascot }, { word: 'fan!' }] },
-      { name: 'games', cue: textOpening ? 'next' : titleCue, sound: 'crowdBuild', cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
-      { name: 'moments', cue: 'next', cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments', meter: true }] },
-      { name: 'story', cue: 'next', sound: 'crowdRoar', resumeSound: 'stadiumBoom', lines: [{ lead: 'The', word: 'memories', meter: true }] },
+      { name: 'games', cue: textOpening ? 'next' : titleCue, cutAfter: season.highlightTransition, lines: [{ lead: 'The', word: 'games', meter: true }] },
+      { name: 'moments', cue: 'next', duration: (season.introCalls?.moments?.titleSeconds ?? 1.25) * 1000,
+        cutAfter: season.highlightExitTransition, lines: [{ lead: 'The', word: 'moments', meter: true }] },
+      { name: 'story', cue: 'next', resumeSound: 'stadiumBoom', lines: [{ lead: 'The', word: 'memories', meter: true }] },
       { name: 'this', cue: titleCue === 'end' ? 'next' : 'end', duration:560, lines: [{ word: 'This' }] },
       { name: 'is', cue: 'next', duration:500, lines: [{ word: 'is' }] },
       { name: 'your', cue: 'next', duration:480, lines: [{ word: 'your' }] },
@@ -660,15 +675,17 @@
     const phrases = messages.flatMap(({ lines }) => lines);
     cards.setAttribute('aria-label', phrases.map(({ lead, word }) => lead ? `${lead} ${word}` : word).join(' '));
     const openingWords = [];
-    messages.forEach(({ name, cue, duration, sound, resumeSound, lines, cutAfter }) => {
+    messages.forEach(({ name, cue, duration, resumeSound, lines, cutAfter }) => {
+      const openingCut = season.introCuts?.[name === 'story' ? 'memories' : name];
+      const clip = openingCut?.video ? openingCut : cutAfter;
       const card = document.createElement('div');
       card.className = `opening-card opening-card-${name}`;
       if (name === 'greeting' && firstName) card.classList.add('opening-card-personal');
       card.dataset.filmCue = cue;
+      if (season.introCalls?.[name]) card.dataset.openingCall = name;
       if (duration) card.dataset.duration = duration;
-      if (sound) card.dataset.sound = sound;
       if (name !== 'greeting') card.dataset.rollSound = 'stadiumHit';
-      if (resumeSound) card.dataset.resumeSound = resumeSound;
+      if (resumeSound && !clip?.video) card.dataset.resumeSound = resumeSound;
       if (lines.some(line => line.meter)) card.dataset.meterLevel = name;
       card.setAttribute('aria-hidden', 'true');
       const text = document.createElement('div');
@@ -712,11 +729,14 @@
         }
       }
       cards.append(card);
-      if (!textOpening && cutAfter?.video) {
+      if (!textOpening && clip?.video) {
         const cut = document.createElement('div');
         cut.className = 'opening-card opening-athlete-cut';
         cut.dataset.filmCue = 'next';
-        appendCutMedia(cut, 'opening', cutAfter);
+        if (season.introCalls?.[`${name}Clip`]) cut.dataset.openingCall = `${name}Clip`;
+        if (openingCut?.video) cut.dataset.duration = 31 / 24 * 1000;
+        if (resumeSound) cut.dataset.resumeSound = resumeSound;
+        appendCutMedia(cut, 'opening', clip);
         cards.append(cut);
       }
     });
@@ -736,7 +756,7 @@
       meters.append(bars);
     }
     cards.append(meters);
-    film.append(cards);
+    if (messages.length) film.append(cards);
     frame.querySelector('.kickoff').before(film);
 
     // Fit the settled lettering in layout coordinates. The entrance and exit move its parent
@@ -806,8 +826,28 @@
     const video = coachSlide.querySelector('video');
     const portrait = coachSlide.querySelector('.coach-portrait');
     if (coachMessage.headshot) {
-      portrait.querySelector('img').src = asset(coachMessage.headshot);
+      const headshot = asset(coachMessage.headshot);
+      const picture = portrait.querySelector('img');
+      if (coachMessage.headshotFocus) {
+        const [x, y] = coachMessage.headshotFocus.split(' ').map(value => parseInt(value, 10) / 100);
+        picture.addEventListener('load', () => {
+          const { naturalWidth: width, naturalHeight: height } = picture;
+          const radius = Math.min(x * width, (1 - x) * width, y * height, (1 - y) * height);
+          if (!(radius > 0)) return;
+          const crop = 2 * radius * .84;
+          picture.style.width = `${100 * width / crop}%`;
+          picture.style.height = `${100 * height / crop}%`;
+          picture.style.translate = `${-100 * x}% ${-100 * y}%`;
+          portrait.classList.add('has-headshot-focus');
+        }, {once:true});
+      }
+      picture.src = headshot;
       portrait.hidden = false;
+      if (coachMessage.preview === 'animated') {
+        const sample = coachSlide.querySelector('.coach-sample-portrait');
+        sample.querySelector('img').src = headshot;
+        sample.classList.add('has-headshot');
+      }
     }
     coachSlide.querySelector('.coach-name').textContent = coachMessage.name || 'Head coach';
     video.dataset.src = asset(coachMessage.video);
@@ -1485,7 +1525,7 @@
   if (season.artwork.stadium) frame.classList.add('has-stadium');
 
   window.storyTheme = {
-    animateScene, watchSceneVisibility, createChapterClock, buildChapterTitle, pauseYouTube, bindChapterYouTube,
+    animateScene, watchSceneVisibility, createChapterClock, buildChapterTitle, pauseYouTube, bindChapterYouTube, prepareChapterCuts,
     fontFamily: 'Barlow',
     accent, paper, background, fireworks,
     team: season.team,
