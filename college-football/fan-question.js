@@ -1,4 +1,4 @@
-// One quick question (fan-question.css): an optional question after the fan type, asking which of the school's
+// One question (fan-question.css): an optional question after the fan type, asking which of the school's
 // other teams the fan would like to see at home next. The choices are the team's (fanQuestion.choices), with
 // "None right now" and Skip always offered, so an explicit no reads apart from a question passed over.
 //
@@ -23,7 +23,7 @@
   const frame = slide.closest('.frame');
   const base = document.currentScript.src;
   const team = season.shortTeam || season.team;
-  const name = [team, season.mascot].filter(Boolean).join(' ');
+  const name = season.mascot || team;   // the rows and the crossing name: Cougars, Thunderbirds
   const prompt = season.fanQuestion.prompt?.trim() || `Which ${team} team’s home games would you like to see next?`;
   const shown = [...choices.map(({ id, label }) => ({ id, label: label.trim() })), { id: 'none', label: 'None right now' }];
 

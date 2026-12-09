@@ -21,7 +21,7 @@ window.footballSeason = {
     likes: 30,
     comments: 0,
   },
-  // One quick question after the fan type (fan-question.js): which of SUU's other teams the fan would like to see at
+  // One question after the fan type (fan-question.js): which of SUU's other teams the fan would like to see at
   // home next. Sample choices for the demo. A release lists teams with home games on sale, each with its ticket link.
   fanQuestion: {
     choices: [
