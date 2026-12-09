@@ -2,7 +2,7 @@ const ambient = [71, 78, 93];
 
 // Sample the same centered 16:9 crop the television displays. Bright patches
 // contribute more light, and each quarter of the picture lights its side of the room.
-function readScreen(ink, source) {
+export function readScreen(ink, source) {
   const width = source.videoWidth || source.width, height = source.videoHeight || source.height;
   const w = Math.min(width, height * 16 / 9), h = w * 9 / 16;
   ink.clearRect(0, 0, 16, 10);

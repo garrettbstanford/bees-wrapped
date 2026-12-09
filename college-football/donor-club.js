@@ -9,21 +9,11 @@
   if (!note || !locker) return;
   const club = season.donorClub;
   const member = fan.donorClub;
-  // Temporary: the opening's "Donor screens" button starts the story at the series, for review.
-  const previewButton = frame.querySelector('.donor-preview');
   // Only a recipient the team's records show in its club sees the series.
   if (!club?.name || !member) {
-    for (const slide of [note, locker, previewButton, ...frame.querySelectorAll('.member-card-pocket, .member-card-backdrop')]) slide?.remove();
+    for (const slide of [note, locker, ...frame.querySelectorAll('.member-card-pocket, .member-card-backdrop')]) slide.remove();
     return;
   }
-  // The chapter dots start the story from the opening at their slide (app.js), so the button presses the note's.
-  if (previewButton && club.sample && new URLSearchParams(location.hash.slice(1)).get('demo') === 'donor') {
-    previewButton.hidden = false;
-  }
-  previewButton?.addEventListener('click', () => {
-    const index = [...frame.querySelectorAll('.slide')].indexOf(note);
-    frame.querySelectorAll('.seg')[index]?.click();
-  });
   const base = document.currentScript.src;
   const asset = path => path ? new URL(path, base).href : '';
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -693,19 +683,20 @@
     };
     const [teamMark, clubMark, stadium, helmetMark] = await Promise.all([
       firstImage([season.artwork.openingEmblem, season.artwork.emblem], load), club.logo && load(club.logo),
-      loadImage(asset(club.footage?.poster || season.artwork.stadium || season.artwork.openingStadium)),
+      firstImage([club.footage?.poster, season.artwork.stadium, season.artwork.openingStadium], load),
       firstImage([season.helmet?.logo, season.artwork.emblem, season.artwork.openingEmblem], load),
       document.fonts.ready, photo.decode(),
     ]);
-    const layers = await paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
-    if (!layers) return;
+    const painted = await paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
+    if (!painted) return;
+    const {layers, still} = painted;
     for (const layer of layers) layer.setAttribute('aria-hidden', 'true');
     photo.replaceWith(...layers);
     photo.removeAttribute('src');
     pan.classList.add('is-clubhouse');
     projectRoomY = projectedY;
     placeGifts();
-    setLightView = lightClubhouse(pan, panClock);
+    setLightView = lightClubhouse(pan, panClock, still, asset(season.gamedayLoadout?.fanCaveVideo));
     paint();
   }
 
@@ -1163,7 +1154,7 @@
   function syncLockerMedia() {
     if (!locker.matches('.active')) { pausedClips.clear(); return; }
     if (locker.hasAttribute('data-paused') || document.hidden) {
-      for (const video of locker.querySelectorAll('video')) {
+      for (const video of sheet.querySelectorAll('video')) {
         if (video.paused || video.ended) continue;
         pausedClips.add(video);
         video.pause();

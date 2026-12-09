@@ -1,6 +1,7 @@
 // Coordinates match the neutral clubhouse photograph, including its furniture silhouettes.
 import { canvasAt } from './loadout-art.js';
 import { curveBitmap, projectedY, sourceY, roomW as W, roomH as H } from './clubhouse-projection.js';
+import { clubhouseTV } from './clubhouse-tv.js';
 
 const clamp = n => Math.max(0, Math.min(1, n));
 const wrap = (v, span) => v - Math.floor(v / span) * span;
@@ -17,6 +18,34 @@ const credenza = new Path2D('M1138 564 H1536 V823 H1164 V679 L1138 666 Z M1199 5
 const books = new Path2D('M451 945 L451 935 L461 931 L462 917 L522 882 L716 892 L716 910 L725 913 L724 939 L673 985 L452 974 Z');
 const bowl = new Path2D('M758 930 C756 906 855 906 854 931 L850 950 C844 969 770 969 762 949 Z');
 const seatTop = new Path2D('M316 683 Q325 669 346 661 H1123 Q1144 665 1161 679 Q1166 687 1155 687 H324 Z');
+
+// Bake the TV's falloff in photo coordinates. The wall receives a broad wash;
+// the horizontal surfaces and the TV-facing edge of the chair catch narrower reflections.
+function tvReceivers() {
+  const mask = canvasAt(W / 8, H / 8), ink = mask.getContext('2d');
+  ink.scale(1 / 8, 1 / 8);
+  function pool(shape, x, y, rx, ry, strength) {
+    ink.save();
+    ink.clip(shape, 'evenodd');
+    ink.translate(x, y);
+    ink.scale(rx, ry);
+    const gradient = ink.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, 'white');
+    gradient.addColorStop(1, 'transparent');
+    ink.fillStyle = gradient;
+    ink.globalAlpha = strength;
+    ink.fillRect(-1, -1, 2, 2);
+    ink.restore();
+  }
+  const wall = new Path2D('M316 108 H1536 V562 H1138 V660 H316 Z M1202 234 H1536 V500 H1202 Z');
+  pool(wall, 1360, 380, 720, 335, .56);
+  pool(credenza, 1420, 561, 343, 112, .51);
+  pool(benchFace, 1170, 667, 560, 112, .21);
+  pool(seatTop, 1130, 677, 520, 39, .46);
+  pool(chair, 1370, 594, 243, 123, .41);
+  pool(tableTop, 1130, 924, 390, 42, .38);
+  return curveBitmap(mask);
+}
 
 // Parallel bands of daylight enter from high camera-left. The penumbra widens with distance.
 // Three groups of shafts drift past one another as the light outdoors changes.
@@ -129,8 +158,7 @@ function makeSunlight() {
   spillInk.drawImage(wash, 0, 0);
   const distances = [.19, .64, 1.45];
   let previousBend, previousTilt, previousTime, previousEntry;
-  function aim(bend, tilt, time, entry, low) {
-    if (low && time === previousTime && entry === previousEntry) return;
+  function aim(bend, tilt, time, entry) {
     if (bend === previousBend && tilt === previousTilt && time === previousTime && entry === previousEntry) return;
     previousBend = bend;
     previousTilt = tilt;
@@ -175,7 +203,7 @@ function makeSunlight() {
     let level = 0;
     for (const layer of layers) {
       const py = y / layer.stretch;
-      const sx = x - layer.shift - py * layer.lean, col = Math.floor(sx / 4);
+      const sx = x - layer.shift * 4 - py * layer.lean, col = Math.floor(sx / 4);
       const row = Math.floor(sourceY(sx / W, py / H) * height);
       const air = col >= 0 && col < width && row >= 0 && row < height ? layer.light[row * width + col] : 0;
       level += layer.light[at] * (1 - z) + air * z * layer.gain;
@@ -198,7 +226,7 @@ function dustSprite(near) {
   return tile;
 }
 
-export function lightClubhouse(pan, clock) {
+export function lightClubhouse(pan, clock, still, clip) {
   const field = makeSunlight();
   if (!field) return;
   const dust = document.createElement('canvas');
@@ -208,12 +236,14 @@ export function lightClubhouse(pan, clock) {
   const { rays, depth } = field;
   rays.setAttribute('aria-hidden', 'true');
   dust.setAttribute('aria-hidden', 'true');
-  pan.querySelector('.locker-gift').before(rays, dust);
+  const gift = pan.querySelector('.locker-gift');
+  const tv = clubhouseTV(gift, still, clip, tvReceivers());
+  gift.before(rays, dust);
   const slide = pan.closest('.slide'), frame = slide.closest('.frame');
   const perf = window.storyPerf;
-  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = dustSprite(false), soft = dustSprite(true);
-  const motes = Array.from({length:360}, () => {
+  const motes = Array.from({length:540}, () => {
     const z = Math.random();
     return { x:Math.random() * W, y:Math.random() * H, z, phase:Math.random() * 2 * Math.PI,
       radius:(.9 + .75 * Math.random() + z ** 4 * 6.7), speed:1.1 + z * 4.1 + Math.random() * 1.4 };
@@ -221,64 +251,71 @@ export function lightClubhouse(pan, clock) {
 
   let width = 0, height = 0, scale = 1, left = 0, top = 0, ratio = 0;
   let bend = 0, tilt = 0;
-  let time = 0, enteredAt = 0, active = false, last = null, job;
-  function draw() {
+  let time = 0, enteredAt = 0, active = false, visible = false, reduce = reduced.matches;
+  let running = false, last = null, job;
+  function draw(now = clock.now()) {
     if (!width || !height) return;
-    const now = clock.now();
-    if (last !== null && motion.matches) time += Math.min(.1, (now - last) / 1000);
+    if (last !== null && running) time += Math.max(0, Math.min(.1, (now - last) / 1000));
     last = now;
-    // Daylight changes slowly. Its three textures can be reused across many dust frames.
-    const hz = perf.pick(12, 8, 4);
-    const phase = motion.matches ? Math.floor(time * hz) / hz : 0;
-    field.aim(bend, tilt, phase, motion.matches ? Math.min(1.5, phase - enteredAt) : 1.5, perf.low && motion.matches);
+    field.aim(bend, tilt, reduce ? 0 : time, reduce ? 1.5 : Math.min(1.5, time - enteredAt));
+    tv.draw(time, !reduce);
     const cameraX = (width / 2 - left) / scale, cameraY = (height / 2 - top) / scale;
     ctx.clearRect(0, 0, width, height);
     const count = perf.count(motes.length, .70, .46);
     for (let i = 0; i < count; i++) {
       const m = motes[i];
-      const travel = motion.matches ? .65 * m.z * m.z : 0;
+      const travel = reduce ? 0 : .65 * m.z * m.z;
       const sway = Math.sin(time * .21 + m.phase) * m.speed;
       const x = wrap(m.x + (W / 2 - cameraX) * travel + time * m.speed * .58 + sway * 2 + 12, W + 24) - 12;
+      const sx = left + scale * x, r = m.radius * scale;
+      if (x < 0 || x >= W || sx < -r || sx > width + r) continue;
       const y = wrap(m.y + (H / 2 - cameraY) * travel - time * m.speed + Math.cos(time * .17 + m.phase) * m.speed + 12, H + 24) - 12;
       const py = H * projectedY(x / W, y / H);
-      const sx = left + scale * x, sy = top + scale * py, r = m.radius * scale;
-      if (sx < -r || sx > width + r || sy < -r || sy > height + r || x < 0 || x >= W || y < 0 || y >= H) continue;
+      const sy = top + scale * py;
+      if (y < 0 || y >= H || sy < -r || sy > height + r) continue;
       const at = Math.floor(y / 4) * rays.width + Math.floor(x / 4);
       if (m.z * 255 < depth[at]) continue;
       const near = m.z > .77;
       const twinkle = .76 + .24 * Math.sin(time * (.45 + m.z) + m.phase);
-      ctx.globalAlpha = (.065 + field.lightAt(at, x, py, m.z) * .87) * twinkle * (near ? .81 : 1);
+      ctx.globalAlpha = (.09 + field.lightAt(at, x, py, m.z) * .87) * twinkle * (near ? .81 : 1);
       ctx.drawImage(near ? soft : fine, sx - r, sy - r, r * 2, r * 2);
     }
   }
 
   // Dust follows the finger at gesture speed and uses the ambient clock at rest.
-  function tick() {
-    draw();
-    job = clock.after(tick, perf.pick(36, 46, 67));
+  function tick(now) {
+    if (last === null || now - last >= 1000 / perf.pick(60, 30, 30) - 2) draw(now);
+    job = clock.frame(tick);
   }
   function sync() {
+    const showing = slide.classList.contains('active');
+    const uncovered = showing && !document.hidden && !slide.hasAttribute('data-paused') &&
+      !frame.matches('.paused,.is-locker-sheet,[data-member-card="open"]');
+    if (showing === active && uncovered === visible && reduce === reduced.matches) return;
     clock.cancel(job);
     last = null;
-    const showing = slide.classList.contains('active');
     if (showing && !active) enteredAt = time;
     active = showing;
-    if (!active || document.hidden || frame.matches('.paused,.is-locker-sheet,[data-member-card="open"]')) return;
-    if (width) aim();
-    if (motion.matches) tick();
-    else draw();
+    visible = uncovered;
+    reduce = reduced.matches;
+    running = visible && !reduce;
+    tv.sync(active && !reduce, running);
+    if (visible) {
+      aim();
+      draw();
+      if (running) job = clock.frame(tick);
+    }
   }
   const observer = new MutationObserver(sync);
-  observer.observe(slide, {attributeFilter:['class']});
+  observer.observe(slide, {attributeFilter:['class','data-paused']});
   observer.observe(frame, {attributeFilter:['class','data-member-card']});
   document.addEventListener('visibilitychange', sync);
-  motion.addEventListener('change', sync);
+  reduced.addEventListener('change', sync);
 
   function aim() {
-    const shift = motion.matches;
-    // Tiny camera changes land on the same ray-map pixel. Dust still follows every gesture frame.
-    bend = shift ? Math.round((W / 2 - (width / 2 - left) / scale) * .085 * 256 / H) / 256 : 0;
-    tilt = shift ? Math.round((H / 2 - (height / 2 - top) / scale) * .13 * 256 / H) / 256 : 0;
+    const shift = !reduce;
+    bend = shift ? (W / 2 - (width / 2 - left) / scale) * .085 / H : 0;
+    tilt = shift ? (H / 2 - (height / 2 - top) / scale) * .13 / H : 0;
   }
   function setView(x, y, w, h, roomWidth) {
     const dpr = perf.ratio(perf.low ? .8 : 1.25);
@@ -295,7 +332,7 @@ export function lightClubhouse(pan, clock) {
     left = x; top = y; scale = roomWidth / W;
     aim();
     dust.style.transform = `translate3d(${-x}px,${-y}px,0)`;
-    draw();
+    if (visible) draw();
   }
   perf.onChange(() => { if (width) setView(left, top, width, height, scale * W); });
   sync();
