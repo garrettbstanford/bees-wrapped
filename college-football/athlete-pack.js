@@ -17,7 +17,6 @@
     hash = Math.imul(hash ^ cards.length, 16777619);
   }
   const frame = slide.closest('.frame');
-  const clock = window.storyTheme.createChapterClock(slide);
   const perf = window.storyPerf;
   const shop = slide.querySelector('.pack-shop');
   const wrapper = slide.querySelector('.pack-wrapper');
@@ -1004,19 +1003,19 @@
 
   const PEEK_TIME = 490, PEEK_STAGGER = 165;   // each card behind fans out in turn
   function peekDeck(delay) {
-    clock.cancel(peekFrame);
+    cancelAnimationFrame(peekFrame);
     const cardsBehind = deck.filter(card => card.spread < 1);
     if (!cardsBehind.length) return;
-    const start = clock.now();
+    const start = performance.now();
     const initial = cardsBehind.map(card => card.spread);
     function step(now) {
       cardsBehind.forEach((card, index) => {
         const progress = easeOut(clamp((now - start - delay - index * PEEK_STAGGER) / PEEK_TIME));
         setSpread(card, mix(initial[index], 1, progress));
       });
-      if (cardsBehind.at(-1).spread < 1) peekFrame = clock.frame(step);
+      if (cardsBehind.at(-1).spread < 1) peekFrame = requestAnimationFrame(step);
     }
-    peekFrame = clock.frame(step);
+    peekFrame = requestAnimationFrame(step);
   }
 
   function paintSwipe(progress) {
@@ -1038,14 +1037,14 @@
   }
 
   function clearSwipe() {
-    clock.cancel(motionFrame);
+    cancelAnimationFrame(motionFrame);
     deckMotion = null;
     flight.style.setProperty('--deck-position', activeCard);
     flight.style.removeProperty('--swipe-progress');
   }
 
   function startSwipe(target) {
-    clock.cancel(peekFrame);
+    cancelAnimationFrame(peekFrame);
     flight.classList.remove('is-deck-rebounding');
     flight.style.removeProperty('--deck-edge');
     deckMotion = { target, direction:Math.sign(activeCard - target), span:flight.clientWidth * 1.06, progress:0, destination:0 };
@@ -1053,11 +1052,11 @@
 
   function settleSwipe(destination) {
     if (!deckMotion) { peekDeck(0); return; }
-    clock.cancel(motionFrame);
+    cancelAnimationFrame(motionFrame);
     const motion = deckMotion;
     const { target, progress } = motion;
     deckMotion.destination = destination;
-    const start = clock.now();
+    const start = performance.now();
     const parking = destination && target > activeCard;
     const duration = parking ? 310 * (1 - progress)
       : destination ? mix(300, 510, 1 - progress) : mix(180, 380, progress);
@@ -1067,7 +1066,7 @@
       const travel = parking ? time * (1.6 - .6 * time) : easeOut(time);
       paintSwipe(mix(progress, destination, travel));
       if (time < 1) {
-        motionFrame = clock.frame(step);
+        motionFrame = requestAnimationFrame(step);
         return;
       }
       clearSwipe();
@@ -1079,7 +1078,7 @@
         peekDeck(0);
       }
     }
-    motionFrame = clock.frame(step);
+    motionFrame = requestAnimationFrame(step);
   }
 
   function browseCard(step) {
@@ -1204,10 +1203,10 @@
   wrapper.addEventListener('click', event => {
     const fromKeyboard = event.detail === 0;
     const wait = fromKeyboard || !slide.classList.contains('is-pack-pressed') ? 0 : pressedAt + PRESS_HOLD - performance.now();
-    clock.cancel(pendingOpen);
+    clearTimeout(pendingOpen);
     pendingOpen = 0;
     if (wait <= 0) { open(fromKeyboard); return; }
-    pendingOpen = clock.after(() => { pendingOpen = 0; open(); }, wait);
+    pendingOpen = setTimeout(() => { pendingOpen = 0; open(); }, wait);
   });
   flight.addEventListener('animationstart', event => {
     if (!slide.classList.contains('active')) return;
@@ -1265,7 +1264,7 @@
     if (control !== turn && control !== deck[activeCard].toggle) return;
     if (phase !== 'revealed' || event.button !== 0 || !event.isPrimary) return;
     const settling = deckMotion?.destination === 1;
-    if (!settling) clock.cancel(motionFrame);
+    if (!settling) cancelAnimationFrame(motionFrame);
     flight.classList.remove('is-deck-rebounding');
     const cardBox = turn.getBoundingClientRect();
     skipTurnClick = Boolean(deckMotion) || event.clientX < cardBox.left || event.clientX > cardBox.right;
@@ -1360,7 +1359,7 @@
     const destination = deckMotion?.destination ? deckMotion.target : activeCard;
     cardDrag = null;
     clearSwipe();
-    clock.cancel(peekFrame);
+    cancelAnimationFrame(peekFrame);
     deck.forEach(card => setSpread(card, 1));
     flight.classList.remove('is-deck-rebounding', 'is-card-press');
     flight.style.removeProperty('--deck-edge');
@@ -1383,10 +1382,10 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
-    clock.cancel(pendingOpen);
+    clearTimeout(pendingOpen);
     pendingOpen = 0;
-    clock.cancel(motionFrame);
-    clock.cancel(peekFrame);
+    cancelAnimationFrame(motionFrame);
+    cancelAnimationFrame(peekFrame);
     if (phase === 'opening') stopFilm();
     if (slide.classList.contains('is-pull-lit') && !reduce.matches) {
       // The reveal also lights up the player controls, which live outside the slide.
@@ -1412,15 +1411,18 @@
   const HINT_AFTER = 7000;
   let hintTimer = 0, waiting = false;
   const watchHint = () => {
-    const now = phase === 'sealed' && slide.classList.contains('active');
+    const now = phase === 'sealed' && slide.classList.contains('active') && !frame.classList.contains('paused');
     if (now === waiting) return;
     waiting = now;
-    clock.cancel(hintTimer);
+    clearTimeout(hintTimer);
     if (!waiting) {
       if (slide.classList.contains('active')) slide.classList.remove('is-hinting');
       return;
     }
-    hintTimer = clock.after(() => slide.classList.add('is-hinting'), HINT_AFTER);
+    hintTimer = setTimeout(function show() {
+      if (document.hidden) hintTimer = setTimeout(show, 1000);
+      else slide.classList.add('is-hinting');
+    }, HINT_AFTER);
   };
   const hintWatch = new MutationObserver(watchHint);
   for (const target of [slide, frame]) hintWatch.observe(target, { attributes:true, attributeFilter:['class'] });

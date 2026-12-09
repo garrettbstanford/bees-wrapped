@@ -797,7 +797,6 @@
   // screen dims and a hand shows the swipe (.is-hinting). The hand stays until the viewer moves on, and after that
   // it never comes again. Leaving the kickoff for anything but the opening film is moving on.
   const HINT_AFTER = 7000;
-  const hintClock = window.storyTheme.createChapterClock(slide);
   let movedOn = false, hinted = false, hintTimer = 0, ready = false, wasActive = false;
   const update = () => {
     const active = slide.classList.contains('active');
@@ -805,19 +804,19 @@
     wasActive = active;
     if (active && movedOn && slide.classList.contains('is-hinting')) slide.classList.remove('is-hinting');
     frame.classList.toggle('awaiting-swipe', !movedOn && active && !frame.classList.contains('shared'));
-    const nowReady = !movedOn && active && !frame.matches('.intro,.is-picking');
+    const nowReady = !movedOn && active && !['intro', 'is-picking', 'paused'].some(name => frame.classList.contains(name));
     if (nowReady === ready) return;
     ready = nowReady;
-    hintClock.cancel(hintTimer);
+    clearTimeout(hintTimer);
     if (!ready) {
       // On exit the hand keeps its current pose and motion as its overlay fades.
       if (active) slide.classList.remove('is-hinting');
-      else if (slide.classList.contains('is-hinting')) setTimeout(() => { if (!ready) slide.classList.remove('is-hinting'); }, 320);
+      else if (slide.classList.contains('is-hinting')) hintTimer = setTimeout(() => slide.classList.remove('is-hinting'), 320);
     }
     else if (hinted) slide.classList.add('is-hinting');   // it came before: back as it was
-    else hintTimer = hintClock.after(() => {
-      hinted = true;
-      slide.classList.add('is-hinting');
+    else hintTimer = setTimeout(function show() {
+      if (document.hidden) hintTimer = setTimeout(show, 1000);   // for when someone can see it
+      else { hinted = true; slide.classList.add('is-hinting'); }
     }, HINT_AFTER);
   };
   const watch = new MutationObserver(update);

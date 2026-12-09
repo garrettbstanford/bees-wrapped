@@ -140,7 +140,7 @@
     linear-gradient(148deg,transparent 55%,var(--team-paper) 55% 60%,var(--team-red) 60% 68%,transparent 68%);
   mask:var(--pack-art) center/100% 100% no-repeat;
 }
-.football.hold[data-active-slide~="s-pack"]:not(.shared,.is-picking) .progress {opacity:1;visibility:visible}
+.football.hold[data-active-slide~="s-pack"]:not(.shared) .progress {opacity:1;visibility:visible}
 @container (max-width:360px) {
   .football.shared[data-active-slide~="s-pack"] .top {flex-wrap:nowrap;gap:6px}
   .football.shared[data-active-slide~="s-pack"] .story-lockup {gap:6px}

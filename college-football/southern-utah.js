@@ -30,6 +30,12 @@ window.footballSeason = {
   introFrames: { image: 'art/suu-opening-film-frames.webp', count: 77 },
   introTitleCue: 49 / 24, // first frame of the player close-up
   introMusicCue: 2.275,
+  music: {
+    track: 'art/suu-fight-song.mp3',
+    start: .094558,
+    loopStart: .094558,
+    loopEnd: 33.544558, // The final chord rings under the pickup on the next beat.
+  },
   highlightTransition: {
     video: 'art/suu-rivalry-handoff.mp4',
     poster: 'art/suu-rivalry-handoff.webp',

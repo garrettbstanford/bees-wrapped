@@ -93,7 +93,6 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s;
 }
 .football[data-member-card="open"] .member-card-backdrop {opacity:1;visibility:visible;transition-delay:0s}
-.football.is-picking :is(.member-card-pocket,.member-card-backdrop) {display:none}
 .football[data-member-card="open"] :is(.top,.progress) {opacity:0;visibility:hidden}
 .supporter-card {
   --club-metal:#c9a45c;

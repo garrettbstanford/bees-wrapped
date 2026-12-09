@@ -67,7 +67,7 @@
   function fillNow(k) {
     const move = fillMoves[k];
     if (!move) return fillRest[k];
-    const progress = move.anim.effect.getComputedTiming().progress ?? (move.anim.playState === 'finished' ? 1 : 0);
+    const progress = move.anim.effect.getComputedTiming().progress ?? 1;
     return move.from + (move.to - move.from) * progress;
   }
   // Rests dot k's fill at `to`: at once, or travelling there over `ms` from wherever it has got to
@@ -160,36 +160,25 @@
   const bottomToolbar = frame.querySelector('.bottom');
   const shareButton = document.getElementById('share');
   const pauseBtn = document.getElementById('pause');
-  const scenePlayback = frame.querySelector('button.pause-glyph');
   const packSlide = frame.querySelector('.s-pack');
   const loadoutContent = frame.querySelector('.s-loadout .loadout-content');
-  function syncPlaybackControls() {
+  function syncBottomToolbar() {
     if (!theme) return;
-    const reveal = frame.classList.contains('show-pause-controls');
-    const cover = frame.classList.contains('is-picking');
-    closeButton.disabled = cover || (!reveal && (shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next')));
-    const soundOnly = !reveal && (slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe'));
+    const soundOnly = slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe');
     // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
     // pack's outgoing slide to clear before revealing the toolbar behind it.
-    const chapterHidesToolbar = frame.dataset.memberCard === 'open' || slides[cur] === packSlide ||
-      departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
-    bottomToolbar.toggleAttribute('inert', cover || (!reveal && chapterHidesToolbar));
-    shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter') ||
-      (!reveal && (soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'))));
+    bottomToolbar.toggleAttribute('inert', frame.matches('.is-picking,[data-member-card="open"]') ||
+      slides[cur] === packSlide || departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready')));
+    shareButton.toggleAttribute('inert', soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'));
     pauseBtn.toggleAttribute('inert', soundOnly);
-    if (scenePlayback) {
-      scenePlayback.toggleAttribute('inert', closed || cover || (!paused && !bottomToolbar.inert && !soundOnly));
-      const label = paused ? 'Resume recap' : 'Pause recap';
-      if (scenePlayback.getAttribute('aria-label') !== label) scenePlayback.setAttribute('aria-label', label);
-    }
     updateNextChapter();
   }
-  if (theme) new MutationObserver(syncPlaybackControls).observe(frame, {
+  if (theme) new MutationObserver(syncBottomToolbar).observe(frame, {
     attributes:true, attributeFilter:['class','data-member-card','data-heroes-hold'],
   });
-  packSlide?.addEventListener('slidehidden', syncPlaybackControls);
+  packSlide?.addEventListener('slidehidden', syncBottomToolbar);
   if (loadoutContent) {
-    new MutationObserver(syncPlaybackControls).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
+    new MutationObserver(syncBottomToolbar).observe(loadoutContent, {attributes:true, attributeFilter:['class']});
   }
   const introSkip = frame.querySelector('#intro-skip');
   const introWatchKey = theme && `wrapped:intro-watched:${theme.filename}`;
@@ -227,11 +216,16 @@
         return;
       }
       if (!context || shot.released || time === painted || !video.videoWidth) return;
-      if (cover.width !== video.videoWidth || cover.height !== video.videoHeight) {
-        cover.width = video.videoWidth;
-        cover.height = video.videoHeight;
+      // The cover only holds the stadium shot across the title break. Bound its backing store
+      // so it doesn't keep a full-resolution copy of every frame alongside the video decoder.
+      const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+      if (cover.width !== width || cover.height !== height) {
+        cover.width = width;
+        cover.height = height;
       }
-      context.drawImage(video, 0, 0);
+      context.drawImage(video, 0, 0, width, height);
       painted = time;
     }
     function presented(_, metadata) {
@@ -394,7 +388,7 @@
   function useOpeningImage(video, useSheet = true, startAt = video.currentTime) {
     if (videoOf(cur) !== video || openingFallback || openingSplit?.unavailable ||
         (!openingSplit && !video.dataset.motionImage && !video.dataset.frameSheet)) return;
-    const image = (useSheet && openingSplit?.sheet) || new Image();
+    const image = new Image();
     let surface = image, frames = null;
     if (useSheet && video.dataset.frameSheet) {
       const canvas = document.createElement('canvas');
@@ -656,6 +650,7 @@
     }
     if (leaving !== slides[i]) leftSlide = leaving;
     cur = i; elapsed = 0; last = null;
+    if (theme) closeButton.disabled = shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next');
     if (introSkip) introSkip.hidden = !(introWatched && slides[cur].matches('.intro-film') && (fromCover || leaving !== slides[cur]));
     slides.forEach((s, k) => {
       s.classList.toggle('before', k < cur);
@@ -685,16 +680,22 @@
     }
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
-    // An untimed chapter opens with a full marker. A timed chapter starts its fill at zero on every visit.
+    // Skipping a timed chapter, its bubble fills the rest of the way, then shrinks as the next one opens; stepping
+    // back from any chapter, it empties first. Going on from a held one, its bubble is full already, so it hands over
+    // at once.
     finishSegHandover();
     holdFill();
     const step = cur - leavingIndex, leftFill = fillNow(leavingIndex);
-    const finishing = !fromCover && (step === 1 ? leavingTimed && leftFill < .98 : step === -1 && leavingShown && leftFill > .02);
+    const finishing = step === 1 ? leavingTimed && leftFill < .98 : step === -1 && leavingShown && leftFill > .02;
     segs.forEach((s, k) => {
       if (theme && k === cur) s.setAttribute('aria-current', 'step');
       else s.removeAttribute('aria-current');
-      if (k === cur) setFill(k, slides[cur].hasAttribute('data-hold') ? 1 : 0);
-      else if (k > cur && !(finishing && k === leavingIndex)) setFill(k, 0, fromCover ? 0 : 350);
+      // One the story moves past keeps its fill, the white it turns anyway, so it shrinks to a dot without flashing
+      // empty first (a held one's is full). One it goes back before lets its fill run back up as it shrinks. The one
+      // that opens has its fill in place before it does.
+      if (k >= cur && !(finishing && k === leavingIndex)) {
+        setFill(k, k === cur && slides[cur].hasAttribute('data-hold') ? 1 : 0, k === cur && !hasCut && !finishing ? 0 : 350);
+      }
     });
     if (finishing) setFill(leavingIndex, step === 1 ? 1 : 0, 240, 'cubic-bezier(.3,0,.2,1)');
     if (hasCut) segHandover = { timer:0 };   // when the cut hands over to its chapter (paintHandoff)
@@ -703,7 +704,7 @@
     if (theme && shortViewport.matches) keepCurrentSegmentVisible();
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
-    syncPlaybackControls();
+    syncBottomToolbar();
     const cue = slides[cur].dataset.nextCue;
     cueNextChapter(cue ? Number(cue) + (hasCut ? 1.1 : 0) :
       slides[cur].matches('.s-pack.is-revealed, .is-jersey-preview') ? .5 : null);
@@ -761,26 +762,9 @@
     for (const el of marks) if (!el.hasAttribute('data-paused')) el.setAttribute('data-paused', '');
     pausedMarks = marks;
   }
-  const heldChapterMotion = new Set();
-  function togglePlayback() {
-    if (!closed) setPaused(!paused, true, true);
-  }
-  function setPaused(p, updateMedia = true, fromViewer = false) {
-    if (theme && p && fromViewer) {
-      // CSS keyframes use data-paused. Card flips, drag settling and scripted animations
-      // need their own clocks held. Chapter travel and the toolbar fade stay independent.
-      for (const animation of slides[cur].getAnimations({subtree:true})) {
-        if (animation.effect?.target === slides[cur] || 'animationName' in animation || animation.playState !== 'running') continue;
-        animation.pause();
-        heldChapterMotion.add(animation);
-      }
-    } else {
-      for (const animation of heldChapterMotion) if (animation.playState === 'paused') animation.play();
-      heldChapterMotion.clear();
-    }
+  function setPaused(p, updateMedia = true) {
     paused = p;
     frame.classList.toggle('paused', p);
-    if (theme) frame.classList.toggle('show-pause-controls', p && fromViewer);
     markPaused(p);
     pauseBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
     frame.querySelectorAll('[data-video-pause]').forEach(button => button.setAttribute('aria-label', p ? 'Play' : 'Pause'));
@@ -830,7 +814,8 @@
     frame.classList.toggle('hold', held);
     elapsed = 0;
     last = null;
-    setFill(cur, held ? 1 : 0);
+    // The fill eases to full, or back down onto the restarted timer, about where that will be once it lands
+    setFill(cur, held ? 1 : Math.min(1, 520 / (+slides[cur].dataset.duration || 6000)), 520, 'cubic-bezier(.65,0,.35,1)');
     updateNextChapter();
     cueNextChapter(slides[cur].hasAttribute('data-hold') ? 1.3 : .45);
     requestTick();
@@ -950,14 +935,7 @@
         const frameRate = Number(v.dataset.frameCount) && v.duration ? Number(v.dataset.frameCount) / v.duration : 24;
         const target = cue + .5 / frameRate;
         if (openingFallback) openingFallback.time = target * 1000;
-        else {
-          if (!v.error) { v.pause(); v.currentTime = target; }
-          if (v.dataset.frameSheet) {
-            // Give the recovery frames the duration of the titles to arrive.
-            openingSplit.sheet = new Image();
-            openingSplit.sheet.src = v.dataset.frameSheet;
-          }
-        }
+        else if (!v.error) { v.pause(); v.currentTime = target; }
       }
       showOpeningCard(v);
     }
@@ -1060,6 +1038,8 @@
     } else {
       videoEndElapsed = 0;
     }
+    // A held slide never moves on by itself, so its segment shows complete. When a slide starts holding (the jersey's
+    // preview) or goes back on a timer (editing it again), the fill eases between the two (slideholdchange).
     const held = slides[cur].hasAttribute('data-hold');
     showFill(held ? 1 : Math.min(1, prog), held ? 0 : pace, t);
     if ((held && !v) || (videoIntro <= 0 && waitingForVideoAccept())) return;
@@ -1123,9 +1103,8 @@
     if (e.button !== 0 || (e.isTrusted && !e.isPrimary)) return;
     press = typedIn = null;
     suppressSwipeClick = false;
-    if (closed || e.target.closest('dialog') ||
-        onScrollableProgress(e.target) || (editingInput() && !theme)) return;
-    const control = e.target.closest('button, a, input, label, summary, select, textarea, [contenteditable], video[controls], [role="button"], [role="slider"]');
+    if (closed || e.target.closest('dialog') || onScrollableProgress(e.target) || (editingInput() && !theme)) return;
+    const control = e.target.closest('button, a, input, label, summary');
     // Let the jersey fields handle touch, selection and focus changes natively.
     if (control?.matches('.jersey-editor input')) return;
     // A theme's story moves from a swipe anywhere, its controls included (the click is dropped below)
@@ -1171,14 +1150,9 @@
     } else if (tap && typedIn && control !== typedIn && (!control || control.matches('input'))) {
       leaveField();
     } else if (tap && !control) {
-      if (!closed && (watching || performance.now() < backAt)) watch(null);
-      else if (theme) {
-        // Touch browsers can retarget this tap's click to the Play button that just appeared.
-        suppressSwipeClick = true;
-        togglePlayback();
-      }
+      if (watching || performance.now() < backAt) watch(null);   // a tap back from an embed only resumes the story
       else if (frame.classList.contains('hold')) promptSlide('tap');
-      else setPaused(!paused);
+      else if (!theme) setPaused(!paused);
     }
   });
   frame.addEventListener('click', e => {
@@ -1251,16 +1225,12 @@
     if (!closed && !frame.inert && !document.querySelector('dialog[open]') && (e.target === document.body || e.target === document.documentElement)) scrollChapter(e);
   }, { passive:false });
   document.addEventListener('keydown', e => {
-    if (closed || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || editingInput() ||
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || closed || editingInput() ||
         e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]') ||
         document.documentElement.classList.contains('is-loading')) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur + 1); }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); if (!theme || !e.repeat) navigate(cur - 1); }
-    if (e.key === ' ' && !e.target.closest('button, a, summary, video[controls], [role="button"], [role="slider"]') &&
-        (theme || !frame.classList.contains('hold'))) {
-      e.preventDefault();
-      if (!e.repeat) togglePlayback();
-    }
+    if (e.key === ' ' && !e.target.closest('button, a') && !frame.classList.contains('hold')) { e.preventDefault(); setPaused(!paused); }
   });
 
   function showToast(msg) {
@@ -1268,27 +1238,9 @@
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove('show'), 1600);
   }
 
-  pauseBtn.addEventListener('click', togglePlayback);
-  scenePlayback?.addEventListener('click', togglePlayback);
-  if (theme) {
-    // Native dialogs take focus and touch input away from the chapter's playback controls.
-    let heldForDialog = null;
-    const dialogs = [...document.querySelectorAll('dialog')];
-    const syncDialogs = new MutationObserver(() => {
-      if (dialogs.some(dialog => dialog.open)) {
-        if (!closed && !paused) {
-          heldForDialog = slides[cur];
-          setPaused(true);
-        }
-      } else {
-        if (heldForDialog === slides[cur] && !closed && paused) setPaused(false);
-        heldForDialog = null;
-      }
-    });
-    for (const dialog of dialogs) syncDialogs.observe(dialog, {attributeFilter:['open']});
-  }
+  pauseBtn.addEventListener('click', () => setPaused(!paused));
   // A chapter video's own pause button (data-video-pause, the coach's message) is the story's pause too
-  frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) togglePlayback(); });
+  frame.addEventListener('click', e => { if (e.target.closest?.('[data-video-pause]')) setPaused(!paused); });
 
   const muteBtn = document.getElementById('mute');
   // The opening's "Sound on" label scrawls in and out a letter at a time, so each letter is its own span.
@@ -1504,7 +1456,7 @@
     // Hold the story while the share sheet is up (and while they're off in another app posting it), then pick
     // up where it was. If they'd paused it themselves, it stays paused.
     const wasPaused = paused;
-    if (!wasPaused) setPaused(true);
+    setPaused(true);
     // the link opens the slide being shared; the image (when the device can send one) is for Instagram and co.
     const fan = kind === 'fan' ? theme?.fanShare : null;
     const payload = fan ? {
@@ -2207,16 +2159,7 @@
   }
   function showPicker() {
     frame.classList.add('is-picking');
-    if (theme) {
-      slides[cur].inert = true;
-      finishSegHandover();
-      segs.forEach((seg, k) => {
-        seg.classList.remove('current', 'done');
-        setFill(k, 0);
-      });
-      segs[cur].removeAttribute('aria-current');
-      nav.scrollTop = 0;
-    }
+    if (theme) segs[cur].removeAttribute('aria-current');
     comb.start();
   }
   const focusPicker = () => frame.querySelector('.choice').focus({ preventScroll: true });
@@ -2240,12 +2183,6 @@
   addEventListener('pagehide', finishInterruptedClose);
   closeButton.addEventListener('click', () => {
     if (closed || closeButton.disabled) return;
-    if (theme && shared) {
-      const coverUrl = new URL(location.href);
-      coverUrl.searchParams.delete('s');
-      location.assign(coverUrl);
-      return;
-    }
     if (curtain && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       frame.inert = true;
       curtain.hidden = false;
