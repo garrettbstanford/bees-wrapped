@@ -216,11 +216,16 @@
         return;
       }
       if (!context || shot.released || time === painted || !video.videoWidth) return;
-      if (cover.width !== video.videoWidth || cover.height !== video.videoHeight) {
-        cover.width = video.videoWidth;
-        cover.height = video.videoHeight;
+      // The cover only holds the stadium shot across the title break. Bound its backing store
+      // so it doesn't keep a full-resolution copy of every frame alongside the video decoder.
+      const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+      if (cover.width !== width || cover.height !== height) {
+        cover.width = width;
+        cover.height = height;
       }
-      context.drawImage(video, 0, 0);
+      context.drawImage(video, 0, 0, width, height);
       painted = time;
     }
     function presented(_, metadata) {
@@ -383,7 +388,7 @@
   function useOpeningImage(video, useSheet = true, startAt = video.currentTime) {
     if (videoOf(cur) !== video || openingFallback || openingSplit?.unavailable ||
         (!openingSplit && !video.dataset.motionImage && !video.dataset.frameSheet)) return;
-    const image = (useSheet && openingSplit?.sheet) || new Image();
+    const image = new Image();
     let surface = image, frames = null;
     if (useSheet && video.dataset.frameSheet) {
       const canvas = document.createElement('canvas');
@@ -930,14 +935,7 @@
         const frameRate = Number(v.dataset.frameCount) && v.duration ? Number(v.dataset.frameCount) / v.duration : 24;
         const target = cue + .5 / frameRate;
         if (openingFallback) openingFallback.time = target * 1000;
-        else {
-          if (!v.error) { v.pause(); v.currentTime = target; }
-          if (v.dataset.frameSheet) {
-            // Give the recovery frames the duration of the titles to arrive.
-            openingSplit.sheet = new Image();
-            openingSplit.sheet.src = v.dataset.frameSheet;
-          }
-        }
+        else if (!v.error) { v.pause(); v.currentTime = target; }
       }
       showOpeningCard(v);
     }
