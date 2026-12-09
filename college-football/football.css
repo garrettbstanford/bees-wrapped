@@ -896,12 +896,13 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 .football .seg.current {height:calc(35px + var(--seg-room))}
 .football .seg.current::before {background:#1119;box-shadow:inset 0 0 0 1px #fff6}
 .football.light .seg.current::before {background:#fff8;box-shadow:inset 0 0 0 1px #0006}
-/* The fill runs down the pill from empty: a pill of its own sliding down from above the top (styles.css), so its
-   leading edge is round, cut to the dot's own rounded shape (border-radius). A dot ahead of the current one has run
-   back to empty, and one behind it is white already, so only the current one's shows. */
-.football .fill-pill {translate:0 calc((var(--fill,0) - 1) * 100%)}
+/* Scale the fill from the top. A translated percentage can be resolved by Safari against the
+   original 6px dot, even after its track grows to 35px. */
+.football .fill-pill {translate:none;transform-origin:top;scale:1 var(--fill,0)}
+.football .seg:not(.current) .fill {display:none}
+.football .seg:not(.current)::before {height:var(--seg-size)}
 @media (prefers-reduced-motion:no-preference) {
-  .football .seg::before {transition:background-color .3s ease}
+  .football .seg:not(.current)::before {transition:background-color .3s ease}
 }
 .frame.football.light .seg {background:none}
 @media (forced-colors:active) {
