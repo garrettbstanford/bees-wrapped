@@ -206,7 +206,7 @@
             <div class="pack-film-sway">
               <div class="pack-film-face">
                 <div class="pack-film-matte">
-                  <video class="pack-film-video" data-entry-clip muted playsinline preload="none" src="/college-football/art/pack-opening.mp4"></video>
+                  <video class="pack-film-video" data-entry-clip muted playsinline preload="none" data-src="/college-football/art/pack-opening.mp4"></video>
                 </div>
                 <img class="pack-film-still" src="/college-football/art/pack-sealed.webp" alt="" decoding="sync">
                 <div class="pack-film-print">
@@ -677,8 +677,8 @@
         <div class="fan-drum" aria-hidden="true"><span></span><i></i><i></i></div>
       </div>
       <div class="fan-wheel-window" aria-hidden="true">
-        <canvas class="fan-wheel" width="1080" height="1080"></canvas>
-        <canvas class="fan-wheel-rim" width="1080" height="1080"></canvas>
+        <canvas class="fan-wheel" width="1" height="1"></canvas>
+        <canvas class="fan-wheel-rim" width="1" height="1"></canvas>
       </div>
       <div class="fan-pointer" aria-hidden="true"></div>
     </div>
@@ -985,7 +985,12 @@
     </button>
   </div>
 
-  <div class="pause-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
+  <button class="pause-glyph" type="button" aria-label="Pause recap" inert>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path class="ic-play" d="M8 5.5v13l10.5-6.5z"/>
+      <path class="ic-pause" d="M7 5h3v14H7zm7 0h3v14h-3z"/>
+    </svg>
+  </button>
   <div class="toast" id="toast" role="status"></div>
   <div class="story-announcement" role="status" aria-atomic="true"></div>
   <div class="edge-glow" aria-hidden="true"></div>   <!-- kickoff.js: the screen's edges, for a move the story doesn't take -->

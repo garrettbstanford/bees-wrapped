@@ -439,10 +439,11 @@
       if (poster) play.style.setProperty('--highlights-poster', `url("${poster}")`);
       play.hidden = false;
       play.inert = true;
-      let player, api, session = 0, timeout, previewTimer, unavailable = false;
+      const clock = createChapterClock(moment);
+      let releasePlayer, session = 0, timeout, previewTimer, unavailable = false;
 
       function showPreview() {
-        clearTimeout(previewTimer);
+        clock.cancel(previewTimer);
         if (unavailable || !moment.classList.contains('active') || frame.classList.contains('is-picking')) return;
         moment.classList.add('shows-highlights');
         play.inert = false;
@@ -453,12 +454,12 @@
       }
 
       function showScore() {
-        clearTimeout(previewTimer);
+        clock.cancel(previewTimer);
         const wasWatching = moment.hasAttribute('data-watching-highlights');
         session++;
-        clearTimeout(timeout);
-        player?.destroy();
-        player = null;
+        clock.cancel(timeout);
+        releasePlayer?.();
+        releasePlayer = null;
         mount.replaceChildren();
         mount.hidden = true;
         play.inert = true;
@@ -491,25 +492,12 @@
           unavailable = true;
           showScore();
         };
-        timeout = setTimeout(fallback, 9000);
-        if (!api) api = new Promise((resolve, reject) => {
-          if (window.YT?.Player) { resolve(); return; }
-          const script = document.createElement('script');
-          window.onYouTubeIframeAPIReady = resolve;
-          script.src = 'https://www.youtube.com/iframe_api';
-          script.onerror = reject;
-          document.head.append(script);
+        timeout = clock.after(fallback, 9000);
+        releasePlayer = bindChapterYouTube(iframe, moment, {
+          ready: () => clock.cancel(timeout),
+          ended: showScore,
+          error: fallback,
         });
-        api.then(() => {
-          if (session !== current) return;
-          player = new window.YT.Player(iframe, {
-            events: {
-              onReady: () => { if (session === current) clearTimeout(timeout); },
-              onStateChange: event => { if (session === current && event.data === 0) showScore(); },
-              onError: fallback,
-            },
-          });
-        }).catch(fallback);
       });
       toggle.addEventListener('click', () => {
         if (moment.classList.contains('shows-highlights')) showScore();
@@ -526,14 +514,14 @@
         scorePreview.hidden = false;
         // Let the score settle, with the thumbnail available through the Highlights control meanwhile.
         const lead = frame.classList.contains('moment-handoff') ? 1050 : 0;
-        previewTimer = setTimeout(showPreview, 2800 + lead);
+        previewTimer = clock.after(showPreview, 2800 + lead);
       });
       frame.addEventListener('slideleave', event => {
         if (event.detail !== moment) return;
-        clearTimeout(previewTimer);
+        clock.cancel(previewTimer);
         if (mount.hidden) return;
         session++;
-        clearTimeout(timeout);
+        clock.cancel(timeout);
         pauseYouTube(mount.querySelector('iframe'));
         moment.removeAttribute('data-watching-highlights');
         window.sound?.highlight(moment, false);
@@ -541,6 +529,50 @@
       moment.addEventListener('slidehidden', reset);
       frame.querySelector('#close').addEventListener('click', reset);
     }
+  }
+  let youTubeAPI;
+  function bindChapterYouTube(iframe, slide, {ready, ended, error} = {}) {
+    let player, resume = false, disposed = false;
+    function sync() {
+      if (disposed || !slide.matches('.active') || !player?.getPlayerState) return;
+      const held = slide.hasAttribute('data-paused') || document.hidden;
+      if (held && [1,3].includes(player.getPlayerState())) {
+        resume = true;
+        player.pauseVideo();
+      } else if (!held && resume) {
+        resume = false;
+        player.playVideo();
+      }
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(slide, {attributeFilter:['data-paused']});
+    document.addEventListener('visibilitychange', sync);
+    youTubeAPI ??= new Promise((resolve, reject) => {
+      if (window.YT?.Player) { resolve(); return; }
+      const script = document.createElement('script');
+      window.onYouTubeIframeAPIReady = resolve;
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.onerror = reject;
+      document.head.append(script);
+    });
+    youTubeAPI.then(() => {
+      if (disposed) return;
+      player = new window.YT.Player(iframe, { events: {
+        onReady() { if (!disposed) { ready?.(); sync(); } },
+        onStateChange({data}) {
+          if (disposed) return;
+          if (data === 0) ended?.();
+          else if (data === 1) sync();
+        },
+        onError() { if (!disposed) error?.(); },
+      } });
+    }).catch(() => { if (!disposed) error?.(); });
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      player?.destroy();
+    };
   }
   function pauseYouTube(iframe) {
     iframe?.contentWindow?.postMessage(JSON.stringify({event:'command', func:'pauseVideo', args:[]}), 'https://www.youtube-nocookie.com');
@@ -554,7 +586,7 @@
     video.playsInline = true;
     video.preload = 'none';   // the loading script downloads the clip in the background and readies it
     if (clip.poster) video.poster = asset(clip.poster);
-    video.src = asset(clip.video);
+    video.dataset.src = asset(clip.video);
     cut.append(video);
     if (clip.frames) {
       const canvas = document.createElement('canvas');
@@ -778,7 +810,7 @@
       portrait.hidden = false;
     }
     coachSlide.querySelector('.coach-name').textContent = coachMessage.name || 'Head coach';
-    video.src = asset(coachMessage.video);
+    video.dataset.src = asset(coachMessage.video);
     if (coachMessage.poster) video.poster = asset(coachMessage.poster);
     video.toggleAttribute('data-silent', Boolean(coachMessage.preview));
     coachSlide.querySelector('.coach-sample').hidden = coachMessage.preview !== 'animated';
@@ -836,6 +868,59 @@
 
   for (const optics of frame.querySelectorAll('.stadium-optics')) {
     watchSceneVisibility(optics.closest('.slide'), visible => optics.classList.toggle('is-lit', visible));
+  }
+
+  // All delays and JS-driven motion use time spent playing this chapter. A
+  // parked clock schedules no frames or timeouts while another chapter is up.
+  function createChapterClock(slide) {
+    const jobs = new Set();
+    let running = false, elapsed = 0, started = 0;
+    const now = () => elapsed + (running ? performance.now() - started : 0);
+    function arm(job) {
+      const run = () => {
+        if (!running || !jobs.delete(job)) return;
+        if (job.at === null) job.callback(now());
+        else job.callback();
+      };
+      job.id = job.at === null ? requestAnimationFrame(run) : setTimeout(run, Math.max(0, job.at - now()));
+    }
+    function disarm(job) {
+      if (job.at === null) cancelAnimationFrame(job.id);
+      else clearTimeout(job.id);
+    }
+    function schedule(callback, at) {
+      const job = {callback, at};
+      jobs.add(job);
+      if (running) arm(job);
+      return job;
+    }
+    const clock = {
+      now,
+      frame: callback => schedule(callback, null),
+      after: (callback, delay) => schedule(callback, now() + delay),
+      whenPlaying(callback) {
+        if (running) callback();
+        else schedule(callback, now());
+      },
+      cancel(job) { if (jobs.delete(job)) disarm(job); },
+      play(enabled) {
+        if (enabled === running) return;
+        elapsed = now();
+        started = performance.now();
+        running = enabled;
+        for (const job of jobs) {
+          if (running) arm(job);
+          else disarm(job);
+        }
+      },
+    };
+    if (slide) {
+      const sync = () => clock.play(slide.matches('.active:not([data-paused])') && !document.hidden);
+      new MutationObserver(sync).observe(slide, {attributeFilter:['class','data-paused']});
+      document.addEventListener('visibilitychange', sync);
+      sync();
+    }
+    return clock;
   }
 
   // draw(clock, previous) paints the scene at clock seconds; previous is the clock at the frame before. rate holds
@@ -1020,7 +1105,9 @@
 
       // Forward chapter navigation across the boundary of the standalone page.
       doc.addEventListener('keydown', event => {
-        if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key)) return;
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+            (event.key === ' ' && event.target.closest('button, a')) ||
+            !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' '].includes(event.key)) return;
         event.preventDefault();
         frame.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, repeat:event.repeat, bubbles: true }));
       });
@@ -1398,7 +1485,7 @@
   if (season.artwork.stadium) frame.classList.add('has-stadium');
 
   window.storyTheme = {
-    animateScene, watchSceneVisibility, buildChapterTitle, pauseYouTube,
+    animateScene, watchSceneVisibility, createChapterClock, buildChapterTitle, pauseYouTube, bindChapterYouTube,
     fontFamily: 'Barlow',
     accent, paper, background, fireworks,
     team: season.team,

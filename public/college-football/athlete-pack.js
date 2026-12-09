@@ -17,6 +17,7 @@
     hash = Math.imul(hash ^ cards.length, 16777619);
   }
   const frame = slide.closest('.frame');
+  const clock = window.storyTheme.createChapterClock(slide);
   const perf = window.storyPerf;
   const shop = slide.querySelector('.pack-shop');
   const wrapper = slide.querySelector('.pack-wrapper');
@@ -379,11 +380,6 @@
     ctx.restore();
   }
 
-  const cardArtwork = Promise.all([
-    loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
-    ...['600', '700', '800', '900', 'italic 900'].map(weight => document.fonts.load(`${weight} 32px Barlow`).catch(() => [])),
-  ]);
-
   // Pictures drawn ahead of the moment they're shown wait for a quiet moment, one at a time, so that none of them
   // holds up a frame of whatever is playing.
   const chores = [];
@@ -426,7 +422,7 @@
       canvas.height = bitmap.height;
       sink.transferFromImageBitmap(bitmap);
       return true;
-    }, () => false);
+    }, () => { spent(); return false; });
   }
   // How sharp a picture that is drawn once needs to be: the screen's own pixels, fewer on a phone drawing at a lower
   // level (perf.js). These hold the chapter's content (the pack, the cards and their small print), so they stay sharper
@@ -478,19 +474,29 @@
       syncCardActions();
     }, 'image/png');
   }
-  for (const card of deck) {
-    const { athlete } = card;
-    card.ready = Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
-      .then(([action, portrait, [logo]]) => {
-        card.art = [action, portrait, logo];
-        if (phase === 'sealed') later(() => printFront(card));
-        else printFront(card);   // art that arrives after the pack is opened is already wanted
-        if (phase === 'revealed') readyCard(card);
-      });
+  // The previous chapter gives the card faces and store time to render before the pack arrives.
+  function preparePack() {
+    if (deck[0].ready) return;
+    film.src = film.dataset.src;
+    const cardArtwork = Promise.all([
+      loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
+      ...['600', '700', '800', '900', 'italic 900'].map(weight => document.fonts.load(`${weight} 32px Barlow`).catch(() => [])),
+    ]);
+    for (const card of deck) {
+      const { athlete } = card;
+      card.ready = Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
+        .then(([action, portrait, [logo]]) => {
+          card.art = [action, portrait, logo];
+          if (phase === 'sealed') later(() => printFront(card));
+          else printFront(card);   // art that arrives after the pack is opened is already wanted
+          if (phase === 'revealed') readyCard(card);
+        });
+    }
+    // The first card's picture for Save and Share is made ahead too, so the buttons are live as they arrive. The others
+    // are made as their cards come out.
+    deck[0].ready.then(() => later(() => printFile(deck[0])));
+    later(bakeShop);
   }
-  // The first card's picture for Save and Share is made ahead too, so the buttons are live as they arrive. The others
-  // are made as their cards come out.
-  deck[0].ready.then(() => later(() => printFile(deck[0])));
   const readyCard = card => later(() => { printBack(card); printFile(card); });
 
   // ---------- Pictures of what stands still ----------
@@ -501,6 +507,7 @@
     while (w > width * 2 && h > height * 2) {
       const half = scratch(w = Math.ceil(w / 2), h = Math.ceil(h / 2));
       half.getContext('2d').drawImage(source, 0, 0, w, h);
+      if (source !== image) source.width = source.height = 0;
       source = half;
     }
     return source;
@@ -699,7 +706,6 @@
   sealedImage.addEventListener('load', showSealedImage, {once:true});
   if (sealedImage.complete && sealedImage.naturalWidth) showSealedImage();
   slide.classList.add('has-pack-film');
-  later(bakeShop);
 
   let phase = 'sealed', focusReveal = false, filmCallback = 0, filmGuard = 0;
   let matteReady = false;
@@ -1003,19 +1009,19 @@
 
   const PEEK_TIME = 490, PEEK_STAGGER = 165;   // each card behind fans out in turn
   function peekDeck(delay) {
-    cancelAnimationFrame(peekFrame);
+    clock.cancel(peekFrame);
     const cardsBehind = deck.filter(card => card.spread < 1);
     if (!cardsBehind.length) return;
-    const start = performance.now();
+    const start = clock.now();
     const initial = cardsBehind.map(card => card.spread);
     function step(now) {
       cardsBehind.forEach((card, index) => {
         const progress = easeOut(clamp((now - start - delay - index * PEEK_STAGGER) / PEEK_TIME));
         setSpread(card, mix(initial[index], 1, progress));
       });
-      if (cardsBehind.at(-1).spread < 1) peekFrame = requestAnimationFrame(step);
+      if (cardsBehind.at(-1).spread < 1) peekFrame = clock.frame(step);
     }
-    peekFrame = requestAnimationFrame(step);
+    peekFrame = clock.frame(step);
   }
 
   function paintSwipe(progress) {
@@ -1037,14 +1043,14 @@
   }
 
   function clearSwipe() {
-    cancelAnimationFrame(motionFrame);
+    clock.cancel(motionFrame);
     deckMotion = null;
     flight.style.setProperty('--deck-position', activeCard);
     flight.style.removeProperty('--swipe-progress');
   }
 
   function startSwipe(target) {
-    cancelAnimationFrame(peekFrame);
+    clock.cancel(peekFrame);
     flight.classList.remove('is-deck-rebounding');
     flight.style.removeProperty('--deck-edge');
     deckMotion = { target, direction:Math.sign(activeCard - target), span:flight.clientWidth * 1.06, progress:0, destination:0 };
@@ -1052,11 +1058,11 @@
 
   function settleSwipe(destination) {
     if (!deckMotion) { peekDeck(0); return; }
-    cancelAnimationFrame(motionFrame);
+    clock.cancel(motionFrame);
     const motion = deckMotion;
     const { target, progress } = motion;
     deckMotion.destination = destination;
-    const start = performance.now();
+    const start = clock.now();
     const parking = destination && target > activeCard;
     const duration = parking ? 310 * (1 - progress)
       : destination ? mix(300, 510, 1 - progress) : mix(180, 380, progress);
@@ -1066,7 +1072,7 @@
       const travel = parking ? time * (1.6 - .6 * time) : easeOut(time);
       paintSwipe(mix(progress, destination, travel));
       if (time < 1) {
-        motionFrame = requestAnimationFrame(step);
+        motionFrame = clock.frame(step);
         return;
       }
       clearSwipe();
@@ -1078,7 +1084,7 @@
         peekDeck(0);
       }
     }
-    motionFrame = requestAnimationFrame(step);
+    motionFrame = clock.frame(step);
   }
 
   function browseCard(step) {
@@ -1203,10 +1209,10 @@
   wrapper.addEventListener('click', event => {
     const fromKeyboard = event.detail === 0;
     const wait = fromKeyboard || !slide.classList.contains('is-pack-pressed') ? 0 : pressedAt + PRESS_HOLD - performance.now();
-    clearTimeout(pendingOpen);
+    clock.cancel(pendingOpen);
     pendingOpen = 0;
     if (wait <= 0) { open(fromKeyboard); return; }
-    pendingOpen = setTimeout(() => { pendingOpen = 0; open(); }, wait);
+    pendingOpen = clock.after(() => { pendingOpen = 0; open(); }, wait);
   });
   flight.addEventListener('animationstart', event => {
     if (!slide.classList.contains('active')) return;
@@ -1264,7 +1270,7 @@
     if (control !== turn && control !== deck[activeCard].toggle) return;
     if (phase !== 'revealed' || event.button !== 0 || !event.isPrimary) return;
     const settling = deckMotion?.destination === 1;
-    if (!settling) cancelAnimationFrame(motionFrame);
+    if (!settling) clock.cancel(motionFrame);
     flight.classList.remove('is-deck-rebounding');
     const cardBox = turn.getBoundingClientRect();
     skipTurnClick = Boolean(deckMotion) || event.clientX < cardBox.left || event.clientX > cardBox.right;
@@ -1359,7 +1365,7 @@
     const destination = deckMotion?.destination ? deckMotion.target : activeCard;
     cardDrag = null;
     clearSwipe();
-    cancelAnimationFrame(peekFrame);
+    clock.cancel(peekFrame);
     deck.forEach(card => setSpread(card, 1));
     flight.classList.remove('is-deck-rebounding', 'is-card-press');
     flight.style.removeProperty('--deck-edge');
@@ -1373,6 +1379,7 @@
   addEventListener('resize', () => {
     clearTimeout(resized);
     resized = setTimeout(() => {
+      if (!deck[0].ready) return;
       later(bakeShop);
       later(() => deck.forEach(card => {
         printFront(card);
@@ -1382,10 +1389,10 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
-    clearTimeout(pendingOpen);
+    clock.cancel(pendingOpen);
     pendingOpen = 0;
-    cancelAnimationFrame(motionFrame);
-    cancelAnimationFrame(peekFrame);
+    clock.cancel(motionFrame);
+    clock.cancel(peekFrame);
     if (phase === 'opening') stopFilm();
     if (slide.classList.contains('is-pull-lit') && !reduce.matches) {
       // The reveal also lights up the player controls, which live outside the slide.
@@ -1411,18 +1418,15 @@
   const HINT_AFTER = 7000;
   let hintTimer = 0, waiting = false;
   const watchHint = () => {
-    const now = phase === 'sealed' && slide.classList.contains('active') && !frame.classList.contains('paused');
+    const now = phase === 'sealed' && slide.classList.contains('active');
     if (now === waiting) return;
     waiting = now;
-    clearTimeout(hintTimer);
+    clock.cancel(hintTimer);
     if (!waiting) {
       if (slide.classList.contains('active')) slide.classList.remove('is-hinting');
       return;
     }
-    hintTimer = setTimeout(function show() {
-      if (document.hidden) hintTimer = setTimeout(show, 1000);
-      else slide.classList.add('is-hinting');
-    }, HINT_AFTER);
+    hintTimer = clock.after(() => slide.classList.add('is-hinting'), HINT_AFTER);
   };
   const hintWatch = new MutationObserver(watchHint);
   for (const target of [slide, frame]) hintWatch.observe(target, { attributes:true, attributeFilter:['class'] });
@@ -1433,6 +1437,7 @@
   // stays until the next visit, so the pack's entrance keeps its timing all the way through.
   let visited = false;
   frame.addEventListener('slideenter', event => {
+    if (event.detail === slide.previousElementSibling || event.detail === slide) preparePack();
     if (event.detail !== slide) return;
     if (!visited && !reduce.matches) loadImage('art/pack-opening-mask.webp').then(image => { matteReady = Boolean(image); });
     actions.hidden = phase !== 'revealed';

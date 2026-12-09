@@ -98,9 +98,14 @@
   const picker = frame?.querySelector('.picker');
   if (!picker) return;
   const tag = picker.querySelector('.opening-team');
+  const glintClock = window.storyTheme.createChapterClock();
+  const syncGlint = () => glintClock.play(frame.classList.contains('is-picking') && !document.hidden);
+  document.addEventListener('visibilitychange', syncGlint);
+  syncGlint();
   const SWAP = /^opening-team-(label|strike|ball|fill)$/, SWAP_ENDS = .14;   // the swap's keyframes are done by 14%
   let picking = frame.classList.contains('is-picking'), leaving = 0;
   new MutationObserver(() => {
+    syncGlint();
     if (frame.classList.contains('is-picking') === picking) return;
     picking = !picking;
     const run = ++leaving;
@@ -122,8 +127,8 @@
   picker.addEventListener('animationend', event => {
     if (event.animationName !== 'opening-name-glint') return;
     const name = event.target;
-    clearTimeout(glint);
-    glint = setTimeout(() => {
+    glintClock.cancel(glint);
+    glint = glintClock.after(() => {
       const crossing = name.getAnimations().find(animation => animation.animationName === 'opening-name-glint');
       if (!crossing || !frame.classList.contains('is-picking')) return;
       crossing.play();

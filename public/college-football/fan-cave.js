@@ -131,6 +131,10 @@ function createTelevisionPlayer(source, room) {
       } else {
         screen.remove();
         screen.classList.remove('is-playing');
+        if (video.hasAttribute('src')) {
+          video.removeAttribute('src');
+          video.load();
+        }
       }
     }
     if (running === play && !moved) return;

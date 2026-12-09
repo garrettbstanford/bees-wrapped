@@ -101,7 +101,7 @@
     video.defaultMuted = true;
     video.playsInline = true;
     video.controls = true;
-    video.preload = 'metadata';
+    video.preload = 'none';
     video.poster = image.src;
     video.src = asset(post.video);
     for (const event of ['pointerdown', 'click']) video.addEventListener(event, e => e.stopPropagation());

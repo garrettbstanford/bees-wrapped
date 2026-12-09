@@ -164,8 +164,7 @@
     image.onerror = resolve;
     image.src = src;
   });
-  // Download a clip in full and point the page's matching videos at the local copy, so phones play it
-  // without buffering. A video that has already started keeps its own stream instead of restarting.
+  // Keep an encoded copy for each clip. A player already using its network stream keeps it.
   const videoReady = (path, onProgress, signal) => fetch(path, { signal }).then(async response => {
     if (!response.ok) throw new Error('Could not load video');
     const size = Number(response.headers.get('content-length'));
@@ -185,17 +184,15 @@
       if (video.currentTime > 0 || !video.paused) return;
       // season.js leaves the opening film without an address (only data-src) so it isn't fetched twice.
       if (new URL(video.currentSrc || video.src || video.dataset.src || '', location.href).href !== new URL(path, location.href).href) return;
-      video.preload = onProgress ? 'auto' : 'metadata';
-      video.src = url ??= URL.createObjectURL(blob);
+      // A blob URL on src can start a decoder even with preload="none".
+      // Give later chapters the encoded clip without attaching it to the player yet.
+      if (onProgress) video.src = url ??= URL.createObjectURL(blob);
+      else if (!video.hasAttribute('src')) video.dataset.src = url ??= URL.createObjectURL(blob);
     });
   }, error => {
     // No local copy is coming, so a video that was waiting for one streams from the site instead.
-    document.querySelectorAll('video[data-src]:not([src])').forEach(video => {
+    if (onProgress) document.querySelectorAll('video[data-src]:not([src])').forEach(video => {
       if (new URL(video.dataset.src, location.href).href === new URL(path, location.href).href) video.src = video.dataset.src;
-    });
-    // A clip that was left for this download (preload "none") goes back to fetching its opening itself.
-    document.querySelectorAll('video[src][preload="none"]').forEach(video => {
-      if (video.src === new URL(path, location.href).href) video.preload = 'metadata';
     });
     throw error;
   });

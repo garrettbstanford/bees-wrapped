@@ -8,7 +8,7 @@
   isolation:isolate;
 }
 .football[data-active-slide~="s-jersey"] .shared-pill {display:none}
-.football.hold[data-active-slide~="s-jersey"]:not(.shared) .progress {opacity:1;visibility:visible}
+.football.hold[data-active-slide~="s-jersey"]:not(.shared,.is-picking) .progress {opacity:1;visibility:visible}
 
 /* A spotlight above the top left, out of the picture (--lamp-rise), throws its beam down onto the case, with a fainter ray down the left wall (the second
    beam, mirrored about the lamp). It opens the screen the first time: the room is dark until the lamp swings across
