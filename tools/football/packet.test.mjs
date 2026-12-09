@@ -103,7 +103,7 @@ test('uses an approved team hype video without losing the prepared intro choice'
   ]);
   packet.tables.Media.push(prepared, upload);
   packet.tables.Settings.push(['introVideo', 'prepared'], ['introTitleCue', '2'], ['introMusicCue', '2.25'],
-    ['introFrames.image', 'venue'], ['introFrames.count', '100'], ['introCuts.games.video', 'prepared'],
+    ['introFrames.image', 'venue'], ['introFrames.count', '100'], ['introFrames.resumeImage', 'venue'], ['introCuts.games.video', 'prepared'],
     ['chapterTransitions.numbers-to-pack.video', 'prepared'], ['introTeamVideo', 'team-cut']);
   assert.throws(() => compilePacket(packet), /Hype Intro video: media "team-cut" needs approval/);
   upload[2] = 'Yes';
@@ -117,6 +117,7 @@ test('uses an approved team hype video without losing the prepared intro choice'
   assert.equal(restored.season.introVideo, 'team-media/prepared.mp4');
   assert.equal(restored.season.introTitleCue, 2);
   assert.equal(restored.season.introFrames.count, 100);
+  assert.equal(restored.season.introFrames.resumeImage, restored.season.introFrames.image);
   assert.ok(!restored.files.includes('team-cut.webm'));
 });
 

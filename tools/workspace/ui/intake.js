@@ -24,7 +24,7 @@ const fieldTitles = {
   'artwork.loadingMark':'Loading screen mark', 'artwork.favicon':'Browser icon',
   'colors.redOnDark':'Primary text on dark', 'colors.fireworks':'Fireworks palette (RGB)',
   'introTeamVideo':'Video to play', 'introVideo':'Aether-prepared film', 'introStartsWithFilm':'Play film first', 'introTextOnly':'Play opening titles without footage', 'introMotionImage':'Animated film fallback', 'introFrames.image':'Film frame sheet',
-  'introFrames.count':'Film frame count', 'introTitleCue':'Opening title cue (seconds)', 'introMusicCue':'Music entry (seconds)',
+  'introFrames.count':'Film frame count', 'introFrames.resumeImage':'Post-title frame sheet (optional)', 'introTitleCue':'Opening title cue (seconds)', 'introMusicCue':'Music entry (seconds)',
   'introCalls.film.audio':'First play call', 'introCalls.film.at':'First play start (film seconds)',
   'introCalls.gamesClip.audio':'Games insert call', 'introCalls.gamesClip.at':'Games insert start (clip seconds)',
   'introCalls.moments.audio':'Moments lead-in call', 'introCalls.moments.at':'Moments lead-in start (title seconds)',

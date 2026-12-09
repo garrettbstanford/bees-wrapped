@@ -25,9 +25,9 @@ window.footballSeason = {
     storeUrl: 'https://store.suu.edu/merchandise/bestsellers-6834',
     catalog: 'art/merch/southern-utah.json',
   },
-  introVideo: 'art/suu-opening-film.mp4',
+  introVideo: 'art/suu-opening-film.mp4?v=f4956354b181',
   introMotionImage: 'art/suu-opening-film-motion.webp',
-  introFrames: { image: 'art/suu-opening-film-frames.webp', count: 77 },
+  introFrames: { image: 'art/suu-opening-film-frames.webp', count: 77, resumeImage: 'art/suu-opening-closeup-frames.webp' },
   introTitleCue: 49 / 24, // first frame of the player close-up
   introMusicCue: 2.275,
   music: {

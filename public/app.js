@@ -220,7 +220,36 @@
     const context = cover.getContext('2d', {alpha:false});
     video.after(cover);
     let request = 0, painted = -1;
-    const shot = {cover, cue, cued:false, playerPainted:false, released:false, unavailable:false, frameTime:-1, sample, stop};
+    const shot = {cover, cue, cued:false, playerPainted:false, released:false, unavailable:false,
+      frameTime:-1, resumeImage:null, resumeTime:cue, sample, prepareResume, advanceResume, stop};
+    const firstFrame = Math.floor(cue * 24);
+    function prepareResume() {
+      if (!video.dataset.resumeSheet || !context) return;
+      const image = new Image();
+      image.src = video.dataset.resumeSheet;
+      image.decode().then(() => {
+        const tiles = Math.floor(image.naturalWidth / 320) * Math.floor(image.naturalHeight / 568);
+        if (openingSplit !== shot || openingFallback || tiles < Number(video.dataset.frameCount) - firstFrame) return;
+        shot.resumeImage = image;
+        if (!shot.playerPainted) advanceResume(0);
+      }).catch(() => {});
+    }
+    function advanceResume(dt) {
+      if (!cover.isConnected || !shot.resumeImage || !context) return;
+      shot.resumeTime += dt / 1000;
+      const index = Math.min(Number(video.dataset.frameCount) - 1, Math.floor(shot.resumeTime * 24));
+      const time = index / 24;
+      if (time <= painted) return;
+      // Give a moving decoder one frame to catch the cover and take over at full resolution.
+      if (!video.paused && shot.frameTime > cue && shot.resumeTime - shot.frameTime < 2 / 24) return;
+      const tile = index - firstFrame, columns = Math.floor(shot.resumeImage.naturalWidth / 320);
+      if (painted < 0) { cover.width = 320; cover.height = 568; }
+      context.drawImage(shot.resumeImage, (tile % columns) * 320, Math.floor(tile / columns) * 568,
+        320, 568, 0, 0, cover.width, cover.height);
+      painted = time;
+      shot.playerPainted = true;
+      if (shot.released) sound.syncOpeningMusic(video, time);
+    }
     function sample(time) {
       if (video.seeking || video.readyState < 2) return;
       shot.frameTime = time;
@@ -228,13 +257,12 @@
         if (!video.paused) video.pause();
         if (!shot.cued || time < cue) return;
       }
-      if (!context || !cover.isConnected || time === painted || !video.videoWidth) return;
-      if (shot.released && shot.playerPainted && !video.paused && time > painted) {
-        // A later frame is on the video layer. Until then the viewer sees the
-        // close-up even if the phone is still restarting its decoder.
-        cover.remove();
+      if (!context || !cover.isConnected || !video.videoWidth) return;
+      if (shot.released && shot.playerPainted) {
+        if (!video.paused && time > cue && time + .001 >= painted) cover.remove();
         return;
       }
+      if (time === painted) return;
       // Bound the extra picture held alongside the phone's video decoder.
       const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
       const width = Math.max(1, Math.round(video.videoWidth * scale));
@@ -370,7 +398,8 @@
     if (index === fallback.lastFrame) return;
     const columns = Math.floor(image.naturalWidth / canvas.width);
     if (!columns) return;
-    context.drawImage(image, index % columns * canvas.width, Math.floor(index / columns) * canvas.height,
+    const tile = index - (fallback.firstFrame ?? 0);
+    context.drawImage(image, tile % columns * canvas.width, Math.floor(tile / columns) * canvas.height,
       canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
     fallback.lastFrame = index;
     canvas.parentElement.classList.add('cut-using-frames');
@@ -424,7 +453,9 @@
   function useOpeningImage(video, useSheet = true, startAt = video.currentTime) {
     if (videoOf(cur) !== video || openingFallback || openingSplit?.unavailable ||
         (!openingSplit && !video.dataset.motionImage && !video.dataset.frameSheet)) return;
-    const image = new Image();
+    if (openingSplit?.released) startAt = Math.max(startAt, openingSplit.resumeTime);
+    const resumeImage = useSheet && openingSplit?.released && startAt >= openingSplit.cue && openingSplit.resumeImage;
+    const image = resumeImage || new Image();
     let surface = image, frames = null;
     if (useSheet && video.dataset.frameSheet) {
       const canvas = document.createElement('canvas');
@@ -433,7 +464,8 @@
       const context = canvas.getContext('2d');
       if (context) {
         surface = canvas;
-        frames = { canvas, context, image, frameCount:Number(video.dataset.frameCount), lastFrame:-1 };
+        frames = { canvas, context, image, frameCount:Number(video.dataset.frameCount), lastFrame:-1,
+          firstFrame:resumeImage ? Math.floor(openingSplit.cue * 24) : 0 };
       }
     }
     if (openingSplit) {
@@ -451,7 +483,7 @@
     surface.hidden = true;
     surface.setAttribute('aria-hidden', 'true');
     const source = frames ? video.dataset.frameSheet : video.dataset.motionImage;
-    if (image.src !== source) image.src = source;
+    if (!resumeImage) image.src = source;
     openingFallback = { image, surface, frames, time:frames ? startAt * 1000 : 0,
       duration:(Number(video.dataset.frameCount) / 24 || 4.1) * 1000, wait:0 };
     (openingSplit?.cover.isConnected ? openingSplit.cover : video).after(surface);
@@ -923,6 +955,9 @@
     if (openingSplit && !openingFallback && !v.requestVideoFrameCallback) {
       openingSplit.sample(Math.floor(v.currentTime * 24) / 24);
     }
+    if (openingSplit?.released && !openingFallback && !openingSplit.unavailable && !openingCardRemaining) {
+      openingSplit.advanceResume(dt);
+    }
     const filmEnded = openingSplit?.unavailable || (openingFallback ? openingFallback.time >= openingFallback.duration :
       v?.ended || (v?.error && !v.dataset.frameSheet && !v.dataset.motionImage));
     const filmTime = openingFallback ? openingFallback.time / 1000 : v?.currentTime;
@@ -951,6 +986,9 @@
         if (resumesFilm) {
           if (!openingSplit.released) {
             openingSplit.released = true;
+            // A fully opaque cover can make the compositor stop presenting the
+            // video underneath it, even while the media clock is advancing.
+            openingSplit.cover.style.opacity = '.99';
             openingSplit.frameTime = -1;
             openingTime = openingWait = 0;
             if (!openingFallback) playChapterVideo(v);
@@ -986,7 +1024,11 @@
         const frameRate = Number(v.dataset.frameCount) && v.duration ? Number(v.dataset.frameCount) / v.duration : 24;
         const target = cue + .5 / frameRate;
         if (openingFallback) openingFallback.time = target * 1000;
-        else if (!v.error) { v.pause(); v.currentTime = target; }
+        else if (!v.error) {
+          v.pause();
+          v.currentTime = target;
+          openingSplit.prepareResume();
+        }
       }
     }
     // Whether the opening draws its picture itself, a frame at a time: "Sound on" on the lead's clock, the film or a
@@ -1015,9 +1057,12 @@
       openingWait = position > openingTime ? 0 : openingWait + dt;
       openingTime = position;
       const stallLimit = openingSplit?.released ? (v.dataset.frameSheet ? 350 : 2000) : openingSplit && v.dataset.frameSheet ? 1200 : 6500;
-      if (!teamIntro && (v.error || openingWait > stallLimit)) {
-        const at = Math.max(openingSplit?.released ? openingSplit.cue : 0, position);
-        useOpeningImage(v, true, at);
+      // If native playback falls several frames behind the moving cover, finish
+      // from its already decoded sheet on the same clock, including the music cue.
+      const resumeDelay = openingSplit?.released && openingSplit.resumeImage && openingSplit.cover.isConnected &&
+        openingSplit.resumeTime - Math.max(openingSplit.cue, position) > stallLimit / 1000;
+      if (!teamIntro && (v.error || openingWait > stallLimit || resumeDelay)) {
+        useOpeningImage(v, true, Math.max(0, position));
       }
     }
     if (introducingVideo || waitingForVideoAccept()) {

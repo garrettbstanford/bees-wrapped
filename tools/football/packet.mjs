@@ -99,6 +99,7 @@ export const SETTINGS = {
   'introTextOnly': 'boolean',
   'introMotionImage': 'image',
   'introFrames.image': 'image',
+  'introFrames.resumeImage': 'image',
   'introFrames.count': 'positive-integer',
   'introTitleCue': 'seconds',
   'introMusicCue': 'seconds',
@@ -419,6 +420,9 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
   }
   if (season.artwork.openingSkyline && season.artwork.openingSkyline.at === undefined) fail('artwork.openingSkyline.at', 'height is required when supplying a tilt');
   if (season.introFrames && (!season.introFrames.image || !season.introFrames.count)) fail('introFrames', 'supply both image and count');
+  if (season.introFrames?.resumeImage && (!(season.introTitleCue > 0) || season.introTitleCue * 24 >= season.introFrames.count)) {
+    fail('introFrames.resumeImage', 'set the title cue inside the film for its post-title frames');
+  }
   if (!season.introVideo && (season.introFrames || season.introCuts || season.introCalls || season.introMotionImage || season.introTitleCue !== undefined || season.introMusicCue !== undefined || season.introStartsWithFilm)) {
     fail('introVideo', 'required when supplying a film fallback or cue');
   }

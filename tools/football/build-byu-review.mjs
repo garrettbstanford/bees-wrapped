@@ -58,6 +58,9 @@ function attachClip(key, filename, shots, label) {
 attachClip('introVideo', videoSettings.introVideo, edit.shots, 'LaVell Edwards Stadium and catches by Legend Glasker and Walker Lyons');
 attachClip('introMotionImage', videoSettings.introMotionImage, edit.shots, 'Animated fallback for the BYU opening film');
 attachClip('introFrames.image', videoSettings.introFrames.image, edit.shots, 'Seekable frames for the BYU opening film');
+if (videoSettings.introFrames.resumeImage) {
+  attachClip('introFrames.resumeImage', videoSettings.introFrames.resumeImage, edit.shots.slice(edit.titleAfter), 'Post-title frames for the BYU opening film');
+}
 settings.set('introFrames.count', videoSettings.introFrames.count);
 settings.set('introTitleCue', videoSettings.introTitleCue);
 settings.set('introMusicCue', videoSettings.introMusicCue);

@@ -42,7 +42,7 @@ function cropX({ seconds, speed = 1, focus = .5, endFocus = focus, track }) {
   return `clip(iw*(if(lt(${sourceTime},${first.at}),${first.x},${center}))-ow/2,0,iw-ow)`;
 }
 
-function assemble(shots, clips, output, width = 1080, height = 1920) {
+function assemble(shots, clips, output, { width = 1080, height = 1920, cueFrame } = {}) {
   const filters = shots.map((shot, i) => {
     const { seconds, speed = 1, zoom = 1, focusY = .5 } = shot;
     const frames = Math.round(seconds * fps);
@@ -57,7 +57,7 @@ function assemble(shots, clips, output, width = 1080, height = 1920) {
       '-t', String(shots[i].seconds * (shots[i].speed ?? 1)), '-i', path]),
     '-filter_complex_threads', '1',
     '-filter_complex', [...filters, `${inputs}concat=n=${shots.length}:v=1:a=0[out]`].join(';'),
-    '-map', '[out]', ...h264, output,
+    '-map', '[out]', ...h264, ...(cueFrame ? ['-force_key_frames', `expr:eq(n,${cueFrame})`, '-forced-idr', '1'] : []), output,
   ]);
 }
 
@@ -160,7 +160,8 @@ async function main() {
       const video = `${name}.mp4`;
       const frames = `${name}-frames.webp`;
       const input = join(staging, video);
-      assemble(group, group.map(shot => source(shot, folder)), input);
+      const cueFrame = !setting && titleAfter !== undefined ? frameCount(group.slice(0, titleAfter)) : 0;
+      assemble(group, group.map(shot => source(shot, folder)), input, { cueFrame });
       const count = probe(input, 'nb_read_frames', true);
       const expected = frameCount(group);
       if (count !== expected) throw new Error(`${name} encoded ${count} of ${expected} expected frames.`);
@@ -182,8 +183,18 @@ async function main() {
         settings.introVideo = video;
         settings.introMotionImage = motion;
         settings.introFrames = { image: frames, count };
-        if (titleAfter !== undefined) {
-          settings.introTitleCue = frameCount(group.slice(0, titleAfter)) / fps;
+        if (cueFrame) {
+          settings.introTitleCue = cueFrame / fps;
+          // Prepare short closing shots separately so the phone needn't decode
+          // the stadium frames a second time while its opening titles play.
+          const tail = count - cueFrame;
+          if (tail <= fps * 2) {
+            const resume = 'intro-resume-frames.webp';
+            const cols = Math.ceil(Math.sqrt(tail));
+            webp.still(input, join(staging, resume), 85, `trim=start_frame=${cueFrame},${tile},tile=${cols}x${Math.ceil(tail / cols)}`);
+            settings.introFrames.resumeImage = resume;
+            files.push(resume);
+          }
           if (musicAfterTitle !== undefined) settings.introMusicCue = settings.introTitleCue + musicAfterTitle;
         }
       }
@@ -191,7 +202,7 @@ async function main() {
     if (fanCaveShots) {
       const video = 'fan-cave.mp4';
       const input = join(staging, video);
-      assemble(fanCaveShots, fanCaveShots.map(shot => source(shot, folder)), input, 960, 540);
+      assemble(fanCaveShots, fanCaveShots.map(shot => source(shot, folder)), input, { width:960, height:540 });
       const count = probe(input, 'nb_read_frames', true);
       const expected = frameCount(fanCaveShots);
       if (count !== expected) throw new Error(`fan-cave encoded ${count} of ${expected} expected frames.`);

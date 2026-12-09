@@ -639,6 +639,7 @@
     if (season.introFrames?.image && Number.isInteger(season.introFrames.count) && season.introFrames.count > 0) {
       video.dataset.frameSheet = asset(season.introFrames.image);
       video.dataset.frameCount = season.introFrames.count;
+      if (season.introFrames.resumeImage) video.dataset.resumeSheet = asset(season.introFrames.resumeImage);
     }
     if (season.introUsesTeamFilm || Number.isFinite(season.introMusicCue)) {
       video.dataset.musicCue = season.introUsesTeamFilm ? 'end' : season.introMusicCue;
