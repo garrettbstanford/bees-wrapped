@@ -10,7 +10,13 @@ The rear shafts pass behind the shelf, helmet, bench and credenza. The closest l
 
 ## ImageGen prompts
 
-The built-in image generator produced the neutral photograph in two passes.
+The built-in image generator produced the neutral photograph in two passes. A later edit used a crop of the left locker bay so the helmet, lighting and furniture stayed registered.
+
+<details><summary>Shelf edit</summary>
+
+Remove both folded towels from the middle cubby. Fill their space with the existing dark wood back and bare wooden shelf, matching the grain, lighting and perspective. Keep the exact crop and all shelf edges aligned.
+
+</details>
 
 <details><summary>Base photograph</summary>
 

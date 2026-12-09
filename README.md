@@ -20,7 +20,7 @@ Saving any file in `public/` reloads the page. If port 3000 is taken, the server
 
 For signed-school onboarding, use the [single-prompt football campaign flow](docs/football-campaign-flow.md) and the [private football workspace](tools/workspace/README.md). It saves campaign drafts, collects approved media, and gives Aether separate review and fan delivery links.
 
-Open `http://localhost:3000/college-football/` for the Southern Utah concept.
+Open `http://localhost:3000/college-football/` for the Southern Utah concept. The dev server selects the sample donor so the thank-you and clubhouse play after the coach message. Use `#demo=fan` to preview a fan without membership.
 [southern-utah.js](public/college-football/southern-utah.js) holds the SUU demo identity, palette, ticket link, schedule, and sample fan data. The recap derives its totals from that data.
 
 For another school, follow the [football Form questions and workbook formats](docs/team-intake.md#football-form-question-titles-and-formats). Build the preview from the exported Drive packet link or a local packet JSON. The build provides a preview command for that school and season.

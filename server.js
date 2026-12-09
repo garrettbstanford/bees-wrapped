@@ -46,6 +46,13 @@ const TYPES = {
 };
 
 const RELOAD_SNIPPET = '<script>new EventSource("/__reload").onmessage = () => location.reload();</script>';
+// Use the existing fictional member on a plain football preview. A named preview,
+// an explicit fan mode, or a shared chapter keeps the identity in its link.
+const FOOTBALL_PREVIEW = `<script>
+  if (!location.hash && !new URLSearchParams(location.search).has('s')) {
+    history.replaceState(history.state, '', location.pathname + location.search + '#demo=donor');
+  }
+</script>`;
 const clients = new Set();
 
 function send(res, status, body) {
@@ -68,7 +75,10 @@ async function resolveFile(urlPath) {
 }
 
 async function serveHtml(req, res, file) {
-  const html = await fsp.readFile(file, 'utf8');
+  let html = await fsp.readFile(file, 'utf8');
+  if (html.includes('<body data-load-recap="true">')) {
+    html = html.replace('<script data-season-config', FOOTBALL_PREVIEW + '\n<script data-season-config');
+  }
   const body = html.includes('</body>') ? html.replace('</body>', RELOAD_SNIPPET + '\n</body>') : html + RELOAD_SNIPPET;
   res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
   res.end(req.method === 'HEAD' ? undefined : body);

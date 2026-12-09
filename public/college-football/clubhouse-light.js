@@ -11,7 +11,6 @@ const table = new Path2D(tableEdge + ' Q1233 992 1187 1024 H366 Q352 1003 353 96
 const tableTop = new Path2D(tableEdge + ' C1229 987 1100 1010 966 1024 H531 Q350 1006 353 969 Z');
 const benchFace = new Path2D('M316 684 Q317 678 344 662 L1129 660 L1161 675 L1163 806 L316 806 Z');
 const lockerTrim = new Path2D('M48 110 L70 110 L70 830 L47 831 Z M292 112 L316 113 L315 831 L293 831 Z M70 519 H293 V530 H70 Z M70 650 H293 V662 H70 Z');
-const towels = new Path2D('M115 614 Q114 600 123 597 Q151 592 260 595 Q275 594 272 605 L268 621 Q276 626 266 645 Q263 650 253 650 H121 Q111 650 116 638 L117 626 Z');
 const shellAndCage = new Path2D('M117 465 Q120 420 150 405 Q174 391 200 399 Q228 404 240 427 L252 431 L250 444 L240 446 Q263 487 248 515 H194 L163 511 L132 518 Q118 501 117 465 Z M207 447 L237 444 Q248 462 246 473 L202 481 Z M204 487 L248 480 Q253 498 244 509 L209 508 Z');
 const shelfLips = new Path2D('M72 301 H292 V318 H72 Z M71 515 H293 V527 H71 Z M72 648 H293 V660 H72 Z M71 795 H293 V811 H71 Z');
 const credenza = new Path2D('M1138 564 H1536 V823 H1164 V679 L1138 666 Z M1199 535 Q1198 527 1205 530 H1314 Q1328 531 1317 548 Q1309 559 1294 563 H1223 Q1203 561 1199 545 Z M1422 540 H1519 V564 H1422 Z');
@@ -72,7 +71,6 @@ function makeSunlight() {
   matte.fillStyle = '#555';
   matte.fill(benchFace);
   matte.fill(lockerTrim);
-  matte.fill(towels);
   matte.fill(shelfLips);
   matte.fill(shellAndCage, 'evenodd');
   matte.fill(credenza);
@@ -94,7 +92,6 @@ function makeSunlight() {
   nearInk.fill(benchFace);
   nearInk.fill(lockerTrim);
   nearInk.fill(shellAndCage, 'evenodd');
-  nearInk.fill(towels);
   nearInk.fillStyle = '#000';
   nearInk.fillRect(1201, 234, 335, 267);
   nearInk.fill(chair, 'evenodd');
