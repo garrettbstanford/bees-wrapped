@@ -74,7 +74,7 @@ function responseModel(store, row) {
   const packet = JSON.parse(row.packet);
   packet.tables.Athletes = withAthleteStories(packet.tables.Athletes);
   for (const tab of optionalStatTables) delete packet.tables[tab];
-  for (const tab of ['HeroMedia', ...donorTables]) packet.tables[tab] ??= [COLUMNS[tab]];
+  for (const tab of ['HeroMedia', 'FanQuestion', ...donorTables]) packet.tables[tab] ??= [COLUMNS[tab]];
   return {
     id: row.id, revision: row.revision, updated: row.updated, status: row.status,
     packet, assets: store.files(row.id), preview: Boolean(row.preview),

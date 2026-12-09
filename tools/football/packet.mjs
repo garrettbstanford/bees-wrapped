@@ -39,6 +39,7 @@ export const COLUMNS = {
   DonorLevels: ['id', 'label', 'color'],
   DonorMessages: ['from', 'quote', 'video', 'poster'],
   DonorEvents: ['title', 'start', 'end', 'location', 'detail'],
+  FanQuestion: ['id', 'label', 'url'],
 };
 export const donorTables = ['DonorLevels', 'DonorMessages', 'DonorEvents'];
 export const optionalStatTables = new Set(['GameStatSources', 'GameStats']);
@@ -47,7 +48,7 @@ const IMAGE = ['png', 'jpg', 'jpeg', 'webp'];
 const VIDEO = ['mp4', 'webm'];
 export const assetFilename = /^[a-z0-9][a-z0-9_.-]*\.(?:png|jpe?g|webp|mp4|webm|mov|mp3|vtt|ico)$/i;
 const cutMedia = { video: 'video', poster: 'image', frames: 'image' };
-const transitionChapters = ['games', 'photos', 'championship', 'numbers', 'pack', 'jersey', 'loadout', 'moment', 'heroes', 'fan', 'social', 'coach', 'next', 'merch'];
+const transitionChapters = ['games', 'photos', 'championship', 'numbers', 'pack', 'jersey', 'loadout', 'moment', 'heroes', 'fan', 'question', 'social', 'coach', 'next', 'merch'];
 const suggestedCutJoins = ['numbers-to-pack', 'jersey-to-loadout', 'loadout-to-moment', 'moment-to-fan', 'fan-to-social'];
 const cutSettings = (group, slots) => slots.flatMap(slot =>
   Object.entries(cutMedia).map(([field, type]) => [`${group}.${slot}.${field}`, type]));
@@ -83,6 +84,7 @@ export const SETTINGS = {
   'socialPost.video': 'video',
   'socialPost.likes': 'whole-number',
   'socialPost.comments': 'whole-number',
+  'fanQuestion.prompt': 'text',
   'championship.record': 'text',
   'championship.background': 'image',
   'championship.photo': 'cutout',
@@ -396,6 +398,23 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
       fail('socialPost.url', 'use a direct link on the selected platform');
     }
     post.imageAlt = media.get(settings.get('socialPost.image').value).alt || season.team + ' social post artwork';
+  }
+  // One quick question: up to three of the school's teams with home games to offer, after Your Fan Type.
+  // The template supplies its own answer IDs for "None right now" and Skip.
+  const questionRows = table(packet, 'FanQuestion');
+  if (season.fanQuestion && !questionRows.length) fail('FanQuestion', 'add a choice to ask the question');
+  if (questionRows.length) {
+    if (questionRows.length > 3) fail('FanQuestion', 'use up to three choices');
+    const prompt = season.fanQuestion?.prompt;
+    if (prompt && prompt.length > 80) fail('fanQuestion.prompt', 'keep the question to 80 characters');
+    season.fanQuestion = { ...(prompt && { prompt }), choices: [...unique(questionRows, 'id', 'FanQuestion').values()].map(row => {
+      const label = `FanQuestion row ${row.row}`;
+      if (!identifier.test(row.id) || row.id.length > 40 || ['none', 'skipped'].includes(row.id)) {
+        fail(label, 'use a stable lowercase ID such as mens-basketball, other than none or skipped');
+      }
+      if (!row.label || row.label.length > 24) fail(label, 'supply a display label of up to 24 characters');
+      return { id: row.id, label: row.label, ...(row.url && { url: https(row.url, `${label} url`) }) };
+    }) };
   }
   if (honors.length) {
     season.championship ??= {};

@@ -351,6 +351,37 @@ test('packages one optional social post and validates its platform and engagemen
   assert.throws(() => compilePacket(packet), /supply socialPost.comments/);
 });
 
+test('packages an optional fan question with up to three team choices', () => {
+  const packet = fixture();
+  assert.equal(compilePacket(packet).season.fanQuestion, undefined);
+  packet.tables.FanQuestion = data('FanQuestion', [
+    { id:'mens-basketball', label:'Men’s basketball', url:'https://example.com/tickets/mbb' },
+    { id:'gymnastics', label:'Gymnastics' },
+  ]);
+  assert.deepEqual(compilePacket(packet).season.fanQuestion, { choices:[
+    { id:'mens-basketball', label:'Men’s basketball', url:'https://example.com/tickets/mbb' },
+    { id:'gymnastics', label:'Gymnastics' },
+  ] });
+  packet.tables.Settings.push(['fanQuestion.prompt', 'Which NS team would you like to see next?']);
+  assert.equal(compilePacket(packet).season.fanQuestion.prompt, 'Which NS team would you like to see next?');
+
+  const cases = [
+    [p => p.tables.FanQuestion[2][0] = 'none', /other than none/],
+    [p => p.tables.FanQuestion[2][0] = 'skipped', /other than none or skipped/],
+    [p => p.tables.FanQuestion[2][0] = 'Gymnastics', /stable lowercase ID/],
+    [p => p.tables.FanQuestion[2][0] = 'mens-basketball', /unique id/],
+    [p => p.tables.FanQuestion[2][1] = '', /display label/],
+    [p => p.tables.FanQuestion[1][2] = 'http://example.com/tickets', /public HTTPS/],
+    [p => p.tables.FanQuestion.push(...data('FanQuestion', [{ id:'a', label:'A' }, { id:'b', label:'B' }]).slice(1)), /up to three/],
+    [p => p.tables.FanQuestion.splice(1), /add a choice/],
+  ];
+  for (const [change, expected] of cases) {
+    const copy = structuredClone(packet);
+    change(copy);
+    assert.throws(() => compilePacket(copy), expected);
+  }
+});
+
 test('blocks invalid selections, unapproved files and unsafe inputs', () => {
   const cases = [
     [p => p.tables.Games[1][1] = '2028-02-30', /date/i],

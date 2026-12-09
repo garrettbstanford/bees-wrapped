@@ -34,6 +34,7 @@ const fieldTitles = {
   'socialPost.caption':'Full approved post caption', 'socialPost.image':'Approved post image or video still',
   'socialPost.video':'Approved autoplay video (optional)',
   'socialPost.likes':'Likes or reactions', 'socialPost.comments':'Comments or replies',
+  'fanQuestion.prompt':'Question wording (optional)',
   'gamedayHeroes.fog':'Optional fog texture', cutout:'Transparent studio cutout', playerId:'Roster ID matched to game stats',
   'highlight.id':'Featured game', 'coachMessage.name':'Coach name', 'coachMessage.video':'Coach video',
   'coachMessage.preview':'Sample coach call',
@@ -67,6 +68,7 @@ const chapterGroups = [
   ['Coach message','Confirm the official head coach photo and upload the vertical coach video. Aether can prepare the poster and captions. The labeled sample call uses the headshot.',null,'coachMessage.'],
   ['Donor clubhouse','Enter a club name to include the member card and clubhouse for eligible donors. The shared room uses your school colors and mark. Its TV reuses the clip from Gameday Loadout, or animates the club film poster or school artwork. You can supply an approved room photo instead. For messages, use coach or an Athletes ID in the From column.', ['DonorLevels','DonorMessages','DonorEvents'],'donorClub.'],
   ['Fan type','Show a fan profile based on their attendance.',null,null,'chapters.fanType'],
+  ['Fan question','Ask fans one optional question after Your Fan Type: which of your teams’ home games they would like to see next. List up to three teams with home games you can sell, each with an optional ticket link. “None right now” and Skip are added for you. Leave the choices empty to leave the question out.','FanQuestion','fanQuestion.'],
   ['Post of the Season','Choose one official team post. Include the full caption and capture both engagement counts from the same snapshot. Add a video file if the original post is a clip.',null,'socialPost.'],
   ['Gameday photos','Leave off for new campaigns while Gameday Photos is on hold.',null,null,'chapters.eventPhotos'],
   ['Music','Confirm the school fight song and supply an approved stereo MP3 and recording credit. The shared soundtrack covers a missing track.',null,'music.'],
@@ -217,10 +219,15 @@ function media() {
     }).join('')}</div>`;
 }
 
+// Column titles that differ from the shared ones in fieldTitles
+const tabFieldTitles = {
+  FanQuestion:{ id:'Choice ID (e.g. mens-basketball)', label:'Team name fans see', url:'Ticket link (optional)' },
+};
+const tabTitles = { Games:'Schedule & scores', FanQuestion:'Choices' };
 function table(tab) {
   const columns = COLUMNS[tab];
   const rows = packet.tables[tab].slice(1);
-  return `<div class="section-bar"><h3>${tab === 'Games' ? 'Schedule & scores' : tab.replace(/^Donor/, 'Member ')}</h3>
+  return `<div class="section-bar"><h3>${tabTitles[tab] ?? tab.replace(/^Donor/, 'Member ')}</h3>
     <div><button class="button ghost" data-action="csv" data-tab="${tab}">Import CSV</button>
     <button class="button ghost" data-action="template" data-tab="${tab}">CSV template</button>
     <button class="button ghost" data-action="add" data-tab="${tab}">Add row</button></div></div>
@@ -229,7 +236,7 @@ function table(tab) {
     ${rows.map((row,i) => {
       const heading = row[columns.indexOf('opponent')] || row[columns.indexOf('name')] || row[columns.indexOf('label')] || row[columns.indexOf('title')] || `Row ${i+1}`;
       const main = tab === 'Games' ? 7 : tab === 'Athletes' ? 6 : columns.length;
-      const render = (key,j) => htmlField({ key,value:row[j],attr:`data-cell="${tab}:${i+1}:${j}"`,
+      const render = (key,j) => htmlField({ key,label:tabFieldTitles[tab]?.[key] ?? titleFor(key),value:row[j],attr:`data-cell="${tab}:${i+1}:${j}"`,
         type:assetColumns[tab]?.includes(key) ? assetChoices(key === 'video' ? 'video' : 'image') : selects[key] || (key === 'date' ? 'date' : 'text'),
       });
       return `<article class="row-card"><div class="row-bar"><strong>${esc(heading)}</strong><button class="button ghost" type="button" data-action="remove" data-tab="${tab}" data-row="${i+1}">Remove</button></div>

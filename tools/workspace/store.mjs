@@ -140,7 +140,7 @@ export function openStore(root = dataRoot) {
     for (const [tab, header] of Object.entries(COLUMNS)) {
       let incoming = input.tables[tab];
       if (optionalStatTables.has(tab)) incoming = (operator ? incoming : savedTables[tab]) ?? [header];
-      if (tab === 'HeroMedia' || donorTables.includes(tab)) incoming ??= savedTables[tab] ?? [header];
+      if (tab === 'HeroMedia' || tab === 'FanQuestion' || donorTables.includes(tab)) incoming ??= savedTables[tab] ?? [header];
       if (tab === 'Athletes') incoming = withAthleteStories(incoming);
       const limit = tab === 'GameStats' ? 3001 : 401;
       if (!Array.isArray(incoming) || incoming.length > limit || JSON.stringify(incoming[0]) !== JSON.stringify(header)) {

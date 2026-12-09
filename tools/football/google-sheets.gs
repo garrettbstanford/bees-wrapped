@@ -5,7 +5,7 @@ const WRAPPED_FORM_FIELDS = [
   'Primary color', 'Accent color', 'Deep color', 'Background color', 'Light text color',
   'Campaign workbook link', 'Approved media folder link', 'Approved to build a preview?',
 ];
-const WRAPPED_TABS = ['Games', 'Media', 'Settings', 'Athletes', 'Loadout', 'Merch', 'Honors', 'Partners', 'GameStatSources', 'GameStats', 'HeroMedia', 'DonorLevels', 'DonorMessages', 'DonorEvents'];
+const WRAPPED_TABS = ['Games', 'Media', 'Settings', 'Athletes', 'Loadout', 'Merch', 'Honors', 'Partners', 'GameStatSources', 'GameStats', 'HeroMedia', 'DonorLevels', 'DonorMessages', 'DonorEvents', 'FanQuestion'];
 const WRAPPED_PACKET_LINK = 'Preview packet link';
 
 function onOpen() {
