@@ -1,7 +1,7 @@
 // Publish the shared football site and its school pages, or the standalone product page.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +32,9 @@ function versionRecapAssets() {
     return [url, versioned(url)];
   }));
   const recapPages = ['college-football/index.html', 'byu-preview/index.html', 'byu-preview/college-football/index.html'];
-  for (const path of [...recapPages, 'college-football/for-schools.html', 'college-football/pricing.html']) {
+  const finalePages = ['college-football/finale/Back_In_2027.html', 'byu-preview/college-football/finale/index.html']
+    .filter(path => existsSync(join(checkout, path)));
+  for (const path of [...recapPages, ...finalePages, 'college-football/for-schools.html', 'college-football/pricing.html']) {
     const page = join(checkout, path);
     let html = readFileSync(page, 'utf8');
     html = html.replace(/\b(src|href)="(\/(?!\/)[^"?#]+\.(?:css|js))"/g, (_, attribute, url) =>

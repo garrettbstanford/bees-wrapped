@@ -102,13 +102,17 @@
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
-    video.controls = true;
     video.preload = 'none';
     video.poster = image.src;
     video.src = asset(post.video);
     for (const event of ['pointerdown', 'click']) video.addEventListener(event, e => e.stopPropagation());
     video.addEventListener('error', () => { video.hidden = true; });
+    // The clip takes its controls once it knows its length, long before it shows, or as it shows if that comes first.
+    // Given them as it set out to load, Chrome's own controls put up their loading spinner, unseen, and the spinner
+    // listens for the turns of animations: from then on the browser stopped on the page's main thread at every turn of
+    // every endless animation in every chapter, for the rest of the visit.
     video.addEventListener('loadedmetadata', () => {
+      video.controls = true;
       // Leave time for the 3.13-second reveal and a beat after the clip.
       if (Number.isFinite(video.duration)) slide.dataset.duration = Math.max(defaultDuration, Math.ceil(video.duration * 1000) + 4500);
     });
@@ -118,6 +122,7 @@
 
     function showVideo() {
       if (video.error || !slide.classList.contains('active')) return;
+      video.controls = true;
       video.classList.add('is-shown');
       if (resumeOnReturn && !video.ended && !reducedMotion.matches) {
         if (frame.classList.contains('paused')) resumeOnUnpause = true;
@@ -161,18 +166,24 @@
   // shadow and all, on every frame.
   const hearts = find('.social-hearts');
   const heartShape = new Path2D(document.querySelector('#recap-reaction-heart path').getAttribute('d'));
-  const heartScale = 31 * Math.min(3, window.devicePixelRatio || 1) / 24;   // the largest heart, in pixels a unit
+  // The heart's 24 units and its shadow's reach around them: 4.5 units each side, 1.25 above and 3.5 below. Every
+  // unit more is picture the phone blends on every frame for nothing. At the largest heart's size the picture is a
+  // whole number of pixels across, so the heart lands exactly where the page places it (social-post.css); rounding
+  // its height up only adds room above.
+  const heartScale = Math.ceil(33 * 31 * Math.min(3, window.devicePixelRatio || 1) / 24) / 33;   // pixels a unit
   const heartArt = ['#ff708f', '#f42c54', '#ff365b'].map(color => {
-    // the heart's 24 units and 3 more each side for its shadow, which is the size it has on a middling heart
+    // The shadow is the drop-shadow(0 1px 2px) the hearts had, at the size it has on a middling heart. A canvas
+    // shadow of the same blur comes out half as soft as a drop-shadow in Chrome and Firefox, so its blur is doubled.
     const art = document.createElement('canvas');
-    art.width = art.height = Math.ceil(30 * heartScale);
+    art.width = Math.round(33 * heartScale);
+    art.height = Math.ceil(28.75 * heartScale);
     const ctx = art.getContext('2d');
     ctx.shadowColor = '#31081385';
     ctx.shadowOffsetY = 1.1 * heartScale;
-    ctx.shadowBlur = 2.2 * heartScale;
+    ctx.shadowBlur = 4.4 * heartScale;
     ctx.fillStyle = color;
     ctx.scale(heartScale, heartScale);
-    ctx.translate(3, 3);
+    ctx.translate(4.5, art.height / heartScale - 27.5);
     ctx.fill(heartShape);
     return art.toDataURL();
   });

@@ -848,48 +848,43 @@
       clock+=performance.now()-napFrom;
     }
     const wake = () => { napOver(); raf=requestAnimationFrame(tick); };
-    // The board draws a frame at most every STEP ms, and asks for the frame only when it is nearly due (pace): a
-    // frame asked for and skipped still has the page restyle everything that moves on it (the confetti) and hand
-    // the compositor a new picture. The frame comes at the screen's first refresh past the timer, so the board
-    // draws on the same refreshes as before: every third at 60 Hz, every fifth at 120. A phone too busy to run the
-    // timer on time (late) would have the next frame under way before the board asked for it, and the board would
-    // fall behind: until its frames come on time again, it asks for every one and draws those that are due.
+    // The board draws a frame at most every STEP ms, and asks for the frame only when it is nearly due (perf.js,
+    // frameAt): a frame asked for and skipped still has the page restyle everything that moves on it (the confetti)
+    // and hand the compositor a new picture. The frame is the screen's first refresh at or after the due time, so
+    // the board draws on the same refreshes as before: every third at 60 Hz, every fifth at 120. A phone too busy
+    // to run timers on time is shown every frame instead, and draws those that are due. Whether a frame is the one
+    // asked for is perf.js's to say, counted in refreshes from the board's last frame: one stamped a little early, as
+    // Firefox and Safari stamp them, is still that one, where the board's own clock would pass over it and draw a
+    // refresh late. Until the screen's pace is known it goes by the due time, as the board's clock did.
     const STEP = 41;
-    let pace = 0, late = false;
-    function frameAt(due, callback) {
-      const wait = due-4-performance.now();
-      if (late || wait <= 4) { raf=requestAnimationFrame(callback); return; }
-      pace=setTimeout(() => {
-        pace=0;
-        late=performance.now()-due > 12;
-        raf=requestAnimationFrame(callback);
-      }, wait);
+    let pace = null;   // calls off the frame asked for
+    function frameAt(due, callback, from) {
+      pace=perf.frameAt(due, (time, on) => { pace=null; callback(time, on); }, from);
     }
     // Stops the board's clock where it is, in a frame or a nap
     function halt() {
       cancelAnimationFrame(raf);
       raf=0;
-      clearTimeout(pace);
-      pace=0;
+      pace?.();
+      pace=null;
       if (nap) napOver();
       previous=0;
     }
 
-    function tick(time) {
+    function tick(time, due = true) {
       raf=0;
-      if(previous && time-previous<STEP) { frameAt(previous+STEP,tick); return; }
-      if(previous && time-previous<STEP+12) late=false;
+      if(previous && !due) { frameAt(previous+STEP,tick,previous); return; }
       clock+=previous?Math.min(100,time-previous):0;
       previous=time;
       draw();
-      if(clock<end) frameAt(time+STEP,tick);
+      if(clock<end) frameAt(time+STEP,tick,time);
       else if(!resting()) {
         const gap=lull();
         if(gap>80) {
           napFrom=performance.now();
           nap=setTimeout(wake,gap-30);
           previous=0;
-        } else frameAt(time+STEP,tick);
+        } else frameAt(time+STEP,tick,time);
       }
     }
 
@@ -1043,9 +1038,13 @@
     let flights = null, shown = false, playing = false;
 
     // Where a piece is at each waypoint: its shape's centre moved into place, spun, and scaled from the sprite's size
-    // to its own
-    function fallFrames(piece, sprite) {
-      const width = confetti.clientWidth, cqw = frame.clientWidth/100, cqh = frame.clientHeight/100;
+    // to its own. The sizes are measured once for all the paper (paperBox): read after each motion made, they had the
+    // page's style worked out again for every piece. They're kept from the last layout (laid, the ResizeObserver
+    // below): read when the paper is made on arrival, in the middle of the chapter change, they had the browser lay
+    // the whole page out early.
+    let laid = null;
+    const paperBox = () => laid || { width:confetti.clientWidth, cqw:frame.clientWidth/100, cqh:frame.clientHeight/100 };
+    function fallFrames(piece, sprite, { width, cqw, cqh }) {
       return STOPS.map(progress => {
         let stop = 1;
         while (progress > FALL[stop][0]) stop += 1;
@@ -1084,11 +1083,15 @@
     }
     function build() {
       if (flights) return;
-      // The team colours are set on the frame by season.js. They're all read before any paper is made: each motion
-      // made has the page's style worked out again for the next read.
-      const styles = getComputedStyle(frame);
-      const colors = new Map(palette.map(color => [color, color.startsWith('--') ? styles.getPropertyValue(color).trim() || '#d7dce7' : color]));
-      const sprites = new Map();
+      // The team colours are set on the frame by season.js, in its own style, and read there they need nothing worked
+      // out: asked of the page's style, they had the browser work out the whole chapter change early when the paper is
+      // made on arrival (reaching this chapter in its first seconds). Any not there is read from the page's style,
+      // before any paper is made: each motion made has the page's style worked out again for the next read.
+      let styles = null;
+      const colorOf = color => !color.startsWith('--') ? color : frame.style.getPropertyValue(color).trim() ||
+        (styles ||= getComputedStyle(frame)).getPropertyValue(color).trim() || '#d7dce7';
+      const colors = new Map(palette.map(color => [color, colorOf(color)]));
+      const sprites = new Map(), box = paperBox();
       flights = pieces.map(piece => {
         const color = colors.get(piece.color);
         const size = piece.size < 10 ? 8 : 12;   // two sprite sizes keep the perspective close for small paper
@@ -1100,7 +1103,7 @@
         paper.style.backgroundImage = `url(${sprite.url})`;
         // Each piece's motions run from its own start to the same end, where they hold
         const timing = { id:'scoreboard-confetti', delay:piece.delay*1000, fill:'both' };
-        const fall = element.animate(fallFrames(piece, sprite), { ...timing, duration:piece.fall*1000, iterations:(end-piece.delay)/piece.fall });
+        const fall = element.animate(fallFrames(piece, sprite, box), { ...timing, duration:piece.fall*1000, iterations:(end-piece.delay)/piece.fall });
         const tumble = paper.animate(TUMBLE, { ...timing, duration:piece.tumble*1000, iterations:(end-piece.delay)/piece.tumble,
           direction:'alternate', easing:'ease-in-out' });
         fall.pause();
@@ -1140,9 +1143,14 @@
       frame.removeEventListener('slideenter', before);
       if (detail !== slide && !reduced.matches) setTimeout(() => window.requestIdleCallback ? requestIdleCallback(build, { timeout:3000 }) : build(), 700);
     });
-    new ResizeObserver(() => {
-      if (flights) for (const { piece, sprite, animations } of flights) animations[0].effect.setKeyframes(fallFrames(piece, sprite));
-    }).observe(confetti);
+    const resized = new ResizeObserver(() => {
+      laid = null;
+      laid = paperBox();
+      if (!flights) return;
+      for (const { piece, sprite, animations } of flights) animations[0].effect.setKeyframes(fallFrames(piece, sprite, laid));
+    });
+    resized.observe(confetti);
+    resized.observe(frame);
     perf.onChange(() => { if (flights) thin(); });
   }
 })();

@@ -297,12 +297,14 @@ html[data-perf="low"] .social-card::after {
 }
 .social-hearts-left {left:0}
 .social-hearts-right {right:0}
-/* Each heart is a picture of it and its shadow (social-post.js), an eighth of the heart wider on each side */
+/* Each heart is a picture of it and its shadow (social-post.js): the heart's 24 units, 4.5 more each side and 3.5
+   below, its height the picture's own. It turns and scales about the heart's middle, 15.5 units above its foot. */
 .social-heart-stream img {
   position:absolute;
-  left:calc(var(--heart-x) - var(--heart-size) * .125);
-  bottom:calc(9% - var(--heart-size) * .125);
-  width:calc(var(--heart-size) * 1.25);
+  left:calc(var(--heart-x) - var(--heart-size) * 4.5 / 24);
+  bottom:calc(9% - var(--heart-size) * 3.5 / 24);
+  width:calc(var(--heart-size) * 33 / 24);
+  transform-origin:50% calc(100% - var(--heart-size) * 15.5 / 24);
   opacity:0;
 }
 /* a weak phone sends up every third heart: each heart running has the phone work out its style again on every frame
@@ -319,16 +321,18 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
   }
   .s-social.active.is-revealing-post:not(.is-social-return) h2 .opening-letter {
     --letter-delay:calc(.29s + var(--i) * .036s);
-    animation:title-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+    animation:intro-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+      title-letter-tint .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
   /* Each letter's bloom is a wide glow drawn again on every frame of it, as on the opening's numbers card
      (football.css). A phone short of power blooms each letter in two steps; on a weak one the letters land white in
-     the glow they settle to, and only scale and fade, which the phone does without drawing them again. */
+     the glow they settle to, and only scale and fade, which the phone does without drawing them again. The scale and
+     fade come first at every level, so a level that drops with the heading up only lets the color and bloom go. */
   html[data-perf="mid"] .s-social.active.is-revealing-post:not(.is-social-return) h2 .opening-letter {
-    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),cubic-bezier(.2,.7,.3,1),steps(2);
   }
-  html[data-perf="low"] .s-social.active.is-revealing-post:not(.is-social-return) h2 .opening-letter {animation-name:intro-letter-in}
+  html[data-perf="low"] .s-social.active.is-revealing-post:not(.is-social-return) h2 .opening-letter {animation-name:intro-letter-in,none,none}
   .s-social.active.is-revealing-post .social-card {
     animation:social-card-in 1.08s var(--social-card-at) cubic-bezier(.2,.65,.28,1) both,
       social-card-appear .32s var(--social-card-at) ease-out both;

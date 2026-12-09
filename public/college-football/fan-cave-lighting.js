@@ -26,14 +26,16 @@ export function readScreen(ink, source) {
   return light;
 }
 
-export function createRoomLighting(room, response, still, television, decor) {
+// The room's light, worked out from the television's picture (still) and how much of it reaches each surface
+// (response). Given the venue's pause (loadout-art.js), it is worked out a slice at a time between the frames of the
+// chapter on screen, and drawn once before it is handed over, the room, its light and the balloons' light each in a
+// slice of its own: a first drawing is when the browser paints them, the costliest part.
+export function createRoomLighting(room, response, still, television, decor, pause) {
   const sampler = document.createElement('canvas');
   sampler.width = 16;
   sampler.height = 10;
   const sampleInk = sampler.getContext('2d', {willReadFrequently:true});
-  const poster = readScreen(sampleInk, still);
-  const light = poster.slice();
-  let target = poster, lastUpdate = -Infinity, lastVideoTime = -1, unreadableVideo;
+  let poster, light, target, lastUpdate = -Infinity, lastVideoTime = -1, unreadableVideo;
 
   // Illumination varies slowly across a surface. Only this small field needs
   // new pixels per sample. Multiplying it into the full photograph retains detail.
@@ -41,24 +43,26 @@ export function createRoomLighting(room, response, still, television, decor) {
   field.width = 160;
   field.height = Math.round(field.width * room.height / room.width);
   const fieldInk = field.getContext('2d', {willReadFrequently:true});
-  if (response) fieldInk.drawImage(response, 0, 0, field.width, field.height);
-  else {
-    fieldInk.save();
-    fieldInk.scale(field.width, field.height);
-    const spill = fieldInk.createRadialGradient(.48, .33, 0, .48, .33, .38);
-    spill.addColorStop(0, '#ddd');
-    spill.addColorStop(1, '#101010');
-    fieldInk.fillStyle = spill;
-    fieldInk.fillRect(0, 0, 1, 1);
-    fieldInk.restore();
+  function drawResponse() {
+    if (response) fieldInk.drawImage(response, 0, 0, field.width, field.height);
+    else {
+      fieldInk.save();
+      fieldInk.scale(field.width, field.height);
+      const spill = fieldInk.createRadialGradient(.48, .33, 0, .48, .33, .38);
+      spill.addColorStop(0, '#ddd');
+      spill.addColorStop(1, '#101010');
+      fieldInk.fillStyle = spill;
+      fieldInk.fillRect(0, 0, 1, 1);
+      fieldInk.restore();
+    }
   }
-  const weights = fieldInk.getImageData(0, 0, field.width, field.height).data;
+  let weights;
   const pixels = fieldInk.createImageData(field.width, field.height);
   const mix = n => Math.max(.12, Math.min(.88, n));
   const horizontal = Float32Array.from({length:field.width}, (_, x) => mix((x / field.width - .12) / .72));
-  function paintField() {
+  function paintRows(from, to) {
     const row = new Float32Array(6);
-    for (let y = 0; y < field.height; y++) {
+    for (let y = from; y < to; y++) {
       const vertical = mix((y / field.height - .18) / .42);
       for (let c = 0; c < 6; c++) row[c] = light[c] + vertical * (light[6 + c] - light[c]);
       for (let x = 0; x < field.width; x++) {
@@ -69,9 +73,11 @@ export function createRoomLighting(room, response, still, television, decor) {
         pixels.data[p + 3] = 255;
       }
     }
+  }
+  function paintField() {
+    paintRows(0, field.height);
     fieldInk.putImageData(pixels, 0, 0);
   }
-  paintField();
 
   const canvas = document.createElement('canvas');
   canvas.width = room.width;
@@ -85,7 +91,7 @@ export function createRoomLighting(room, response, still, television, decor) {
   receivers.lineTo(right.x, right.bottom);
   receivers.lineTo(left.x, left.bottom);
   receivers.closePath();
-  const foreground = decor && lightForeground(ink, decor, light);
+  let foreground;
 
   function update(video, seconds) {
     if (seconds - lastUpdate < .08) return false;
@@ -118,18 +124,51 @@ export function createRoomLighting(room, response, still, television, decor) {
     return changed;
   }
 
-  function draw(relight = true) {
-    if (relight) {
-      ink.drawImage(room, 0, 0);
-      ink.save();
-      ink.clip(receivers, 'evenodd');
-      ink.globalCompositeOperation = 'multiply';
-      ink.drawImage(field, 0, 0, canvas.width, canvas.height);
-      ink.restore();
-    }
-    foreground?.(relight);
+  // Everything but the screen takes the light.
+  function relight() {
+    ink.save();
+    ink.clip(receivers, 'evenodd');
+    ink.globalCompositeOperation = 'multiply';
+    ink.drawImage(field, 0, 0, canvas.width, canvas.height);
+    ink.restore();
   }
-  return {canvas, draw, update};
+  function draw(relit = true) {
+    if (relit) {
+      ink.drawImage(room, 0, 0);
+      relight();
+    }
+    foreground?.(relit);
+  }
+  const lighting = {canvas, draw, update};
+
+  function readPoster() {
+    poster = target = readScreen(sampleInk, still);
+    light = poster.slice();
+  }
+  return (async () => {
+    await pause();
+    readPoster();
+    await pause();
+    drawResponse();
+    await pause();
+    weights = fieldInk.getImageData(0, 0, field.width, field.height).data;
+    const rows = Math.max(1, Math.floor(16384 / field.width));
+    for (let y = 0; y < field.height; y += rows) {
+      await pause();
+      paintRows(y, Math.min(field.height, y + rows));
+    }
+    await pause();
+    fieldInk.putImageData(pixels, 0, 0);
+    foreground = decor && lightForeground(ink, decor, light);
+    await pause();
+    ink.drawImage(room, 0, 0);
+    await pause();
+    relight();
+    await pause();
+    foreground?.(true);
+    await pause();
+    return lighting;
+  })();
 }
 
 // Balloons hang in front of the built-ins. Give them their own incident light

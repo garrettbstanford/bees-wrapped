@@ -330,8 +330,8 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   opacity:0;
 }
 @keyframes pack-tap-prompt {
-  0%,86%,100% {opacity:0;transform:translate(7px,9px) rotate(-9deg)}
-  15%,55% {opacity:1;transform:translate(2px,4px) rotate(-9deg)}
+  0%,86%,100% {opacity:0;transform:translate(7px,9px) rotate(-9deg) scale(1)}
+  15%,55% {opacity:1;transform:translate(2px,4px) rotate(-9deg) scale(1)}
   33% {opacity:1;transform:translate(0,-1px) rotate(-9deg) scale(.93)}
 }
 /* Every keyframe gives both properties: with the ring's size left unsaid at either end, the loop ran on the phone's
@@ -489,8 +489,9 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
 /* The cards' shadow. Each card has a second mount and rotor here, under all of the cards, holding only its shadow, so
    every rule that moves or turns a card moves and turns its shadow too (athlete-pack.js keeps their custom properties
    in step). The shadows are solid and the group is thinned as one, so they fall on the counter as a single shadow:
-   never on the cards beneath, and no darker where two overlap. They show from the moment the film gives way to the
-   live cards. */
+   never on the cards beneath, and no darker where two overlap, but for their soft edges, which add up a little (a few
+   levels darker just under the deck than the one shadow cast from them all). They show from the moment the film
+   gives way to the live cards. */
 .pack-card-shades {
   position:absolute;
   inset:0;
@@ -500,13 +501,24 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   visibility:hidden;
   pointer-events:none;
 }
-.pack-card-shades i {
+.pack-card-shades i {   /* the live shadow's drop-shadow(0 12px 12px #0008): a box shadow's blur is twice a drop shadow's */
   position:absolute;
   inset:0;
   border-radius:6.6% / 4.2%;
-  box-shadow:0 12px 12px #000;
+  box-shadow:0 12px 24px #000;
+  opacity:var(--shade-shown,1);
 }
 .is-revealed .pack-card-shades i {border-radius:1.4% / 1%}
+/* Under the pull's title, and until they fan out from under the one showing after it (as the deck is revealed:
+   .pack-card-mount, below), the cards behind lie exactly under that card, and their shadows would only darken its soft
+   edge, three edges in one place: a wider, darker band about the deck than the one shadow cast from them all. They
+   are left out under the title, where the shadow comes back after the light, and each deepens as its card fans out
+   (--deck-spread, 0 to 1), which keeps the deck's shadow close to that one shadow all the way out; once fanned, each
+   is whole. */
+.s-pack.is-pull-title .pack-card-shades > .pack-card-mount + .pack-card-mount {--shade-shown:0}
+.s-pack.is-revealed .pack-card-shades > .pack-card-mount {
+  --shade-shown:calc(1 - (1 - var(--deck-spread)) * clamp(0, var(--deck-offset) * 1000, 1));
+}
 .s-pack:is(.has-finished-pack-film,.is-pull-title,.is-revealed) .pack-card-shades {visibility:inherit}
 .pack-card-back,.pack-card-front {
   position:absolute;
@@ -798,7 +810,7 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   to {opacity:1;transform:scaleY(.72)}
 }
 @keyframes pack-wrapper-pose {
-  from {transform:rotate(-6deg)}
+  from {transform:rotate(-6deg) translateY(0)}
   43% {transform:rotate(-3deg) translateY(1.8%)}
   to {transform:rotate(0deg) translateY(2%)}
 }
@@ -815,7 +827,7 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   11% {opacity:1;transform:translateY(9%) scale(.68) rotate(-4deg)}
   36% {transform:translateY(-16%) scale(.72) rotate(-2deg)}
   54% {transform:translateY(-10%) scale(.76) rotate(-.6deg)}
-  66.18% {transform:translateY(-9%) scale(.77)}
+  66.18% {transform:translateY(-9%) scale(.77) rotate(0deg)}
   to {transform:none;opacity:1}
 }
 @keyframes pack-card-flip {

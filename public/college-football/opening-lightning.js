@@ -198,7 +198,7 @@
     const restart = card !== activeCard || elapsed < previousTime;
     const dpr = perf.ratio();
     const resize = width !== card.clientWidth || height !== card.clientHeight || density !== dpr;
-    if (!restart && !resize && (elapsed === previousTime || !bandDue(performance.now()))) return true;
+    if (!restart && !resize && (elapsed === previousTime || !bandDue(document.timeline?.currentTime ?? performance.now()))) return true;
     if (restart || resize) {
       width = card.clientWidth;
       height = card.clientHeight;
@@ -362,15 +362,15 @@
   }
   // The swap takes about a second of every nine. Between swaps there is nothing here to draw, so the frame loop stops
   // and a timer set off the swap's own clock starts it again as the next one begins: an opening left on screen
-  // doesn't wake the page sixty times a second to find nothing to do.
-  const due = perf.pacer('action');
-  let raf = 0, timer = 0, swap = null;
+  // doesn't wake the page sixty times a second to find nothing to do. While it runs, the page is asked only for the
+  // frames it draws on, at the level's frame rate (perf.js, loop).
+  const frames = perf.loop('action');
+  let timer = 0, swap = null;
   function rest(wait) {
     dark();
     if (wait != null) timer = setTimeout(watch, Math.max(0, wait));
   }
-  function tick(now) {
-    raf = 0;
+  function tick() {
     // Off the opening, or with the page hidden: nothing until the opening or the page is back (watch, below)
     if (!frame.matches('.is-picking, .opening-leaving') || document.hidden) return rest();
     if (!swap || swap.playState === 'idle') {
@@ -386,11 +386,10 @@
     }
     if (timing.progress == null) return rest(timing.delay - (swap.currentTime || 0));   // waiting for its first
     const t = timing.progress * timing.duration;
-    const fresh = due(now);   // whether this frame draws, at the level's frame rate
     const strip = theme.ballStrip;
     if (strip && ballCtx) {   // the spiral, while the ball can be seen
       const turn = t < GONE ? Math.floor(t / 1000 * SPIN * strip.frames) % strip.frames : 0;
-      if (turn !== shownTurn && (fresh || t >= GONE)) {
+      if (turn !== shownTurn) {
         ballCtx.clearRect(0, 0, ballCanvas.width, ballCanvas.height);
         ballCtx.drawImage(strip.image, turn * strip.width, 0, strip.width, strip.height, 0, 0, ballCanvas.width, ballCanvas.height);
         ballCanvas.classList.add('is-painted');
@@ -398,7 +397,7 @@
       }
     }
     if (t >= GONE) return rest(timing.duration - t);   // until the next swap
-    raf = requestAnimationFrame(tick);
+    frames.next(tick);
     if (t < FLIGHT || t > OUT) return dark();
     const dpr = perf.ratio();
     const width = Math.max(1, Math.round(fieldCanvas.clientWidth * dpr));
@@ -416,7 +415,7 @@
       strikes = STRIKES.map(strike => bolt(strike.at, strike.heat));
       drawnAt = -1;
     }
-    if (t === drawnAt || !fresh) return;
+    if (t === drawnAt) return;
     paint(t);
     drawnAt = t;
     lit = true;
@@ -424,7 +423,7 @@
   function watch() {
     clearTimeout(timer);
     timer = 0;
-    if (!raf) raf = requestAnimationFrame(tick);
+    if (!frames.pending) frames.next(tick);
   }
   new MutationObserver(watch).observe(frame, { attributes:true, attributeFilter:['class'] });
   // The loading screen holds the swap before its first; it starts as that screen clears

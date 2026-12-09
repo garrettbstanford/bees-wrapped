@@ -184,12 +184,9 @@ function boxBlur(source, target, count, lines, radius, step, lineStep) {
   }
 }
 
-// Whether canvas drawing can blur by itself (Safari before 18 cannot)
-const canvasBlurs = (() => {
-  const ctx = document.createElement('canvas').getContext('2d');
-  ctx.filter = 'blur(2px)';
-  return ctx.filter === 'blur(2px)';
-})();
+// Whether canvas drawing can blur by itself (Safari before 18 cannot). Asked of the prototype: setting the property on
+// a context that has none just adds a plain one, which reads back the same and blurs nothing.
+const canvasBlurs = 'filter' in CanvasRenderingContext2D.prototype;
 
 // Draws the part of a painted photo the backdrop shows (object-fit:cover, object-position:center 38%, within the
 // frame) and blurs it as the backdrop's CSS blur did: clamp(5px, 1.65cqw, 9px) of the frame, before its scale.
