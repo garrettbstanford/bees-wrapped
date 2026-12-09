@@ -55,15 +55,15 @@
     return b;
   });
   const fills = segs.map(s => s.querySelector('.fill-pill'));
-  // A dot's fill is a pill slid up out of the dot's rounded box (.fill-pill, styles.css). --fill is where it rests,
+  // --fill is the fraction of the chapter's track that is filled when its animation rests,
   // from 0 (empty) to 1 (full). Every move it makes is an animation of the pill's own, which the browser runs without
   // the page: while a chapter plays on its timer the fill costs no script, style or paint (tick, showFill). The pill
   // is an element, not a ::before, because animating a pseudo-element makes the browser lay the page out first.
   const fillRest = fills.map(() => 0), fillMoves = fills.map(() => null);
   let fillRun = null;   // the current dot's, while it runs on with its chapter (showFill)
   // A football dot empties completely. A Bees dot keeps a dot of fill, as wide as it is (--seg-size).
-  const fillPose = f => ({ translate: theme ? `0 ${+((f - 1) * 100).toFixed(3)}%` :
-    `0 calc(${+((f - 1) * 100).toFixed(3)}% + ${+((1 - f) * 4).toFixed(3)}px)` });
+  const fillPose = f => theme ? { scale: `1 ${f}` } :
+    { translate: `0 calc(${+((f - 1) * 100).toFixed(3)}% + ${+((1 - f) * 4).toFixed(3)}px)` };
   function fillNow(k) {
     const move = fillMoves[k];
     if (!move) return fillRest[k];
@@ -326,12 +326,8 @@
     set('--cut-content-opacity', Math.max(0, Math.min(1, (progress - .73) / .27)), slide.querySelector(':scope > .moment-content'));
     set('--cut-content-visibility', progress > .73 ? 'visible' : 'hidden');
     set('--cut-clip-visibility', progress < 1 ? 'visible' : 'hidden');
-    // The cut leads into its chapter and isn't one of its own: the chapter dots step aside while it plays, still on
-    // the chapter the story came from, and come back with this one, moving on to it as they do (go, football.css).
-    if (progress > .73 && frame.classList.contains('is-cut-playing')) {
-      frame.classList.remove('is-cut-playing');
-      finishSegHandover();
-    }
+    // Reveal the chapter dots alongside the incoming scene.
+    if (progress > .73 && frame.classList.contains('is-cut-playing')) frame.classList.remove('is-cut-playing');
   }
   function loadCutFrames(video) {
     const canvas = video.parentElement.querySelector('canvas');
@@ -562,22 +558,6 @@
       ], { duration:220, delay:k * 30, easing:'ease-in', fill:'backwards' });
     });
   }
-  // Which bubble is done and which is up, once a skipped bubble has finished filling (or emptying, going back)
-  let segHandover = null;
-  function placeSegs() {
-    segs.forEach((s, k) => {
-      s.classList.toggle('done', k < cur);
-      s.classList.toggle('current', k === cur);
-    });
-    // The bubble that opens starts from where its fill rests, however far a move to there had got
-    if (fillMoves[cur] && fillRun?.k !== cur) setFill(cur, fillRest[cur]);
-  }
-  function finishSegHandover() {
-    if (!segHandover) return;
-    clearTimeout(segHandover.timer);
-    segHandover = null;
-    placeSegs();
-  }
   function go(i, fromCover = false, chapterGesture = false) {
     const opensJerseyPreview = i > cur && slides[cur].matches('.s-jersey:not(.is-jersey-preview)');
     if (!closed && !fromCover && (!chapterGesture || shared || opensJerseyPreview) && Math.abs(i - cur) === 1 && !slides[cur].dispatchEvent(new CustomEvent('storymove', {
@@ -591,11 +571,7 @@
     if (i < 0) { promptSlide('back'); return; }
     if (i >= slides.length) return;
     dropChapterCue();
-    const leaving = slides[cur], leavingIndex = cur;
-    // A chapter's bubble empties when stepped back from, and a timed one's finishes its fill when skipped, before it
-    // hands over
-    const leavingShown = theme && !reduceMotion && leaving.classList.contains('active');
-    const leavingTimed = leavingShown && !leaving.hasAttribute('data-hold');
+    const leaving = slides[cur];
     const soundLabel = theme && !reduceMotion && i !== cur && openingLeadRemaining > 0 ? readSoundLabel() : null;
     finishDeparture(slides[i]);
     if (theme && leaving.classList.contains('active')) departures.add(leaving);
@@ -701,20 +677,15 @@
     warm(slides[cur]); warm(slides[cur + 1]);
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
     // An untimed chapter opens with a full marker. A timed chapter starts its fill at zero on every visit.
-    finishSegHandover();
     holdFill();
-    const step = cur - leavingIndex, leftFill = fillNow(leavingIndex);
-    const finishing = !fromCover && (step === 1 ? leavingTimed && leftFill < .98 : step === -1 && leavingShown && leftFill > .02);
-    segs.forEach((s, k) => {
-      if (theme && k === cur) s.setAttribute('aria-current', 'step');
-      else s.removeAttribute('aria-current');
+    segs.forEach((seg, k) => {
+      seg.classList.toggle('done', k < cur);
+      seg.classList.toggle('current', k === cur);
+      if (theme && k === cur) seg.setAttribute('aria-current', 'step');
+      else seg.removeAttribute('aria-current');
       if (k === cur) setFill(k, slides[cur].hasAttribute('data-hold') ? 1 : 0);
-      else if (k > cur && !(finishing && k === leavingIndex)) setFill(k, 0, fromCover ? 0 : 350);
+      else if (!theme && k > cur) setFill(k, 0, fromCover ? 0 : 350);
     });
-    if (finishing) setFill(leavingIndex, step === 1 ? 1 : 0, 240, 'cubic-bezier(.3,0,.2,1)');
-    if (hasCut) segHandover = { timer:0 };   // when the cut hands over to its chapter (paintHandoff)
-    else if (finishing) segHandover = { timer:setTimeout(finishSegHandover, 240) };
-    else placeSegs();
     if (theme && shortViewport.matches) keepCurrentSegmentVisible();
     frame.classList.toggle('light', slides[cur].dataset.tone === 'light');
     frame.classList.toggle('hold', slides[cur].hasAttribute('data-hold'));   // stays up, no progress bar
@@ -2221,7 +2192,6 @@
     frame.classList.add('is-picking');
     if (theme) {
       slides[cur].inert = true;
-      finishSegHandover();
       segs.forEach((seg, k) => {
         seg.classList.remove('current', 'done');
         setFill(k, 0);
