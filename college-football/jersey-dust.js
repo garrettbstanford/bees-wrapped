@@ -292,17 +292,18 @@
   // the lit room at rest costs it nothing.
   const held = () => root.classList.contains('is-loading') || frame.classList.contains('paused');
   const dusty = () => !perf.low && !reducedMotion.matches;
-  const due = perf.pacer(30);
-  let raf = 0, nap = 0, last = 0, until = Infinity, awake = 0;
-  const next = () => {
-    nap = 0;
-    raf = requestAnimationFrame(tick);
-  };
-  function tick(now) {
+  // With only the dust to draw, the page is asked for the dust's own frames and no others (perf.js, loop): just
+  // asking for a frame has the browser run a frame of its own work, and the dust wouldn't be drawn in it. Nor for
+  // every frame while timers run late, on a busy phone: a mote that drifts a refresh late now and then can't be seen.
+  const dustFrames = perf.loop(30, { even: false });
+  let raf = 0, last = 0, until = Infinity, awake = 0;
+  const everyFrame = () => { raf = requestAnimationFrame(tick); };
+  const dustFrame = now => tick(now, true);
+  function tick(now, due = false) {
     raf = 0;
     if (held()) return;
     const dust = dusty();
-    const drawing = dust && due(now);
+    const drawing = dust && (due || dustFrames.due(now));
     if (drawing || now < awake) {
       const lights = beams.map(readBeam);
       if (paintCones(lights)) awake = Math.max(awake, now + 400);
@@ -316,25 +317,23 @@
       }
     }
     if (now >= until) { wipe(0); wipe(1); }
-    else if (now < awake || (dust && !drawing)) next();
-    // With only the dust to draw, the screen's next frame isn't asked for at all: just asking has the browser
-    // run a frame of its own work, and the dust wouldn't be drawn in it.
-    else if (dust) nap = setTimeout(next, 18);
+    else if (now < awake) everyFrame();
+    else if (dust) dustFrames.next(dustFrame);
   }
   function run(wake) {
     awake = Math.max(awake, performance.now() + wake);
-    if (nap && wake) {
-      clearTimeout(nap);
-      next();
+    if (dustFrames.pending && wake) {
+      dustFrames.stop();
+      everyFrame();
     }
-    if (raf || nap || held()) return;
+    if (raf || dustFrames.pending || held()) return;
     last = performance.now();
-    next();
+    everyFrame();
   }
   function stop() {
     cancelAnimationFrame(raf);
-    clearTimeout(nap);
-    raf = nap = 0;
+    dustFrames.stop();
+    raf = 0;
   }
   function still() {
     const lights = beams.map(readBeam);

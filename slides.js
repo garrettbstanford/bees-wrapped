@@ -705,7 +705,23 @@
     }
   }, true);   // before chapter handlers stop media or change presentation state
 
-  // Run before paint, after the incoming and outgoing CSS rules have taken effect.
+  // Run before paint, after the incoming and outgoing CSS rules have taken effect: in the frame's own pass, once the
+  // browser has worked the page out for it (a ResizeObserver hears after layout and before paint). Asking for the
+  // leaving chapter's animations straight after the change had the browser lay the whole story out there and then.
+  // A chapter that comes back first picks up as it was (release); another leaving first settles this one at once.
+  let settling = false;
+  const afterLayout = window.ResizeObserver && new ResizeObserver(() => {
+    afterLayout.unobserve(frame);
+    settling = false;
+    pickUp();
+  });
+  function pickUpSoon() {
+    for (const root of holds.keys()) if (isOn(root)) release(root);
+    if (!left || settling) return;
+    if (!afterLayout) return pickUp();
+    settling = true;
+    afterLayout.observe(frame);
+  }
   function pickUp() {
     for (const root of holds.keys()) if (isOn(root)) release(root);
     if (!left) return;
@@ -714,6 +730,12 @@
     for (const [root, { before, samples }] of departures) {
       if (isOn(root)) continue;
       const held = { poses:[], paused:[] };
+      // The poses held are made together once everything else is done (hold, below): made one at a time, each on a
+      // pseudo-element (the schedule's sweeps and checks) had the browser work out the page's style and layout again
+      // for the next, a dozen times over in the chapter change's first frame.
+      const poses = [];
+      const hold = (target, keyframes, options) => poses.push([target, keyframes, options]);
+      const rows = [];   // schedule rows' reveals stopped where they were, to be read once all are (below)
       const exits = new Map(), after = new Set(animations(root));
       const transitions = [...after].filter(a => a instanceof CSSTransition);
       function continues(a) {
@@ -740,20 +762,8 @@
               a.pause();
               held.paused.push(a);
             } else if (a instanceof CSSAnimation && a.playState === 'paused' && target.closest('.match-row')) {
-              // Otherwise a pending pause can advance a delayed row or checkmark one more frame.
-              if (time != null && a.pending) a.currentTime = time;
-              // A composited reveal can paint between document timeline ticks.
-              // Hold just its painted properties so the row's horizontal transition stays free.
-              const values = samples.get(target).get(pseudo).values, pose = {};
-              const style = getComputedStyle(target, pseudoElement);
-              for (const key of movedBy(a)) {
-                if (!Object.hasOwn(values, key)) continue;
-                const current = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
-                if (current !== values[key]) pose[key] = values[key];
-              }
-              if (Object.keys(pose).length) {
-                held.poses.push(target.animate([pose, pose], { pseudoElement:pseudo || null, fill:'forwards' }));
-              }
+              // Otherwise a pending pause can advance a delayed row or checkmark one more frame (below).
+              rows.push([a, time != null && a.pending ? time : null]);
             }
           }
           continue;
@@ -791,6 +801,22 @@
         }
         a.effect.setKeyframes(frames);
       }
+      // A composited reveal can paint between document timeline ticks. Hold just its painted properties so the row's
+      // horizontal transition stays free. Every row's clock is set back first, and then all are read: set and read row
+      // by row, each had the browser work out the page's style again for the clock set before it, a pass for every row
+      // and checkmark still coming in when the schedule is left early.
+      for (const [a, time] of rows) if (time != null) a.currentTime = time;
+      for (const [a] of rows) {
+        const { target, pseudoElement } = a.effect, pseudo = pseudoElement || '';
+        const values = samples.get(target).get(pseudo).values, pose = {};
+        const style = getComputedStyle(target, pseudoElement);
+        for (const key of movedBy(a)) {
+          if (!Object.hasOwn(values, key)) continue;
+          const current = key.startsWith('--') ? style.getPropertyValue(key) : style[key];
+          if (current !== values[key]) pose[key] = values[key];
+        }
+        if (Object.keys(pose).length) hold(target, [pose, pose], { pseudoElement:pseudo || null, fill:'forwards' });
+      }
       for (const [target, parts] of samples) for (const [pseudo, { values, entering, sources }] of parts) {
         if (exits.get(target)?.has(pseudo) || !root.contains(target)) continue;
         if (sources.every(continues)) continue;
@@ -799,11 +825,19 @@
           // blends into the outgoing travel, then gives the slide back to its CSS.
           if (entering && !root.matches('.has-custom-finale')) {
             const { opacity, transform } = values;
-            held.poses.push(target.animate([{opacity, transform}, {opacity:0}], {duration:320, easing:'ease-out', fill:'forwards'}));
+            hold(target, [{opacity, transform}, {opacity:0}], {duration:320, easing:'ease-out', fill:'forwards'});
           }
         } else if (Object.keys(values).length) {
-          held.poses.push(target.animate([values, values], { pseudoElement:pseudo || null, fill:'forwards' }));
+          hold(target, [values, values], { pseudoElement:pseudo || null, fill:'forwards' });
         }
+      }
+      // What element.animate() does, in two passes: making an effect looks at the page's style only when something
+      // has changed it since, and playing one changes it
+      const effects = poses.map(([target, keyframes, options]) => new KeyframeEffect(target, keyframes, options));
+      for (const effect of effects) {
+        const animation = new Animation(effect, document.timeline);
+        animation.play();
+        held.poses.push(animation);
       }
       if (held.poses.length || held.paused.length) holds.set(root, held);
     }
@@ -864,7 +898,7 @@
     const changed = new Set(records.map(record => record.target));
     for (const w of wheels) if (changed.has(w.slide)) { w.done = false; w.clock = null; }
     sync();
-    pickUp();
+    pickUpSoon();
   });
   slides.forEach(s => watch.observe(s, { attributes: true, attributeFilter: ['class'] }));
   const resume = () => {

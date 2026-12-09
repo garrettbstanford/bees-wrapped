@@ -985,7 +985,6 @@
       video.poster = asset(message.poster || message.photo);
       video.playsInline = true;
       video.preload = 'none';
-      video.controls = true;
       video.dataset.entryClip = '';
       media.append(video);
       card.classList.add('has-video');
@@ -1023,6 +1022,7 @@
   let topCard = 0;
   function showMessage(index, animate = true) {
     stopMessageVideo();
+    for (const video of stack.querySelectorAll('video')) video.controls = true;
     const total = cards.length;
     const leaving = cards[topCard];
     topCard = (index + total) % total;

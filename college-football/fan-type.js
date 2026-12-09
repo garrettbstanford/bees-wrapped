@@ -276,8 +276,8 @@
   });
 
   // The glint crosses the answer's segment after the wheel stops; halfway across, the segment turns to the answer.
-  const due = perf ? perf.pacer('action') : () => true;
-  let glintFrame = 0;
+  // It is drawn at the level's frame rate, and the page is asked only for the frames it is drawn on (perf.js, loop).
+  const frames = perf.loop('action');
   function drawGlint(elapsed) {
     const { scale, x, y, width, height, before, after, over } = pieces;
     const glow = (elapsed - shineStart) / shineDuration;
@@ -312,8 +312,7 @@
     glintCtx.fill();
     glintCtx.restore();
   }
-  function shine(now) {
-    glintFrame = 0;
+  function shine() {
     if (!pieces || !spin || !playing || !visible()) return;
     const elapsed = spin.currentTime;
     if (elapsed < shineStart) return;
@@ -322,16 +321,16 @@
       drawGlint(Math.max(elapsed, answerAt));
       return;
     }
-    if (now === undefined || due(now)) drawGlint(elapsed);
-    glintFrame = requestAnimationFrame(shine);
+    drawGlint(elapsed);
+    frames.next(shine);
   }
 
   // ---------- The chapter ----------
   let playing = false, spin = null, kicks = null, timer = 0, nextCue = 0;
   function stopSpin() {
     clearTimeout(timer);
-    cancelAnimationFrame(glintFrame);
-    timer = glintFrame = 0;
+    frames.stop();
+    timer = 0;
   }
   // What the spin sets off, when its time on the wheel's clock comes. A sound that comes up late (the phone was busy)
   // is left out rather than played in a bunch with the next ones.
@@ -405,7 +404,7 @@
       spin.play();
       kicks.play();
       if (!timer) runCues();
-      if (!glintFrame && slide.dataset.fanPhase !== 'spinning') shine();
+      if (!frames.pending && slide.dataset.fanPhase !== 'spinning') shine();
     } else {
       spin?.pause();
       kicks?.pause();

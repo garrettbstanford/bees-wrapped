@@ -11,6 +11,7 @@ function sampleChannel(data, p, stride, fx, fy) {
 
 async function printCanopy(ink, mask, primary, name, emblem, lettering, pause) {
   const {width, height} = mask, top = canopyTop;
+  await pause();
   const sample = canvasAt(width, height).getContext('2d', {willReadFrequently:true});
   sample.drawImage(mask, 0, 0);
   const coverage = sample.getImageData(0, 0, width, height).data;
@@ -48,11 +49,13 @@ async function printCanopy(ink, mask, primary, name, emblem, lettering, pause) {
   sample.imageSmoothingQuality = 'high';
   sample.drawImage(plate.canvas, 0, 0, width, height);
   const print = sample.getImageData(0, 0, width, height).data;
+  await pause();
   const cloth = ink.getImageData(0, top, width, height);
   // Compare each thread to the light on the surrounding panel. This small
   // displacement and the original luminance carry the print across the folds.
   const coarse = canvasAt(Math.ceil(width / 12), Math.ceil(height / 12));
   coarse.getContext('2d', {willReadFrequently:true}).drawImage(ink.canvas, 0, top, width, height, 0, 0, coarse.width, coarse.height);
+  await pause();
   sample.drawImage(coarse, 0, 0, width, height);
   const smooth = sample.getImageData(0, 0, width, height).data;
   const pixels = cloth.data;
@@ -78,6 +81,7 @@ async function printCanopy(ink, mask, primary, name, emblem, lettering, pause) {
       }
     }
   }
+  await pause();
   ink.putImageData(cloth, 0, top);
   return coverage;
 }
@@ -88,6 +92,7 @@ async function prepareCanopyBreeze(ink, mask, coverage, pause) {
   // Only the rows between the highest ridge and the lowest hem move, and in each row only the stretch of roof.
   let first = height, last = 0;
   const rowStart = new Int16Array(height).fill(right), rowEnd = new Int16Array(height);
+  await pause();
   const source = ink.getImageData(0, canopyTop, width, height).data;
   const patch = ink.createImageData(width, height);
   patch.data.set(source);
@@ -308,6 +313,7 @@ async function prepareForegroundSmoke(billow, vapor, ribbon, pause) {
       plume.density[i] = pixels[p + 3] * (.30 + .70 * luma);
     }
   }
+  await pause();
   const fog = warp.createImageData(w, h);
   for (let p = 0; p < fog.data.length; p += 4) {
     fog.data[p] = 210;
@@ -398,6 +404,7 @@ export async function renderTailgate(season, url, loadArt) {
   const coverage = mask && await printCanopy(ink, mask, rgb, season.team || season.shortTeam || '', emblem, lettering, pause);
   await pause();
   printLotMarks(ink, emblem);
+  await pause();
   printLicensePlate(ink, season, emblem, rgb);
   const faces = [pennantFace(lettering, primary, emblem), pennantFace(primary, lettering, emblem)];
   const lights = await prepareLotLights(ink, rgb, pause);
@@ -407,6 +414,7 @@ export async function renderTailgate(season, url, loadArt) {
   // Each frame starts from a copy of the finished plate kept where the frames are drawn.
   const still = canvasAt(base.width, base.height);
   still.getContext('2d').drawImage(base, 0, 0);
+  await pause();
   const canvas = canvasAt(base.width, base.height), frame = canvas.getContext('2d');
   base.width = base.height = 0;
   function drawFrame(seconds) {

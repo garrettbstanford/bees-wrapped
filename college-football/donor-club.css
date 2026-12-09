@@ -403,9 +403,12 @@ html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop
 .locker-message:nth-child(even) {--fan:-2.4deg}
 .locker-message.is-back {opacity:0}
 .locker-message.is-dragging {transition:none}
-.locker-message.is-tossed {z-index:20 !important;animation:locker-toss .42s cubic-bezier(.4,0,.6,1) both}
+/* The toss sets the card's new depth as it starts; a transition on the same card would keep the toss off the
+   compositor, and the toss covers it anyway. */
+.locker-message.is-tossed {z-index:20 !important;transition:none;animation:locker-toss .42s cubic-bezier(.4,0,.6,1) both}
 @keyframes locker-toss {
-  from {opacity:1;transform:translateX(var(--drag,0px))}
+  /* both ends name the same moves, so they blend one by one rather than as matrices */
+  from {opacity:1;transform:translateX(var(--drag,0px)) rotate(0deg)}
   60% {opacity:1}
   to {opacity:0;transform:translateX(calc(var(--toss,-1) * 125%)) rotate(calc(var(--toss,-1) * 15deg))}
 }

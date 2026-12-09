@@ -562,9 +562,18 @@ window.sound = (() => {
   }
 
   const live = () => ctx && begun && !muted && !paused && !highlightPlaying && !pageAway && !document.hidden && !reduceMotion && ctx.state === 'running';
-  // `el`, when given, is what sounded: it places the sound across the stereo field, measured only for a sound that plays
+  // `el`, when given, is what sounded: it places the sound across the stereo field. One not measured yet waits for the
+  // frame to be laid out (afterLayout), and so do the sounds after it, to keep their order.
   function play(name, key, opts = {}, el = null) {
     if (!live()) return;
+    if (el && (waiting || !pans.has(el))) {
+      if (!waiting) {
+        waiting = [];
+        afterLayout.observe(frame);
+      }
+      waiting.push([name, key, opts, el, performance.now()]);
+      return;
+    }
     if (recordings) {
       const spec = recordings.effects[name];
       const now = ctx.currentTime;
@@ -821,9 +830,18 @@ window.sound = (() => {
   const slideOf = el => el.closest('.slide') || (finaleBg.contains(el) ? finaleBg : null);
   const isOn = key => key === finaleBg ? frame.classList.contains('finale') : key.classList.contains('active');
   // where an element sits across the frame, as a stereo position (kept off the far edges). Each element is measured
-  // once, until the frame changes size: measuring at every cue had the browser lay the page out there and then.
-  let pans = new WeakMap(), frameBox = null;
+  // once, until the frame changes size, and only once the frame has been laid out: in the frame's own pass, after
+  // layout and before paint (a ResizeObserver hears then). Measuring as an animation started, at every cue or even
+  // once, had the browser lay the page out there and then. A sound kept waiting by a hidden tab is dropped.
+  let pans = new WeakMap(), frameBox = null, waiting = null;
   new ResizeObserver(() => { pans = new WeakMap(); frameBox = null; }).observe(frame);
+  const afterLayout = new ResizeObserver(() => {
+    afterLayout.unobserve(frame);
+    const plays = waiting ?? [];
+    waiting = null;
+    for (const [, , , el] of plays) panOf(el);
+    for (const [name, key, opts, el, at] of plays) if (performance.now() - at < 1000) play(name, key, opts, el);
+  });
   function panOf(el) {
     if (pans.has(el)) return pans.get(el);
     const f = frameBox ??= frame.getBoundingClientRect(), r = el.getBoundingClientRect();

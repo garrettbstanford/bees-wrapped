@@ -871,10 +871,13 @@
   // for once it has been drawn without .active (and when its travel ends): asked on every change of class, it had the
   // browser work out the whole story early, inside every chapter change, the Start tap and the jersey's own moves.
   // Until then a slide that has just left counts as still showing, as it is on its way out; one that left a cut ago
-  // (no travel: reduced motion, the jump back to the start) is known hidden a frame later.
+  // (no travel: reduced motion, the jump back to the start) is known hidden a frame later. A slide that is not up is
+  // read the same way, once drawn, each time another chapter comes up: a chapter can hold another still on screen
+  // under it, as the gear chapter does the finale (merch.css), with no travel to say so.
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function watchSceneVisibility(scene, update) {
     let active = scene.classList.contains('active'), visible = active, settle = 0;
+    let chapter = frame.getAttribute('data-active-slide');
     const report = () => update(!frame.classList.contains('is-picking') && visible);
     function sync() {
       active = scene.classList.contains('active');
@@ -882,12 +885,12 @@
       report();
     }
     function changed() {
-      const was = active;
+      const was = active, moved = chapter !== (chapter = frame.getAttribute('data-active-slide'));
       active = scene.classList.contains('active');
       if (active) visible = true;
-      else if (was) {
+      else if (was || moved) {
         // Slides cut with no travel (transitions.css) on the jump back to the start and with reduced motion
-        if (frame.classList.contains('snap') || reducedMotion.matches) visible = false;
+        if (was && (frame.classList.contains('snap') || reducedMotion.matches)) visible = false;
         settle ||= requestAnimationFrame(() => setTimeout(() => {
           settle = 0;
           if (!scene.classList.contains('active')) sync();
@@ -965,29 +968,28 @@
   }
 
   // draw(clock, previous) paints the scene at clock seconds; previous is the clock at the frame before. rate holds
-  // the drawing to a frame rate (perf.js, pacer): "action" by default, "ambient" for slow light and dust.
+  // the drawing to a frame rate (perf.js, loop): "action" by default, "ambient" for slow light and dust. The page is
+  // asked only for the frames the scene is drawn on.
   function animateScene(slide, draw, end = Infinity, rate = 'action') {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const due = window.storyPerf ? window.storyPerf.pacer(rate) : () => true;
-    let shown = false, raf = 0, clock = 0, last = 0;
+    const frames = window.storyPerf.loop(rate);
+    let shown = false, clock = 0, last = 0;
     function tick(now) {
-      if (!due(now)) { raf = requestAnimationFrame(tick); return; }
       const previous = clock;
       clock += Math.max(0, now - last) / 1000;
       last = now;
       draw(clock, previous);
-      raf = clock < end ? requestAnimationFrame(tick) : 0;
+      if (clock < end) frames.next(tick);
     }
     function repaint() {
       if (shown && !reduce.matches) draw(clock, clock);
     }
     function sync() {
       if (!shown || !slide.classList.contains('active') || document.hidden || reduce.matches || frame.classList.contains('paused')) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      } else if (!raf && clock < end) {
+        frames.stop();
+      } else if (!frames.pending && clock < end) {
         last = performance.now();
-        raf = requestAnimationFrame(tick);
+        frames.next(tick);
       }
     }
     watchSceneVisibility(slide, visible => {
@@ -1207,8 +1209,10 @@
     };
     watchSceneVisibility(slide, showing => {
       const wasVisible = visible;
-      visible = showing;
       const open = !frame.classList.contains('is-picking');
+      // The gear chapter shows the page under it (merch.css), from the moment it comes up: a slide that has just left
+      // with no travel (reduced motion) reads as hidden at first, and the page would be taken out and loaded again.
+      visible = showing || (open && showingMerch());
       const ahead = open && onPreviousChapter();
       if (!ahead) { clearTimeout(buildTimer); buildTimer = 0; }
       if (visible) {
@@ -1429,8 +1433,9 @@
   const fieldPhoto = new Image(), softField = document.createElement('canvas'), fieldEdges = document.createElement('canvas');
   function softenField() {
     const boxWidth = sharedField.clientWidth, boxHeight = sharedField.clientHeight;
-    // Kept in memory, not on the graphics card, which can drop a canvas while the page is in the background
-    const context = softField.getContext('2d', { willReadFrequently:true }), draw = fieldEdges.getContext('2d');
+    // Kept in memory, not on the graphics card, which can drop a canvas while the page is in the background. Opaque,
+    // as the photo is, so the browser knows to draw nothing under it.
+    const context = softField.getContext('2d', { willReadFrequently:true, alpha:false }), draw = fieldEdges.getContext('2d');
     if (!boxWidth || !boxHeight || !fieldPhoto.naturalWidth || !context || !draw || !('filter' in context)) return;
     const height = 400, scale = height / boxHeight, width = Math.round(boxWidth * scale);
     // Between the kickoff's blur and the games' (football.css), which differ by less than a pixel
@@ -1444,6 +1449,8 @@
     draw.beginPath();
     draw.rect(edge, edge, width, height);
     draw.clip();
+    draw.fillStyle = '#081510';   // under the photo, as the stylesheet has it, should a team's picture have clear parts
+    draw.fillRect(edge, edge, width, height);
     draw.drawImage(fieldPhoto, edge + (width - photoWidth) / 2, edge + (height - photoHeight) / 2, photoWidth, photoHeight);
     draw.restore();
     draw.drawImage(fieldEdges, edge, edge, 1, height, 0, edge, edge, height);

@@ -58,11 +58,11 @@ html:has(> body[data-load-recap="true"]),body[data-load-recap="true"] {overscrol
 }
 .football .chapter-next {margin-inline-end:auto}
 .football .chapter-arrow[hidden] {display:none}
-.football .chapter-arrow > :is(svg,.chapter-arrow-icon) {
+.football .chapter-arrow > .chapter-arrow-icon {
   filter:drop-shadow(0 2px 4px #0009);
   transition:scale .14s cubic-bezier(.18,.77,.36,1),filter .17s ease-out;
 }
-.football .chapter-arrow.is-pressed > :is(svg,.chapter-arrow-icon) {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
+.football .chapter-arrow.is-pressed > .chapter-arrow-icon {scale:.8;transition:scale var(--press-in) var(--press-in-ease),filter .17s ease-out}
 /* The next-chapter arrow is drawn in pieces (index.html) laid over one another on the arrow's 24px square. Each side of
    the head is a line from the point, turned to the side's angle, and its rounded end. The square keeps what's drawn
    inside it, as the drawing it replaces did: with its shadow's edge free to follow the pieces, the page worked the
@@ -72,24 +72,22 @@ html:has(> body[data-load-recap="true"]),body[data-load-recap="true"] {overscrol
 .chapter-arrow-icon circle {stroke:none}
 .chapter-arrow-wing {transform:rotate(-135deg)}
 .chapter-arrow-icon .is-mirrored {scale:-1 1}
-.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-wing,.chapter-arrow-end) {transform-origin:12px 19.25px}
+.chapter-arrow :is(.chapter-arrow-stem,.chapter-arrow-wing,.chapter-arrow-end) {transform-origin:12px 19.25px}
 .chapter-arrow.is-nudging {--arrow-time:var(--chapter-bounce-time);--arrow-delay:var(--chapter-cue-delay)}
 .chapter-arrow.is-tapping {--arrow-time:.48s;--arrow-delay:-.085s}
-.football .chapter-arrow.is-tapping > :is(svg,.chapter-arrow-icon) {filter:drop-shadow(0 0 6px var(--team-accent))}
-.chapter-arrow:is(.is-nudging,.is-tapping) > :is(svg,.chapter-arrow-icon) {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
+.football .chapter-arrow.is-tapping > .chapter-arrow-icon {filter:drop-shadow(0 0 6px var(--team-accent))}
+.chapter-arrow:is(.is-nudging,.is-tapping) > .chapter-arrow-icon {animation:chapter-arrow-bounce var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-stem {animation:chapter-arrow-stem var(--arrow-time) var(--arrow-delay) both}
-.chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-head {animation:chapter-arrow-head var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-cap {animation:chapter-arrow-cap var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-wing {animation:chapter-arrow-wing var(--arrow-time) var(--arrow-delay) both}
 .chapter-arrow:is(.is-nudging,.is-tapping) .chapter-arrow-end {animation:chapter-arrow-end var(--arrow-time) var(--arrow-delay) both}
 /* Named by class: a tag here (svg, path) had every drawing in the recap restyled each time the story paused or went on.
    The loadout's back arrow holds with the rest of its chapter (slides.css). */
-.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(.chapter-arrow-icon,.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation-play-state:paused}
-/* The squash and stretch keeps the lines' width as they stretch. The next-chapter arrow's pieces are only moved, turned
-   and drawn out along their lines, which the compositor does by itself; the loadout's back arrow is one drawing, which
-   the page redraws frame by frame while it plays. Below the high level the arrows keep the bounce, which is only
-   moved. */
-html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.chapter-arrow-stem,.chapter-arrow-head,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation:none}
+.football.paused .chapter-arrow.is-nudging:not(.is-tapping) :is(.chapter-arrow-icon,.chapter-arrow-stem,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation-play-state:paused}
+/* The squash and stretch keeps the lines' width as they stretch. Both arrows, the next chapter's and the loadout's
+   back arrow, are drawn in the same pieces, only moved, turned and drawn out along their lines, which the compositor
+   does by itself. Below the high level the arrows keep the bounce, which is only moved. */
+html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.chapter-arrow-stem,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation:none}
 @keyframes chapter-arrow-bounce {
   0%,100% {transform:none;animation-timing-function:cubic-bezier(.3,.04,.5,1)}
   22% {transform:translateY(-7px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
@@ -105,15 +103,9 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
   67% {transform:scaleY(.85);animation-timing-function:ease-out}
   82% {transform:scaleY(1.06);animation-timing-function:ease-out}
 }
-@keyframes chapter-arrow-head {
-  0%,100% {transform:none;animation-timing-function:ease-out}
-  22% {transform:scale(1.16,1.34);animation-timing-function:cubic-bezier(.42,0,.4,1)}
-  46% {transform:scale(.91,.71);animation-timing-function:ease-out}
-  67% {transform:scale(1.07,1.14);animation-timing-function:ease-out}
-  82% {transform:scale(.98,.94);animation-timing-function:ease-out}
-}
-/* The pieces follow the stem and head above: the stem's rounded top stays on the stem's end, and each side of the head
-   turns and draws out to where the scaled head puts its end */
+/* The pieces follow the stem above: the stem's rounded top stays on the stem's end, and each side of the head turns and
+   draws out to where the head, scaled about the point by 1.16 x 1.34, .91 x .71, 1.07 x 1.14 and .98 x .94 on the
+   stem's beats, puts its end */
 @keyframes chapter-arrow-cap {
   0%,100% {transform:none;animation-timing-function:ease-out}
   22% {transform:translateY(6.6px);animation-timing-function:cubic-bezier(.42,0,.4,1)}
@@ -136,9 +128,9 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
   82% {transform:translate(.125px,.375px);animation-timing-function:ease-out}
 }
 @media (prefers-reduced-motion:reduce) {
-  .football .chapter-arrow > :is(svg,.chapter-arrow-icon) {transition:none}
-  .football .chapter-arrow.is-pressed > :is(svg,.chapter-arrow-icon) {scale:none}
-  .chapter-arrow:is(.is-nudging,.is-tapping) :is(svg,path,.chapter-arrow-icon) {animation:none}
+  .football .chapter-arrow > .chapter-arrow-icon {transition:none}
+  .football .chapter-arrow.is-pressed > .chapter-arrow-icon {scale:none}
+  .chapter-arrow:is(.is-nudging,.is-tapping) :is(.chapter-arrow-icon,.chapter-arrow-stem,.chapter-arrow-cap,.chapter-arrow-wing,.chapter-arrow-end) {animation:none}
 }
 .football.light:not(.is-picking) .story-lockup {color:var(--black)}
 .story-team-mark {
@@ -374,7 +366,7 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
 @keyframes opening-camera-up {to {translate:0 12%}}
 @keyframes opening-camera-down {from {translate:0 4%}}
 @keyframes sky-bloom {
-  from {opacity:.72;transform:scale(.94,.88)}
+  from {opacity:.72;transform:translateX(0) scale(.94,.88)}
   to {opacity:1;transform:translateX(6%) scale(1.06,1.1)}
 }
 @keyframes sky-wine {
@@ -387,7 +379,7 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
 }
 @keyframes sky-sweep {to {rotate:var(--beam-to)}}
 @keyframes haze-roll {
-  from {transform:translateX(-9%)}
+  from {transform:translateX(-9%) scaleY(1)}
   to {transform:translateX(9%) scaleY(1.12)}
 }
 .opening-hero {
@@ -925,6 +917,10 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
    moving through the story doesn't replay it. They also step aside while a filmed cut leads into a chapter
    (.is-cut-playing, app.js). Wherever they go, they fade (styles.css). */
 .football:is(.is-picking,.awaiting-swipe,.is-cut-playing,[data-active-slide~="opening-chapter"]) .progress {visibility:hidden;opacity:0}
+/* The chapter's dot sets out running with it under its cut (app.js, showFill). Left hidden with the dots, its
+   animation never started off the page, and Chrome drew every frame of the chapter for it; it stays visible, under
+   their opacity, and takes no taps (as on the coach's film). */
+.football.is-cut-playing .progress .fill {visibility:visible}
 @media (prefers-reduced-motion:no-preference) {
   .football:not(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) .progress {
     animation:progress-in .6s .45s cubic-bezier(.2,.8,.2,1) backwards;
@@ -1244,20 +1240,28 @@ html[data-perf="low"] .opening-card:is(.opening-card-games,.opening-card-moments
   }
   .opening-card-numbers.is-showing .opening-letter {
     --letter-delay:calc(var(--i) * var(--title-step,30ms));
-    animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+    animation:intro-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+              title-letter-tint .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
               review-letter-bloom .26s ease-out var(--letter-delay) both;
   }
-  /* A letter's bloom is a wide soft glow, drawn again for each frame of it. A phone short of power blooms each
-     letter in four steps. On a weak one the letters land white, already in the glow they settle to, and only scale
-     and fade (intro-letter-in), which the phone does without redrawing them. */
+  /* A letter's bloom is a wide soft glow, drawn again for each frame of it, and so is its color as it lands. A phone
+     short of power blooms each letter in two steps. On a weak one the letters land white, already in the glow they
+     settle to, and only scale and fade, which the phone does without redrawing them. Each letter scales and fades
+     (intro-letter-in) first at every level, with its color and bloom after it: a level that drops while the letters
+     are up lets those two go, where a new first animation would have brought every letter in again. */
   html[data-perf="mid"] .opening-card-numbers.is-showing .opening-letter {
-    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),cubic-bezier(.2,.7,.3,1),steps(2);
   }
   html[data-perf="low"] .opening-card-numbers.is-showing .opening-letter {
-    animation-name:intro-letter-in;
+    animation-name:intro-letter-in,none,none;
     text-shadow:var(--title-afterglow);
   }
 }
+/* title-letter-in's color on its own (intro-letter-in has the rest), for letters a weak phone lands without it. It
+   fades them in too, exactly as intro-letter-in does alongside it: with a fade on the page's own thread beside it,
+   the browser leaves intro-letter-in there as well, as it did title-letter-in, rather than give every letter a layer
+   of its own to redraw for each frame of its color and bloom, which cost more. */
+@keyframes title-letter-tint {from {opacity:0;color:var(--team-accent)} 22% {opacity:1} to {opacity:1}}
 @keyframes review-letter-bloom {
   from {text-shadow:none}
   22% {text-shadow:0 0 .045em color-mix(in srgb,var(--team-red) 65%,white),
@@ -1472,8 +1476,8 @@ html[data-perf="low"] .opening-cards[data-meter-level] .opening-meter i {animati
 }
 /* The field is only ever seen out of focus. season.js draws it once, already soft and shaded, into a canvas that
    takes this picture's place (.is-soft). Until it has, and where it can't, the blur filters further down do the
-   same job, frame by frame. */
-.shared-field.is-soft {background:#081510}
+   same job, frame by frame. The canvas covers the field and has no see-through part, so nothing is drawn under it. */
+.shared-field.is-soft {background:none}
 .shared-field > canvas {position:absolute;inset:0;width:100%;height:100%}
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) :is(.shared-field,.field-air,.field-flare) {opacity:1}
 /* The stadium's air (index.html): dust over the field and under the screens on it (.field-air), and a lens flare
@@ -1859,7 +1863,9 @@ html[data-perf="low"] .flare-ghosts::before {opacity:.66}
 }
 /* The slowest phones show the hand, the beam and the touch without their glows, and the beam without its fade:
    each is a blur or a mask over something that moves. */
-html[data-perf="low"] :is(.swipe-hint-hand .tutorial-hand,.swipe-hint-beam::before,.swipe-hint::after) {filter:none}
+html[data-perf="low"] .swipe-hint-hand .tutorial-hand,
+html[data-perf="low"] .swipe-hint-beam::before,
+html[data-perf="low"] .swipe-hint::after {filter:none}
 html[data-perf="low"] .swipe-hint-trail {mask-image:none}
 .swipe-hint::after {   /* the touch, left behind as the hand moves off */
   content:"";
@@ -2208,7 +2214,7 @@ html[data-perf="low"] .s-games .fx {--idle:none}
   from {opacity:0;transform:translateX(-60%) skewX(-8deg)}
   17% {opacity:1}
   72% {opacity:.85}
-  to {opacity:0;transform:skewX(-8deg)}
+  to {opacity:0;transform:translateX(0) skewX(-8deg)}
 }
 @keyframes attendance-check {
   0% {opacity:0;scale:1.67;rotate:-17deg}
@@ -2476,20 +2482,18 @@ html[data-perf="low"] .stadium-optics.is-lit::after {animation:none;opacity:.66}
 .scoreboard-face.is-projected .scoreboard-main {animation:none}
 .scoreboard-face.is-projected .scoreboard-main::before,.scoreboard-face.is-projected .scoreboard-main::after {display:none}
 @keyframes scoreboard-cross-zoom {
-  from {transform:scale(.84);opacity:0;filter:blur(9px)}
-  64% {opacity:1;filter:blur(1px)}
-  to {transform:none;opacity:1;filter:blur(0)}
+  from {transform:scale(.84);opacity:0;filter:var(--cross-blur-from,blur(9px))}
+  64% {opacity:1;filter:var(--cross-blur-at,blur(1px))}
+  to {transform:none;opacity:1;filter:var(--cross-blur-to,blur(0))}
 }
-/* Skip the full-frame animated blur while the first rocket climbs on a touchscreen. */
+/* The slowest phones bring the board in sharp: blurring the whole screen, every frame of the zoom, is more than they
+   can. The blur goes by its values, not by another animation: a level that drops with the board up only clears it,
+   where a new animation would take the board dark and bring it in again. It stays in the zoom's own frames, as a
+   second animation beside it would start apart from it (the zoom waits for the GPU, the blur does not). */
 @media (pointer:coarse) {
-  .scoreboard.active .scoreboard-rig {animation-name:scoreboard-cross-zoom-sharp}
+  .scoreboard-rig {--cross-blur-from:none;--cross-blur-at:none;--cross-blur-to:none}
 }
-html[data-perf="low"] .scoreboard.active .scoreboard-rig {animation-name:scoreboard-cross-zoom-sharp}
-@keyframes scoreboard-cross-zoom-sharp {
-  from {transform:scale(.84);opacity:0}
-  64% {opacity:1}
-  to {transform:none;opacity:1}
-}
+html[data-perf="low"] .scoreboard-rig {--cross-blur-from:none;--cross-blur-at:none;--cross-blur-to:none}
 @keyframes scoreboard-flare-settle {
   from {transform:scale(1.10) translate(-1.8%,1.4%);opacity:var(--flare-start,.30)}
   69% {opacity:var(--flare-peak,1)}
@@ -2971,7 +2975,7 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
   height:calc(var(--fan-wheel-size) * .498);
   translate:-50%;
   border-radius:50% 50% 0 0 / 100% 100% 0 0;
-  box-shadow:0 -7px 34px #100518ae;
+  box-shadow:0 -7px 68px #100518ae;   /* the window's drop-shadow(0 -7px 34px): a box shadow's blur is twice a drop shadow's */
   pointer-events:none;
 }
 .fan-wheel {display:block;width:100%;height:auto;aspect-ratio:1;will-change:rotate}
@@ -3046,7 +3050,7 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
 /* Ten beats to each turn of these animations: one that came round every fifth of a second had the browser stop and
    restyle the page at every turn, all through the spin. */
 @keyframes fan-drum-shake {
-  0%,10%,20%,30%,40%,50%,60%,70%,80%,90%,100% {transform:translateX(-1.5%)}
+  0%,10%,20%,30%,40%,50%,60%,70%,80%,90%,100% {transform:translate(-1.5%,0)}
   5%,15%,25%,35%,45%,55%,65%,75%,85%,95% {transform:translate(1.5%,-3%)}
 }
 @keyframes fan-drum-strike {
@@ -3076,13 +3080,20 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
   inset:auto var(--opening-gutter) calc(var(--fan-wheel-size) / 2 + clamp(44px,10cqh,94px));
   transform:scale(.8);
   transform-origin:50% 100%;
-  animation:fan-reveal .48s ease-out backwards;
+  animation:fan-rise .48s ease-out backwards,fan-wipe .48s ease-out backwards;
 }
-.s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-result :is(.eyebrow,.fan-copy) {animation:fan-reveal .5s var(--fan-detail-delay,.2s) ease-out backwards}
+.s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-result :is(.eyebrow,.fan-copy) {
+  animation:fan-rise .5s var(--fan-detail-delay,.2s) ease-out backwards,fan-wipe .5s var(--fan-detail-delay,.2s) ease-out backwards;
+}
 .s-fan[data-fan-phase="result"]:not(.is-fan-returning) .fan-share-button {animation:moment-arrive .42s var(--fan-detail-delay) ease-out backwards}
 @media (prefers-reduced-motion:no-preference) {
-  /* The slowest phones fade the words up without the wipe across them: a moving mask is painted again every frame */
-  html[data-perf="low"] .s-fan[data-fan-phase] .fan-result :is(h2,.eyebrow,.fan-copy) {animation-name:fan-rise}
+  /* The slowest phones fade the words up without the wipe across them: a moving mask is painted again every frame.
+     The wipe is the words' second animation, so a level that drops with them up only stops it; and only while the
+     chapter shows, so the words leave as they do at every level. */
+  html[data-perf="low"] .s-fan.active[data-fan-phase="landed"] .fan-result h2,
+  html[data-perf="low"] .s-fan.active[data-fan-phase="result"]:not(.is-fan-returning) .fan-result :is(.eyebrow,.fan-copy) {
+    animation-name:fan-rise,none;
+  }
   /* The sweep as it arrives moves the shine by translate, the idle shine after it by transform: two animations of
      transform on it kept the browser from handing either to the compositor, and the page redrew the card on every
      frame for as long as it was up. */
@@ -3093,6 +3104,15 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
 }
 @keyframes fan-share-sweep {to {translate:220% 0}}
 @keyframes fan-rise {from {opacity:0;translate:0 .22em}}
+/* fan-reveal's wipe on its own, for the result's words, with fan-rise. It fades them in too, exactly as fan-rise does
+   beside it: with a fade on the page's own thread next to it, the browser keeps fan-rise there as well, as it did
+   fan-reveal. Handed to the GPU, the rise would wait for it and could start after the wipe. Its end is written out:
+   left open, it would fade to wherever fan-rise is, and the two fades would multiply. */
+@keyframes fan-wipe {
+  from,to {mask-image:linear-gradient(110deg,#000 33%,transparent 63%);mask-size:350% 100%}
+  from {opacity:0;mask-position:100% 0}
+  to {opacity:1;mask-position:0 0}
+}
 .fan-result .eyebrow {   /* about twice the other labels: it introduces the reveal */
   color:color-mix(in srgb,var(--team-paper) 70%,var(--team-accent));
   font-size:clamp(.95rem,4.9cqw,1.35rem);
@@ -3619,7 +3639,8 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
 }
 /* The slowest phones show the hand, the touch and the trail without their glows: the touch and the trail grow, and
    their glows were blurred again for each frame of it. */
-html[data-perf="low"] :is(.coach-hint-finger .tutorial-hand,.coach-answer-hint::before,.coach-hint-beam) {filter:none}
+html[data-perf="low"] :is(.coach-hint-finger .tutorial-hand,.coach-hint-beam),
+html[data-perf="low"] .coach-answer-hint::before {filter:none}
 @media (prefers-reduced-motion:no-preference) {
   .coach-answer-hint:not([hidden]) {animation:swipe-hint-gone 2.2s infinite both}
   .coach-answer-hint::before {animation:swipe-hint-touch 2.2s infinite both}

@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#101012">
 <title>Back in 2027 | Southern Utah Football</title>
 <link rel="icon" data-season-icon href="../art/suu-favicon.png">
-<link rel="stylesheet" href="/college-football/fonts.css">
-<link rel="stylesheet" href="/college-football/recap-action.css">
+<link rel="stylesheet" href="/college-football/fonts.css?v=a7872073a4b3">
+<link rel="stylesheet" href="/college-football/recap-action.css?v=3055f7228e17">
 <script>
   // Inside the season recap this page can be built before its slide is up; it then waits, paused at
   // its first frame, until the recap starts it.
@@ -17,12 +17,12 @@
     if (frameElement?.hasAttribute('data-held')) document.documentElement.classList.add('story-paused');
   } catch {}
 </script>
-<script src="/college-football/perf.js"></script>
+<script src="/college-football/perf.js?v=c8c887e75bf3"></script>
 <script data-season-config src="../southern-utah.js"></script>
 <script data-demo-finale src="suu-finale-art.js"></script>
-<script src="/college-football/firework-air.js"></script>
-<script src="/college-football/stadium-fireworks.js"></script>
-<script src="/college-football/haptics.js" defer></script>
+<script src="/college-football/firework-air.js?v=ce6299e67fdb"></script>
+<script src="/college-football/stadium-fireworks.js?v=877ce517b6d9"></script>
+<script src="/college-football/haptics.js?v=6bba1a3c419f" defer></script>
 <style>
   :root {
     color-scheme: dark;
@@ -890,14 +890,13 @@
         { time:5.85, x:.21, y:.38, size:.33, kind:'chrysanthemum', color:2, finish:'strobe' },
         { time:6.95, x:.78, y:.4, size:.3, kind:'peony', color:0, pistil:1 },
       ];
-      let scene, raf = 0, last = 0, clock = 0, needsResize = true;
+      let scene, last = 0, clock = 0, needsResize = true;
       const playCue = ({ effect, pan }) => {
         if (effect === 'burst' || effect === 'shellBoom') playBurst(pan, effect);
       };
-      const due = window.storyPerf ? window.storyPerf.pacer(touchScreen ? 30 : 'action') : () => true;
+      const frames = window.storyPerf.loop(touchScreen ? 30 : 'action');
       function tick(now) {
-        raf = requestAnimationFrame(tick);
-        if (!due(now)) return;
+        frames.next(tick);
         if (needsResize) {
           scene.resize(touchScreen ? 1 : 1.5);
           needsResize = false;
@@ -909,20 +908,19 @@
       }
       function update() {
         if (reduceMotion || document.hidden || storyPaused()) {
-          cancelAnimationFrame(raf);
-          raf = 0;
+          frames.stop();
           if (reduceMotion && scene) {
             clock = 0;
             canvas.width = 0;
             needsResize = true;
           }
-        } else if (!raf) {
+        } else if (!frames.pending) {
           scene ??= window.createStadiumFireworks(canvas, show, {
             colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true, fade:[.3594, .7969],
           });
           if (!scene) return;
           last = performance.now();
-          raf = requestAnimationFrame(tick);
+          frames.next(tick);
         }
       }
       new ResizeObserver(() => { needsResize = true; }).observe(canvas);

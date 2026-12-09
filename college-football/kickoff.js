@@ -327,7 +327,7 @@
   // Advance the flight and the outgoing slide fade together, including when the next chapter takes a long frame.
   const LEAVE = 450, RETURN = 600, LANDED = 1350;   // LANDED: when the pass lands, on the shader's clock
   const MAX_FLIGHT_STEP = 40;
-  let raf = 0, elapsed = 0, last = null, out = 0, heading = 0, wasActive = false;   // heading: 1 out, -1 back
+  let elapsed = 0, last = null, out = 0, heading = 0, wasActive = false;   // heading: 1 out, -1 back
   let rolled = 0;   // ms the landed ball has spent rolling
   let impactClock = null, departureFade = null;
   let numbersPass = false, visibleOnLeave = false;
@@ -338,8 +338,9 @@
   const resting = () => !heading && !out && !impactClock && elapsed >= LANDED;
   // The pass and the flight out are drawn at the screen's pace, held to 30 frames a second on the slowest phones.
   // The landed ball's roll moves its leather under a pixel a frame, which 30 a second shows just as smoothly
-  // for half the drawing, on a screen the viewer may leave up for as long as they like.
-  const due = perf.pacer(() => resting() ? 30 : 'action');
+  // for half the drawing, on a screen the viewer may leave up for as long as they like. The page is asked only for
+  // the frames the ball is drawn on (perf.js, loop).
+  const frames = perf.loop(() => resting() ? 30 : 'action');
   function measure() {
     boxWidth = canvas.clientWidth;
     boxHeight = canvas.clientHeight;
@@ -479,12 +480,7 @@
   }
 
   function animate(time) {
-    raf = 0;
     if (!ready() || reduce.matches) return;
-    if (!due(time)) {
-      raf = requestAnimationFrame(animate);
-      return;
-    }
     if (impactClock === undefined) {
       impactClock = slide.querySelector('.numbers-break')?.getAnimations().find(a => a.animationName === 'numbers-pass-clock') ?? null;
       numbersPass = !!impactClock;
@@ -511,7 +507,7 @@
       last = null;
       return;
     }
-    raf = requestAnimationFrame(animate);
+    frames.next(animate);
   }
 
   function update() {
@@ -555,13 +551,12 @@
     }
     wasActive = active;
     if (!ready() || reduce.matches) {
-      cancelAnimationFrame(raf);
-      raf = 0;
+      frames.stop();
       last = null;
       if (active && !document.hidden && !frame.classList.contains('is-picking') && (reduce.matches || impactClock !== null)) draw();
-    } else if (!raf) {
-      draw();
-      raf = requestAnimationFrame(animate);
+    } else {
+      if (!frames.pending) draw();
+      frames.next(animate);   // and a ball leaving its slow roll moves on the next refresh, not the roll's next
     }
   }
 
@@ -625,9 +620,9 @@
   slide.addEventListener('kickoffsweep', ({ detail: progress }) => {
     if (heading || !slide.classList.contains('active') || (!out && !ballHasEntered())) return;
     out = progress ** .75;
-    if (raf) return;
+    if (frames.pending) return frames.next(animate);   // off its slow roll, on the next refresh
     draw();
-    if (ready() && !reduce.matches) raf = requestAnimationFrame(animate);   // a ball that was left at rest
+    if (ready() && !reduce.matches) frames.next(animate);   // a ball that was left at rest
   });
 
   // Out of sight at the end of its travel away (app.js), the kickoff takes a pass still flying out of it to where it
@@ -656,7 +651,7 @@
   document.addEventListener('visibilitychange', update);
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
-    cancelAnimationFrame(raf);
+    frames.stop();
     departureFade?.play();
     observer.disconnect();
     resize.disconnect();

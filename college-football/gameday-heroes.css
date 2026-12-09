@@ -338,10 +338,12 @@ html[data-perf="low"] .heroes-carousel {mask-image:none}
 .heroes-action .pack-tap-hint svg {
   filter:drop-shadow(0 0 3px var(--team-accent)) drop-shadow(0 0 9px var(--team-red));
 }
+/* The ring's share of that glow (3px and 9px drop shadows of a 1px line), from its edge out and in: a box shadow's
+   blur is twice a drop shadow's, and its edge, unlike a line, is half strength at once, so the colors are thinner */
 .heroes-action .pack-tap-hint::before {
-  --ring-glow:color-mix(in srgb,var(--team-accent) 50%,transparent);
-  --ring-haze:color-mix(in srgb,var(--team-red) 30%,transparent);
-  box-shadow:0 0 3px var(--ring-glow),inset 0 0 3px var(--ring-glow),0 0 9px var(--ring-haze),inset 0 0 9px var(--ring-haze);
+  --ring-glow:color-mix(in srgb,var(--team-accent) 30%,transparent);
+  --ring-haze:color-mix(in srgb,var(--team-red) 25%,transparent);
+  box-shadow:0 0 6px var(--ring-glow),inset 0 0 6px var(--ring-glow),0 0 18px var(--ring-haze),inset 0 0 18px var(--ring-haze);
 }
 .heroes-reveal {
   position:absolute;
@@ -645,7 +647,7 @@ html[data-perf="low"] .heroes-carousel {mask-image:none}
 @keyframes heroes-details-in {from {opacity:0;visibility:hidden;transform:translateY(13px) scale(.98)}}
 @keyframes heroes-swipe-cue-in {from {opacity:0;visibility:hidden;transform:translateY(10px)}}
 @keyframes heroes-tap {
-  0%,52%,100% {transform:translateY(3px) rotate(-9deg)}
+  0%,52%,100% {transform:translateY(3px) rotate(-9deg) scale(1)}
   27% {transform:translateY(-2px) rotate(-9deg) scale(.92)}
 }
 @keyframes heroes-swipe {

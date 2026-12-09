@@ -97,12 +97,15 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const logo = document.querySelector('.site-loading-mark img');
     const logoReady = logo?.decode ? logo.decode().catch(() => {}) : Promise.resolve();
+    // Watching for smooth frames asks for every frame, so it ends once the entrance has started, however the frames
+    // have gone: a phone that never managed three quick ones in a row kept it running behind the story.
+    let begun = false;
     const smoothFrames = new Promise(done => {
       let last = 0, smooth = 0;
       const step = now => {
         smooth = last && now - last < 50 ? smooth + 1 : 0;
         last = now;
-        if (smooth >= 3) done(); else requestAnimationFrame(step);
+        if (smooth >= 3 || begun) done(); else requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     });
@@ -112,7 +115,7 @@
       document.addEventListener('visibilitychange', check);
     });
     const cap = new Promise(done => setTimeout(done, 1500));
-    Promise.race([Promise.all([logoReady, smoothFrames]), cap]).then(visible).then(() => requestAnimationFrame(() => {
+    Promise.race([Promise.all([logoReady, smoothFrames]), cap]).then(() => { begun = true; }).then(visible).then(() => requestAnimationFrame(() => {
       root.classList.add('loading-started');
       showPercent();
       setTimeout(() => root.classList.add('ring-started'), reduced ? 0 : 200);
