@@ -399,7 +399,7 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
     }
     post.imageAlt = media.get(settings.get('socialPost.image').value).alt || season.team + ' social post artwork';
   }
-  // One quick question: up to three of the school's teams with home games to offer, after Your Fan Type.
+  // One question: up to three of the school's teams with home games to offer, after Your Fan Type.
   // The template supplies its own answer IDs for "None right now" and Skip.
   const questionRows = table(packet, 'FanQuestion');
   if (season.fanQuestion && !questionRows.length) fail('FanQuestion', 'add a choice to ask the question');
