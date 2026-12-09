@@ -72,6 +72,7 @@
   let artwork;
   let saved;
   let file;
+  let exporting;
   let heartTimer;
   let shareTimer;
 
@@ -168,6 +169,7 @@
     const ink = sheet.getContext('2d', { willReadFrequently:true });
     ink.drawImage(source, x - left, y - top, width, height);
     const fabric = ink.getImageData(0, 0, sheet.width, sheet.height);
+    sheet.width = sheet.height = 0;
     const light = new Uint8ClampedArray(size * size);
     yield;
     for (let row = 0, i = 0; row < fabric.height; row++) {
@@ -424,11 +426,13 @@
 
   function prepareShare() {
     clearTimeout(shareTimer);
-    if (!artwork || !saved) return;
+    if (!artwork || !saved || file || exporting === saved || !slide.classList.contains('active')) return;
     const design = saved;
     const output = renderStory();
+    exporting = design;
     output.toBlob(blob => {
       output.width = output.height = 0;
+      if (exporting === design) exporting = null;
       if (saved !== design) return;
       if (!blob) { status.textContent = 'The story image couldn’t be prepared.'; return; }
       file = new File([blob], `${season.slug}-jersey-story.png`, { type:'image/png' });
@@ -925,8 +929,7 @@
       shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
       describeJersey(design());
       showJersey();
-      if (slide.classList.contains('active')) prepareShare();
-      else whenIdle(prepareShare, 2000);
+      prepareShare();
       revealArtwork();
     }).catch(() => {
       status.textContent = 'The jersey artwork is temporarily unavailable.';
@@ -942,9 +945,8 @@
     ink.drawImage(canvas, inset, inset, side, side, 0, 0, thumbnail.width, thumbnail.height);
     thumbnail.hidden = false;
   };
-  // Start once the cover assets have loaded. The loading screen can finish independently.
+  // The preceding chapter gives the editor time to prepare its uniform.
   const fullRecap = !new URLSearchParams(location.search).has('s');
-  if (fullRecap) window.addEventListener('wrappedopeningloaded', () => whenIdle(loadArtwork, 250), { once:true });
   // The first visit opens on the spotlight swinging through the camera (.is-first-visit, transitions.css). The mark
   // stays until the next visit, so that entrance keeps its timing all the way through.
   let visited = false;
@@ -955,6 +957,7 @@
       setTimeout(() => { if (pack.classList.contains('active')) loadArtwork(); }, 750);
     }
     if (event.detail !== slide) return;
+    if (saved && !file) prepareShare();
     slide.classList.toggle('is-first-visit', !visited);
     visited = true;
     if (returningLight) {
@@ -966,6 +969,7 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
+      clearTimeout(shareTimer);
       cancelJerseyCheer();
       if (slide.matches('.active') && !reducedMotion.matches) blendLighting(readLighting(), true);
       if (editor.contains(document.activeElement)) document.activeElement.blur();

@@ -242,19 +242,22 @@
   const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) +
     parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const ink = '#f6f0e4', body = mix(metal, '#0b0906', .9), pale = mix(metal, '#ffffff', .3);
-  Promise.all([
-    loadImage(asset(season.artwork.openingStadium)),
-    loadImage(asset(club.logo || season.artwork.openingEmblem || season.artwork.emblem)),
-    ...['900', '800', '700', '600'].map(weight => document.fonts.load(`${weight} 100px Barlow`).catch(() => {})),
-  ]).then(([stadium, logo]) => {
-    // Each side is a moment's drawing, made while the loading screen or the story moves: each waits for a gap between
-    // frames (or a little while, where the browser has no idle callbacks). The card is dealt seconds into the note.
-    const idle = draw => window.requestIdleCallback ? requestIdleCallback(draw, { timeout:2000 }) : setTimeout(draw, 120);
-    idle(() => {
-      printSide(sides.front.querySelector('canvas'), stadium, logo, printFront);
-      idle(() => printSide(sides.back.querySelector('canvas'), stadium, logo, printBack));
+  let cardRequested = false;
+  function prepareMemberCard() {
+    if (cardRequested) return;
+    cardRequested = true;
+    Promise.all([
+      loadImage(asset(season.artwork.openingStadium)),
+      loadImage(asset(club.logo || season.artwork.openingEmblem || season.artwork.emblem)),
+      ...['900', '800', '700', '600'].map(weight => document.fonts.load(`${weight} 100px Barlow`).catch(() => {})),
+    ]).then(([stadium, logo]) => {
+      const idle = draw => window.requestIdleCallback ? requestIdleCallback(draw, { timeout:2000 }) : setTimeout(draw, 120);
+      idle(() => {
+        printSide(sides.front.querySelector('canvas'), stadium, logo, printFront);
+        idle(() => printSide(sides.back.querySelector('canvas'), stadium, logo, printBack));
+      });
     });
-  });
+  }
 
   // The trading cards' print kit (athlete-pack.js printFace), in the metal: foil, type that fits, a photo cover, the mark.
   // A side is drawn on a sheet of its own and handed to the card's canvas as a bitmap, which a browser keeps the way it
@@ -1227,6 +1230,7 @@
   // ---------- Entering and leaving ----------
   // A completed thank-you stays on the card for the rest of this recap, from either direction.
   frame.addEventListener('slideenter', ({ detail }) => {
+    if (detail === note || detail === locker || detail === note.previousElementSibling) prepareMemberCard();
     if (detail === note || detail === locker) requestPhoto();
     queueMicrotask(placeCard);   // after the note below has started over
     if (detail === note) {

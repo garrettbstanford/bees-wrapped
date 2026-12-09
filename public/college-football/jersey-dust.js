@@ -343,7 +343,13 @@
     else draw(lights);
   }
 
+  let observing = false;
   function start() {
+    if (!observing) {
+      observing = true;
+      resize.observe(room);
+      fitRoom(room.clientWidth, room.clientHeight);
+    }
     until = Infinity;
     if (reducedMotion.matches) still();
     else run(2500);   // the lamp's swing in, and jersey.js settling it early
@@ -357,6 +363,13 @@
 
   frame.addEventListener('slideenter', event => { if (event.detail === slide) start(); });
   frame.addEventListener('slideleave', event => { if (event.detail === slide) leave(); });
+  frame.addEventListener('slidehidden', ({detail}) => {
+    if (detail !== slide || slide.classList.contains('active')) return;
+    stop();
+    observing = false;
+    resize.unobserve(room);
+    for (const canvas of [...layers, ...cones.map(cone => cone.picture)]) canvas.width = canvas.height = 0;
+  });
   // back from a pause, or out from under the loading screen: on from where it stopped
   let holding = held();
   const resume = new MutationObserver(() => {
@@ -367,7 +380,7 @@
   for (const element of [frame, root]) resume.observe(element, { attributes:true, attributeFilter:['class'] });
   reducedMotion.addEventListener('change', () => {
     stop();
-    if (reducedMotion.matches || slide.classList.contains('active')) start();
+    if (slide.classList.contains('active')) start();
     else { wipe(0); wipe(1); }
   });
 
@@ -418,9 +431,11 @@
     still();
     if (!reducedMotion.matches && slide.classList.contains('active')) run(0);
   }
-  new ResizeObserver(([entry]) => fitRoom(entry.contentRect.width, entry.contentRect.height)).observe(room);
+  const resize = new ResizeObserver(([{contentRect}]) => {
+    if (observing && (contentRect.width !== width || contentRect.height !== height)) fitRoom(contentRect.width, contentRect.height);
+  });
   // a level stepping down mid-chapter: smaller canvases and thinner dust, or none
-  perf.onChange(() => fitRoom());
+  perf.onChange(() => { if (observing) fitRoom(); });
 
   if (slide.classList.contains('active')) start();
 })();

@@ -146,13 +146,25 @@
   const preparedVenues = new Map();
   const movingVenues = new Map();
   let venueQueue = Promise.resolve(), result;
+  const currentVenue = () => stages[0].options[step === 0 ? preview : choices[0]];
+  function releaseOtherVenues(keep) {
+    for (const [venue, dispose] of movingVenues) {
+      if (venue === keep) continue;
+      dispose();
+      movingVenues.delete(venue);
+    }
+  }
   function prepareVenue(venue) {
+    const animated = venue === sharedRoom || venue === sharedTailgate;
+    if (animated && edgeSources.has(venue) &&
+        (movingVenues.has(venue) || !onChapter || venue !== currentVenue() || window.storyPerf?.low || !motion.matches)) return;
     if (!preparedVenues.has(venue)) {
       // A quick swipe can request the next location while another is still
       // assembling its layers. Give only one scene the scratch buffers at a time.
       const ready = venueQueue.then(() => buildVenue(venue)).catch(() => null);
       preparedVenues.set(venue, ready);
       venueQueue = ready;
+      if (animated) ready.then(() => preparedVenues.delete(venue));
     }
     return preparedVenues.get(venue);
   }
@@ -187,7 +199,7 @@
     if (!sceneArt) return;
     // The personalized still survives the chapter. Rebuild only the moving layers on a return.
     if (!edgeSources.has(venue)) await installVenue(venue, sceneArt.canvas);
-    if (!window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) {
+    if (onChapter && venue === currentVenue() && motion.matches && !window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) {
       movingVenues.set(venue, playVenue(venue, sceneArt));
     } else {
       sceneArt.canvas.width = sceneArt.canvas.height = 0;
@@ -449,7 +461,7 @@
     function sync() {
       const target = content.classList.contains('is-result-ready') && isVenue(postVenue, venue) ? postVenue : homeImage;
       const mode = venueDrawing(target.parentElement);
-      const mounted = onChapter && mode !== 'still' && !content.inert;
+      const mounted = onChapter && mode !== false && mode !== 'still' && !content.inert;
       if (mounted && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
       if (!mounted) canvas.remove();
       rate = mounted && typeof mode === 'number' ? mode : 0;
@@ -619,8 +631,7 @@
     });
     image.addEventListener('load', show, {once:true});
     image.addEventListener('error', () => image.remove(), { once:true });
-    if (option.preparedImage) image.src = option.preparedImage;
-    else if (option.theme) {
+    if (option.theme) {
       getTeamGearArt(option).catch(() => null).then(src => { image.src = src || option.image; });
     } else image.src = option.image;
     if (image.complete && image.naturalWidth) queueMicrotask(show);
@@ -745,7 +756,8 @@
     const index = step === 0 ? preview : choices[0];
     const venue = stages[0].options[index];
     locationCards.forEach((card, i) => card.classList.toggle('loadout-current-card', i === index));
-    prepareVenue(venue);
+    releaseOtherVenues(venue);
+    if (introSeen) prepareVenue(venue);
     const sameStage = scene.dataset.stage === String(step);
     scene.dataset.stage = step;
     if (step > 0 && step < stages.length) {
@@ -1222,6 +1234,7 @@
     content.inert = false;
     heading.focus({ preventScroll:true });
     presentQuestion();
+    warmOtherLocations();
   }
   intro.addEventListener('animationstart', event => {
     if (event.target !== intro || event.animationName !== 'loadout-intro-backdrop') return;
@@ -1314,32 +1327,37 @@
   slide.addEventListener('dragstart', event => {
     if (step === stages.length) event.preventDefault();
   });
-  // Decode each choice and dress the venues before the intro reveals the picker.
+  // The first view needs just its own photograph and lighting. Start dressing
+  // the neighbouring cards once the viewer has continued into the picker.
   let warmup;
   function warmChoices() {
-    if (warmup) return warmup;
-    const posters = stages[0].options.map((venue, index) => {
-      const image = locationImages[index];
-      setVenue(image, venue);
-      return image.getAttribute('src') ? image.decode().catch(() => {}) : null;
-    });
-    const items = stages.slice(1).flatMap(stage => stage.options).map(async option => {
-      if (option.theme) option.preparedImage = await getTeamGearArt(option).catch(() => null);
-      return loadArt(option.preparedImage || option.image);
-    });
-    warmup = Promise.allSettled([...posters, ...items, ...stages[0].options.map(prepareVenue)])
-      .then(() => { slide.classList.add('has-ready-art'); });
-    return warmup;
+    return warmup ??= (async () => {
+      const jersey = frame.querySelector('.s-jersey.is-exiting');
+      if (jersey && getComputedStyle(jersey).visibility !== 'hidden') {
+        await new Promise(resolve => jersey.addEventListener('slidehidden', resolve, { once:true }));
+      }
+      await new Promise(resolve => clock.whenPlaying(resolve));
+      stages[0].options.forEach((venue, index) => setVenue(locationImages[index], venue));
+      await prepareVenue(currentVenue());
+      const image = locationImages[stages[0].options.indexOf(currentVenue())];
+      if (image.hasAttribute('src')) await image.decode().catch(() => {});
+      slide.classList.add('has-ready-art');
+    })();
+  }
+  let otherLocationsStarted = false;
+  async function warmOtherLocations() {
+    if (otherLocationsStarted) return;
+    otherLocationsStarted = true;
+    for (const venue of stages[0].options) {
+      await new Promise(resolve => clock.whenPlaying(resolve));
+      if (venue !== currentVenue()) await prepareVenue(venue);
+    }
   }
   function enableContinue() {
     warmChoices().then(() => clock.whenPlaying(() => {
       if (!introSeen) introContinue.hidden = false;
     }));
   }
-  window.addEventListener('wrappedopeningloaded', () => {
-    // Give the opening its full connection before asking for the loadout.
-    warmChoices();
-  }, {once:true});
   frame.addEventListener('slideenter', event => {
     if (event.detail !== slide) return;
     warmChoices();
@@ -1348,7 +1366,7 @@
     onChapter = true;
     syncPlayback();
     if (initialized) {
-      prepareVenue(stages[0].options[step === 0 ? preview : choices[0]]);
+      if (introSeen) prepareVenue(currentVenue());
       return;
     }
     initialized = true;
@@ -1366,11 +1384,7 @@
   });
   frame.addEventListener('slidehidden', ({detail}) => {
     if (detail !== slide || onChapter) return;
-    for (const [venue, dispose] of movingVenues) {
-      dispose();
-      preparedVenues.delete(venue);
-    }
-    movingVenues.clear();
+    releaseOtherVenues(null);
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
