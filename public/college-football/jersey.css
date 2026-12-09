@@ -589,11 +589,12 @@ html[data-perf="low"] .jersey-social::after {content:none}
   100% {opacity:0;background-position:-12% 50%}
 }
 @keyframes jersey-social-pop {
-  0% {opacity:0;transform:translate(var(--launch-x),var(--launch-y)) scale(.15)}
+  /* every pose names the same moves in the same order, so a browser blends them one by one rather than as matrices */
+  0% {opacity:0;transform:translate(var(--launch-x),var(--launch-y)) rotate(0deg) scale(.15)}
   22% {opacity:1;transform:translate(calc(var(--launch-x) * .52),-17px) rotate(calc(var(--bubble-tilt) * -.7)) scale(.82)}
   48% {transform:translate(calc(var(--launch-x) * -.14),5px) rotate(var(--bubble-tilt)) scale(1.1,.92)}
   67% {transform:translate(calc(var(--launch-x) * .07),-4px) rotate(calc(var(--bubble-tilt) * -.57)) scale(.96,1.05)}
-  85% {transform:translateY(2px) rotate(calc(var(--bubble-tilt) * .23))}
+  85% {transform:translate(0px,2px) rotate(calc(var(--bubble-tilt) * .23)) scale(1)}
   100% {transform:none}
 }
 .jersey-share:disabled,.jersey-social:disabled {opacity:.55;cursor:default}

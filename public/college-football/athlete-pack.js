@@ -641,8 +641,9 @@
           flatCtx.save();
           flatCtx.translate(row.offsetLeft, row.offsetTop);
           enter(flatCtx, standing);
+          // drop-shadow(0 -1px 1px #15171b): a drop shadow's blur is the deviation, half what a canvas counts as the same blur
           flatCtx.shadowColor = '#15171b';
-          flatCtx.shadowBlur = fine * 2;
+          flatCtx.shadowBlur = fine * 4;
           flatCtx.shadowOffsetY = -fine * 2;
           flatCtx.drawImage(pack, 0, 0, pw, ph);
           flatCtx.restore();
@@ -672,8 +673,9 @@
         stoodCtx.drawImage(flat, i * flat.width / strips, 0, flat.width / strips * 1.1, flat.height, 0, 0, strip * 1.1, tall);
       }
       ctx.save();
+      // drop-shadow(1px 5px 3px #05070bc4), its blur doubled the same way
       ctx.shadowColor = '#05070bc4';
-      ctx.shadowBlur = 3 * fine;
+      ctx.shadowBlur = 6 * fine;
       ctx.shadowOffsetX = fine;
       ctx.shadowOffsetY = 5 * fine;
       ctx.drawImage(stood, 0, 0, width, height);
