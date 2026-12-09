@@ -21,9 +21,9 @@ const seatTop = new Path2D('M316 683 Q325 669 346 661 H1123 Q1144 665 1161 679 Q
 // Parallel bands of daylight enter from high camera-left. The penumbra widens with distance.
 // Three groups of shafts drift past one another as the light outdoors changes.
 const shafts = [
-  [{ x:38, width:22, spread:.042, strength:.72 }, { x:380, width:28, spread:.053, strength:.85 }, { x:722, width:39, spread:.068, strength:.78 }],
-  [{ x:155, width:34, spread:.056, strength:.73 }, { x:521, width:22, spread:.055, strength:.79 }, { x:1040, width:32, spread:.040, strength:.62 }],
-  [{ x:-180, width:54, spread:.085, strength:.88 }, { x:248, width:52, spread:.093, strength:1 }, { x:940, width:58, spread:.085, strength:.76 }],
+  [{ x:380, width:28, spread:.053, strength:.85 }],
+  [{ x:155, width:34, spread:.056, strength:.73 }],
+  [{ x:-180, width:54, spread:.085, strength:.88 }, { x:940, width:58, spread:.085, strength:.76 }],
 ];
 
 function makeSunlight() {
