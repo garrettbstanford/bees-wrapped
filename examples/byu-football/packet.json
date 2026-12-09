@@ -590,6 +590,26 @@
         "Kalani Sitake"
       ],
       [
+        "donorClub.name",
+        "Cougar Club"
+      ],
+      [
+        "donorClub.locker.name",
+        "clubhouse"
+      ],
+      [
+        "donorClub.footage.title",
+        "BYU vs. Notre Dame highlights"
+      ],
+      [
+        "donorClub.footage.url",
+        "https://www.youtube.com/watch?v=sSh5GVfViLo"
+      ],
+      [
+        "donorClub.footage.poster",
+        "notre-dame-highlight"
+      ],
+      [
         "coachMessage.headshot",
         "kalani-sitake"
       ],

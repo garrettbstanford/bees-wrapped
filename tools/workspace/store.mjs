@@ -3,7 +3,16 @@ import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { COLUMNS, FORM, compilePacket, optionalStatTables } from '../football/packet.mjs';
+import { COLUMNS, FORM, compilePacket, donorTables, optionalStatTables } from '../football/packet.mjs';
+
+export function isClubMember(member, season) {
+  if (!season?.donorClub?.name || !member || typeof member !== 'object') return false;
+  const {level, since} = member;
+  return Object.keys(member).every(key => key === 'level' || key === 'since') &&
+    typeof level === 'string' && level.trim() === level && level.length > 0 && level.length <= 100 &&
+    (!season.donorClub.levels?.length || season.donorClub.levels.some(item => item.id === level)) &&
+    (since === undefined || (Number.isInteger(since) && since >= 1800 && since <= season.season));
+}
 
 export const dataRoot = resolve(process.env.WRAPPED_DATA_DIR || fileURLToPath(new URL('../../.wrapped-workspace',import.meta.url)));
 export const OPERATIONS = {
@@ -131,7 +140,7 @@ export function openStore(root = dataRoot) {
     for (const [tab, header] of Object.entries(COLUMNS)) {
       let incoming = input.tables[tab];
       if (optionalStatTables.has(tab)) incoming = (operator ? incoming : savedTables[tab]) ?? [header];
-      if (tab === 'HeroMedia') incoming ??= savedTables[tab] ?? [header];
+      if (tab === 'HeroMedia' || donorTables.includes(tab)) incoming ??= savedTables[tab] ?? [header];
       if (tab === 'Athletes') incoming = withAthleteStories(incoming);
       const limit = tab === 'GameStats' ? 3001 : 401;
       if (!Array.isArray(incoming) || incoming.length > limit || JSON.stringify(incoming[0]) !== JSON.stringify(header)) {
@@ -182,11 +191,11 @@ export function openStore(root = dataRoot) {
       throw fail(409, 'Campaign changed while building. Build the latest version again.');
     }
   }
-  function issue(id, rows, validGames, duration = 90) {
+  function issue(id, rows, validGames, duration = 90, season) {
     if (!get(id)?.release) throw fail(409, 'Publish an approved campaign before issuing fan links.');
     if (!Array.isArray(rows) || !rows.length) throw fail(400, 'Provide a JSON array of fan records.');
     const seen = new Set();
-    const allowed = new Set(['id','name','firstName','lastName','attended']);
+    const allowed = new Set(['id','name','firstName','lastName','attended','donorClub']);
     for (const [index, fan] of rows.entries()) {
       const nameFields = ['name', 'firstName', 'lastName'];
       if (!fan || Object.keys(fan).some(k => !allowed.has(k)) || typeof fan.id !== 'string' || !/^[\w.:-]{1,128}$/.test(fan.id) || seen.has(fan.id) ||
@@ -194,6 +203,9 @@ export function openStore(root = dataRoot) {
           nameFields.some(key => fan[key] !== undefined && (typeof fan[key] !== 'string' || fan[key].length > 120)) ||
           !Array.isArray(fan.attended) || fan.attended.some(key => !validGames.has(key))) {
         throw fail(400, `Recipient row ${index + 1} has invalid names, duplicate IDs, or unmatched game IDs.`);
+      }
+      if (fan.donorClub !== undefined && !isClubMember(fan.donorClub, season)) {
+        throw fail(400, `Recipient row ${index + 1} has an invalid club level or membership year for this season.`);
       }
       seen.add(fan.id);
     }

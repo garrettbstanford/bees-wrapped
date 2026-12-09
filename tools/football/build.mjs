@@ -211,7 +211,12 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
       await validateMedia(path, warnings);
     }
     const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
-    await writeFile(join(football, 'campaign.js'), config);
+    // This config serves fictional previews. The recipient endpoint supplies its own private config.
+    const donorReview = season.donorClub ? `if (new URLSearchParams(location.hash.slice(1)).get('demo') === 'donor') {
+  window.footballFan.donorClub = { level: window.footballSeason.donorClub.levels?.[0]?.id || 'Member' };
+  window.footballSeason.donorClub.sample = true;
+}\n` : '';
+    await writeFile(join(football, 'campaign.js'), config + donorReview);
     const document = campaignHtml(await readFile(join(footballRoot, 'index.html'), 'utf8'), season, mountPath);
     await Promise.all([
       writeFile(join(output, 'index.html'), document),

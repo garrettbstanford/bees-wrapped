@@ -36,7 +36,11 @@ export const COLUMNS = {
   GameStatSources: ['gameId', 'source', 'date', 'opponent', 'points', 'allowed', ...coverageFields],
   GameStats: ['gameId', 'playerId', 'name', ...heroStatFields],
   HeroMedia: ['playerId', 'name', 'portrait', 'cutout'],
+  DonorLevels: ['id', 'label', 'color'],
+  DonorMessages: ['from', 'quote', 'video', 'poster'],
+  DonorEvents: ['title', 'start', 'end', 'location', 'detail'],
 };
+export const donorTables = ['DonorLevels', 'DonorMessages', 'DonorEvents'];
 export const optionalStatTables = new Set(['GameStatSources', 'GameStats']);
 
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp'];
@@ -138,6 +142,22 @@ export const SETTINGS = {
   'coachMessage.video': 'video',
   'coachMessage.poster': 'image',
   'coachMessage.captions': 'captions',
+  'donorClub.name': 'text',
+  'donorClub.shortName': 'text',
+  'donorClub.foundation.name': 'text',
+  'donorClub.foundation.shortName': 'text',
+  'donorClub.logo': 'cutout',
+  'donorClub.thanksLine': 'text',
+  'donorClub.nextLine': 'text',
+  'donorClub.locker.name': 'text',
+  'donorClub.locker.image': 'image',
+  'donorClub.locker.gifts.events': 'point',
+  'donorClub.locker.gifts.messages': 'point',
+  'donorClub.locker.gifts.footage': 'point',
+  'donorClub.footage.title': 'text',
+  'donorClub.footage.url': 'url',
+  'donorClub.footage.video': 'video',
+  'donorClub.footage.poster': 'image',
   'finale.style': 'finale-style',
   'finale.nextYear': 'year',
   'finale.ticketLabel': 'text',
@@ -326,6 +346,11 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
       case 'boolean': return boolean(value, label);
       case 'fraction': return number(value, label, 0, 1);
       case 'percent': return number(value, label, 0, 100);
+      case 'point': {
+        const parts = value.split(',');
+        if (parts.length !== 2 || parts.some(part => !part.trim())) fail(label, 'supply x,y as percentages');
+        return parts.map(part => number(part.trim(), label, 0, 100));
+      }
       case 'seconds': return number(value, label, 0, 3600);
       case 'number': return number(value, label, -90, 90);
       case 'whole-number': return number(value, label, 0, Number.MAX_SAFE_INTEGER, true);
@@ -514,6 +539,38 @@ export function compilePacket(packet, { campaignBase = '' } = {}) {
     for (const key of athleteStoryColumns) if (row[key]) athlete[key] = row[key];
     return athlete;
   });
+
+  const [levels, messages, events] = donorTables.map(tab => table(packet, tab));
+  const club = season.donorClub;
+  if ((club || levels.length || messages.length || events.length) && !club?.name) {
+    fail('donorClub.name', 'supply the club name to include the donor screens');
+  }
+  if (club) {
+    if (levels.length) club.levels = [...unique(levels, 'id', 'DonorLevels').values()].map(({id, label, color}) => ({
+      id, label:label || id, ...(color && { color:hex(color, 'DonorLevels color') }),
+    }));
+    if (messages.length) club.messages = messages.map(({from, quote, video, poster, row}) => {
+      const label = `DonorMessages row ${row}`;
+      if (from === 'coach' ? !season.coachMessage?.name : !season.athletes.some(athlete => athlete.id === from)) {
+        fail(label, 'use coach with a configured coach, or an Athletes ID');
+      }
+      if (!quote && !video) fail(label, 'supply an approved quote or video');
+      return { ...(from === 'coach' ? {from} : {athlete:from}), ...(quote && {quote}),
+        ...(video && { video:asset(video, VIDEO, label) }), ...(poster && { poster:asset(poster, IMAGE, label) }) };
+    });
+    if (events.length) club.events = events.map(({title, start, end, location, detail, row}) => {
+      const validDate = value => {
+        if (!/^\d{4}-\d\d-\d\d(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/.test(value)) return false;
+        const date = new Date(value.slice(0, 10));
+        return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value.slice(0, 10);
+      };
+      if (!title || !validDate(start) || (end && (!validDate(end) || end.length !== start.length || end < start))) {
+        fail(`DonorEvents row ${row}`, 'use a title and ordered local dates in YYYY-MM-DD or YYYY-MM-DDTHH:MM format');
+      }
+      return { title, start, ...(end && {end}), ...(location && {location}), ...(detail && {detail}) };
+    });
+    if (club.footage && !(club.footage.url || club.footage.video)) fail('Donor game film', 'supply a URL or video');
+  }
 
   const heroMedia = [...unique(table(packet, 'HeroMedia'), 'playerId', 'HeroMedia').values()].map(row => {
     const label = `HeroMedia row ${row.row}`;

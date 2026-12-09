@@ -215,6 +215,7 @@
   const cardLabel = note.querySelector('.supporter-card-label');
   const level = club.levels?.find(item => item.id === member.level) ?? { label: member.level };
   const levelLabel = level.label || 'Member';
+  const memberTitle = levelLabel.toLowerCase() === 'member' ? 'Member' : `${levelLabel} member`;
   const holder = fan.recipientType === 'company' ? fan.name?.trim() :
     fan.name?.trim() || [fan.firstName, fan.lastName].filter(Boolean).join(' ').trim();
   const shortName = club.shortName || club.name;
@@ -226,18 +227,18 @@
   card.style.setProperty('--club-metal', metal);
   const since = Number(member.since);
   const seasons = Number.isInteger(since) && since <= season.season ? season.season - since + 1 : 0;
-  const memberLine = seasons ? `Member since ${since}` : `${levelLabel} member`;
-  const frontLine = seasons ? `${shortName} member since ${since}` : `${shortName} ${levelLabel} member`;
+  const memberLine = seasons ? `Member since ${since}` : memberTitle;
+  const frontLine = seasons ? `${shortName} member since ${since}` : `${shortName} ${memberTitle}`;
   // The back's header: the organization over the club, or the club over the level
-  const [kicker, title] = parent ? [parent.name, club.name] : [club.name, `${levelLabel} member`];
-  const nameLines = parent ? [`${levelLabel} member`, seasons ? `Since ${since}` : ''] : [memberLine, ''];
+  const [kicker, title] = parent ? [parent.name, club.name] : [club.name, memberTitle];
+  const nameLines = parent ? [memberTitle, seasons ? `Since ${since}` : ''] : [memberLine, ''];
   const [[homeGames] = [], [winsSeen] = [], [pointsSeen] = []] = window.storyTheme.stats ?? [];
   const memberStats = [
     ...(homeGames ? [[homeGames === 1 ? 'Home game' : 'Home games', homeGames], [winsSeen === 1 ? 'Win seen' : 'Wins seen', winsSeen],
       ['Points seen', pointsSeen.toLocaleString('en-US')]] : []),
     ...(seasons ? [[seasons === 1 ? 'Member season' : 'Member seasons', seasons]] : []),
   ];
-  sides.front.querySelector('canvas').setAttribute('aria-label', `${club.name} ${levelLabel.toLowerCase()} member card${holder ? ` for ${holder}` : ''}, ${memberLine.toLowerCase()}`);
+  sides.front.querySelector('canvas').setAttribute('aria-label', `${club.name} ${memberTitle.toLowerCase()} card${holder ? ` for ${holder}` : ''}, ${memberLine.toLowerCase()}`);
   sides.back.querySelector('canvas').setAttribute('aria-label', `Your season: ${memberStats.map(([label, value]) => `${value} ${label.toLowerCase()}`).join(', ')}`);
   for (const face of Object.values(sides)) face.querySelector('canvas').setAttribute('role', 'img');
 
@@ -293,7 +294,7 @@
     function memberName(x, baseline, width, size) {
       const parts = holder?.split(/\s+/) ?? [];
       if (fan.recipientType === 'company' || parts.length < 2) {
-        type((holder || `${levelLabel} member`).toUpperCase(), x, baseline, size, width, { weight:'900' });
+        type((holder || memberTitle).toUpperCase(), x, baseline, size, width, { weight:'900' });
         return;
       }
       const fitted = type(parts.pop().toUpperCase(), x, baseline, size, width, { weight:'900' });
@@ -494,7 +495,9 @@
     card.style.setProperty('--peek', place(H - PEEK + peekScale * h / 2, peekScale));
     card.style.setProperty('--away', place(H + peekScale * h / 2 + 24, peekScale));
   }
-  new ResizeObserver(measureCard).observe(frame);
+  const cardSize = new ResizeObserver(measureCard);
+  cardSize.observe(frame);
+  cardSize.observe(card);   // The picker initially hides the card on phones that keep the same viewport size.
   function placeCard() {
     const active = frame.querySelector('.slide.active');
     let where = '';
@@ -623,7 +626,9 @@
   const sheet = locker.querySelector('.locker-sheet');
   const sheetTitle = sheet.querySelector('#locker-sheet-title');
   const closeButton = sheet.querySelector('.locker-sheet-close');
-  const placement = { events:[14, 51], messages:[46.5, 46], footage:[84.5, 52], ...room.gifts };
+  const clubhouseGifts = { events:[12.5, 70], messages:[48, 69], footage:[88, 51.5] };
+  let clubhouse = !room.image;
+  let placement = clubhouse ? clubhouseGifts : { events:[14, 51], messages:[46.5, 46], footage:[84.5, 52], ...room.gifts };
   const titles = { messages:'From the team', events:`${shortName} events`, footage:'Game film' };
 
   // Any gift without content stays out of the room.
@@ -634,9 +639,15 @@
   for (const gift of gifts) {
     const name = gift.dataset.gift;
     gift.hidden = !available[name];
-    gift.style.setProperty('--x', placement[name][0]);
-    gift.style.setProperty('--y', placement[name][1]);
   }
+  function placeGifts() {
+    for (const gift of gifts) {
+      const [x, y] = placement[gift.dataset.gift];
+      gift.style.setProperty('--x', x);
+      gift.style.setProperty('--y', y);
+    }
+  }
+  placeGifts();
   const shownGifts = gifts.filter(gift => !gift.hidden);
   // The messages gift shows the first few faces in the stack.
   const faces = messages.filter(message => message.photo || message.poster).slice(0, 3);
@@ -657,28 +668,53 @@
   }
   updateCount();
 
-  // The photo is fetched once the series begins.
+  // Only members entering the series fetch the panorama and its school-specific material.
   let photoRequested = false;
   function requestPhoto() {
-    if (photoRequested || !room.image) return;
+    if (photoRequested) return;
     photoRequested = true;
-    photo.src = asset(room.image);
+    photo.src = asset(clubhouse ? 'art/donor/clubhouse.webp' : room.image);
+  }
+  photo.addEventListener('error', () => {
+    if (clubhouse) return;
+    clubhouse = true;
+    placement = clubhouseGifts;
+    placeGifts();
+    look = shown = entryLook();
+    photo.src = asset('art/donor/clubhouse.webp');
+  });
+  async function dressRoom() {
+    const { paintClubhouse } = await import('./donor-room.js');
+    const mark = loadImage(asset(season.artwork.openingEmblem || season.artwork.emblem));
+    const [teamMark, clubMark, stadium] = await Promise.all([
+      mark, club.logo ? loadImage(asset(club.logo)) : mark,
+      loadImage(asset(club.footage?.poster || season.artwork.stadium || season.artwork.openingStadium)),
+      document.fonts.ready,
+    ]);
+    const canvas = paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, stadium });
+    if (!canvas) return;
+    canvas.className = 'locker-photo';
+    canvas.setAttribute('aria-hidden', 'true');
+    photo.replaceWith(canvas);
+    photo.removeAttribute('src');
+    pan.classList.add('is-clubhouse');
   }
 
   // `look` runs from 0, the photo's left edge at the screen's left edge, to 1, its right edge at the screen's right.
   // It follows a turn of the phone, a drag and the drag's glide, and the picture eases after it.
   const LOOK_RANGE = 70;   // degrees of turn from one end of the room to the other
-  let aspect = 2200 / 1534, viewW = 1, viewH = 1, panW = 1, panH = 1;
+  let aspect = clubhouse ? 1.5 : 2200 / 1534, viewW = 1, viewH = 1, panW = 1, panH = 1;
   let look = .5, lookY = .5, shown = .5, shownY = .5, velocity = 0, explored = 0;
   let drag = null, dragged = false, loop = 0, lastTime = 0;
   const mainGift = shownGifts.find(gift => gift.classList.contains('is-main')) ?? shownGifts[0];
   const centerOn = gift => gift ? clamp((placement[gift.dataset.gift][0] / 100 * panW - viewW / 2) / Math.max(1, panW - viewW)) : .5;
+  const entryLook = () => clubhouse ? centerOn(gifts.find(gift => gift.dataset.gift === 'messages')) : centerOn(mainGift);
 
   // The room's size comes from its observer, which reads it once the page is laid out anyway: read as the room
   // opens, it had the browser work out the whole chapter change on the spot, and again for the frame.
   function layout() {
-    panH = viewH * 1.08;   // a little over the screen's height, to tilt up and down into
-    panW = Math.max(viewW * 1.4, panH * aspect);
+    panH = Math.max(viewH * 1.08, viewW * 1.4 / aspect);
+    panW = panH * aspect;
     pan.style.width = `${panW}px`;
     pan.style.height = `${panH}px`;
     paint();
@@ -687,6 +723,7 @@
     if (photo.naturalWidth) aspect = photo.naturalWidth / photo.naturalHeight;
     layout();
     locker.classList.add('is-photo-ready');
+    if (clubhouse) dressRoom().catch(() => {});   // The neutral photograph and its gifts still work.
   });
   let sized = false;
   new ResizeObserver(([entry]) => {
@@ -695,7 +732,7 @@
     layout();
     // A link straight to the room opens it before it has a size: it starts on its main gift once it has one
     if (!sized && locker.classList.contains('active')) {
-      look = shown = centerOn(mainGift);
+      look = shown = entryLook();
       paint();
     }
     sized = true;
@@ -1199,7 +1236,7 @@
       }
     }
     if (detail === locker) {
-      look = shown = centerOn(mainGift);
+      look = shown = entryLook();
       lookY = shownY = .5;
       velocity = 0;
       lastHeading = null;

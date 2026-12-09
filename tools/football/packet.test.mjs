@@ -149,6 +149,26 @@ test('only packages approved play calls for the prepared opening and its matchin
   assert.ok(!teamEdit.files.includes('radio-call.mp3'));
 });
 
+test('a school can use the shared donor room and add approved gifts without a room photograph', () => {
+  const packet = fixture();
+  packet.tables.Settings.push(['donorClub.name', 'Summit Club'], ['donorClub.logo', 'logo'],
+    ['donorClub.footage.url', 'https://example.com/film'], ['donorClub.footage.poster', 'venue']);
+  packet.tables.DonorLevels = data('DonorLevels', [{id:'alumni', label:'Alumni', color:'#ad9872'}]);
+  packet.tables.DonorEvents = data('DonorEvents', [{title:'Club evening', start:'2028-10-14T17:30'}]);
+  packet.tables.Athletes = data('Athletes', [{id:'qb', name:'Jordan', number:'7', position:'QB', action:'venue'}]);
+  packet.tables.DonorMessages = data('DonorMessages', [{from:'qb', quote:'Thank you.'}]);
+  const {season, fan} = compilePacket(packet, {campaignBase:'/summit/college-football/'});
+  assert.equal(season.donorClub.locker, undefined);
+  assert.equal(fan.donorClub, undefined);
+  assert.equal(season.donorClub.logo, '/summit/college-football/team-media/logo.webp');
+  assert.deepEqual(season.donorClub.messages, [{athlete:'qb', quote:'Thank you.'}]);
+  assert.equal(season.donorClub.events[0].start, '2028-10-14T17:30');
+  packet.tables.Settings.push(['donorClub.locker.image','venue'], ['donorClub.locker.gifts.events','19, 72']);
+  assert.deepEqual(compilePacket(packet).season.donorClub.locker, {image:'team-media/venue.webp',gifts:{events:[19,72]}});
+  packet.tables.DonorMessages[1][0] = 'another-player';
+  assert.throws(() => compilePacket(packet), /Athletes ID/);
+});
+
 test('compiles a separate school game schedule, branded finale and approved media', () => {
   const packet = fixture();
   packet.tables.Athletes = data('Athletes', [

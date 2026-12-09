@@ -41,12 +41,16 @@ const fieldTitles = {
   'coachMessage.poster':'Coach video poster', 'coachMessage.captions':'Captions (WebVTT)',
   'gamedayLoadout.replaceStadium':'Replace the shared Stadium option', 'finale.style':'Finale style', 'merch.storeUrl':'Shop URL', 'gamedayLoadout.fanCaveScreen':'Fan Cave TV still',
   'gamedayLoadout.fanCaveVideo':'Fan Cave TV clip', 'gamedayLoadout.fanCaveMascotPlush':'Approved mascot plush cutout',
+  'donorClub.name':'Club name', 'donorClub.shortName':'Short club name', 'donorClub.logo':'Optional club emblem',
+  'donorClub.locker.name':'Room name', 'donorClub.locker.image':'Optional custom room photograph',
+  'donorClub.locker.gifts.events':'Event position on custom photo (x,y %)', 'donorClub.locker.gifts.messages':'Message position on custom photo (x,y %)',
+  'donorClub.locker.gifts.footage':'Film position on custom photo (x,y %)',
   'gamedayLoadout.stadiumLightMap':'Stadium lighting map', 'gamedayLoadout.tailgatePlateText':'Tailgate vanity plate text',
 };
 const assetTypes = new Set(['image','cutout','icon','video','audio','captions','webm','apple-video']);
 const assetColumns = {
   Games:['opponentLogo','opponentHelmetLogo','highlightsPoster'], Athletes:['action','portrait'],
-  Loadout:['image'], Honors:['photo'], Partners:['logo'], HeroMedia:['portrait','cutout'],
+  Loadout:['image'], Honors:['photo'], DonorMessages:['video','poster'], Partners:['logo'], HeroMedia:['portrait','cutout'],
 };
 const selects = { site:['Home','Away','Neutral'], completed:['Yes','No'], rivalry:['Yes','No'], bowl:['Yes','No'],
   majorWin:['Yes','No'], group:['locations','snacks','gear'], theme:['foam','blanket'],
@@ -61,6 +65,7 @@ const chapterGroups = [
   ['Jersey','Use the shared uniform, or provide your team’s cutout.',null,'jersey.','chapters.jersey'],
   ['Gameday Loadout','Aether researches venues, concession favorites, and fan gear. Use actual food photographs for local picks.','Loadout','gamedayLoadout.','gamedayLoadout.enabled'],
   ['Coach message','Confirm the official head coach photo and upload the vertical coach video. Aether can prepare the poster and captions. The labeled sample call uses the headshot.',null,'coachMessage.'],
+  ['Donor clubhouse','Enter a club name to include the member card and clubhouse for eligible donors. The shared room uses your school colors and mark. You can supply an approved room photo instead. For messages, use coach or an Athletes ID in the From column.', ['DonorLevels','DonorMessages','DonorEvents'],'donorClub.'],
   ['Fan type','Show a fan profile based on their attendance.',null,null,'chapters.fanType'],
   ['Post of the Season','Choose one official team post. Include the full caption and capture both engagement counts from the same snapshot. Add a video file if the original post is a clip.',null,'socialPost.'],
   ['Gameday photos','Leave off for new campaigns while Gameday Photos is on hold.',null,null,'chapters.eventPhotos'],
@@ -215,7 +220,7 @@ function media() {
 function table(tab) {
   const columns = COLUMNS[tab];
   const rows = packet.tables[tab].slice(1);
-  return `<div class="section-bar"><h3>${tab === 'Games' ? 'Schedule & scores' : tab}</h3>
+  return `<div class="section-bar"><h3>${tab === 'Games' ? 'Schedule & scores' : tab.replace(/^Donor/, 'Member ')}</h3>
     <div><button class="button ghost" data-action="csv" data-tab="${tab}">Import CSV</button>
     <button class="button ghost" data-action="template" data-tab="${tab}">CSV template</button>
     <button class="button ghost" data-action="add" data-tab="${tab}">Add row</button></div></div>
@@ -225,7 +230,7 @@ function table(tab) {
       const heading = row[columns.indexOf('opponent')] || row[columns.indexOf('name')] || row[columns.indexOf('label')] || row[columns.indexOf('title')] || `Row ${i+1}`;
       const main = tab === 'Games' ? 7 : tab === 'Athletes' ? 6 : columns.length;
       const render = (key,j) => htmlField({ key,value:row[j],attr:`data-cell="${tab}:${i+1}:${j}"`,
-        type:assetColumns[tab]?.includes(key) ? assetChoices() : selects[key] || (key === 'date' ? 'date' : 'text'),
+        type:assetColumns[tab]?.includes(key) ? assetChoices(key === 'video' ? 'video' : 'image') : selects[key] || (key === 'date' ? 'date' : 'text'),
       });
       return `<article class="row-card"><div class="row-bar"><strong>${esc(heading)}</strong><button class="button ghost" type="button" data-action="remove" data-tab="${tab}" data-row="${i+1}">Remove</button></div>
         <div class="fields">${columns.slice(0,main).map(render).join('')}</div>${main < columns.length ? `<details class="subsection"><summary>Additional details</summary>
@@ -259,7 +264,7 @@ function chapters() {
       return `<details class="accordion" data-chapter="${esc(name)}" ${opened.has(name) ? 'open' : ''}><summary>${esc(name)}</summary>
         <p class="hint">${esc(copy)}</p>${toggle ? `<label class="feature"><input type="checkbox" data-toggle="${toggle}" ${value ? 'checked' : ''}>Include this chapter</label>` : ''}
         <div ${toggle && !value ? 'hidden' : ''}>${prefix === 'intro' ? hypeIntro(opts, keys) : keys.length ? `<div class="fields">${keys.map(settingField).join('')}</div>` : ''}
-        ${tab ? `<div class="subsection">${table(tab)}</div>` : ''}</div></details>`;
+        ${[tab].flat().filter(Boolean).map(name => `<div class="subsection">${table(name)}</div>`).join('')}</div></details>`;
     }).join('');
 }
 function review() {

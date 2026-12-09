@@ -240,6 +240,38 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
 }
 .s-locker.is-photo-ready .locker-photo {opacity:1}
 
+/* The built-in bench throws a narrow line of light and a wider reflection onto the floor.
+   Both surfaces travel with the photograph when the member pans the room. */
+.locker-pan.is-clubhouse::after {
+  content:"";position:absolute;pointer-events:none;
+  left:19.6%;top:78.55%;width:57%;height:10.4%;
+  background:
+    radial-gradient(ellipse 49% 4% at 50% 2%,var(--team-accent),transparent),
+    radial-gradient(ellipse 49% 45% at 50% 16%,color-mix(in srgb,var(--team-red) 65%,transparent),transparent),
+    radial-gradient(ellipse 51% 62% at 50% 30%,color-mix(in srgb,var(--team-red) 44%,transparent),transparent);
+  opacity:.58;
+}
+.locker-pan.is-clubhouse::before {
+  content:"";position:absolute;z-index:1;pointer-events:none;
+  left:73.5%;right:0;top:18%;height:46%;
+  background:
+    radial-gradient(ellipse 80% 17% at 77% 72%,#bed5ed38,transparent),
+    radial-gradient(ellipse 20% 46% at 14% 40%,#bed5ed21,transparent);
+  opacity:.46;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-perf="low"]) .s-locker.active .locker-pan.is-clubhouse::before {
+    animation:clubhouse-screen-light 5.8s ease-in-out infinite alternate;
+  }
+  html:not([data-perf="low"]) .s-locker.active .locker-pan.is-clubhouse::after {
+    animation:clubhouse-bench-light 6.8s ease-in-out infinite alternate;
+  }
+  .football:is(.paused,.is-locker-sheet) .s-locker.active .locker-pan.is-clubhouse::before,
+  .football:is(.paused,.is-locker-sheet) .s-locker.active .locker-pan.is-clubhouse::after {animation-play-state:paused}
+  @keyframes clubhouse-screen-light {0%,52%,100% {opacity:.32} 24%,75% {opacity:.8}}
+  @keyframes clubhouse-bench-light {from {opacity:.38} to {opacity:.78}}
+}
+
 .locker-gift {
   position:absolute;left:calc(var(--x) * 1%);top:calc(var(--y) * 1%);z-index:1;translate:-50% -50%;
   display:grid;justify-items:center;gap:10px;padding:8px;border:0;background:none;color:var(--paper);

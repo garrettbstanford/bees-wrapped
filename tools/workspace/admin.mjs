@@ -85,7 +85,7 @@ try {
       const fans = JSON.parse(await readFile(arg,'utf8'));
       const days = extra[0] === undefined ? 90 : Number(extra[0]);
       if (!Number.isInteger(days) || days < 1 || days > 365) throw fail(400,'Use 1 to 365 days for fan link validity.');
-      const links = store.issue(id,fans,games,days).map(({id: recipient,token}) =>
+      const links = store.issue(id,fans,games,days,season).map(({id: recipient,token}) =>
         ({ id:recipient, url:`${origin}/recap/${id}/invite#${token}` }));
       console.log(JSON.stringify(links,null,2));
       break;

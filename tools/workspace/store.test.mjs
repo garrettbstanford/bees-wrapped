@@ -79,6 +79,12 @@ test('campaigns keep private, revocable links and publish a stable season separa
   assert.doesNotMatch(publicDemo, /passYds|box-score/);
   const validate = new Set(['game-01']);
   assert.throws(() => store.issue(campaign,[{id:'acct-01',name:'Parker',attended:['foreign-game']}],validate),/invalid/);
+  const member = {id:'member-test', name:'Sample', attended:[], donorClub:{level:'alumni',since:2024}};
+  const donorSeason = {season:2028, donorClub:{name:'Summit Club', levels:[{id:'alumni'}]}};
+  assert.throws(() => store.issue(campaign,[member],validate),/club level/);
+  assert.throws(() => store.issue(campaign,[{...member,donorClub:{level:'unknown'}}],validate,90,donorSeason),/club level/);
+  const [grant] = store.issue(campaign,[member],validate,90,donorSeason);
+  assert.deepEqual(JSON.parse(store.recipient(campaign,grant.token).payload).donorClub,member.donorClub);
   const [fan] = store.issue(campaign,[{id:'acct-01',name:'Parker',attended:['game-01','game-01']}],validate);
   assert.equal(store.editor(campaign,fan.token),undefined);
   assert.equal(store.recipient(campaign,teamLink),undefined);
