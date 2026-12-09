@@ -67,11 +67,14 @@ function boot({ ua = ANDROID_CHROME, memory, cores = 8, saveData, search = '', s
   }
   // A screen refreshing hz times a second, for ms: timers run in order at their time (or late ms after it, on a phone
   // too busy or saving power), and a frame asked for before a refresh comes on it, stamped with its time (or with
-  // stamp(time, refresh), as a browser that rounds it or takes it a little early or late would). Returns how many
-  // frames were asked for.
-  function refreshes(hz, ms, { late = 0, stamp = time => time } = {}) {
+  // stamp(time, refresh), as a browser that rounds it or takes it a little early or late would). A page busy(refresh)
+  // misses that refresh: nothing runs until the next one it takes. Returns how many frames were asked for.
+  function refreshes(hz, ms, { late = 0, stamp = time => time, busy = () => false } = {}) {
     const period = 1000 / hz, end = now + ms, from = asked;
-    for (let next = (Math.floor(now / period) + 1) * period; next <= end; next += period) {
+    // (the clock may end a run of another hz a hair off this one's refreshes)
+    for (let next = (Math.floor(now / period + 1e-6) + 1) * period; next <= end + 1e-6; next += period) {
+      const refresh = Math.round(next / period);
+      if (busy(refresh)) continue;
       for (;;) {
         let first = null;
         for (const entry of timers) if (entry[1].at + late < next && (!first || entry[1].at < first[1].at)) first = entry;
@@ -81,7 +84,7 @@ function boot({ ua = ANDROID_CHROME, memory, cores = 8, saveData, search = '', s
         first[1].callback();
       }
       now = next;
-      showFrames(stamp(now, Math.round(next / period)));
+      showFrames(stamp(now, refresh));
     }
     now = end;
     return asked - from;
@@ -197,8 +200,8 @@ test('the frame gate keeps a rate in whole refreshes on any screen, evenly', () 
 
 test('a paced loop asks only for the frames it draws on, evenly', () => {
   // Draws a second, frames asked for a second, and the refreshes between draws, over three seconds of a loop
-  const run = (page, rate, hz, options) => {
-    const loop = page.perf.loop(rate);
+  const run = (page, rate, hz, options, kind) => {
+    const loop = page.perf.loop(rate, kind);
     const stamps = [];
     const tick = now => { stamps.push(now); loop.next(tick); };
     page.refreshes(hz, 100);   // the processor check's frame
@@ -225,6 +228,12 @@ test('a paced loop asks only for the frames it draws on, evenly', () => {
   // Timers that run late would have the frame under way before it was asked for: it asks for each one instead,
   // and draws on time but for a frame each time it tries timers again (after one second, then two, four...).
   check(run(high(), 30, 60, { late: 20 }), 30, 2, 61, .97);
+  // Decoration never asks ahead of its own frames: it sets its timer as much sooner as timers ran late, and still
+  // draws on time.
+  check(run(high(), 30, 60, { late: 20 }, { even: false }), 30, 2, 31, .97);
+  check(run(high(), 30, 60, { late: 8 }, { even: false }), 30, 2, 31);
+  check(run(high(), 30, 120, { late: 12 }, { even: false }), 30, 4, 31, .97);
+  check(run(high(), 30, 60, {}, { even: false }), 30, 2);
 
   // Asked again while its frame is pending (a script seeing a class change in an earlier frame callback), a loop keeps
   // the frame the screen has been asked for: asked again, it would come a refresh later.
@@ -295,6 +304,119 @@ test('a paced loop asks only for the frames it draws on, evenly', () => {
     page.refreshes(60, 100);
     loop.stop();
     assert.ok(stamps.find(stamp => stamp > from) - from <= 1000 / 60 + .01, `quickened ${offset} ms on`);
+  }
+});
+
+test('the screen\'s pace is taken from the screen, not from a page that falls behind for a while', () => {
+  // The governor watches a chapter open while the page takes only every second, third or fourth refresh, or misses one
+  // now and then; then it takes every refresh again. A loop at 60 a second draws on every frame the page takes, and
+  // one at 30 never on two refreshes running, and both keep to their refreshes as soon as the page does.
+  const refreshesBetween = stamps => stamps.slice(1).map((t, i) => Math.round((t - stamps[i]) * .06));
+  const patterns = { 'every 2nd': i => i % 2 > 0, 'every 3rd': i => i % 3 > 0, 'every 4th': i => i % 4 > 0,
+    'every 3rd or 4th': i => i % 7 !== 0 && i % 7 !== 3, '1 in 6 missed': i => i % 6 === 0 };
+  for (const [rate, every] of [[() => 60, 1], [30, 2]]) {
+    for (const [name, busy] of Object.entries(patterns)) {
+      const page = boot({ memory: 8 }), loop = page.perf.loop(rate), stamps = [];
+      const tick = now => { stamps.push(now); loop.next(tick); };
+      page.ready();
+      page.refreshes(60, 1000);
+      loop.next(tick);
+      page.refreshes(60, 2000);
+      page.enter();
+      for (const behind of [true, false, true, false]) {
+        stamps.length = 0;
+        let taken = 0;
+        page.refreshes(60, 1500, { busy: i => (busy(i) && behind) || (taken++, false) });
+        const gaps = refreshesBetween(stamps).slice(1);
+        if (every === 1) assert.ok(Math.abs(stamps.length - taken) <= 1, `${name}: drawn on ${stamps.length} of the ${taken} frames taken`);
+        if (behind) assert.ok(gaps.every(gap => gap >= every), `${every === 1 ? 60 : 30} a second while ${name}: ${gaps.join('')}`);
+        else assert.ok(gaps.every(gap => gap === every), `${every === 1 ? 60 : 30} a second after ${name}: ${gaps.join('')}`);
+      }
+    }
+  }
+  // A screen that does slow down is followed: Safari showing 30 frames a second to save power, from the start or from
+  // partway through (stamps to the millisecond, timers held back), has the loops draw on every frame it shows and ask
+  // for no others, and when it stops, they keep to the screen's own refreshes again at once.
+  for (const [rate, every, kind] of [[() => 60, 1], [30, 2], [30, 2, { even: false }]]) {
+    for (const from of [0, 2000]) {
+      const page = boot({ ua: IPHONE }), loop = page.perf.loop(rate, kind), stamps = [];
+      const tick = now => { stamps.push(now); loop.next(tick); };
+      page.ready();
+      page.refreshes(from ? 60 : 30, 4000);   // the governor's watch of the cover, which asks for every frame, ends
+      loop.next(tick);
+      page.refreshes(60, from);
+      for (const [hz, each] of [[30, 1], [60, every]]) {
+        stamps.length = 0;
+        const asked = page.refreshes(hz, 3000, { late: hz === 30 ? 14 : 0, stamp: Math.round });
+        // the first frame on the slower screen may come a refresh late (a timer held back); none on the quicker one
+        const gaps = stamps.slice(1).map((t, i) => Math.round((t - stamps[i]) * hz / 1000)).slice(hz === 30 ? 2 : 0);
+        const label = `${every === 1 ? 60 : 30} a second${kind ? ', decoration,' : ''} at ${hz} Hz${from ? ', after 60' : ''}`;
+        assert.ok(gaps.every(gap => gap === each), `${label}: every ${each}, not ${gaps.join('')}`);
+        assert.ok(asked <= stamps.length + 4, `${label}: asked for ${asked} frames to draw ${stamps.length}`);
+      }
+    }
+  }
+  // On a screen that has only shown 30, a frame stamped late (Safari stamps a frame when the page's turn comes, and
+  // a long task held it up: a gap of a refresh and a half, then half of one), or two running, isn't taken for a
+  // return to 60.
+  for (const delays of [[17], [17, 15]]) {
+    for (const kind of [undefined, { even: false }]) {
+      const page = boot({ ua: IPHONE }), loop = page.perf.loop(30, kind), stamps = [];
+      const tick = now => { stamps.push(now); loop.next(tick); };
+      page.ready();
+      page.refreshes(30, 4000, { late: 14, stamp: Math.round });
+      loop.next(tick);
+      page.refreshes(30, 2000, { late: 14, stamp: Math.round });
+      const held = Math.round(page.window.performance.now() * .03) + 3;
+      stamps.length = 0;
+      page.refreshes(30, 3000, { late: 14, stamp: (time, refresh) => Math.round(time + (delays[refresh - held] || 0)) });
+      const label = `30 a second${kind ? ', decoration,' : ''} after ${delays.length > 1 ? 'two frames' : 'one frame'} stamped late`;
+      assert.ok(stamps.length >= 87, `${label}: drew ${stamps.length} in 3 s`);
+    }
+  }
+  // A phone that slows its screen partway through a chapter while timers run late (from 120 Hz to 60 or 90, from 60 to
+  // 30 to save power) has decoration, which won't ask for every frame then, keep to the new pace within a few frames,
+  // as other loops do, also with frames stamped as Safari stamps them: a few milliseconds after the refresh, when the
+  // page's turn comes (three different spreads of that, 5 s each).
+  for (const [from, to, late, delay] of [[120, 60, 10, 0], [90, 60, 10, 0], [120, 90, 10, 0], [60, 30, 10, 0],
+    [60, 30, 25, 0], [60, 30, 14, 14], [60, 30, 0, 14]]) {
+    for (const kind of [undefined, { even: false }]) {
+      const spreads = delay ? [78.233, 39.346, 11.135] : [78.233];
+      let drawn = 0, asked = 0;
+      for (const spread of spreads) {
+        const page = boot({ ua: delay ? IPHONE : ANDROID_CHROME, memory: 8 }), loop = page.perf.loop(30, kind);
+        let stamps = 0;
+        const tick = () => { stamps++; loop.next(tick); };
+        const noise = refresh => (Math.sin(refresh * spread) * 43758.5453 % 1 + 1) / 2;   // 0 to 1, fixed for each refresh
+        page.ready();
+        page.refreshes(from, 4000);
+        loop.next(tick);
+        page.refreshes(from, 2000);
+        stamps = 0;
+        asked += page.refreshes(to, 5000, { late, stamp: (time, refresh) => Math.round(time + noise(refresh) * delay) });
+        drawn += stamps;
+      }
+      const label = `30 a second${kind ? ', decoration,' : ''} from ${from} Hz to ${to}, timers ${late} ms late${delay ? `, stamps up to ${delay} ms late` : ''}`;
+      assert.ok(drawn >= spreads.length * (delay ? 142 : 147), `${label}: drew ${drawn} in ${spreads.length * 5} s`);
+      if (kind) assert.ok(asked <= drawn * 1.1 + 2 * spreads.length, `${label}: asked for ${asked} frames to draw ${drawn}`);
+    }
+  }
+  // A pace that isn't a whole number of the screen's refreshes, which no page falling behind could show (a phone going
+  // from 120 Hz to 90, or 144 to 120), is followed within a few frames.
+  for (const [from, to, rate, every] of [[120, 90, 'action', 1], [144, 120, 30, 4]]) {
+    for (const stamp of [time => time, Math.round]) {
+      const page = boot({ memory: 8 }), loop = page.perf.loop(rate), stamps = [];
+      const tick = now => { stamps.push(now); loop.next(tick); };
+      page.ready();
+      page.refreshes(from, 4000);
+      loop.next(tick);
+      page.refreshes(from, 2000, { stamp });
+      stamps.length = 0;
+      page.refreshes(to, 2000, { stamp });
+      const gaps = stamps.slice(1).map((t, i) => Math.round((t - stamps[i]) * to / 1000));
+      const label = `${rate} from ${from} Hz to ${to}${stamp === Math.round ? ', stamps to the millisecond' : ''}`;
+      assert.ok(gaps.slice(5).every(gap => gap === every), `${label}: every ${every}, not ${gaps.join('')}`);
+    }
   }
 });
 

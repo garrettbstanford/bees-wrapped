@@ -113,21 +113,75 @@
     // The screen's refresh interval: the time the frames seen lately span over the whole refreshes between them,
     // about the last 90 refreshes. One gap is only as exact as its stamps, and Firefox and Safari round those to the
     // millisecond, a tenth of a refresh at 120 Hz: enough to put a frame a refresh late or a rate on the wrong number
-    // of refreshes. Over that many refreshes it comes to a fraction of a percent. Gaps of one refresh (a frame asked
-    // for in the refresh after the one before) are kept apart too, the last five. When their mean is off the
+    // of refreshes. Over that many refreshes it comes to a fraction of a percent.
+    // Gaps of one refresh (a frame asked for in the refresh after the one before) show the screen's pace, and a change
+    // of it. The first few set it at once (Safari may show 30 frames a second from the start, to save power). After
+    // that, a quicker pace (a phone going from 60 Hz to 120) is taken from the last five, when their mean is off the
     // interval by more than an eighth, more than a millisecond, and well more than they vary among themselves, twice
-    // running, the screen has changed pace (a phone moving between 120 Hz and 60, or Safari showing 30 frames a
-    // second to save power), and the interval starts again from them. A dropped frame here and there, a gap of two,
-    // is left out of that mean.
+    // running (a dropped frame here and there, a gap of two, is left out of that mean). Not while two of the gaps left
+    // out aren't a whole number of refreshes at that pace, though: frames Safari stamps late (below) split gaps into
+    // long and short ones, and the short ones alone make a pace no screen has. A slower pace needs more: on a page
+    // that can't keep up, the next frame comes two or three refreshes on, and taken for the screen's pace that would
+    // have a loop pass over frames it should draw on, and draw on frames it should pass over. So a slower pace a whole
+    // number of refreshes long (Safari starting to save power, a phone dropping from 120 Hz to 60) is taken from half
+    // a second of one-refresh gaps alike, with no gap among them that pace couldn't make. One that isn't (a phone
+    // dropping from 120 Hz to 90), which a page that falls behind can't show, is taken from three.
+    // And on a slower pace, a gap it couldn't make but the quickest pace seen could brings the interval back to that
+    // one at once, before any loop goes by it.
+    // Safari stamps a frame when the page's turn comes, not with its refresh, so a turn held up makes one gap that
+    // much longer and the next one or two that much shorter. A short gap that makes a whole number of refreshes with
+    // the one or two before it, one of them long, is such a frame, not the quickest pace, and is passed over. So is a
+    // long one, once, until the quickest pace has been seen, not just assumed (Safari may save power from the start):
+    // the gaps after it tell. Once it has been seen, a long gap it could make is taken for it at once. Stamped that
+    // way, the gaps of a pace well slower than the one before (60 Hz to 30, 120 to 60) spread around it, more than an
+    // eighth off it and off any whole number of refreshes at the pace before, which Chrome and Firefox, stamping
+    // frames with their refresh, never show. Such gaps count toward it loosely, and it is taken from five once their
+    // mean is a whole number of refreshes at the pace before, or else from the last eight, never from three: a mean
+    // that isn't may come from the spread, not the screen. A Safari page falling behind may be taken for a slower
+    // screen that way for a moment, until a gap that pace couldn't make.
+    // Taking the screen for quicker than it is costs little: a frame asked for a little early.
     function meter() {
-      const ones = [], spans = [];
-      let total = 0, off = 0;
+      const ones = [], spans = [], slower = [], recent = [];   // recent: the last two gaps
+      let total = 0, off = 0, since = 0, slowerSum = 0, from = 0, quickest = 1000 / 60;   // phones' screens: 60 or more
+      // quickest not yet seen; a long gap passed over; gaps loosely like the slower run's
+      let assumed = true, held = false, uneven = false;
+      // How far gap is from a whole number of refreshes interval ms long, in refreshes
+      const fit = (gap, interval) => Math.abs(gap / interval - Math.max(1, Math.round(gap / interval)));
       return {
         interval: 1000 / 60,
         noted: -Infinity,
         // A frame, gap ms after the last one seen; one: it is the refresh after that one
         see(at, gap, one) {
-          if (one && gap > 2 && gap < 70) {   // not two frames on one refresh, or a stall
+          if (gap <= 2) return;   // two frames on one refresh
+          // a gap this pace couldn't make but the quickest could
+          const odd = gap < 70 && quickest < this.interval * .7 && fit(gap, this.interval) > .2
+            && fit(gap, quickest) < .15;
+          const before = recent.slice(), wasHeld = held;
+          recent.push(gap);
+          if (recent.length > 2) recent.shift();
+          held = false;
+          if (odd && gap < this.interval) {   // a frame before it stamped late?
+            for (let n = 1, sum = gap; n <= before.length; n++) {
+              sum += before[before.length - n];
+              if (before.slice(-n).some(value => value > this.interval * 1.15) && fit(sum, this.interval) < .15) return;
+            }
+          }
+          if (odd && assumed && gap > this.interval && !wasHeld) { held = true; return; }   // stamped late itself?
+          if (odd) {   // back to the quickest pace
+            ones.length = slower.length = off = 0;
+            spans.length = 0;
+            spans.push(quickest * 24, 24);
+            total = 24;
+            return this.count();
+          }
+          // A gap like those of the slower run so far: within an eighth of their pace (stamps rounded to the
+          // millisecond put some nearer the interval than the pace), or loosely, as Safari stamps them (above)
+          const pace = slowerSum / slower.length, apart = Math.abs(gap - pace), offBeat = fit(gap, from) > .15;
+          const alike = slower.length > 0 && apart <= Math.max(pace * .12, 1.2);
+          const loose = slower.length > 0 && !alike && apart < pace * .45 && offBeat && pace > from * 1.5;
+          // a gap it couldn't make, not even loosely (frames it spans stamped that way)
+          if (slower.length && fit(gap, pace) > (offBeat ? .45 : .25)) slower.length = 0;
+          if (one && gap < 70) {   // not a stall
             this.noted = at;
             ones.push(gap);
             if (ones.length > 5) ones.shift();
@@ -139,13 +193,43 @@
             // their mean, and how far it may be off from the gaps' spread alone
             const mean = sum / count;
             const spread = count > 1 ? Math.sqrt(Math.max(0, squares - sum * mean) / (count - 1) / count) : 0;
-            if (Math.abs(mean - this.interval) < Math.max(this.interval * .12, spread * 4, 1.2)) off = 0;
-            else if (total < 24 || ++off > 1) {   // on little to go on yet, at once
+            const near = Math.max(this.interval * .12, spread * 4, 1.2), settled = total >= 24;
+            let stray = 0;   // gaps left out that aren't a whole number of refreshes at that mean: not frames dropped
+            for (const value of ones) {
+              if (!(value > middle * .6 && value < middle * 1.5) && fit(value, mean) > .2) stray++;
+            }
+            if (mean < this.interval && stray > 1) off = 0;   // quicker, but too uneven to go by
+            else if (Math.abs(mean - this.interval) < near) {
+              off = 0;
+              if (settled) {
+                if (this.interval < quickest * 1.1) assumed = false;
+                quickest = Math.min(quickest, this.interval);
+              }
+            } else if (mean > this.interval && settled) off = 0;   // slower: below
+            else if (!settled || ++off > 1) {   // on little to go on yet, at once
               spans.length = total = off = 0;
               for (const value of ones) {
                 if (value > middle * .6 && value < middle * 1.5) { spans.push(value, 1); total++; }
               }
               return this.count();
+            }
+            // Once settled, a slower gap: like those of the run so far, or the first of a new run
+            if (!alike && !loose) slower.length = 0;
+            if (settled && (slower.length || gap > this.interval + Math.max(this.interval * .12, 1.2))) {
+              if (!slower.length) { since = at - gap; slowerSum = 0; from = this.interval; uneven = false; }
+              if (loose) uneven = true;
+              slower.push(gap);
+              slowerSum += gap;
+              if (slower.length > 8) slowerSum -= slower.shift();   // the last eight
+              const whole = fit(slowerSum / slower.length, from) < .15;   // of the pace the run began on
+              if (uneven ? slower.length >= (whole ? 5 : 8) : whole ? slower.length >= 8 && at - since >= 500
+                : slower.length >= 3) {
+                spans.length = total = off = 0;
+                for (const value of slower) { spans.push(value, 1); total++; }
+                ones.splice(0, ones.length, ...slower.slice(-5));
+                slower.length = 0;
+                return this.count();
+              }
             }
           }
           const steps = Math.round(gap / this.interval), miss = Math.abs(gap / this.interval - steps);
@@ -191,13 +275,19 @@
     // the frame under way before it was asked for and come a refresh late: while timers run late, it asks at once,
     // and the caller is shown each frame until its own is due. About once a second, asked for on a frame, it also
     // asks for the next one, to keep the screen's pace current. Returns a function that calls the frame off.
+    // With even false (decoration, where a viewer can't tell a frame that comes a refresh late now and then), it never
+    // asks for frames ahead of its own: on a busy phone, where timers keep running late, asking for every frame would
+    // cost the page a frame on every refresh for a picture drawn on one in two. It sets its timer as much sooner as
+    // the last two ran late instead, so a phone holding timers back by about the same each time still has it ask in
+    // time.
     // In Chromium, while nothing else on the page moves, a frame asked for in the refresh after the last one runs at
     // once, stamped with that refresh, and is passed over: a loop due every second refresh then costs a frame on each,
     // as it would asking for every one. While anything else moves, the frame waits for its refresh, and that is saved.
     let stamp = 0, lateUntil = 0, lateFor = 1000;
+    const lags = [];   // how late the last two timers ran, in ms
     const frameAt = (time, callback) => request(time, callback).cancel;
     // The same, as { cancel(), waiting }: waiting while the frame is not yet asked for
-    function request(time, callback) {
+    function request(time, callback, even = true) {
       let raf = 0, timer = 0, probing = false, probed = false;
       const ask = then => {
         timer = 0;
@@ -211,23 +301,29 @@
       };
       const plan = () => {
         probing = false;
-        const refresh = display.interval, now = performance.now(), on = (time - stamp) / refresh;
-        // Refreshes on from the last frame. While the pace is known only roughly, the count leans a little early: a
-        // frame shown early is passed over and the next one asked for, but one asked for late can't be had back.
+        const refresh = display.interval, now = performance.now(), on = Math.max(0, (time - stamp) / refresh);
+        // Refreshes on from the last frame (a loop yet to draw is due at once). While the pace is known only roughly,
+        // the count leans a little early: a frame shown early is passed over and the next one asked for, but one asked
+        // for late can't be had back.
         const steps = Math.max(1, Math.ceil(on - .02 - Math.min(.5, display.doubt * on)));
         // Trying timers again after they ran late, it wakes a refresh sooner: late again, it still asks in time.
-        const wake = stamp + (steps - (lateFor > 1000 ? 1.6 : .6)) * refresh;
-        if (!stamp || steps === 1 || now < lateUntil || wake - now < 1) ask(callback);
+        // Decoration wakes as much sooner as the last two timers both ran late.
+        const due = stamp + (steps - .6) * refresh;
+        const wake = due - (even ? (lateFor > 1000 ? refresh : 0) : lags.length ? Math.max(0, Math.min(...lags)) : 0);
+        if (!stamp || steps === 1 || (even && now < lateUntil) || (even ? wake : due) - now < 1) ask(callback);
         else if (!probed && now - display.noted > 1000 && now - stamp < refresh * .9) {
           probing = probed = true;
           ask(at => time - at <= display.interval * .02 ? callback(at) : plan());   // the frame, if it is due
         } else {
+          const set = Math.max(now, wake);
           timer = setTimeout(() => {
             const late = performance.now() - wake > refresh * .45;
+            lags.push(performance.now() - set);
+            if (lags.length > 2) lags.shift();
             if (late) lateUntil = performance.now() + lateFor;
             lateFor = late ? Math.min(lateFor * 2, 16000) : 1000;
             ask(callback);
-          }, wake - now);
+          }, set - now);
         }
       };
       plan();
@@ -241,7 +337,8 @@
     // loop is next due at its rate, and stop() calls that off. due(now) is the same gate, for frames the loop asked
     // for itself. Called again while a frame is pending, it keeps that frame if the screen has been asked for it
     // (asked again, it would come a refresh later) or if it is due no later, and runs the latest callback on it.
-    function loop(rate = 'action') {
+    // { even: false } is for decoration, as for request.
+    function loop(rate = 'action', { even = true } = {}) {
       const space = spacer(rate);
       let drawn = -Infinity, asked = null, at = 0, then = null;
       const due = now => {
@@ -250,7 +347,7 @@
         return true;
       };
       const run = now => {
-        if (!due(now)) { asked = request(at = drawn + space(display.interval), run); return; }
+        if (!due(now)) { asked = request(at = drawn + space(display.interval), run, even); return; }
         asked = null;
         then(now);
       };
@@ -259,7 +356,7 @@
         const time = drawn + space(display.interval);
         if (asked && (!asked.waiting || time >= at)) return;
         asked?.cancel();
-        asked = request(at = time, run);
+        asked = request(at = time, run, even);
       }
       return {
         next, due,

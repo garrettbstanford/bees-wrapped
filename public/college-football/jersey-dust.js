@@ -293,8 +293,9 @@
   const held = () => root.classList.contains('is-loading') || frame.classList.contains('paused');
   const dusty = () => !perf.low && !reducedMotion.matches;
   // With only the dust to draw, the page is asked for the dust's own frames and no others (perf.js, loop): just
-  // asking for a frame has the browser run a frame of its own work, and the dust wouldn't be drawn in it.
-  const dustFrames = perf.loop(30);
+  // asking for a frame has the browser run a frame of its own work, and the dust wouldn't be drawn in it. Nor for
+  // every frame while timers run late, on a busy phone: a mote that drifts a refresh late now and then can't be seen.
+  const dustFrames = perf.loop(30, { even: false });
   let raf = 0, last = 0, until = Infinity, awake = 0;
   const everyFrame = () => { raf = requestAnimationFrame(tick); };
   const dustFrame = now => tick(now, true);
