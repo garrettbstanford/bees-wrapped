@@ -301,6 +301,7 @@
   const share = find('.heroes-share');
   const lineup = find('.heroes-lineup');
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
+  const clock = window.storyTheme.createChapterClock(slide);
   let phase, heroIndex = 0, timer, shareFile;
 
   function statPairs(hero) {
@@ -540,7 +541,7 @@
   }
 
   function show(name) {
-    clearTimeout(timer);
+    clock.cancel(timer);
     sparks.hidden = true;
     sparkTime = emission = 0;
     particles.length = 0;
@@ -557,7 +558,7 @@
     panel.hidden = false;
     if (reduce.matches && name === 'teaser') readyToReveal();
     if (reduce.matches && (name === 'opening' || name === 'games')) {
-      timer = setTimeout(advance, name === 'opening' ? 1500 : 1050);
+      timer = clock.after(advance, name === 'opening' ? 1500 : 1050);
     }
   }
 
@@ -609,7 +610,7 @@
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== slide) return;
     holdArrow(false);
-    clearTimeout(timer);
+    clock.cancel(timer);
     syncSparks();
     if (phase) slide.setAttribute('data-resumed', '');
   });

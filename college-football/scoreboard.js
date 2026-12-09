@@ -282,7 +282,9 @@
     // middle of the chapter change, only to find the board already built for them.
     let sizes = null;
     const measured = () => [face.clientWidth, face.clientHeight, rig.clientWidth, rig.clientHeight];
+    const nearby = () => slide.matches('.active') || slide.previousElementSibling?.matches('.active');
     function setup() {
+      if (!nearby()) return;
       const [fv, fh, rw, rh] = sizes || measured();
       if (!fv || !fh || !rw || !rh) return;
       const lettered = typeset();
@@ -931,7 +933,6 @@
           halt();
           mend();
         }
-        if (active) later(setup);   // a change of drawing level while the board was up waits until it has gone
         active=false;
         return;
       }
@@ -949,6 +950,18 @@
       if(frame.classList.contains('paused')||document.hidden) halt();
       else if(!raf && !nap && !pace && (clock<end || !resting())) raf=requestAnimationFrame(tick);
     }
+    // Keep the exit intact, then give the backing stores back before later chapters need them.
+    frame.addEventListener('slidehidden', ({detail}) => {
+      if (detail !== slide || slide.matches('.active')) return;
+      halt();
+      mend();
+      release(screen, reflections, trim, glow, dark, lit, blank, glyphSheet);
+      layout = mesh = dark = lit = blank = glyphSheet = null;
+      leaving = false;
+    });
+    frame.addEventListener('slideenter', ({detail}) => {
+      if (detail === slide.previousElementSibling) later(setup);
+    });
     const sizer = new ResizeObserver(() => { sizes = measured(); setup(); });
     sizer.observe(rig);
     sizer.observe(face);

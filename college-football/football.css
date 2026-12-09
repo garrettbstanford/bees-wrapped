@@ -177,7 +177,7 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
 .football:is(.is-picking,[data-active-slide~="opening-chapter"]) :is(.top,.bottom) {z-index:9}
 .football.is-picking .story-lockup {color:var(--white)}
 .football[data-active-slide~="opening-chapter"]:not(.is-picking) .story-lockup {opacity:0;visibility:hidden}
-.football[data-active-slide~="opening-chapter"] :is(.pause-glyph,.toast) {visibility:hidden}
+.football[data-active-slide~="opening-chapter"] .toast {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   .football .story-lockup {transition:color .3s,opacity .4s ease,visibility 0s}
   .football[data-active-slide~="opening-chapter"]:not(.is-picking) .story-lockup {
@@ -671,7 +671,10 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
   transition-delay:0s,.42s,0s;
 }
 .football #close:disabled {pointer-events:none}
-.football.shared .header-actions {display:none}   /* a shared link never shows the opening screen or the X */
+.football.shared .header-actions {position:absolute;right:var(--opening-gutter)}
+.football.shared #close {display:grid}
+.football.shared .shared-pill {transition:opacity .35s ease,visibility .35s}
+.football.shared.show-pause-controls .shared-pill {opacity:0;visibility:hidden}
 .header-bubble {
   position:relative;
   grid-area:1/1;
@@ -891,6 +894,8 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 .football.light .seg.done::before {background:var(--black)}
 /* The current dot is a 35px pill, with the same room around it, so the gaps down the column stay even */
 .football .seg.current {height:calc(35px + var(--seg-room))}
+.football .seg.current::before {background:#1119;box-shadow:inset 0 0 0 1px #fff6}
+.football.light .seg.current::before {background:#fff8;box-shadow:inset 0 0 0 1px #0006}
 /* The fill runs down the pill from empty: a pill of its own sliding down from above the top (styles.css), so its
    leading edge is round, cut to the dot's own rounded shape (border-radius). A dot ahead of the current one has run
    back to empty, and one behind it is white already, so only the current one's shows. */
@@ -944,7 +949,31 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 .sound-char {display:inline-block}   /* app.js splits the label into letters */
 .football.shared .bottom > #pause {display:grid}
 .story-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.football:is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
+.football:not(.show-pause-controls):is(.is-picking,.awaiting-swipe,[data-active-slide~="opening-chapter"]) #mute {translate:calc(100% + var(--control-gap)) 0}
+.football.show-pause-controls .intro-sound-label {opacity:0}
+.football.show-pause-controls .slide.active,
+.football.show-pause-controls .slide.active::before,
+.football.show-pause-controls .slide.active::after {animation-play-state:paused!important}
+.football button.pause-glyph {border:0;padding:0;cursor:pointer}
+.football .pause-glyph .ic-play,.football.paused .pause-glyph .ic-pause {display:none}
+.football.paused .pause-glyph .ic-play {display:inline}
+.football .pause-glyph:focus-visible {outline:2px solid var(--team-paper);outline-offset:3px;opacity:1;scale:1}
+.football.paused:not(.is-picking) .pause-glyph {pointer-events:auto}
+.football.show-pause-controls:not(.is-picking) .pause-glyph {z-index:4}
+.football.show-pause-controls:not(.is-picking) .pause-glyph::before {
+  /* One tap resumes over the frozen chapter. The header, chapter dots and toolbar sit above it. */
+  content:"";position:absolute;inset:-100cqh -100cqw;
+}
+.football.is-picking .pause-glyph {display:none}
+/* The open member card covers the entire chapter with controls. Keep a pause target in the usual corner. */
+.football[data-member-card="open"]:not(.paused) .pause-glyph {
+  inset:auto 18px calc((var(--recap-toolbar-height) - 44px) / 2) auto;
+  width:44px;height:44px;margin:0;scale:1;opacity:1;pointer-events:auto;
+}
+.football.show-pause-controls:not(.shared,.is-picking,[data-active-slide~="opening-chapter"]) .progress,
+.football.show-pause-controls[data-active-slide~="opening-chapter"] .story-lockup {visibility:visible;opacity:1}
+/* The pack reveal or the open member card can hide the header even after the cover returns. */
+.football:is(.show-pause-controls,.is-picking) > .top {visibility:visible!important;opacity:1!important}
 @media (prefers-reduced-motion:no-preference) {
   /* The skip button pops in like the sound button (sound-button-in), once the film has faded up, and shrinks away.
      The press rule repeats the entrance so a tap mid-fade doesn't cut it short; [hidden] comes last to win over it. */

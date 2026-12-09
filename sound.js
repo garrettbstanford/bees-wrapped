@@ -615,7 +615,8 @@ window.sound = (() => {
       }
       // An answered call keeps its current frame when the viewer opens the recap again.
       if (v === openingVideo || v === entryClip || v.closest('.s-coach.has-video-started') ||
-          (v.hasAttribute('data-entry-clip') && !v.closest('.moment-cut'))) continue;
+          (v.hasAttribute('data-entry-clip') && (v.dataset.src || !v.closest('.moment-cut'))) ||
+          (v.dataset.src && v.closest('.slide').querySelector('[data-video-accept]'))) continue;
       const p = v.play();
       if (p) p.then(() => {
         const slide = v.closest('.slide');

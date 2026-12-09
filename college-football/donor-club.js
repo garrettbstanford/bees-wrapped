@@ -714,8 +714,9 @@
     edges.right.classList.toggle('is-on', right);
   }
 
+  const panClock = window.storyTheme.createChapterClock(locker);
   function wake() {
-    if (!loop && locker.classList.contains('active')) loop = requestAnimationFrame(step);
+    if (!loop && locker.classList.contains('active')) loop = panClock.frame(step);
   }
   function step(now) {
     loop = 0;
@@ -732,7 +733,7 @@
     shownY += (lookY - shownY) * (1 - Math.exp(-dt / 140));
     paint();
     const settled = Math.abs(look - shown) < 1e-4 && Math.abs(lookY - shownY) < 1e-4 && !velocity;
-    if (!settled || drag) loop = requestAnimationFrame(step);
+    if (!settled || drag) loop = panClock.frame(step);
     else lastTime = 0;
   }
   function noteExplored(amount) {
@@ -927,6 +928,7 @@
       video.playsInline = true;
       video.preload = 'none';
       video.controls = true;
+      video.dataset.entryClip = '';
       media.append(video);
       card.classList.add('has-video');
     } else if (message.photo) {
@@ -1099,6 +1101,25 @@
   const film = bodies.footage.querySelector('.locker-film');
   const filmPlay = film.querySelector('.locker-film-play');
   const filmPlayer = film.querySelector('.locker-film-player');
+  let releaseFilm;
+  const pausedClips = new Set();
+  function syncLockerMedia() {
+    if (!locker.matches('.active')) { pausedClips.clear(); return; }
+    if (locker.hasAttribute('data-paused') || document.hidden) {
+      for (const video of locker.querySelectorAll('video')) {
+        if (video.paused || video.ended) continue;
+        pausedClips.add(video);
+        video.pause();
+      }
+    } else {
+      for (const video of pausedClips) {
+        if (video.isConnected && !video.closest('[hidden],[inert]')) video.play().catch(() => {});
+      }
+      pausedClips.clear();
+    }
+  }
+  new MutationObserver(syncLockerMedia).observe(locker, {attributeFilter:['class','data-paused']});
+  document.addEventListener('visibilitychange', syncLockerMedia);
   if (footage) {
     bodies.footage.querySelector('.locker-film-title').textContent = footage.title ?? '';
     if (footage.poster) film.style.setProperty('--film-poster', `url("${asset(footage.poster)}")`);
@@ -1111,6 +1132,7 @@
         player.src = asset(footage.video);
         player.playsInline = true;
         player.controls = true;
+        player.dataset.entryClip = '';
         player.autoplay = true;
       } else if (youtube) {
         player = document.createElement('iframe');
@@ -1126,6 +1148,7 @@
         return;
       }
       filmPlayer.replaceChildren(player);
+      if (player.localName === 'iframe') releaseFilm = window.storyTheme.bindChapterYouTube(player, locker);
       filmPlayer.hidden = false;
       filmPlay.hidden = true;
       window.sound?.highlight(locker, true);
@@ -1145,6 +1168,8 @@
   }
   function stopFootage() {
     if (filmPlayer.hidden) return;
+    releaseFilm?.();
+    releaseFilm = null;
     filmPlayer.replaceChildren();
     filmPlayer.hidden = true;
     filmPlay.hidden = false;

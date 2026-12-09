@@ -443,6 +443,7 @@
 
   // A flurry's hearts are kept once made and sent up again by the next one: taking a heart out of the page as it
   // fades costs a phone a layout of the whole story, a dozen times a flurry.
+  const heartClock = window.storyTheme.createChapterClock(slide);
   const spareHearts = [];
   function rest(heart) {
     heart.classList.remove('jersey-heart-flurry');
@@ -456,7 +457,7 @@
   }
 
   function stopHeartFlurries() {
-    clearTimeout(heartTimer);
+    heartClock.cancel(heartTimer);
     hearts.querySelectorAll('.jersey-heart-flurry').forEach(rest);
   }
 
@@ -470,13 +471,13 @@
       heart.classList.add('jersey-heart-flurry');
       delay += 12 + Math.round(Math.random() * 94);
     }
-    heartTimer = setTimeout(playHeartFlurry, delay + 1300 + Math.random() * 4300);
+    heartTimer = heartClock.after(playHeartFlurry, delay + 1300 + Math.random() * 4300);
   }
 
   function syncHeartFlurries() {
     stopHeartFlurries();
     if (!document.hidden && !reducedMotion.matches && slide.matches('.active.is-jersey-preview')) {
-      heartTimer = setTimeout(playHeartFlurry, 1000 + Math.random() * 2100);
+      heartTimer = heartClock.after(playHeartFlurry, 1000 + Math.random() * 2100);
     }
   }
   reducedMotion.addEventListener('change', syncHeartFlurries);
@@ -940,7 +941,7 @@
     if (event.detail === slide) {
       if (slide.matches('.active') && !reducedMotion.matches) blendLighting(readLighting(), true);
       if (editor.contains(document.activeElement)) document.activeElement.blur();
-      clearTimeout(heartTimer);
+      heartClock.cancel(heartTimer);
     }
   });
   frame.addEventListener('slidehidden', event => {

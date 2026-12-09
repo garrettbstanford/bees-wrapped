@@ -30,6 +30,13 @@ window.footballSeason = {
     "openingEmblem": "/byu-preview/college-football/team-media/byu-stretch-y.png",
     "loadingMark": "/byu-preview/college-football/team-media/byu-stretch-y.png"
   },
+  "music": {
+    "track": "/byu-preview/college-football/team-media/byu-fight-song.mp3",
+    "start": 0.15,
+    "loopStart": 0.15,
+    "loopEnd": 64.91,
+    "fadeIn": 0.12
+  },
   "highlight": {
     "id": "byu-2026-notre-dame",
     "title": "A Night to Remember"
@@ -714,6 +721,13 @@ window.footballSeason = {
   },
   "finalePage": "/byu-preview/college-football/finale/index.html",
   "mediaCredits": [
+    {
+      "label": "BYU Cougars Fight Song (loop edit)",
+      "author": "Project-supplied recording",
+      "source": "",
+      "license": "",
+      "licenseUrl": ""
+    },
     {
       "label": "BYU Stretch Y athletic mark",
       "author": "BYU Athletics",

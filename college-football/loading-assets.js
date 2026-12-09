@@ -21,7 +21,7 @@
       videos: images(season.introVideo),
     },
     later: [
-      { videos: [...new Set(athleteCuts.map(video => video.src).filter(Boolean))] },
+      { videos: [...new Set(athleteCuts.map(video => video.dataset.src).filter(Boolean))] },
       { images: art('scoreboard-night.webp') },
       chapter('.s-championship') && {
         images: images(season.championship?.background, season.championship?.photo,

@@ -101,51 +101,7 @@
   let press, lastTap, backTimer;
   let marker, lastQuestionLetter, questionTimer;
 
-  // All delays and JS-driven motion use time spent playing this chapter. A
-  // parked clock schedules no frames or timeouts while another chapter is up.
-  const clock = (() => {
-    const jobs = new Set();
-    let running = false, elapsed = 0, started = 0;
-    const now = () => elapsed + (running ? performance.now() - started : 0);
-    function arm(job) {
-      const run = () => {
-        if (!running || !jobs.delete(job)) return;
-        if (job.at === null) job.callback(now());
-        else job.callback();
-      };
-      job.id = job.at === null ? requestAnimationFrame(run) : setTimeout(run, Math.max(0, job.at - now()));
-    }
-    function disarm(job) {
-      if (job.at === null) cancelAnimationFrame(job.id);
-      else clearTimeout(job.id);
-    }
-    function schedule(callback, at) {
-      const job = {callback, at};
-      jobs.add(job);
-      if (running) arm(job);
-      return job;
-    }
-    return {
-      now,
-      frame: callback => schedule(callback, null),
-      after: (callback, delay) => schedule(callback, now() + delay),
-      whenPlaying(callback) {
-        if (running) callback();
-        else schedule(callback, now());
-      },
-      cancel(job) { if (jobs.delete(job)) disarm(job); },
-      play(enabled) {
-        if (enabled === running) return;
-        elapsed = now();
-        started = performance.now();
-        running = enabled;
-        for (const job of jobs) {
-          if (running) arm(job);
-          else disarm(job);
-        }
-      },
-    };
-  })();
+  const clock = window.storyTheme.createChapterClock();
   let onChapter = false, initialized = false, nextStep = null, playing = false;
   // Animations held still for a while, each set to start again together: everything in the chapter while it is
   // paused or off screen, the intro while its stopwatch clip loads, and the questions while one step fades out.
@@ -188,6 +144,7 @@
     ?? (settings?.replaceStadium && settings.locations?.length && stages[0].options.find(option =>
       option !== sharedRoom && option !== sharedTailgate && option.label === settings.locations[0].label?.trim()));
   const preparedVenues = new Map();
+  const movingVenues = new Map();
   let venueQueue = Promise.resolve(), result;
   function prepareVenue(venue) {
     if (!preparedVenues.has(venue)) {
@@ -208,6 +165,7 @@
       return lighting;
     }
     if (venue !== sharedRoom && venue !== sharedTailgate) return;
+    if (edgeSources.has(venue) && window.storyPerf?.low) return;
     const sources = [];
     async function read(path) {
       const picture = await loadPixels(path);
@@ -226,7 +184,15 @@
     } finally {
       for (const bitmap of sources) bitmap.close();
     }
-    return installVenue(venue, sceneArt);
+    if (!sceneArt) return;
+    // The personalized still survives the chapter. Rebuild only the moving layers on a return.
+    if (!edgeSources.has(venue)) await installVenue(venue, sceneArt.canvas);
+    if (onChapter && !window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) {
+      movingVenues.set(venue, playVenue(venue, sceneArt));
+    } else {
+      sceneArt.canvas.width = sceneArt.canvas.height = 0;
+      if (!onChapter && !window.storyPerf?.low) preparedVenues.delete(venue);
+    }
   }
   function loadResult() {
     return result ??= import(new URL('gameday-result.js', base)).then(({setupGamedayResult}) =>
@@ -433,21 +399,14 @@
     return !perf || perf.high ? 30 : viewSharp(view) ? 20 : 0;
   }
 
-  async function installVenue(venue, sceneArt) {
-    if (!sceneArt) return;
-    // The encoder copies the finished picture back from where it was drawn, a large copy, in a moment of its own. It
-    // takes that copy at once, so the venue can start to move straight after.
+  async function installVenue(venue, canvas) {
+    // Encode the personalized still once, between frames. It also supplies the export and blurred edges.
     const art = await artTools();
     await art.spareTime();
-    const encoded = encodeArt(sceneArt.canvas, .9);
-    // The low tier shows the same still for the rest of the recap. Its PNG
-    // and preview only need the encoded picture, so release the live layers.
-    if (!window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) playVenue(venue, sceneArt);
-    const decorated = await encoded;
+    const decorated = await encodeArt(canvas, .9);
     if (!decorated) return;
     const still = await loadArt(decorated);
     if (!still) { URL.revokeObjectURL(decorated); return; }
-    if (initialized) await new Promise(resolve => clock.whenPlaying(resolve));
     await art.spareTime();
     // The blur itself is at most 384 pixels along its longest side.
     const ratio = Math.min(1, 384 / Math.max(still.naturalWidth, still.naturalHeight));
@@ -505,6 +464,13 @@
     }
     venueSyncs.add(sync);
     sync();
+    return () => {
+      venueSyncs.delete(sync);
+      cancelAnimationFrame(request);
+      syncVideo?.(null, false);
+      canvas.remove();
+      canvas.width = canvas.height = 0;
+    };
   }
   const venueByImage = new Map(stages[0].options.filter(option => option.image).map(option => [option.image, option]));
   const isVenue = (image, venue) => venueByImage.get(image.src) === venue;
@@ -1253,14 +1219,6 @@
     content.inert = false;
     heading.focus({ preventScroll:true });
     presentQuestion();
-    artTools().then(async art => {
-      for (const venue of stages[0].options) {
-        await new Promise(resolve => clock.whenPlaying(resolve));
-        await art.spareTime();
-        if (window.storyPerf?.low) return; // showScene prepares each location when selected.
-        await prepareVenue(venue);
-      }
-    });
   }
   intro.addEventListener('animationstart', event => {
     if (event.target !== intro || event.animationName !== 'loadout-intro-backdrop') return;
@@ -1370,7 +1328,10 @@
     if (!introSeen) preloadStopwatch();
     onChapter = true;
     syncPlayback();
-    if (initialized) return;
+    if (initialized) {
+      prepareVenue(stages[0].options[step === 0 ? preview : choices[0]]);
+      return;
+    }
     initialized = true;
     introContinue.hidden = motion.matches;
     intro.hidden = false;
@@ -1382,6 +1343,14 @@
       for (const view of views) paintEdge(view);
     });
     if (!playing) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);
+  });
+  frame.addEventListener('slidehidden', ({detail}) => {
+    if (detail !== slide || onChapter) return;
+    for (const [venue, dispose] of movingVenues) {
+      dispose();
+      preparedVenues.delete(venue);
+    }
+    movingVenues.clear();
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
