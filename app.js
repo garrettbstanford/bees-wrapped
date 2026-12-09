@@ -211,8 +211,8 @@
   function openingHoldsFilm() {
     return openingLeadRemaining > 0 || (openingCardRemaining > openingCardOverlap && !openingResumeWait);
   }
-  // The media compositor can advance while the story clock is busy. Keep the
-  // stadium on an opaque surface that can only receive frames before the cut.
+  // Keep the stadium visible until the titles cover it. Then use the same
+  // surface to hold a decoded player frame for the cut back to the film.
   function guardOpeningCut(video, cue) {
     const cover = document.createElement('canvas');
     cover.className = 'opening-stadium-frame';
@@ -220,17 +220,22 @@
     const context = cover.getContext('2d', {alpha:false});
     video.after(cover);
     let request = 0, painted = -1;
-    const shot = {cover, cue, released:false, unavailable:false, frameTime:-1, sample, stop};
+    const shot = {cover, cue, cued:false, playerPainted:false, released:false, unavailable:false, frameTime:-1, sample, stop};
     function sample(time) {
       if (video.seeking || video.readyState < 2) return;
       shot.frameTime = time;
       if (!shot.released && (time >= cue || video.currentTime >= cue)) {
         if (!video.paused) video.pause();
+        if (!shot.cued || time < cue) return;
+      }
+      if (!context || !cover.isConnected || time === painted || !video.videoWidth) return;
+      if (shot.released && shot.playerPainted && !video.paused && time > painted) {
+        // A later frame is on the video layer. Until then the viewer sees the
+        // close-up even if the phone is still restarting its decoder.
+        cover.remove();
         return;
       }
-      if (!context || shot.released || time === painted || !video.videoWidth) return;
-      // The cover only holds the stadium shot across the title break. Bound its backing store
-      // so it doesn't keep a full-resolution copy of every frame alongside the video decoder.
+      // Bound the extra picture held alongside the phone's video decoder.
       const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
       const width = Math.max(1, Math.round(video.videoWidth * scale));
       const height = Math.max(1, Math.round(video.videoHeight * scale));
@@ -240,19 +245,26 @@
       }
       context.drawImage(video, 0, 0, width, height);
       painted = time;
+      shot.playerPainted = time >= cue;
+    }
+    function seeked() {
+      if (shot.cued && !shot.released) sample(video.currentTime);
     }
     function presented(_, metadata) {
       sample(metadata.mediaTime);
       request = video.requestVideoFrameCallback(presented);
     }
     function stop() {
+      video.removeEventListener('seeked', seeked);
       if (request) video.cancelVideoFrameCallback(request);
       request = 0;
     }
+    video.addEventListener('seeked', seeked);
     if (video.requestVideoFrameCallback) request = video.requestVideoFrameCallback(presented);
     return shot;
   }
   function openingShotReady(video) {
+    if (openingSplit.playerPainted) return true;
     if (openingFallback) return openingFallback.frames?.lastFrame >= Math.floor(openingSplit.cue * 24);
     return !video.paused && !video.seeking && openingSplit.frameTime > openingSplit.cue + .01;
   }
@@ -269,6 +281,7 @@
   }
   function showOpeningCard(video) {
     const card = openingCards[openingCardIndex++];
+    card.classList.remove('awaiting-player-frame');
     card.classList.add('is-showing');
     const cards = card.parentElement;
     markOpeningCards(cards, card);
@@ -435,6 +448,7 @@
     }
     image.alt = '';
     surface.className = 'opening-motion';
+    surface.hidden = true;
     surface.setAttribute('aria-hidden', 'true');
     const source = frames ? video.dataset.frameSheet : video.dataset.motionImage;
     if (image.src !== source) image.src = source;
@@ -923,11 +937,18 @@
     } else if (openingCardRemaining > 0) {
       const heldFilm = openingHoldsFilm();
       openingCardRemaining = Math.max(0, openingCardRemaining - dt);
+      const finishedCard = openingCards[openingCardIndex - 1];
+      const resumesFilm = finishedCard.dataset.resumeSound && openingSplit && !filmEnded;
+      if (resumesFilm && finishedCard.dataset.meterLevel && openingCardRemaining <= openingCardDuration * .28) {
+        // The words fly out before the card timer ends. Cut as they disappear,
+        // or keep them readable if the phone still needs the first player frame.
+        if (!openingShotReady(v)) finishedCard.classList.add('awaiting-player-frame');
+        else if (openingCardRemaining <= openingCardDuration * .08) openingCardRemaining = 0;
+      }
       if (openingCardRemaining && heldFilm && !openingHoldsFilm() && !openingFallback) playChapterVideo(v);
       if (!openingCardRemaining) {
-        const finishedCard = openingCards[openingCardIndex - 1];
-        // Hold the last title until the decoder presents motion in the player shot.
-        if (finishedCard.dataset.resumeSound && openingSplit && !filmEnded) {
+        // Cut on the title clock if the queued frame is ready.
+        if (resumesFilm) {
           if (!openingSplit.released) {
             openingSplit.released = true;
             openingSplit.frameTime = -1;
@@ -941,12 +962,12 @@
               openingSplit.unavailable = true;
               v.pause();
             }
-          } else if (!openingFallback) openingSplit.cover.remove();
+          } else if (!openingFallback && !openingSplit.playerPainted) openingSplit.cover.remove();
         }
         if (!openingCardRemaining) {
           openingResumeWait = 0;
           stopOpeningCut();
-          finishedCard.classList.remove('is-showing');
+          finishedCard.classList.remove('is-showing', 'awaiting-player-frame');
           if (nextCard?.dataset.filmCue === 'next' || (nextCard?.dataset.filmCue === 'end' && (filmEnded || openingSplit?.unavailable))) showOpeningCard(v);
           else {
             markOpeningCards(finishedCard.parentElement, null);
@@ -959,13 +980,14 @@
         filmTime >= Number(nextCard.dataset.filmCue) - 1 / 24))) {
       // Cover the last stadium frame, then cue the first player frame behind the titles.
       const cue = Number(nextCard.dataset.filmCue);
+      showOpeningCard(v);
       if (cue > 0 && !openingSplit.unavailable && (!Number.isFinite(v.duration) || cue < v.duration)) {
+        openingSplit.cued = true;
         const frameRate = Number(v.dataset.frameCount) && v.duration ? Number(v.dataset.frameCount) / v.duration : 24;
         const target = cue + .5 / frameRate;
         if (openingFallback) openingFallback.time = target * 1000;
         else if (!v.error) { v.pause(); v.currentTime = target; }
       }
-      showOpeningCard(v);
     }
     // Whether the opening draws its picture itself, a frame at a time: "Sound on" on the lead's clock, the film or a
     // cut from its frames, lightning behind a headline
@@ -992,7 +1014,7 @@
       const position = openingSplit ? openingSplit.frameTime : v.currentTime;
       openingWait = position > openingTime ? 0 : openingWait + dt;
       openingTime = position;
-      const stallLimit = openingSplit?.released ? 350 : openingSplit && v.dataset.frameSheet ? 1200 : 6500;
+      const stallLimit = openingSplit?.released ? (v.dataset.frameSheet ? 350 : 2000) : openingSplit && v.dataset.frameSheet ? 1200 : 6500;
       if (!teamIntro && (v.error || openingWait > stallLimit)) {
         const at = Math.max(openingSplit?.released ? openingSplit.cue : 0, position);
         useOpeningImage(v, true, at);
@@ -1006,10 +1028,13 @@
       const { image } = openingFallback;
       if (image.complete && image.naturalWidth) {
         if (openingFallback.frames) {
-          const visibleTime = openingSplit && !openingSplit.released
+          const visibleTime = openingSplit && !openingSplit.cued && !openingSplit.released
             ? Math.min(openingFallback.time, openingSplit.cue * 1000 - .01) : openingFallback.time;
           drawCutFrame(openingFallback.frames, visibleTime);
           sound.syncOpeningMusic(v, visibleTime / 1000);
+        }
+        if (openingFallback.surface.hidden && (!openingFallback.frames || openingFallback.frames.lastFrame >= 0)) {
+          openingFallback.surface.hidden = false;
         }
         if (!openingHoldsFilm()) openingFallback.time += dt;
       } else if ((image.complete && !image.naturalWidth) || (openingFallback.wait += dt) > 4000) {

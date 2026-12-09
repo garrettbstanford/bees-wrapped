@@ -1301,6 +1301,7 @@ html[data-perf="low"] .opening-card:is(.opening-card-games,.opening-card-moments
 .opening-card.is-showing .has-meter .opening-word:not(.opening-line-lead) {
   animation:meter-word-flight var(--card-duration) cubic-bezier(.16,.8,.22,1) both;
 }
+.opening-card.is-showing.awaiting-player-frame .has-meter .opening-word {animation-play-state:paused}
 /* Outline the letterforms where the bright LEDs cross them. The soft shadow
    grows as the second word opens across the meters, then recedes on exit. */
 .opening-card-story .has-meter .opening-word {
