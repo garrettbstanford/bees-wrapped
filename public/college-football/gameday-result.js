@@ -1,4 +1,4 @@
-import { slicer, softEdge, spareTime } from './loadout-art.js';
+import { promptly, slicer, softEdge, spareTime } from './loadout-art.js';
 import { drawStadiumAir } from './loadout-stadium.js';
 
 function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5, alignY = .5) {
@@ -16,10 +16,11 @@ function drawImage(ink, image, x, y, width, height, cover = false, alignX = .5, 
   return true;
 }
 
-function softenVenueEdges(ink) {
+async function softenVenueEdges(ink, pause) {
   // The picker's soft edges (loadout-art.js) on the cropped venue, before the fan, gear and type go on.
   const {width, height} = ink.canvas;
-  ink.drawImage(softEdge((edge, w, h) => edge.drawImage(ink.canvas, 0, 0, w, h), width, height), 0, 0, width, height);
+  const edge = await softEdge((edge, w, h) => edge.drawImage(ink.canvas, 0, 0, w, h), width, height, {}, pause);
+  ink.drawImage(edge, 0, 0, width, height);
 }
 
 async function loadArt(path) {
@@ -30,19 +31,29 @@ async function loadArt(path) {
   return image.decode().then(() => image, () => null);
 }
 
+// The shirt is read as pixels: fetched as a file and decoded from that, away from the page's thread where the
+// browser can, so drawing it costs no decode in a slice of its own.
+function loadPixels(path) {
+  if (!window.createImageBitmap) return loadArt(path);
+  return fetch(new URL(path, import.meta.url))
+    .then(response => response.ok ? response.blob() : Promise.reject(response.status))
+    .then(file => createImageBitmap(file))
+    .catch(() => loadArt(path));
+}
+
 async function renderFanAvatar(season, headless = false) {
   const [template, mark] = await Promise.all([
-    loadArt(headless ? 'art/loadout/avatar-fan-shirt-headless.webp' : 'art/loadout/avatar-fan-shirt.webp'),
+    loadPixels(headless ? 'art/loadout/avatar-fan-shirt-headless.webp' : 'art/loadout/avatar-fan-shirt.webp'),
     loadArt(season.artwork?.emblem).then(image => image ?? loadArt(season.artwork?.openingEmblem)),
   ]);
-  const source = template ?? (headless ? await loadArt('art/loadout/avatar-fan-shirt.webp') : null);
+  const source = template ?? (headless ? await loadPixels('art/loadout/avatar-fan-shirt.webp') : null);
   if (!source) return null;
   // Dyed between the frames of the questions, well before the post needs it.
   const pause = slicer();
   await pause();
   const canvas = document.createElement('canvas');
-  canvas.width = source.naturalWidth;
-  canvas.height = source.naturalHeight;
+  canvas.width = source.naturalWidth ?? source.width;
+  canvas.height = source.naturalHeight ?? source.height;
   const ink = canvas.getContext('2d', {willReadFrequently:true});
   ink.fillStyle = season.colors.red;
   ink.fillRect(0, 0, 1, 1);
@@ -51,6 +62,7 @@ async function renderFanAvatar(season, headless = false) {
   ink.drawImage(source, 0, 0);
   if (!template && headless) ink.clearRect(0, 0, canvas.width, Math.round(canvas.height * .6));
   ink.clearRect(0, Math.round(canvas.height * .94), canvas.width, canvas.height);
+  await pause();
   const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < pixels.data.length; i += 4) {
     if (i % 65536 === 0) await pause();
@@ -69,7 +81,9 @@ async function renderFanAvatar(season, headless = false) {
       pixels.data[i + channel] += (tint - pixels.data[i + channel]) * coverage;
     }
   }
+  await pause();
   ink.putImageData(pixels, 0, 0);
+  source.close?.();
   if (mark) {
     const {width, height} = canvas;
     ink.shadowColor = season.colors.paper;
@@ -298,9 +312,12 @@ export function setupGamedayResult(slide, season, venueReady) {
       drawImage(ink, background, width * (1 - zoom) * anchor, 0, width * zoom, height * zoom, true, x, y);
     }
     if (stadium) drawStadiumAir(ink, width, height, 0, season.colors, lighting);
-    await spareTime();
+    // The post is up and its buttons wait for this: its soft edge is made in prompt slices, not in the page's rests.
+    const pause = promptly();
+    await pause();
     if (stale()) return null;
-    if (background || stadium) softenVenueEdges(ink);
+    if (background || stadium) await softenVenueEdges(ink, pause);
+    if (stale()) return null;
     const css = getComputedStyle(slide);
     const shade = ink.createLinearGradient(0, 0, 0, height);
     shade.addColorStop(0, css.getPropertyValue('--loadout-post-shade-top').trim() || '#09070be0');

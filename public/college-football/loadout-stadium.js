@@ -1,4 +1,4 @@
-import { canvasAt, edgeKeep, inSlices, softEdge, spareTime } from './loadout-art.js';
+import { canvasAt, edgeKeep, inSlices, slicer, softEdge } from './loadout-art.js';
 
 // Keep the same paper in flight as the Stadium card changes position or the
 // post is resized. A zero-time exposure doubles as the reduced-motion still.
@@ -41,6 +41,16 @@ function plate(width, height) {
 
 const clamp = value => Math.max(0, Math.min(1, value));
 
+// A sheet's pixels, read back a band of rows at a time.
+async function readSheet(sheet, width, height, pause) {
+  const pixels = new Uint8ClampedArray(4 * width * height), band = Math.ceil(height / 4);
+  for (let y = 0; y < height; y += band) {
+    await pause();
+    pixels.set(sheet.getImageData(0, y, width, Math.min(band, height - y)).data, 4 * width * y);
+  }
+  return pixels;
+}
+
 // The RGB map is registered to the uncropped photograph. Each channel says
 // how much light reaches that spot from one source. Sample the photo once so
 // short grass, pale seating and dark gaps return different amounts of light.
@@ -48,26 +58,31 @@ export async function prepareStadiumLighting(photoUrl, mapUrl, colors, loadArt) 
   if (!photoUrl) return null;
   const [photo, map] = await Promise.all([loadArt(photoUrl), loadArt(mapUrl)]);
   if (!photo) return null;
-  await spareTime();
+  const pause = slicer();
+  await pause();
   const scale = Math.min(1, 960 / Math.max(photo.width, photo.height));
   const width = Math.max(1, Math.round(photo.width * scale));
   const height = Math.max(1, Math.round(photo.height * scale));
   const sample = plate(width, height);
   sample.drawImage(photo, 0, 0, width, height);
-  const pixels = sample.getImageData(0, 0, width, height).data;
+  const pixels = await readSheet(sample, width, height, pause);
   let coverage;
   if (map && Math.abs(map.width / map.height / (photo.width / photo.height) - 1) < .01) {
-    await spareTime();
+    await pause();
     sample.clearRect(0, 0, width, height);
     sample.drawImage(map, 0, 0, width, height);
-    coverage = sample.getImageData(0, 0, width, height).data;
+    coverage = await readSheet(sample, width, height, pause);
+    // The photo itself is drawn again (makePlates, drawStadiumAir); the map is not.
+    map.close?.();
   }
+  await pause();
   sample.fillStyle = colors.accent;
   sample.fillRect(0, 0, 1, 1);
   const accent = sample.getImageData(0, 0, 1, 1).data;
   const tints = [Array.from(accent.slice(0, 3), c => .65 * c + .35 * 255), [255, 212, 152], [202, 230, 255]];
   const passes = tints.map(() => plate(width, height));
   const layers = passes.map(ctx => ctx.createImageData(width, height));
+  await pause();
   let upperLuma = 0;
   const upperPixels = Math.max(1, Math.floor(height / 4)) * width;
   for (let i = 0; i < upperPixels * 4; i += 4) {
@@ -78,6 +93,7 @@ export async function prepareStadiumLighting(photoUrl, mapUrl, colors, loadArt) 
   const reflectance = Float32Array.from({length:256}, (_, value) => .24 + .87 * Math.sqrt(value / 255));
   const weights = [0, 0, 0];
   const [first, second, third] = layers.map(layer => layer.data);
+  await pause();
   await inSlices(height, y => {
     const depth = y / height;
     for (let x = 0; x < width; x++) {
@@ -105,11 +121,15 @@ export async function prepareStadiumLighting(photoUrl, mapUrl, colors, loadArt) 
       }
       first[i+3] = second[i+3] = third[i+3] = 255;
     }
-  });
+  }, pause);
+  // Each light is written back a band of rows at a time.
+  const band = Math.ceil(height / 4);
   for (const [s, ctx] of passes.entries()) {
     if (s === 2 && !coverage) continue;
-    await spareTime();
-    ctx.putImageData(layers[s], 0, 0);
+    for (let y = 0; y < height; y += band) {
+      await pause();
+      ctx.putImageData(layers[s], 0, 0, 0, y, width, Math.min(band, height - y));
+    }
   }
   return {photo, left:passes[0].canvas, right:passes[1].canvas, lamp:coverage ? passes[2].canvas : null};
 }
@@ -172,8 +192,9 @@ export function drawStadiumAir(ink, width, height, time, colors, lighting) {
 
 // Soften a plate's edges in place, as the picker's frame does: the plate is the frame, cssWidth × cssHeight. draw
 // paints a small copy of the plate from the pictures it was made from, so nothing need be read back from it.
-function soften(canvas, cssWidth, cssHeight, draw) {
-  const edge = softEdge(draw, cssWidth, cssHeight);
+async function soften(canvas, cssWidth, cssHeight, draw, pause) {
+  const edge = await softEdge(draw, cssWidth, cssHeight, {}, pause);
+  await pause();
   const ink = canvas.getContext('2d');
   ink.save();
   ink.imageSmoothingQuality = 'high';
@@ -190,30 +211,36 @@ function soften(canvas, cssWidth, cssHeight, draw) {
 // screened over it, and the paper.
 async function makePlates(lighting, width, height, cssWidth, cssHeight) {
   const aspect = lighting.photo.width / lighting.photo.height;
-  function paintBase(ink, width, height) {
-    cover(ink, lighting.photo, width, height, aspect);
+  function paintLamp(ink, width, height) {
     if (!lighting.lamp) return;
     ink.globalCompositeOperation = 'screen';
     ink.globalAlpha = .7;
     cover(ink, lighting.lamp, width, height, aspect);
   }
+  function paintBase(ink, width, height) {
+    cover(ink, lighting.photo, width, height, aspect);
+    paintLamp(ink, width, height);
+  }
+  const pause = slicer();
+  await pause();
   const base = canvasAt(width, height), ink = base.getContext('2d');
   ink.imageSmoothingQuality = 'high';
-  paintBase(ink, width, height);
-  await spareTime();
-  soften(base, cssWidth, cssHeight, paintBase);
+  cover(ink, lighting.photo, width, height, aspect);
+  await pause();
+  paintLamp(ink, width, height);
+  await soften(base, cssWidth, cssHeight, paintBase, pause);
   // A burst keeps its own resolution, cropped to what the sheet shows.
   const { width:passWidth, height:passHeight } = lighting.left;
   const fit = Math.max(width / passWidth, height / passHeight);
   const cropWidth = Math.max(1, Math.round(width / fit)), cropHeight = Math.max(1, Math.round(height / fit));
   const bursts = [];
   for (const pass of [lighting.left, lighting.right]) {
-    await spareTime();
+    await pause();
     const crop = canvasAt(cropWidth, cropHeight);
     const place = (ink, scale) => ink.drawImage(pass, (cropWidth - passWidth) / 2 * scale, (cropHeight - passHeight) / 2 * scale,
       passWidth * scale, passHeight * scale);
     place(crop.getContext('2d'), 1);
-    soften(crop, cssWidth, cssHeight, (ink, w) => place(ink, w / cropWidth));
+    await soften(crop, cssWidth, cssHeight, (ink, w) => place(ink, w / cropWidth), pause);
     bursts.push(crop);
   }
   return { base, left:bursts[0], right:bursts[1] };

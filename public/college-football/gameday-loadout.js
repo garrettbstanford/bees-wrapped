@@ -381,18 +381,25 @@
   }
 
   // Pictures the venues are built from are read as pixels. Fetched as a file and decoded from that, they are
-  // decoded off the page's own thread; an <img> drawn to a canvas is decoded on it, at that moment.
-  function loadPixels(path) {
+  // decoded off the page's own thread; an <img> drawn to a canvas is decoded on it, at that moment. Given a height,
+  // the picture is also shrunk to it as it arrives, in one short moment on the page's thread.
+  function loadPixels(path, height) {
     if (!path) return Promise.resolve(null);
     if (!window.createImageBitmap) return loadArt(path);
     return fetch(new URL(path, base))
       .then(response => response.ok ? response.blob() : Promise.reject(response.status))
-      .then(picture => createImageBitmap(picture))
+      .then(picture => createImageBitmap(picture, height ? {resizeHeight:height, resizeQuality:'medium'} : {}))
       .catch(() => loadArt(path));
   }
 
   let artModule;
-  const artTools = () => import(new URL('loadout-art.js', base)).then(module => artModule = module);
+  // The venue work hurries while the chapter is showing, and waits while the viewer drags a card or the ring (not
+  // while the swipe demo drags one: that repeats for as long as the viewer stays at the venue question).
+  const artTools = () => import(new URL('loadout-art.js', base)).then(module => {
+    if (!artModule) module.pace({urgent:() => onChapter,
+      busy:() => onChapter && (press?.axis === 'horizontal' || Boolean(locationDrag && locationDemo.hidden))});
+    return artModule = module;
+  });
 
   async function encodeArt(canvas, quality) {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
@@ -442,13 +449,11 @@
     if (sceneArt.drawFrame || sceneArt.syncVideo) playVenue(venue, sceneArt);
     const decorated = await encoded;
     if (!decorated) return;
-    // The dressed picture, decoded away from the page's thread, is also what its soft edges are made from.
-    const [still, pixels] = await Promise.all([loadArt(decorated), loadPixels(decorated)]);
+    // The dressed picture is also what its soft edges are made from.
+    const [still] = await Promise.all([loadArt(decorated), edgeCopy(decorated)]);
     if (!still) { URL.revokeObjectURL(decorated); return; }
-    if (pixels) {
-      edgeSources.set(venue, pixels);
-      for (const view of views) paintEdge(view);
-    }
+    edgeSources.set(venue, decorated);
+    for (const view of views) paintEdge(view);
     if (initialized) await new Promise(resolve => clock.whenPlaying(resolve));
     const original = venue.image;
     venue.image = decorated;
@@ -471,12 +476,23 @@
     // The image behind this canvas is also the still used by the PNG exporter.
     canvas.className = 'loadout-venue-motion ' + (venue === sharedRoom ? 'loadout-room-motion' : 'loadout-tailgate-motion');
     canvas.setAttribute('aria-hidden', 'true');
-    let request = 0, last = null, elapsed = 0, rate = 0;
+    let request = 0, last = null, elapsed = 0, rate = 0, followed = 0, unfollowed = 0;
+    // Its soft edge moves with it, once it has moved from the still picture the edge was first made from: from
+    // every third frame at 30 a second, every second at 20 (ten times a second, which carries the blurred drift at
+    // the sides), each time with a few small draws. Most of that is the first, from the frame: the frame is drawn
+    // out then instead of when the page next paints, so it moves work more than it adds. Frames that come slower
+    // than asked for keep that share, so a phone short of time spends no more of it on the edge.
+    const follow = () => {
+      followed = elapsed;
+      unfollowed = 0;
+      followMotion(canvas.parentElement, canvas);
+    };
     function tick(now) {
       if (last === null || now - last >= 1000 / rate - 2.5) {
         elapsed += last === null ? 0 : Math.min(now - last, 100) / 1000;
         drawFrame(elapsed);
         last = now;
+        if (elapsed && ++unfollowed >= Math.round(rate / 10)) follow();
       }
       request = requestAnimationFrame(tick);
     }
@@ -485,9 +501,13 @@
       if (step === 0 && !isVenue(target, venue) && !underCard.hidden) target = underLocation;
       const mode = venueDrawing(target.parentElement);
       const visible = isVenue(target, venue) && mode !== 'still' && !content.inert;
+      const shownIn = canvas.parentElement;
       if (visible && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
       if (!visible) canvas.remove();
+      if (shownIn && shownIn !== canvas.parentElement) stopFollowing(shownIn);
       rate = visible && typeof mode === 'number' ? mode : 0;
+      // Held where it stands, in a new view or the same one, its edge shows the frame it holds.
+      if (elapsed && canvas.parentElement && (canvas.parentElement !== shownIn || !rate && followed !== elapsed)) follow();
       syncVideo?.(visible ? target : null, rate > 0);
       if (rate && drawFrame) {
         if (!request) request = requestAnimationFrame(tick);
@@ -504,7 +524,7 @@
   const isVenue = (image, venue) => venueByImage.get(image.src) === venue;
   const venueWatch = new MutationObserver(records => {
     syncVenues();
-    for (const {target} of records) if (target.localName === 'img') paintEdge(target.parentElement);
+    for (const {target} of records) if (target.localName === 'img') paintEdgeSoon(target.parentElement);
   });
   for (const target of [slide, content, scene, currentCard, underCard]) {
     venueWatch.observe(target, {attributes:true, attributeFilter:['class','hidden','inert']});
@@ -516,10 +536,16 @@
   window.storyPerf?.onChange(syncVenues);
 
   // ---------- Soft edges ----------
-  // The venue goes a little soft toward the sides of its frame (loadout-art.js, softEdge): a small blurred copy of
-  // it, faded in toward the edges, lies over each view.
-  const edgeSources = new Map();   // venue → a small copy of its dressed picture
+  // The venue goes a little soft toward the sides of its frame (loadout-art.js): a small blurred copy of it, faded in
+  // toward the edges, lies over each view. A still venue's is made once for its picture and the view's size
+  // (softEdge, a slice at a time); a moving venue's is drawn again from its frames as it draws them (liveEdge). A
+  // view that shows before its still edge is made has one drawn the moving venue's way meanwhile.
+  const edgeSources = new Map();   // venue → its dressed picture, once there is one
   const edgeCache = new Map();     // what an edge was made from → the edge, once made
+  const edgeFits = new Map();      // view → how its edge lies over it
+  const edgeWants = new Map();     // view → the still edge it wants, what that is made from, and what of it is drawn
+  const following = new Map();     // view → the moving venue its edge follows
+  const quickEdges = new Map();    // how an edge lies over a view → the liveEdge that draws it there
   const edges = new Map(views.map(view => {
     const edge = document.createElement('canvas');
     edge.className = 'loadout-venue-edge';
@@ -528,6 +554,28 @@
     view.append(edge);
     return [view, edge];
   }));
+  // Edges are at most 384 pixels long: they are drawn from a copy of the picture not much larger, decoded away from
+  // the page's thread where the browser can, shrunk as it arrives, and kept instead of the picture itself.
+  const edgeCopyHeight = 576;
+  const edgeCopies = new Map();       // picture → its small copy, on its way
+  const edgeCopiesMade = new Map();   // picture → its small copy, once there
+  function edgeCopy(path) {
+    if (!edgeCopies.has(path)) edgeCopies.set(path, loadPixels(path, edgeCopyHeight).then(picture => {
+      if (!picture || picture.height <= edgeCopyHeight * 1.1) return picture;
+      // A browser that would not shrink it: shrink it here, once, and let the large copy go.
+      const scale = edgeCopyHeight / picture.height;
+      const copy = artModule.canvasAt(Math.max(1, Math.round(picture.width * scale)), edgeCopyHeight);
+      const ink = copy.getContext('2d');
+      ink.imageSmoothingQuality = 'high';
+      ink.drawImage(picture, 0, 0, copy.width, copy.height);
+      picture.close?.();
+      return copy;
+    }).then(copy => {
+      if (copy) edgeCopiesMade.set(path, copy);
+      return copy;
+    }));
+    return edgeCopies.get(path);
+  }
   function edgeGeometry(view) {
     // A card's frame is the scene; a view can be zoomed past it and anchored off its left edge.
     const frameBox = view === postView ? view.parentElement : scene;
@@ -545,40 +593,116 @@
     if (!geometry?.frameWidth || !geometry.frameHeight) {
       edge.hidden = true;
       delete edge.dataset.made;
+      edgeFits.delete(view);
+      edgeWants.delete(view);
       return;
     }
     const style = getComputedStyle(image);
     const align = style.objectPosition.split(' ').map(value => parseFloat(value) / 100);
+    const fit = Object.values(geometry).map(Math.round).join() + ';' + align;
+    if (edgeFits.get(view)?.key !== fit) {
+      edgeFits.set(view, {key:fit, geometry, align});
+      const moving = following.get(view);
+      if (moving) followMotion(view, moving);
+    }
     // A venue already dressed draws its edge from the dressed picture, which is never dimmed.
     const source = edgeSources.get(venue);
     const dim = !source && /brightness\(([\d.]+)\)/.exec(style.filter)?.[1];
-    const key = [source ? venue.label : image.src, align, dim, Object.values(geometry).map(Math.round)].join();
+    const key = [source ? venue.label : image.src, dim, fit].join();
     if (edge.dataset.made === key) return;
-    // The same venue keeps its old edge until the new one is ready; another venue goes without meanwhile.
-    if (edge.dataset.venue !== venue?.label) edge.hidden = true;
+    // The same venue keeps its old edge until the new one is ready; another venue's goes at once (where it shows, a
+    // stand-in follows straight after).
+    if (edge.dataset.venue !== venue?.label && !following.has(view)) edge.hidden = true;
     edge.dataset.made = key;
     edge.dataset.venue = venue?.label ?? '';
-    if (!edgeCache.has(key)) edgeCache.set(key, makeEdge(source ?? image, geometry, align, dim));
+    const want = {path:source ?? image.src, dim, made:false, standIn:false};
+    edgeWants.set(view, want);
+    if (!edgeCache.has(key)) edgeCache.set(key, makeEdge(want.path, geometry, align, dim));
     edgeCache.get(key).then(made => {
-      if (!made || edge.dataset.made !== key) return;
+      if (!made || edgeWants.get(view) !== want) return;
+      want.made = true;
+      if (following.has(view)) return;
       edge.width = made.width;
       edge.height = made.height;
       edge.getContext('2d').drawImage(made, 0, 0);
       edge.hidden = false;
     });
+    standInSoon(view);
   }
-  async function makeEdge(source, geometry, [alignX = .5, alignY = .5], dim) {
-    if (source instanceof HTMLImageElement && !(source.complete && source.naturalWidth)) source = await loadArt(source.src);
+  // A venue's picture as its edges are made from it.
+  function drawEdgePicture(ink, source, width, height, [alignX = .5, alignY = .5], dim) {
+    artModule.drawCover(ink, source, 0, 0, width, height, alignX, alignY);
+    if (!dim) return;
+    // The plain room shows dimmed until it is lit (gameday-loadout.css).
+    const operation = ink.globalCompositeOperation;
+    ink.globalCompositeOperation = 'multiply';
+    ink.fillStyle = `rgb(${[dim, dim, dim].map(value => value * 255).join(' ')})`;
+    ink.fillRect(0, 0, width, height);
+    ink.globalCompositeOperation = operation;
+  }
+  async function makeEdge(path, geometry, align, dim) {
+    const source = await edgeCopy(path);
     if (!source) return null;
-    await artModule.spareTime();
-    return artModule.softEdge((ink, width, height) => {
-      artModule.drawCover(ink, source, 0, 0, width, height, alignX, alignY);
-      if (!dim) return;
-      // The plain room shows dimmed until it is lit (gameday-loadout.css).
-      ink.globalCompositeOperation = 'multiply';
-      ink.fillStyle = `rgb(${[dim, dim, dim].map(value => value * 255).join(' ')})`;
-      ink.fillRect(0, 0, width, height);
-    }, geometry.viewWidth, geometry.viewHeight, geometry);
+    return artModule.softEdge((ink, width, height) => drawEdgePicture(ink, source, width, height, align, dim),
+      geometry.viewWidth, geometry.viewHeight, geometry);
+  }
+  // Edges drawn the quick way (liveEdge), kept for the few ways an edge last lay over a view (each venue's zoom in a
+  // card, the post's).
+  function quickEdge({key, geometry}) {
+    const drawer = quickEdges.get(key) ?? artModule.liveEdge(geometry.viewWidth, geometry.viewHeight, geometry);
+    quickEdges.delete(key);
+    quickEdges.set(key, drawer);
+    if (quickEdges.size > 4) quickEdges.delete(quickEdges.keys().next().value);
+    return drawer;
+  }
+  // The edge of a view a moving venue shows in, drawn from the frame it has just drawn (or holds).
+  function followMotion(view, canvas) {
+    const fit = edgeFits.get(view), edge = edges.get(view);
+    if (!fit || !edge) return;
+    following.set(view, canvas);
+    quickEdge(fit).paint(edge, (ink, width, height) => artModule.drawCover(ink, canvas, 0, 0, width, height, ...fit.align));
+    edge.hidden = false;
+  }
+  // A still edge is the work of many slices, which come only as the page can spare them: seldom while a card is
+  // swiped or the chapter arrives. A view that shows, or is about to (the card a swipe brings in, the venue as the
+  // intro clears), before its edge is made has one drawn the quick way from the same small copy in the meantime:
+  // within a level or so of the one that replaces it, for a few milliseconds.
+  const standInsDue = new Set();
+  function standInSoon(view) {
+    if (!standInsDue.size) queueMicrotask(standIn);
+    standInsDue.add(view);
+  }
+  function standIn() {
+    for (const view of standInsDue) {
+      const want = edgeWants.get(view), fit = edgeFits.get(view);
+      if (!want || want.made || want.standIn || following.has(view) || !onChapter || !viewShown(view)) continue;
+      const copy = edgeCopiesMade.get(want.path);
+      if (!copy) {
+        edgeCopy(want.path).then(copy => copy && standInSoon(view));
+        continue;
+      }
+      want.standIn = true;
+      const edge = edges.get(view);
+      quickEdge(fit).paint(edge, (ink, width, height) => drawEdgePicture(ink, copy, width, height, fit.align, want.dim));
+      edge.hidden = false;
+    }
+    standInsDue.clear();
+  }
+  // The small copies of the venues a swipe can bring in are asked for once the venue shows, ready for their stand-ins
+  // by the first swipe or swipe demo: not as the chapter arrives, since each is shrunk on the page's thread as it
+  // comes in.
+  let venuesCopied = false;
+  venueSyncs.add(() => {
+    for (const view of views) standInSoon(view);
+    if (venuesCopied || !artModule || !onChapter || !(sceneShown || intro.hidden)) return;
+    venuesCopied = true;
+    for (const venue of stages[0].options) if (venue.image && !edgeSources.has(venue)) edgeCopy(venue.image);
+  });
+  // Once it leaves, the view's picture is still again, and so is its edge.
+  function stopFollowing(view) {
+    if (!following.delete(view)) return;
+    delete edges.get(view).dataset.made;
+    paintEdge(view);
   }
   // The other venues' edges, made while the first one is up, so a swipe finds them ready. The card that waits
   // under the one in front lends its style for each.
@@ -591,6 +715,23 @@
       paintEdge(underLocation.parentElement);
       await edgeCache.get(edges.get(underLocation.parentElement).dataset.made);
     }
+  }
+  // A view not yet shown (the chapter's entrance, behind its intro) is measured with the next frame, which works
+  // out the chapter's new styles anyway, rather than at once, which would work them out twice. One that shows
+  // is measured at once: its new picture should not show for a frame with the old one's edge.
+  const edgesDue = new Set();
+  let edgeFrame = 0;
+  function paintEdgeSoon(view) {
+    if (viewShown(view)) {
+      paintEdge(view);
+      return;
+    }
+    edgesDue.add(view);
+    edgeFrame ||= requestAnimationFrame(() => {
+      edgeFrame = 0;
+      for (const view of edgesDue) paintEdge(view);
+      edgesDue.clear();
+    });
   }
   const edgeResize = new ResizeObserver(() => { for (const view of views) paintEdge(view); });
   edgeResize.observe(scene);
@@ -622,6 +763,7 @@
     });
     ink.clearRect(0, 0, 1, 1);
     ink.drawImage(art, 0, 0);
+    await pause();
     const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
     const midtone = foam ? .24 : .42;
     for (let i = 0; i < pixels.data.length; i += 4) {
@@ -1312,9 +1454,19 @@
     setWatchWaiting(false);
   }
   // The intro waits on its stopwatch clip: its words and backdrop hold until the clip plays, or its still stands in.
+  // They are held as the frame they first show in begins: asked for as the chapter arrives, their animations would
+  // have the page lay out the whole chapter change there, and again once the rest of the change is in.
+  let watchHold = 0;
   function setWatchWaiting(waiting) {
     intro.classList.toggle('is-watch-waiting', waiting);
-    if (waiting) holdAnimations(intro.getAnimations({subtree:true}), heldForWatch);
+    cancelAnimationFrame(watchHold);
+    if (waiting) watchHold = requestAnimationFrame(() => {
+      if (!intro.classList.contains('is-watch-waiting')) return;
+      // Ones already held for a pause wait for the clip as well.
+      const animations = intro.getAnimations({subtree:true});
+      for (const animation of animations) if (heldForPause.delete(animation)) heldForWatch.add(animation);
+      holdAnimations(animations, heldForWatch);
+    });
     else if (playing) releaseAnimations(heldForWatch);
     else {
       for (const animation of heldForWatch) heldForPause.add(animation);
@@ -1369,7 +1521,7 @@
   });
   // The venues are dressed and lit ahead of time, starting once the chapter before has settled: each is the work of
   // seconds on a slow phone, and its own entrance should not share them. It runs in slices between frames (see
-  // loadout-art.js), the first venue first. Arriving here before it is done, it hurries.
+  // loadout-art.js), the first venue first. While this chapter shows, it hurries (artTools).
   let warming, warmTimer;
   function warmUp() {
     clearTimeout(warmTimer);
@@ -1387,7 +1539,7 @@
     };
     warming = (async () => {
       await artTools();
-      for (const view of views) paintEdge(view);
+      for (const view of views) paintEdgeSoon(view);
       await stadiumReady;
       for (const {options} of stages) {
         for (const option of options) {
@@ -1413,7 +1565,6 @@
     }
     if (event.detail !== slide) return;
     warmUp();
-    artTools().then(module => module.hurry());
     if (!introSeen) preloadStopwatch();
     onChapter = true;
     syncPlayback();

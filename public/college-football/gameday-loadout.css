@@ -1020,16 +1020,18 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   .loadout-intro .opening-letter,
   .s-loadout .loadout-content:not([inert]) .opening-letter {
     --letter-delay:calc(var(--word-at) + var(--i) * var(--letter-step,30ms));
-    animation:title-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+    animation:intro-letter-in .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+      title-letter-tint .26s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
-  /* as the opening's letters do (football.css): the bloom in two steps short of power, none on a weak phone, where
-     the letters land in the glow they settle to and only scale and fade */
+  /* as the opening's letters do (football.css): the bloom in two steps short of power, no color or bloom on a weak
+     phone, where the letters land in the glow they settle to and only scale and fade, and the same scale and fade
+     first at every level */
   html[data-perf="mid"] :is(.loadout-intro,.s-loadout .loadout-content:not([inert])) .opening-letter {
-    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),cubic-bezier(.2,.7,.3,1),steps(2);
   }
   html[data-perf="low"] :is(.loadout-intro,.s-loadout .loadout-content:not([inert])) .opening-letter {
-    animation-name:intro-letter-in;
+    animation-name:intro-letter-in,none,none;
     text-shadow:var(--title-afterglow);
   }
   .loadout-content {

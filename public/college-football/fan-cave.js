@@ -18,7 +18,7 @@ const television = {
   right:{x:575, top:506, bottom:706},
 };
 
-function drawScreen(room, { image, focus = [.5, .5], supplied }, mark, season) {
+async function drawScreen(room, { image, focus = [.5, .5], supplied }, mark, season, pause) {
   const {width, height, left, right} = television;
   const screen = canvasAt(width * 2, height * 2);
   const ink = screen.getContext('2d');
@@ -72,6 +72,7 @@ function drawScreen(room, { image, focus = [.5, .5], supplied }, mark, season) {
   const nearHeight = right.bottom - right.top;
   let sourceX = 0;
   for (let column = 0; column < span; column++) {
+    if (column % 110 === 0) await pause();
     const center = (column + .5) / span;
     const top = left.top + (right.top - left.top) * center;
     const heightAtCenter = farHeight + (nearHeight - farHeight) * center;
@@ -158,6 +159,7 @@ async function dyeBlanket(ink, room, mask, primary, pause) {
   fabric.drawImage(mask, 0, 0);
   fabric.globalCompositeOperation = 'source-in';
   fabric.drawImage(room, x, y, width, height, 0, 0, width, height);
+  await pause();
   const pixels = fabric.getImageData(0, 0, width, height);
   const data = pixels.data;
   for (let i = 0; i < data.length; i += 4) {
@@ -170,6 +172,7 @@ async function dyeBlanket(ink, room, mask, primary, pause) {
     const white = light + .75 * light * (1 - light);
     for (let c = 0; c < 3; c++) data[i + c] = 255 * black + dye[c] * (white - black);
   }
+  await pause();
   fabric.putImageData(pixels, 0, 0);
   ink.drawImage(layer, x, y);
 }
@@ -185,6 +188,7 @@ async function paintMappedSurface(pause, ink, map, x, y, color, decal, resolutio
   if (decal) fitMark(paint, decal, 128, 128, 224, 148);
   const pigment = paint.getImageData(0, 0, sheet.width, sheet.height).data;
 
+  await pause();
   const surface = canvasAt(map.width, map.height);
   const ctx = surface.getContext('2d', {willReadFrequently:true});
   ctx.drawImage(map, 0, 0);
@@ -197,6 +201,7 @@ async function paintMappedSurface(pause, ink, map, x, y, color, decal, resolutio
     for (let c = 0; c < 3; c++) data[i + c] = pigment[texel + c] * light;
   }
   ctx.putImageData(pixels, 0, 0);
+  await pause();
   // The base photograph supplies the reflections and shadows underneath the pigment.
   ink.save();
   ink.globalCompositeOperation = 'lighter';
@@ -234,6 +239,7 @@ async function tintBalloonHeads(photo, primary, pause) {
     const data = pixels.data;
     // Team-color tiles store neutral reflections in red and diffuse light in green.
     for (let p = 0; p < data.length; p += 4) {
+      if (p % 65536 === 0) await pause();
       const reflection = data[p], light = data[p + 1] / 255;
       for (let c = 0; c < 3; c++) data[p + c] = reflection + dye[c] * light;
     }
@@ -379,7 +385,9 @@ export async function renderFanCave(season, roomUrl, stadium, loadArt) {
   const canvas = canvasAt(room.width, room.height);
   const ink = canvas.getContext('2d');
   ink.drawImage(room, 0, 0);
-  const screenStill = drawScreen(ink, screen, emblem, season);
+  await pause();
+  const screenStill = await drawScreen(ink, screen, emblem, season, pause);
+  await pause();
   drawSchoolPrint(ink, season, emblem);
   if (chainMap) await paintMappedSurface(pause, ink, chainMap, 0, 297, season.colors.red || '#4a4c50', null, 2);
   if (helmetMap) await paintMappedSurface(pause, ink, helmetMap, 665, 569, season.helmet?.color || season.colors.red || '#a4a6a8', helmetDecal || emblem);
@@ -403,6 +411,10 @@ export async function renderFanCave(season, roomUrl, stadium, loadArt) {
   const lighting = createRoomLighting(canvas, lightMap, screenStill, television, decor && {canvas:decor.canvas, x, y});
   await pause();
   lighting.draw();
+  // What the room was dressed from is in its canvases now. Decoded pictures (ImageBitmaps) are let go at once.
+  for (const picture of [room, mask, screen.image, emblem, helmetMap, helmetDecal, coolerMap, chainMap, balloons, plush, lightMap]) {
+    picture?.close?.();
+  }
   function drawFrame(seconds) {
     const relight = player && lighting.update(player.frame(), seconds);
     if (animateBalloons) drawDecor(seconds);
