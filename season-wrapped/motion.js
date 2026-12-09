@@ -143,12 +143,16 @@
     }
 
     // Swipe sideways, as in the recap. A tap on the left third goes back; anywhere else goes forward.
+    // Only the first finger or button counts: a second finger or a palm is ignored, so a gesture always ends
+    // with the pointer that started it. The pointer is captured at once, so its release is seen even off the
+    // phone, and any way a gesture can end (up, cancel, lost capture) clears the drag.
     let press = null;
     let releaseTimer;
     const setDrag = px => slides.forEach(slide => slide.style.setProperty('--drag', `${px}px`));
     viewport.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      press = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now(), dragging: false };
+      if (press || event.button !== 0) return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, time: performance.now(), dragging: false };
+      try { viewport.setPointerCapture(event.pointerId); } catch {}
       hold.press = true;
       syncHold();
     });
@@ -156,44 +160,63 @@
       if (press?.id !== event.pointerId) return;
       const dx = event.clientX - press.x;
       const dy = event.clientY - press.y;
+      press.lastX = event.clientX;
       if (!press.dragging) {
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { press = null; hold.press = false; syncHold(); return; }
+        // A mostly vertical move is a page scroll, not a swipe.
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { end(event, false); return; }
         if (Math.abs(dx) < 8) return;
         press.dragging = true;
-        viewport.setPointerCapture(event.pointerId);
         tour.classList.add('is-dragging');
       }
       setDrag(dx);
     });
-    const release = event => {
+    function end(event, completed) {
       if (press?.id !== event.pointerId) return;
-      const dx = event.clientX - press.x;
-      const { dragging, time } = press;
+      const { dragging, time, x: startX } = press;
+      const dx = (completed ? event.clientX : press.lastX) - startX;
       press = null;
       hold.press = false;
+      if (viewport.hasPointerCapture?.(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
       if (dragging) {
         // Hand the screens from the finger to the transition in a single style change: the drag offset,
         // the new positions and the release easing all apply together, with no layout read in between.
         const width = viewport.clientWidth;
         const fast = Math.abs(dx) / (performance.now() - time) > .45;
-        const advance = event.type === 'pointerup' && (Math.abs(dx) > width * .2 || (fast && Math.abs(dx) > 24));
+        const advance = completed && (Math.abs(dx) > width * .2 || (fast && Math.abs(dx) > 24));
         clearTimeout(releaseTimer);
         tour.classList.add('is-released');
         tour.classList.remove('is-dragging');
         setDrag(0);
         if (advance) dx < 0 ? next() : previous();
         releaseTimer = setTimeout(() => tour.classList.remove('is-released'), 500);
-      } else if (event.type === 'pointerup') {
-        const width = viewport.clientWidth;
-        if (Math.abs(dx) < 8) {
-          const x = event.clientX - viewport.getBoundingClientRect().left;
-          x < width / 3 ? previous() : next();
-        }
+      } else if (completed && Math.abs(dx) < 8) {
+        const x = event.clientX - viewport.getBoundingClientRect().left;
+        x < viewport.clientWidth / 3 ? previous() : next();
       }
       syncHold();
-    };
-    viewport.addEventListener('pointerup', release);
-    viewport.addEventListener('pointercancel', release);
+    }
+    viewport.addEventListener('pointerup', event => end(event, true));
+    viewport.addEventListener('pointercancel', event => end(event, false));
+    viewport.addEventListener('lostpointercapture', event => end(event, false));
+
+    // A sideways two-finger swipe on a trackpad moves one screen per gesture. The momentum that follows a
+    // swipe is ignored until the wheel goes quiet, and the browser's back and forward swipe is held off.
+    let wheelTravel = 0, wheelLocked = false, wheelQuiet;
+    viewport.addEventListener('wheel', event => {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      clearTimeout(wheelQuiet);
+      wheelQuiet = setTimeout(() => { wheelTravel = 0; wheelLocked = false; }, 180);
+      if (wheelLocked) return;
+      wheelTravel += event.deltaX;
+      if (Math.abs(wheelTravel) > 40) {
+        wheelLocked = true;
+        clearTimeout(releaseTimer);
+        tour.classList.add('is-released');
+        wheelTravel > 0 ? next() : previous();
+        releaseTimer = setTimeout(() => tour.classList.remove('is-released'), 500);
+      }
+    }, { passive: false });
 
     if (canObserve) {
       new IntersectionObserver(([entry]) => { hold.offscreen = !entry.isIntersecting; syncHold(); }, { threshold: .35 }).observe(viewport);
