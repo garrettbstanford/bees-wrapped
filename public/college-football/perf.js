@@ -268,13 +268,16 @@
       };
     }
 
-    // Asks for the screen's first frame at or after time (on the clock frames are stamped with) and runs callback(now)
-    // on it, without asking for the frames before: a frame asked for and not drawn on still has the page restyle what
-    // moves on it and hand the compositor a new picture. It waits on a timer until a little over half a refresh before
-    // that frame, then asks. A phone too busy to run timers on time, or holding them back to save power, would have
-    // the frame under way before it was asked for and come a refresh late: while timers run late, it asks at once,
-    // and the caller is shown each frame until its own is due. About once a second, asked for on a frame, it also
-    // asks for the next one, to keep the screen's pace current. Returns a function that calls the frame off.
+    // Asks for the screen's first frame at or after time (on the clock frames are stamped with) and runs
+    // callback(now, due) on it, without asking for the frames before: a frame asked for and not drawn on still has the
+    // page restyle what moves on it and hand the compositor a new picture. It waits on a timer until a little over half
+    // a refresh before that frame, then asks. A phone too busy to run timers on time, or holding them back to save
+    // power, would have the frame under way before it was asked for and come a refresh late: while timers run late, it
+    // asks at once, and the caller is shown each frame until its own is due (due false before it). Once the screen's
+    // pace is known, a frame stamped less than half a refresh before the one asked for is that frame (due true), as a
+    // loop takes it: stamps are a millisecond out in Firefox and Safari, and come a little early or late with the
+    // phone's clock (until then, one stamped at time or after, below). About once a second, asked for on a frame, it
+    // also asks for the next one, to keep the screen's pace current. Returns a function that calls the frame off.
     // With even false (decoration, where a viewer can't tell a frame that comes a refresh late now and then), it never
     // asks for frames ahead of its own: on a busy phone, where timers keep running late, asking for every frame would
     // cost the page a frame on every refresh for a picture drawn on one in two. It sets its timer as much sooner as
@@ -285,10 +288,20 @@
     // as it would asking for every one. While anything else moves, the frame waits for its refresh, and that is saved.
     let stamp = 0, lateUntil = 0, lateFor = 1000;
     const lags = [];   // how late the last two timers ran, in ms
-    const frameAt = (time, callback) => request(time, callback).cancel;
-    // The same, as { cancel(), waiting }: waiting while the frame is not yet asked for
-    function request(time, callback, even = true) {
-      let raf = 0, timer = 0, probing = false, probed = false;
+    const frameAt = (time, callback, from) => request(time, callback, true, from).cancel;
+    // The same, as { cancel(), waiting }: waiting while the frame is not yet asked for. from is the frame the wait
+    // counts from, the caller's last: asked again for the same frame from a later one, it plans the same refresh,
+    // however late the phone stamped the frames between. Without it, the last frame seen.
+    function request(time, callback, even = true, from = 0) {
+      // due: the refresh planned for, and earliest: the first stamp that is that refresh, half a refresh before it, as a
+      // loop takes its frames (spacer). Until a frame has been seen to count from, time itself. due leans early by as
+      // much as the pace may be out (below): counted exactly on a pace a little out, the frame wanted was taken for the
+      // one before it now and then, and drawn on a refresh late. While the pace may be out by more than a few hundredths
+      // of a refresh over the wait (not yet measured on a fresh page, or measured afresh), the lean can put due a
+      // refresh before time, and the frame is the first stamped at time or after, as the caller's own clock takes it: a
+      // board due every 41 ms drew on every second refresh at 60 Hz on a fresh page, every fourth at 100 Hz.
+      let raf = 0, timer = 0, probing = false, probed = false, due = time, earliest = time;
+      const ready = now => now >= earliest;
       const ask = then => {
         timer = 0;
         const after = stamp, asked = performance.now(), refresh = display.interval;
@@ -296,24 +309,31 @@
           raf = 0;
           // Asked for in the refresh after the last frame, and none seen since: this is the next one
           seen(now, stamp === after && asked - after < refresh * .9);
-          then(now);
+          then(now, ready(now));
         });
       };
       const plan = () => {
         probing = false;
-        const refresh = display.interval, now = performance.now(), on = Math.max(0, (time - stamp) / refresh);
-        // Refreshes on from the last frame (a loop yet to draw is due at once). While the pace is known only roughly,
-        // the count leans a little early: a frame shown early is passed over and the next one asked for, but one asked
+        const refresh = display.interval, now = performance.now(), since = from || stamp;
+        const on = Math.max(0, (time - since) / refresh);
+        // Refreshes on from that frame (a loop yet to draw is due at once). While the pace is known only roughly, the
+        // count leans a little early: a frame shown early is passed over and the next one asked for, but one asked
         // for late can't be had back.
-        const steps = Math.max(1, Math.ceil(on - .02 - Math.min(.5, display.doubt * on)));
+        const lean = Math.min(.5, display.doubt * on), steps = Math.max(1, Math.ceil(on - .02 - lean));
+        if (since) {
+          due = since + steps * refresh;
+          earliest = lean < .04 ? due - refresh / 2 : time;
+        }
         // Trying timers again after they ran late, it wakes a refresh sooner: late again, it still asks in time.
         // Decoration wakes as much sooner as the last two timers both ran late.
-        const due = stamp + (steps - .6) * refresh;
-        const wake = due - (even ? (lateFor > 1000 ? refresh : 0) : lags.length ? Math.max(0, Math.min(...lags)) : 0);
-        if (!stamp || steps === 1 || (even && now < lateUntil) || (even ? wake : due) - now < 1) ask(callback);
+        const ahead = due - .6 * refresh;
+        const wake = ahead - (even ? (lateFor > 1000 ? refresh : 0) : lags.length ? Math.max(0, Math.min(...lags)) : 0);
+        if (!since || due - stamp < 1.5 * refresh || (even && now < lateUntil) || (even ? wake : ahead) - now < 1) {
+          ask(callback);
+        }
         else if (!probed && now - display.noted > 1000 && now - stamp < refresh * .9) {
           probing = probed = true;
-          ask(at => time - at <= display.interval * .02 ? callback(at) : plan());   // the frame, if it is due
+          ask((at, on) => on ? callback(at, on) : plan());   // the frame, if it is due
         } else {
           const set = Math.max(now, wake);
           timer = setTimeout(() => {

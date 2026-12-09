@@ -945,11 +945,14 @@
     // frameAt): a frame asked for and skipped still has the page restyle everything that moves on it (the confetti)
     // and hand the compositor a new picture. The frame is the screen's first refresh at or after the due time, so
     // the board draws on the same refreshes as before: every third at 60 Hz, every fifth at 120. A phone too busy
-    // to run timers on time is shown every frame instead, and draws those that are due.
+    // to run timers on time is shown every frame instead, and draws those that are due. Whether a frame is the one
+    // asked for is perf.js's to say, counted in refreshes from the board's last frame: one stamped a little early, as
+    // Firefox and Safari stamp them, is still that one, where the board's own clock would pass over it and draw a
+    // refresh late. Until the screen's pace is known it goes by the due time, as the board's clock did.
     const STEP = 41;
     let pace = null;   // calls off the frame asked for
-    function frameAt(due, callback) {
-      pace=perf.frameAt(due, time => { pace=null; callback(time); });
+    function frameAt(due, callback, from) {
+      pace=perf.frameAt(due, (time, on) => { pace=null; callback(time, on); }, from);
     }
     // Stops the board's clock where it is, in a frame or a nap
     function halt() {
@@ -961,20 +964,20 @@
       previous=0;
     }
 
-    function tick(time) {
+    function tick(time, due = true) {
       raf=0;
-      if(previous && time-previous<STEP) { frameAt(previous+STEP,tick); return; }
+      if(previous && !due) { frameAt(previous+STEP,tick,previous); return; }
       clock+=previous?Math.min(100,time-previous):0;
       previous=time;
       draw();
-      if(clock<end) frameAt(time+STEP,tick);
+      if(clock<end) frameAt(time+STEP,tick,time);
       else if(!resting()) {
         const gap=lull();
         if(gap>80) {
           napFrom=performance.now();
           nap=setTimeout(wake,gap-30);
           previous=0;
-        } else frameAt(time+STEP,tick);
+        } else frameAt(time+STEP,tick,time);
       }
     }
 
@@ -1118,8 +1121,11 @@
 
     // Where a piece is at each waypoint: its shape's centre moved into place, spun, and scaled from the sprite's size
     // to its own. The sizes are measured once for all the paper (paperBox): read after each motion made, they had the
-    // page's style worked out again for every piece.
-    const paperBox = () => ({ width:confetti.clientWidth, cqw:frame.clientWidth/100, cqh:frame.clientHeight/100 });
+    // page's style worked out again for every piece. They're kept from the last layout (laid, the ResizeObserver
+    // below): read when the paper is made on arrival, in the middle of the chapter change, they had the browser lay
+    // the whole page out early.
+    let laid = null;
+    const paperBox = () => laid || { width:confetti.clientWidth, cqw:frame.clientWidth/100, cqh:frame.clientHeight/100 };
     function fallFrames(piece, sprite, { width, cqw, cqh }) {
       return STOPS.map(progress => {
         let stop = 1;
@@ -1159,10 +1165,14 @@
     }
     function build() {
       if (flights) return;
-      // The team colours are set on the frame by season.js. They're all read before any paper is made: each motion
-      // made has the page's style worked out again for the next read.
-      const styles = getComputedStyle(frame);
-      const colors = new Map(palette.map(color => [color, color.startsWith('--') ? styles.getPropertyValue(color).trim() || '#d7dce7' : color]));
+      // The team colours are set on the frame by season.js, in its own style, and read there they need nothing worked
+      // out: asked of the page's style, they had the browser work out the whole chapter change early when the paper is
+      // made on arrival (reaching this chapter in its first seconds). Any not there is read from the page's style,
+      // before any paper is made: each motion made has the page's style worked out again for the next read.
+      let styles = null;
+      const colorOf = color => !color.startsWith('--') ? color : frame.style.getPropertyValue(color).trim() ||
+        (styles ||= getComputedStyle(frame)).getPropertyValue(color).trim() || '#d7dce7';
+      const colors = new Map(palette.map(color => [color, colorOf(color)]));
       const sprites = new Map(), box = paperBox();
       flights = pieces.map(piece => {
         const color = colors.get(piece.color);
@@ -1215,11 +1225,14 @@
       frame.removeEventListener('slideenter', before);
       if (detail !== slide && !reduced.matches) setTimeout(() => window.requestIdleCallback ? requestIdleCallback(build, { timeout:3000 }) : build(), 700);
     });
-    new ResizeObserver(() => {
+    const resized = new ResizeObserver(() => {
+      laid = null;
+      laid = paperBox();
       if (!flights) return;
-      const box = paperBox();
-      for (const { piece, sprite, animations } of flights) animations[0].effect.setKeyframes(fallFrames(piece, sprite, box));
-    }).observe(confetti);
+      for (const { piece, sprite, animations } of flights) animations[0].effect.setKeyframes(fallFrames(piece, sprite, laid));
+    });
+    resized.observe(confetti);
+    resized.observe(frame);
     perf.onChange(() => { if (flights) thin(); });
   }
 })();
