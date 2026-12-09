@@ -486,6 +486,26 @@
         "44,103,232;135,180,255;244,248,255"
       ],
       [
+        "music.track",
+        "byu-fight-song"
+      ],
+      [
+        "music.start",
+        "0.15"
+      ],
+      [
+        "music.loopStart",
+        "0.15"
+      ],
+      [
+        "music.loopEnd",
+        "64.91"
+      ],
+      [
+        "music.fadeIn",
+        "0.12"
+      ],
+      [
         "highlight.id",
         "byu-2026-notre-dame"
       ],
@@ -616,6 +636,13 @@
         "source",
         "license",
         "licenseUrl"
+      ],
+      [
+        "byu-fight-song",
+        "byu-fight-song.mp3",
+        "Yes",
+        "BYU Cougars Fight Song (loop edit)",
+        "Project-supplied recording"
       ],
       [
         "byu-stretch-y",
