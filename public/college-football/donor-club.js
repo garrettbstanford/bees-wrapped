@@ -221,7 +221,7 @@
   const shortName = club.shortName || club.name;
   // The giving organization the club belongs to, if any, such as an athletic fund over its sports' clubs
   const parent = club.foundation?.name ? { name:club.foundation.name, shortName:club.foundation.shortName || club.foundation.name } : null;
-  const fill = { shortName, membersOnly: `${shortName} members only`, events: `${shortName} events` };
+  const fill = { shortName, events: `${shortName} events` };
   frame.querySelectorAll('[data-club]').forEach(el => { el.textContent = fill[el.dataset.club] ?? ''; });
   const metal = /^#[0-9a-f]{6}$/i.test(level.color ?? '') ? level.color : '#c9a45c';   // gold unless the level has its own
   card.style.setProperty('--club-metal', metal);
@@ -684,14 +684,19 @@
     photo.src = asset('art/donor/clubhouse.webp');
   });
   async function dressRoom() {
-    const { paintClubhouse, lightClubhouse } = await import('./donor-room.js');
-    const mark = loadImage(asset(season.artwork.openingEmblem || season.artwork.emblem));
-    const [teamMark, clubMark, stadium] = await Promise.all([
-      mark, club.logo ? loadImage(asset(club.logo)) : mark,
+    const { paintClubhouse, lightClubhouse, firstImage } = await import('./donor-room.js');
+    const images = new Map();
+    const load = path => {
+      if (!images.has(path)) images.set(path, loadImage(asset(path)));
+      return images.get(path);
+    };
+    const [teamMark, clubMark, stadium, helmetMark] = await Promise.all([
+      firstImage([season.artwork.openingEmblem, season.artwork.emblem], load), club.logo && load(club.logo),
       loadImage(asset(club.footage?.poster || season.artwork.stadium || season.artwork.openingStadium)),
+      firstImage([season.helmet?.logo, season.artwork.emblem, season.artwork.openingEmblem], load),
       document.fonts.ready, photo.decode(),
     ]);
-    const canvas = paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, stadium });
+    const canvas = paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
     if (!canvas) return;
     canvas.className = 'locker-photo';
     canvas.setAttribute('aria-hidden', 'true');

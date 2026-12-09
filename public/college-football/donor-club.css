@@ -224,7 +224,11 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
 }
 
 /* ---------- The locker room ---------- */
-.football .s-locker {background:#0b0709;color:var(--paper)}
+.football .s-locker {
+  --club-gold:#e3c488;--club-rim:#b38b4e;--club-ivory:#fbf2df;--club-ink:#211b12;
+  --club-foil:linear-gradient(135deg,#f6dfae 0%,#d3ad6a 34%,#efcf97 49%,#bc914e 100%);
+  background:#0b0709;color:var(--club-ivory);
+}
 .locker-view {position:absolute;inset:0;overflow:hidden}
 .locker-view::after {   /* shade behind the heading and the hint */
   content:"";position:absolute;inset:0;pointer-events:none;
@@ -242,9 +246,9 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
 .clubhouse-rays,.clubhouse-dust {position:absolute;top:0;left:0;pointer-events:none}
 .clubhouse-rays {width:100%;height:100%;opacity:.86}
 @media (prefers-reduced-motion:no-preference) {
-  .clubhouse-rays {animation:clubhouse-daylight 9s ease-in-out infinite alternate paused}
-  .football:not(.paused,.is-locker-sheet,[data-member-card="open"]) .s-locker.active .clubhouse-rays {animation-play-state:running}
-  @keyframes clubhouse-daylight {0%,12% {opacity:.67} 61% {opacity:1} 100% {opacity:.85}}
+  .s-locker.active :is(.clubhouse-rays,.clubhouse-dust) {animation:clubhouse-light-in 1.2s ease-out backwards}
+  .football:is(.paused,.is-locker-sheet,[data-member-card="open"]) .s-locker.active :is(.clubhouse-rays,.clubhouse-dust) {animation-play-state:paused}
+  @keyframes clubhouse-light-in {from {opacity:0}}
 }
 
 /* The built-in bench throws a narrow line of light and a wider reflection onto the floor.
@@ -281,43 +285,46 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
 
 .locker-gift {
   position:absolute;left:calc(var(--x) * 1%);top:calc(var(--y) * 1%);z-index:1;translate:-50% -50%;
-  display:grid;justify-items:center;gap:10px;padding:8px;border:0;background:none;color:var(--paper);
+  display:grid;justify-items:center;gap:7px;padding:8px;border:0;background:none;color:var(--club-ivory);
   font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
 .locker-gift[hidden] {display:none}
 .locker-gift-orb {
-  position:relative;display:grid;place-items:center;width:58px;aspect-ratio:1;border-radius:50%;
-  background:color-mix(in srgb,var(--team-red) 55%,#0008);
-  border:1.5px solid color-mix(in srgb,var(--paper) 75%,transparent);
-  box-shadow:0 0 18px color-mix(in srgb,var(--team-accent) 70%,transparent),0 6px 16px #0009;
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  position:relative;display:grid;place-items:center;width:56px;height:52px;border-radius:7px;
+  border:1px solid #edce92;color:var(--club-ink);background:var(--club-foil);
+  box-shadow:inset 0 0 0 3px #d5b67a,inset 0 0 0 4px #73562e,0 5px 12px #0009;
 }
-/* Below the top level the orbs are tinted glass without the blur behind them, a little deeper in color: the blur
-   is worked out again for every frame the beacon pulses in the orb, and every frame the room pans */
-html:not([data-perf="high"]) .locker-gift-orb {
-  -webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--team-red) 60%,#000a);
+.locker-gift[data-gift="footage"] .locker-gift-orb {
+  width:71px;height:47px;border-radius:5px;color:var(--club-gold);
+  background:repeating-linear-gradient(90deg,#c6a164 0 4px,transparent 4px 9px) center 4px / 85% 3px no-repeat,
+    repeating-linear-gradient(90deg,#c6a164 0 4px,transparent 4px 9px) center calc(100% - 4px) / 85% 3px no-repeat,
+    linear-gradient(135deg,#413627,#15120e 60%,#392e21);
+  box-shadow:inset 0 0 0 2px #453723,0 5px 12px #0009;
 }
 .locker-gift svg {width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .locker-gift svg .fill {fill:currentColor;stroke:none}
 .locker-gift-orb::before,.locker-gift-stack::before {   /* the beacon */
-  content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
-  border:2px solid color-mix(in srgb,var(--team-accent) 80%,#fff);opacity:0;
+  content:"";position:absolute;inset:-5px;border-radius:inherit;pointer-events:none;
+  border:1px solid var(--club-gold);opacity:0;
 }
 .locker-gift-label {
-  padding:7px 12px;border-radius:99px;white-space:nowrap;
-  font:750 14px/1 Barlow,sans-serif;letter-spacing:.01em;
-  background:#0b0709c4;box-shadow:0 0 0 1px #fff2 inset;
+  padding:7px 13px;border-radius:4px;border:1px solid #b6975e;white-space:nowrap;
+  font:750 14px/1.1 Barlow,sans-serif;letter-spacing:.015em;
+  background:linear-gradient(160deg,#30291e,#15120e);box-shadow:0 3px 8px #0008;
 }
-.locker-gift-stack {position:relative;width:118px;height:112px}
+.locker-gift-stack {position:relative;display:grid;place-items:center;width:108px;height:90px}
+.locker-gift-stack:has(i) .locker-envelope {display:none}
+.locker-gift-stack:not(:has(i)) {width:58px;height:48px;border-radius:5px;background:var(--club-foil);color:var(--club-ink)}
 .locker-gift-stack::before {inset:-4px -14px;border-radius:24px}
 .locker-gift-stack i {
-  position:absolute;left:50%;bottom:0;width:66px;aspect-ratio:3/4;margin-left:-33px;border-radius:9px;
+  position:absolute;left:50%;bottom:0;width:61px;aspect-ratio:3/4;margin-left:-30.5px;border-radius:5px;
   background:#2a1d22 var(--photo) center 22%/cover no-repeat;
-  border:2px solid var(--paper);box-shadow:0 6px 14px #000a;
+  border:2px solid #dec18a;box-shadow:inset 0 0 0 1px #57452b,0 5px 11px #000a;
   transform-origin:50% 120%;rotate:calc(var(--n) * 13deg);
 }
-.locker-gift.is-main .locker-gift-label {padding:9px 15px;font-size:15px;background:color-mix(in srgb,var(--team-red) 82%,#000)}
-.locker-gift.is-opened .locker-gift-label::after {content:" ✓";color:var(--hint-ink)}
+.locker-gift.is-main .locker-gift-label {padding:8px 14px;font-size:15px;color:var(--club-ink);background:var(--club-foil)}
+.locker-gift.is-opened .locker-gift-label::after {content:" ✓"}
+.s-locker :is(.locker-gift,.locker-sheet button):focus-visible {outline:2px solid #ffe2aa;outline-offset:3px}
 
 .locker-edge {
   position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:34px;height:34px;margin-top:-17px;
@@ -333,12 +340,11 @@ html:not([data-perf="high"]) .locker-gift-orb {
   position:absolute;top:max(66px,10cqh);left:6cqw;right:6cqw;z-index:2;text-align:center;pointer-events:none;
   text-shadow:0 2px 12px #000c;
 }
-.locker-heading .eyebrow {color:var(--hint-ink)}
 .locker-heading h2 {
-  margin:.35em 0 0;font:italic 900 min(10.4cqw,5.8cqh)/.88 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.03em;
+  margin:0;font:italic 900 min(10.4cqw,5.8cqh)/.88 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.03em;
   text-wrap:balance;
 }
-.locker-count {margin:.7em 0 0;font:650 min(4.2cqw,2.4cqh)/1.2 Barlow,sans-serif;color:color-mix(in srgb,var(--paper) 80%,transparent)}
+.locker-count {margin:.65em 0 0;font:650 min(4.2cqw,2.4cqh)/1.2 Barlow,sans-serif;color:var(--club-gold)}
 
 .locker-hint {
   position:absolute;left:50%;bottom:max(86px,12.5cqh);z-index:2;translate:-50% 0;
@@ -363,33 +369,33 @@ html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop
 .locker-sheet.is-open {background:#000b}
 .locker-sheet-panel {
   position:relative;max-height:100%;min-height:0;
-  display:flex;flex-direction:column;gap:14px;padding:16px 16px 18px;border-radius:24px;
+  display:flex;flex-direction:column;gap:14px;padding:clamp(14px,4cqw,20px);border-radius:16px;
+  border:1px solid var(--club-rim);color:var(--club-ivory);
   background:
-    radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--team-red) 30%,transparent),transparent 70%),
-    color-mix(in srgb,var(--team-background) 92%,#000);
-  box-shadow:0 0 0 1px #fff2 inset,0 24px 60px #000c;
+    radial-gradient(ellipse at 0 0,#57432880,transparent 60%),linear-gradient(155deg,#262119,#15130f 74%);
+  box-shadow:inset 0 0 0 3px #211c16,inset 0 0 0 4px #735f3d66,0 16px 36px #000b;
   opacity:0;translate:0 6%;scale:.97;
   transition:opacity .26s ease,translate .32s cubic-bezier(.2,.8,.2,1),scale .32s cubic-bezier(.2,.8,.2,1);
 }
 .locker-sheet.is-open .locker-sheet-panel {opacity:1;translate:none;scale:none}
 .locker-sheet[data-gift="messages"] .locker-sheet-panel {height:100%}
-.locker-sheet-head {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-inline-start:4px}
+.locker-sheet-head {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 9px 2px;border-bottom:1px solid #aa8a526e}
 .locker-sheet-head h3 {margin:0;font:italic 900 min(8.4cqw,4.6cqh)/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:-.02em}
 .locker-sheet-close {
-  display:grid;place-items:center;width:38px;height:38px;flex:none;padding:0;border:0;border-radius:50%;
-  background:#ffffff1c;color:var(--paper);cursor:pointer;
+  display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:1px solid #806940;border-radius:50%;
+  background:#241f18;color:var(--club-gold);cursor:pointer;
 }
 .locker-sheet-close svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .locker-gift-body {flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
 .locker-gift-body[hidden] {display:none}
 .locker-sheet-lead {margin:0;padding-inline:4px;font:600 15px/1.35 Barlow,sans-serif;color:color-mix(in srgb,var(--paper) 78%,transparent)}
-.locker-sheet-note {margin:-4px 0 0;padding-inline:4px;font:800 11px/1 Barlow,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.5}
+.locker-sheet-note {margin:-4px 0 0;padding-inline:4px;font:700 11px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c7b593}
 
 /* Messages: a stack, the top card read first */
 .locker-messages {position:relative;flex:1;min-height:0;margin-top:22px}
 .locker-message {
   position:absolute;inset:0;margin:auto;height:100%;max-width:100%;aspect-ratio:3/4;
-  overflow:hidden;border-radius:18px;background:#20161a;box-shadow:0 14px 34px #000b,0 0 0 1px #fff1 inset;
+  overflow:hidden;border-radius:9px;border:2px solid var(--club-rim);background:#211e18;box-shadow:0 10px 24px #000a;
   transform-origin:50% 100%;
   transform:translateX(var(--drag,0px)) rotate(var(--drag-turn,0deg)) translateY(calc(var(--depth) * -13px))
     scale(calc(1 - var(--depth) * .055)) rotate(calc(var(--depth) * var(--fan,2.4deg)));
@@ -406,39 +412,40 @@ html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop
 }
 .locker-message::after {
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,#0000 38%,#0b0709c8 72%,#0b0709f2);
+  background:linear-gradient(180deg,#0000 34%,#120e08cc 74%,#0c0905);
 }
 .locker-message.has-video::after {display:none}
 .locker-message-media {position:absolute;inset:0}
 .locker-message-media :is(img,video) {display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
 .locker-message-sample {
-  position:absolute;top:12px;left:12px;z-index:1;padding:5px 9px;border-radius:99px;background:#0b0709b3;
+  position:absolute;top:12px;left:12px;z-index:1;padding:5px 9px;border-radius:3px;background:#211b13e3;color:var(--club-gold);
   font:800 10.5px/1 Barlow,sans-serif;letter-spacing:.14em;text-transform:uppercase;
 }
 .locker-message blockquote {
   position:absolute;left:18px;right:18px;bottom:66px;z-index:1;margin:0;
   font:italic 800 clamp(19px,6.2cqw,26px)/1.12 Barlow,sans-serif;text-wrap:pretty;
 }
-.locker-message footer {position:absolute;left:18px;right:18px;bottom:18px;z-index:1;display:grid;gap:4px}
+.locker-message footer {position:absolute;left:18px;right:18px;bottom:16px;z-index:1;display:grid;gap:4px;padding-left:10px;border-left:2px solid var(--club-rim)}
 .locker-message.has-video footer {display:none}
 .locker-message footer strong {font:800 16px/1 Barlow,sans-serif}
 .locker-message footer span {font:600 13px/1 Barlow,sans-serif;color:color-mix(in srgb,var(--paper) 72%,transparent)}
 .locker-messages-nav {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-inline:4px}
 .locker-messages-count {font:700 14px/1 Barlow,sans-serif;opacity:.7}
 .locker-messages-next {
-  padding:11px 18px;border:0;border-radius:99px;background:var(--paper);color:var(--team-background);
+  min-height:44px;padding:11px 18px;border:1px solid #e5c78d;border-radius:5px;background:var(--club-foil);color:var(--club-ink);
   font:800 14px/1 Barlow,sans-serif;cursor:pointer;
 }
 .locker-messages-next[hidden] {display:none}
 
 /* Member events */
-.locker-events {display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.locker-gift-body[data-body="events"] {overflow-y:auto;overscroll-behavior:contain}
+.locker-events {display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .locker-events li {
-  display:flex;align-items:center;gap:14px;padding:10px;border-radius:16px;background:#ffffff0f;box-shadow:0 0 0 1px #fff1 inset;
+  display:flex;align-items:center;gap:14px;padding:8px;border-radius:6px;border:1px solid #86704866;background:#e5c79109;
 }
 .locker-event-date {
-  display:grid;place-items:center;align-content:center;gap:3px;width:56px;height:56px;flex:none;border-radius:12px;
-  background:linear-gradient(170deg,var(--team-red),var(--team-deep));
+  display:grid;place-items:center;align-content:center;gap:3px;width:58px;min-height:48px;flex:none;
+  border-right:1px dashed #ad8c56;color:var(--club-gold);
 }
 .locker-event-date span {font:800 11px/1 Barlow,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
 .locker-event-date b {font:900 24px/1 Barlow,sans-serif}
@@ -446,21 +453,23 @@ html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop
 .locker-events strong {font:800 16px/1.15 Barlow,sans-serif}
 .locker-events div span {font:600 13px/1.25 Barlow,sans-serif;color:color-mix(in srgb,var(--paper) 70%,transparent)}
 .locker-calendar {--action-size:clamp(18px,6cqw,24px);align-self:center;margin:8px 0 4px;padding:15px 22px}
+.s-locker .locker-calendar:is(button,:hover,:active) {color:var(--club-ink);text-shadow:none}
+.locker-calendar .recap-action-face {background:var(--club-foil);border-color:#f3d59d;box-shadow:0 3px 10px #0007}
 
 /* Game film */
 .locker-film {
-  position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:16px;
-  background:#000 var(--film-poster,none) center/cover no-repeat;box-shadow:0 0 0 1px #fff2 inset;
+  position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px;border:1px solid var(--club-rim);
+  background:#000 var(--film-poster,none) center/cover no-repeat;
 }
 .locker-film-play {position:absolute;inset:0;display:grid;place-items:center;border:0;padding:0;background:#0004;cursor:pointer}
 .locker-film-play[hidden] {display:none}
 .locker-film-icon {
-  width:64px;height:64px;border-radius:50%;background:var(--paper);box-shadow:0 8px 24px #000a;
+  width:64px;height:64px;border-radius:50%;background:var(--club-foil);box-shadow:inset 0 0 0 2px #f3d69c,0 6px 18px #000a;
   position:relative;
 }
 .locker-film-icon::after {
   content:"";position:absolute;left:54%;top:50%;translate:-50% -50%;
-  border-left:20px solid var(--team-background);border-block:12px solid transparent;
+  border-left:20px solid var(--club-ink);border-block:12px solid transparent;
 }
 .locker-film-player {position:absolute;inset:0}
 .locker-film-player[hidden] {display:none}
