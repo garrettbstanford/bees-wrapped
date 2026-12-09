@@ -901,6 +901,10 @@ html[data-perf="high"] .s-pack.is-opening:not(.has-finished-pack-film,.is-pull-l
   inset:0;
   transform-origin:calc(var(--film-w) * .51 - var(--foil-x)) calc(var(--film-h) * .53 - var(--foil-y));
 }
+.s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-face {
+  /* Give Safari a painted foil face to move inside the swaying pack. */
+  will-change:transform;
+}
 .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {
   animation:pack-bob 3.6s ease-in-out infinite,pack-film-rattle 6.4s ease-in-out infinite;
 }
