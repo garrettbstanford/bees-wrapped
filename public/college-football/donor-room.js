@@ -164,20 +164,13 @@ export async function paintClubhouse(photo, season, club, { crest, teamMark, hel
   ctx.fill(bench);
   ctx.restore();
 
-  // The TV continues beyond the right edge of the photograph. Its photographed glass supplies the reflections.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(1209, 240, 447, 252);
-  ctx.clip();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = .78;
-  if (stadium) drawCover(ctx, stadium, 1209, 240, 447, 252);
+  const still = canvasAt(447, 252), screen = still.getContext('2d');
+  if (stadium) drawCover(screen, stadium, 0, 0, still.width, still.height);
   else {
-    ctx.fillStyle = season.colors.deep;
-    ctx.fillRect(1209, 240, 447, 252);
-    if (teamMark) fitMark(ctx, teamMark, 1376, 363, 124, 84);
+    screen.fillStyle = season.colors.deep;
+    screen.fillRect(0, 0, still.width, still.height);
+    if (teamMark) fitMark(screen, teamMark, 167, 123, 124, 84);
   }
-  ctx.restore();
   // Keep fine print and decals at phone pixel density without allocating a Retina panorama.
   const density = Math.max(1, Math.min(3, Math.ceil(window.devicePixelRatio || 1)));
   const panorama = curveBitmap(canvas);
@@ -187,14 +180,12 @@ export async function paintClubhouse(photo, season, club, { crest, teamMark, hel
   const helmet = dressHelmet(photo, season.helmet?.color || season.colors.red || '#a4a6a8', helmetMark, density);
   await pause();
   const plaque = makePlaque(season, club, crest, density);
-  return [
+  const layers = [
     panorama, helmet, plaque,
     practicalGlow(301, 804, 876, 108, 'clubhouse-bench-glow', [
       [438, 3, 427, 5, season.colors.accent || season.colors.red, 1],
       [438, 17, 429, 49, season.colors.red, .65], [438, 32, 447, 67, season.colors.red, .44],
     ]),
-    practicalGlow(1129, 184, 407, 471, 'clubhouse-screen-glow', [
-      [313, 339, 326, 80, '#bed5ed', .22], [57, 188, 81, 217, '#bed5ed', .13],
-    ]),
   ];
+  return {layers, still};
 }

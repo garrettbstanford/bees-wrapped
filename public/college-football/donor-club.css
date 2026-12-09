@@ -1,16 +1,5 @@
 /* The donor series at the end of the recap (donor-club.js): the thank-you with the member card, the locker room. */
 
-/* Temporary: the opening's shortcut to the series, for review */
-.football .donor-preview {
-  align-self:center;min-height:44px;padding:10px 22px;border:1.5px solid color-mix(in srgb,var(--team-paper) 55%,transparent);
-  border-radius:99px;background:#0b070980;color:var(--team-paper);cursor:pointer;
-  font:italic 800 clamp(14px,4.2cqw,16px)/1 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:transform .2s ease,opacity .2s ease;
-}
-.football .donor-preview:is(:active,.is-pressed) {transform:scale(.95);opacity:.7}
-/* Below the top level, a deeper tint in place of the blur of the moving cover behind it */
-html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:none;backdrop-filter:none;background:#0b0709b3}
-
 /* ---------- The thank-you ---------- */
 /* Plain words on black, every line in the one clean face, upright and in sentence case so it reads at a glance */
 .football .supporter-note {background:#000;color:var(--paper)}
@@ -252,20 +241,19 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   @keyframes clubhouse-light-in {from {opacity:0}}
 }
 
-/* The bench and screen spill use the same curvature as their photographed fixtures. */
+.clubhouse-tv {position:absolute;right:0;overflow:hidden;background:#080b0e;opacity:.91;pointer-events:none}
+.clubhouse-tv > :is(canvas,video) {position:absolute;inset:0 auto 0 0;width:var(--picture-width);height:100%;object-fit:cover}
+.clubhouse-tv video {opacity:0}
+.clubhouse-tv.is-playing video {opacity:1}
+.clubhouse-screen-glow {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
 .clubhouse-bench-glow {opacity:.58}
-.clubhouse-screen-glow {opacity:.46}
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-perf="low"]) .s-locker.active .clubhouse-screen-glow {
-    animation:clubhouse-screen-light 5.8s ease-in-out infinite alternate;
-  }
   html:not([data-perf="low"]) .s-locker.active .clubhouse-bench-glow {
     animation:clubhouse-bench-light 6.8s ease-in-out infinite alternate;
   }
-  html .football:is(.paused,.is-locker-sheet,[data-member-card="open"]) .s-locker.active :is(.clubhouse-bench-glow,.clubhouse-screen-glow) {
+  html .football:is(.paused,.is-locker-sheet,[data-member-card="open"]) .s-locker.active .clubhouse-bench-glow {
     animation-play-state:paused;
   }
-  @keyframes clubhouse-screen-light {0%,52%,100% {opacity:.32} 24%,75% {opacity:.8}}
   @keyframes clubhouse-bench-light {from {opacity:.38} to {opacity:.78}}
 }
 
