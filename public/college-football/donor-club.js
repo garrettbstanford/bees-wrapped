@@ -926,7 +926,10 @@
       video.poster = asset(message.poster || message.photo);
       video.playsInline = true;
       video.preload = 'none';
-      video.controls = true;
+      // Its controls come as the messages are opened (showMessage). Given them here, Chrome's own controls put up
+      // their loading spinner, unseen, as the clip set out to load and again as the opening tap readied it (sound.js),
+      // and the spinner listens for the turns of animations: from then on the browser stopped on the page's main
+      // thread at every turn of every endless animation in the recap.
       media.append(video);
       card.classList.add('has-video');
     } else if (message.photo) {
@@ -963,6 +966,7 @@
   let topCard = 0;
   function showMessage(index, animate = true) {
     stopMessageVideo();
+    for (const video of stack.querySelectorAll('video')) video.controls = true;
     const total = cards.length;
     const leaving = cards[topCard];
     topCard = (index + total) % total;
