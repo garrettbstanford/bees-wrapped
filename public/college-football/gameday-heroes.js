@@ -299,7 +299,10 @@
   const lineup = find('.heroes-lineup');
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
   let phase, heroIndex = 0, timer, shareFile, staged;
-  let countFrame = 0, counters = [];
+  let counters = [];
+  // The numbers count up at the level's frame rate, and the page is asked only for the frames they change on
+  // (perf.js, loop).
+  const counting = perf.loop('action');
 
   function statPairs(hero) {
     const t = hero.totals;
@@ -344,7 +347,7 @@
   }
 
   function finishCount() {
-    cancelAnimationFrame(countFrame);
+    counting.stop();
     for (const { visual, value } of counters) visual.textContent = number.format(value);
     counters = [];
   }
@@ -352,7 +355,6 @@
   stats.parentElement.addEventListener('animationstart', event => {
     if (event.target !== stats.parentElement || event.animationName !== 'heroes-details-in' || !counters.length) return;
     let elapsed = 0, last;
-    const due = perf.pacer('action');
     function tick(now) {
       if (last !== undefined && !frame.classList.contains('paused')) elapsed += now - last;
       last = now;
@@ -361,8 +363,7 @@
         finishCount();
         return;
       }
-      countFrame = requestAnimationFrame(tick);
-      if (!due(now)) return;
+      counting.next(tick);
       const fraction = 1 - (1 - progress) ** 3;
       for (const { visual, value } of counters) {
         const precision = Number.isInteger(value) ? 1 : 10;
@@ -370,7 +371,7 @@
         if (visual.textContent !== text) visual.textContent = text;
       }
     }
-    countFrame = requestAnimationFrame(tick);
+    counting.next(tick);
   });
   reduce.addEventListener('change', () => { if (reduce.matches) finishCount(); });
 

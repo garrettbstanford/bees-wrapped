@@ -120,11 +120,12 @@
   let glint = 0;
   picker.addEventListener('animationend', event => {
     if (event.animationName !== 'opening-name-glint') return;
-    const name = event.target;
+    // The crossing that ended is the one played again. Once the opening has gone it is cancelled (idle), and an
+    // opening shown again has a crossing of its own, still to come after its delay, that this timer leaves alone.
+    const crossing = event.target.getAnimations().find(animation => animation.animationName === 'opening-name-glint');
     clearTimeout(glint);
     glint = setTimeout(() => {
-      const crossing = name.getAnimations().find(animation => animation.animationName === 'opening-name-glint');
-      if (!crossing || !frame.classList.contains('is-picking')) return;
+      if (!crossing || crossing.playState === 'idle' || !frame.classList.contains('is-picking')) return;
       crossing.play();
       crossing.currentTime = crossing.effect.getComputedTiming().delay;   // straight in: its delay was for the first
     }, GLINT_EVERY - event.elapsedTime * 1000);

@@ -1442,8 +1442,8 @@ html[data-perf="low"] .opening-cards[data-meter-level] .opening-meter i {animati
 }
 /* The field is only ever seen out of focus. season.js draws it once, already soft and shaded, into a canvas that
    takes this picture's place (.is-soft). Until it has, and where it can't, the blur filters further down do the
-   same job, frame by frame. */
-.shared-field.is-soft {background:#081510}
+   same job, frame by frame. The canvas covers the field and has no see-through part, so nothing is drawn under it. */
+.shared-field.is-soft {background:none}
 .shared-field > canvas {position:absolute;inset:0;width:100%;height:100%}
 .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"]):not(.is-picking) :is(.shared-field,.field-air,.field-flare) {opacity:1}
 /* The stadium's air (index.html): dust over the field and under the screens on it (.field-air), and a lens flare

@@ -836,17 +836,18 @@
         colors:window.footballSeason.colors.fireworks, repeat:7.6, cloudTop:.36, distant:true, fade:[.3594, .7969],
       });
       if (!scene) return;
-      let raf = 0, last = 0, clock = 0;
+      let last = 0, clock = 0;
       const playCue = ({ effect, pan }) => {
         if (effect === 'burst' || effect === 'shellBoom') playBurst(pan, effect);
       };
-      // 60 frames a second at most (a 120 Hz screen draws every other refresh), 30 on the slowest phones
-      const due = window.storyPerf ? window.storyPerf.pacer('action') : () => true;
+      // 60 frames a second at most (a 120 Hz screen draws every other refresh), 30 on the slowest phones. This page
+      // is asked only for the frames the fireworks are drawn on, and its own timers and frames stop with it
+      // (perf.js, loop).
+      const frames = window.storyPerf.loop('action');
       function tick(now) {
-        raf = requestAnimationFrame(tick);
-        if (!due(now)) return;
+        frames.next(tick);
         const before = clock;
-        clock += (now - last) / 1000;
+        clock += Math.max(0, now - last) / 1000;
         last = now;
         scene.paint(clock, before, playCue);
       }
@@ -855,15 +856,14 @@
       }
       function update() {
         if (reduceMotion || document.hidden || storyPaused()) {
-          cancelAnimationFrame(raf);
-          raf = 0;
+          frames.stop();
           if (reduceMotion) {
             clock = 0;
             scene.resize();
           }
-        } else if (!raf) {
+        } else if (!frames.pending) {
           last = performance.now();
-          raf = requestAnimationFrame(tick);
+          frames.next(tick);
         }
       }
       scene.resize();

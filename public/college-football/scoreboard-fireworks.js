@@ -23,7 +23,7 @@
     { time:7.04, x:.16, y:.1, size:.44, kind:'chrysanthemum', color:2, pistil:0, finish:'strobe' },
   ];
 
-  // rate paces the drawing (perf.js, pacer)
+  // rate paces the drawing (perf.js, loop)
   function shells(canvas, show, repeat, reflect, rate) {
     const scene = window.createStadiumFireworks(canvas, show, {
       colors:window.footballSeason.colors.fireworks, repeat, reflect,
