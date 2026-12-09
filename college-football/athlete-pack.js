@@ -5,16 +5,31 @@
   const pool = [...(season.athletes ?? [])].sort((a, b) => a.id.localeCompare(b.id));
   if (!pool.length) { slide.remove(); return; }
 
-  const seed = `${season.slug}|${season.season}|${fan.id ?? fan.name ?? 'guest'}`;
-  let hash = 2166136261;
-  for (const character of seed) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  let fanSeed = fan.id;
+  if (fanSeed == null) {
+    const key = 'wrapped-pack-visitor';
+    fanSeed = Math.random().toString(36);
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) fanSeed = saved;
+      else localStorage.setItem(key, fanSeed);
+    } catch {}
+  }
+  const seed = JSON.stringify([season.slug, season.season, fanSeed]);
+  let state = 2166136261;
+  for (const character of seed) state = Math.imul(state ^ character.charCodeAt(0), 16777619);
+  // Mulberry32 mixes the full seed before each draw, including the low bits.
+  function random() {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ state >>> 15, state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, mixed | 61);
+    return ((mixed ^ mixed >>> 14) >>> 0) / 2 ** 32;
+  }
   const setNumbers = new Map(pool.map((athlete, index) => [athlete.id, index + 1]));
   const cards = [];
-  const assigned = pool.findIndex(player => player.id === fan.cardId);
   while (cards.length < 3 && pool.length) {
-    const index = !cards.length && assigned >= 0 ? assigned : (hash >>> 0) % pool.length;
+    const index = Math.floor(random() * pool.length);
     cards.push(pool.splice(index, 1)[0]);
-    hash = Math.imul(hash ^ cards.length, 16777619);
   }
   const frame = slide.closest('.frame');
   const clock = window.storyTheme.createChapterClock(slide);
@@ -1102,7 +1117,14 @@
   }
 
   const pullTitle = 'Legendary Pull!';
-  let settleTitle;
+  let settleTitle, pullCheer;
+  let cheeredForPull = false;
+
+  function cheerForPull(skipped = false) {
+    if (cheeredForPull || !slide.classList.contains('active')) return;
+    cheeredForPull = true;
+    window.sound?.crowdCue?.('legendary', slide, skipped ? { skipped:true } : undefined);
+  }
 
   function revealTitle() {
     if (phase !== 'opening' || slide.classList.contains('is-pull-title')) return;
@@ -1114,6 +1136,7 @@
 
   function finish({ leaving = false } = {}) {
     if (phase !== 'opening') return;
+    clock.cancel(pullCheer);
     phase = 'revealed';
     settleTitle?.();
     settleTitle = null;
@@ -1148,6 +1171,7 @@
     }
     frame.dispatchEvent(new CustomEvent('packrevealed', { detail:slide }));
     showCard(activeCard);
+    if (!leaving) cheerForPull(true);
     // The card showing first, then the ones behind it: each one's stats face and its picture for Save and Share.
     // They are drawn once the cards behind have fanned out, so the drawing doesn't land in the middle of that.
     const cards = [deck[activeCard], ...deck.filter((_, index) => index !== activeCard)];
@@ -1224,6 +1248,14 @@
     if (!slide.classList.contains('active')) return;
     if (event.animationName === 'pack-card-fan' && slide.classList.contains('is-film-fanning')) flipFilmDeck('is-film-fanning');
     if (event.animationName === 'pack-card-flip' && firstMount.contains(event.target)) revealTitle();
+  });
+  exposure.addEventListener('animationstart', event => {
+    if (event.target !== exposure || event.animationName !== 'pack-light-clear' || phase !== 'opening') return;
+    const fade = exposure.getAnimations().find(animation => animation.animationName === event.animationName);
+    if (!fade) return;
+    // The artwork lands when the white exposure clears, after the wrapper tear and flip.
+    const remaining = fade.effect.getComputedTiming().endTime - fade.currentTime;
+    pullCheer = clock.after(cheerForPull, Math.max(0, remaining - 500));
   });
   exposure.addEventListener('animationend', event => {
     if (!slide.classList.contains('active')) return;
@@ -1390,6 +1422,7 @@
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
     clock.cancel(pendingOpen);
+    clock.cancel(pullCheer);
     pendingOpen = 0;
     clock.cancel(motionFrame);
     clock.cancel(peekFrame);

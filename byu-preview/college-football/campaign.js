@@ -93,6 +93,7 @@ window.footballSeason = {
   },
   "gamedayLoadout": {
     "replaceStadium": true,
+    "fanCaveMascotPlush": "/byu-preview/college-football/team-media/cosmo-plush.webp",
     "locations": [
       {
         "label": "LaVell Edwards Stadium",
@@ -113,6 +114,17 @@ window.footballSeason = {
         "image": "/byu-preview/college-football/team-media/cougar-paw.webp"
       }
     ]
+  },
+  "donorClub": {
+    "name": "Cougar Club",
+    "locker": {
+      "name": "clubhouse"
+    },
+    "footage": {
+      "title": "BYU vs. Notre Dame highlights",
+      "url": "https://www.youtube.com/watch?v=sSh5GVfViLo",
+      "poster": "/byu-preview/college-football/team-media/notre-dame-highlight.webp"
+    }
   },
   "introTextOnly": true,
   "chapters": {
@@ -736,6 +748,13 @@ window.footballSeason = {
       "licenseUrl": ""
     },
     {
+      "label": "Seated Warm Pals Cosmo the Cougar plush in a royal BYU No. 00 jersey",
+      "author": "BYU Store / Warm Pals product photograph. Transparent cutout by Aether.",
+      "source": "https://www.byustore.com/site/product_images/1787015%2BWarm%2BPals%2BCosmo_main-2.jpg?resizeh=1200&resizeid=2&resizew=1200",
+      "license": "Concept review. Confirm reuse of the product photograph, mascot and jersey before fan release.",
+      "licenseUrl": ""
+    },
+    {
       "label": "LaVell Edwards Stadium on gameday, 2016. Resized and converted to WebP.",
       "author": "Aehlert95",
       "source": "https://commons.wikimedia.org/wiki/File:BYU_Stadium_on_Game_Day.jpg",
@@ -1347,7 +1366,6 @@ window.footballSeason = {
   ]
 };
 window.footballFan = {
-  "id": "demo-fan",
   "name": "John Doe",
   "attended": [
     "byu-2026-utah-tech",
@@ -1409,3 +1427,7 @@ window.footballFan = {
     }
   }
 };
+if (new URLSearchParams(location.hash.slice(1)).get('demo') === 'donor') {
+  window.footballFan.donorClub = { level: window.footballSeason.donorClub.levels?.[0]?.id || 'Member' };
+  window.footballSeason.donorClub.sample = true;
+}

@@ -12,9 +12,11 @@
 // To hear one effect on its own, run sound.preview('card') in the console (see sound.names), and
 // set sound.log = true to see each effect named as it plays.
 window.sound = (() => {
+  const footballAudio = new URL('/college-football/', document.currentScript.src);
   const schoolMusic = window.footballSeason?.music;
+  const introCalls = window.footballSeason?.introCalls;
   const MUSIC = schoolMusic?.track ? {
-    src: new URL(schoolMusic.track, new URL('/college-football/', document.currentScript.src)),
+    src: new URL(schoolMusic.track, footballAudio),
     start: schoolMusic.start ?? 0,
     loopStart: schoolMusic.loopStart ?? 0,
     loopEnd: schoolMusic.loopEnd,
@@ -24,6 +26,15 @@ window.sound = (() => {
   const recordings = document.currentScript.hasAttribute('data-recorded-effects')
     ? window.wrappedRecordedSounds ?? { effects:{}, animations:{} }
     : null;
+  const crowdTrack = recordings?.crowdTrack;
+  const smallCheer = { start:6.5, end:9.5, db:-4, attack:.8, release:1.05 };
+  const crowdCues = {
+    attendance: smallCheer,
+    loadout: smallCheer,
+    fanType: { start:11.5, hit:12, end:14.25, db:-4, attack:.7, release:.95, duck:-3 },
+    jersey: { start:11.75, hit:12, end:15, db:-2, attack:.65, release:1.35, duck:-3 },
+    legendary: { start:12, hit:12.5, end:17.75, db:0, attack:.5, release:1.75, duck:-5 },
+  };
   const musicLevel = recordings?.musicLevel ?? LEVEL.music;
   const sampleLoads = new Map(), samples = new Map(), lastSample = new Map();
   const nextTake = new Map();
@@ -36,6 +47,10 @@ window.sound = (() => {
   let track = null, music = null, begun = false, paused = false, muted = false, suspendTimer = 0, soft = 0, lastTick = 0;
   let musicCueVideo = null, musicFadeIn = MUSIC.fadeIn;
   let highlightPlaying = false, musicTarget = musicLevel;
+  const heardCrowd = new Set();
+  const heardCalls = new Set();
+  let crowdBedGain, crowdMusicGain, crowdLoop, crowdBed, cheer, pendingCrowd;
+  let callMusicGain, currentCall;
 
   // The music loads and decodes behind the start screen, so it can start the moment the story does.
   // Decoding needs a context, and an offline one is allowed before any tap.
@@ -57,13 +72,20 @@ window.sound = (() => {
 
   function loadSamples(decoder) {
     if (!recordings || sampleLoads.size) return;
-    const files = new Set(Object.values(recordings.effects).flatMap(([files]) => files));
-    for (const file of files) {
-      sampleLoads.set(file, filmFirst
-        .then(() => fetch(new URL(`${file}.mp3`, recordings.base)))
+    const files = new Map(Object.values(recordings.effects).flatMap(([files]) => files)
+      .map(file => [file, new URL(`${file}.mp3`, recordings.base)]));
+    if (crowdTrack) files.set(crowdTrack, new URL(`${crowdTrack}.mp3`, recordings.base));
+    for (const { audio } of Object.values(introCalls ?? {})) files.set(audio, new URL(audio, footballAudio));
+    for (const [file, url] of files) {
+      sampleLoads.set(file, (file === crowdTrack ? Promise.resolve() : filmFirst)
+        .then(() => fetch(url))
         .then(response => response.ok ? response.arrayBuffer() : null)
         .then(bytes => bytes && new Promise((resolve, reject) => decoder.decodeAudioData(bytes, resolve, reject)))
-        .then(buffer => { if (buffer) samples.set(file, buffer); })
+        .then(buffer => {
+          if (!buffer) return;
+          samples.set(file, buffer);
+          if (file === crowdTrack) startCrowdBed();
+        })
         .catch(() => {}));
     }
   }
@@ -481,7 +503,14 @@ window.sound = (() => {
     bus.connect(muteGain).connect(pauseGain).connect(limiter).connect(pageGain).connect(ctx.destination);
     musicBus = ctx.createGain();
     musicBus.gain.value = musicLevel;
-    musicBus.connect(bus);
+    const musicOutput = introCalls ? musicBus.connect(callMusicGain = ctx.createGain()) : musicBus;
+    if (crowdTrack) {
+      crowdMusicGain = ctx.createGain();
+      musicOutput.connect(crowdMusicGain).connect(bus);
+      crowdBedGain = ctx.createGain();
+      crowdBedGain.gain.value = 0;
+      crowdBedGain.connect(bus);
+    } else musicOutput.connect(bus);
     fxBus = ctx.createGain();
     fxBus.gain.value = LEVEL.fx;
     fxBus.connect(bus);
@@ -586,6 +615,155 @@ window.sound = (() => {
     src.stop(t + seconds + .05);
   }
 
+  // Prepared play calls sit in front of the music and drumroll and can ring out over the next title.
+  function mixOpeningCall(seconds) {
+    const now = ctx.currentTime;
+    callMusicGain.gain.setTargetAtTime(currentCall ? .57 : 1, now, seconds);
+    fxBus.gain.setTargetAtTime(LEVEL.fx * (currentCall ? .38 : 1), now, seconds);
+  }
+  function stopOpeningCall() {
+    if (!currentCall) return;
+    const { source, level } = currentCall;
+    currentCall = null;
+    const now = ctx.currentTime;
+    level.gain.setTargetAtTime(0, now, .018);
+    source.stop(now + .07);
+    mixOpeningCall(.09);
+  }
+  function openingCall(slot, time) {
+    const cue = introCalls?.[slot];
+    if (!cue || heardCalls.has(slot) || !(time >= cue.at)) return;
+    const late = time - cue.at;
+    if (late > .2) { heardCalls.add(slot); return; }
+    const buffer = samples.get(cue.audio);
+    if (!buffer || !begun || paused || pageAway || document.hidden || ctx?.state !== 'running') return;
+    heardCalls.add(slot);
+    stopOpeningCall();
+    const source = ctx.createBufferSource(), level = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(level).connect(bus);
+    currentCall = { source, level };
+    source.onended = () => {
+      source.disconnect();
+      level.disconnect();
+      if (currentCall?.source !== source) return;
+      currentCall = null;
+      mixOpeningCall(.17);
+    };
+    mixOpeningCall(.04);
+    source.start(ctx.currentTime, late);
+  }
+
+  // ---------- Stadium ambience and reactions ----------
+  const dbGain = db => 10 ** (db / 20);
+  const crowdOverlap = .25;
+  const crowdEase = curveOf([[0, 0], [1, 1]], 1, 9);
+  function glideCrowdGain(param, from, to, at, seconds) {
+    param.setValueAtTime(from, at);
+    const steps = crowdEase.length - 1;
+    for (let i = 1; i <= steps; i++) {
+      param.linearRampToValueAtTime(from + (to - from) * crowdEase[i], at + seconds * i / steps);
+    }
+  }
+  function makeCrowdLoop(buffer) {
+    const rate = buffer.sampleRate;
+    const first = Math.round(.5 * rate), end = Math.round(6.25 * rate), overlap = Math.round(crowdOverlap * rate);
+    if (buffer.length < end) return null;
+    const loop = ctx.createBuffer(buffer.numberOfChannels, end - first, rate);
+    for (let channel = 0; channel < loop.numberOfChannels; channel++) {
+      const original = buffer.getChannelData(channel);
+      const audio = loop.getChannelData(channel);
+      audio.set(original.subarray(first, end));
+      for (let i = 0; i < overlap; i++) {
+        const tail = audio.length - overlap + i;
+        const blend = i / overlap * Math.PI / 2;
+        audio[tail] = audio[tail] * Math.cos(blend) + audio[i] * Math.sin(blend);
+      }
+    }
+    return loop;
+  }
+  function startCrowdBed() {
+    const buffer = samples.get(crowdTrack);
+    if (!begun || !crowdBedGain || !buffer || crowdBed || ctx.state === 'closed') return;
+    crowdLoop ??= makeCrowdLoop(buffer);
+    if (!crowdLoop) return;
+    crowdBed = ctx.createBufferSource();
+    crowdBed.buffer = crowdLoop;
+    crowdBed.loop = true;
+    // The seam already blends in the first quarter-second. Only the first pass starts at .5s of the MP3.
+    crowdBed.loopStart = crowdOverlap;
+    crowdBed.connect(crowdBedGain);
+    const source = crowdBed;
+    source.onended = () => source.disconnect();
+    source.start();
+    mixCrowd();
+  }
+  const programAudio = () => highlightPlaying || (shownVideo?.closest('.s-coach') &&
+    !shownVideo.paused && !shownVideo.ended && !shownVideo.muted);
+  function mixCrowd() {
+    if (!crowdBedGain) return;
+    const quiet = programAudio();
+    if (quiet) stopCheer();
+    const t = ctx.currentTime;
+    crowdBedGain.gain.setTargetAtTime(quiet ? .04 : cheer ? .35 : 1, t, quiet ? .12 : cheer ? .2 : .4);
+    crowdMusicGain.gain.setTargetAtTime(dbGain(cheer?.duck ?? 0), t, cheer ? .2 : .4);
+  }
+  function stopCheer() {
+    if (!cheer) return;
+    const { source, level } = cheer;
+    const t = ctx.currentTime;
+    cheer = null;
+    if (level.gain.cancelAndHoldAtTime) level.gain.cancelAndHoldAtTime(t);
+    else { level.gain.cancelScheduledValues(t); level.gain.setValueAtTime(level.gain.value, t); }
+    level.gain.linearRampToValueAtTime(0, t + .22);
+    source.stop(t + .22);
+  }
+  const canCheer = owner => begun && !paused && !muted && !pageAway && !document.hidden &&
+    owner?.classList.contains('active') && !programAudio();
+  function playCrowdCue(cue, owner, skipped, late = 0) {
+    const buffer = samples.get(crowdTrack);
+    if (!buffer || !canCheer(owner)) return;
+    const offset = (skipped ? cue.hit ?? cue.start : cue.start) + late;
+    const length = Math.min(buffer.duration, cue.end) - offset;
+    if (length <= .1) return;
+    stopCheer();
+    const t = ctx.currentTime, gain = dbGain(cue.db) * .25;
+    const source = ctx.createBufferSource(), level = ctx.createGain();
+    const attack = Math.min(skipped ? .4 : Math.max(.12, cue.attack - late), length / 2);
+    const release = Math.min(cue.release, length / 2);
+    source.buffer = buffer;
+    glideCrowdGain(level.gain, 0, gain, t, attack);
+    glideCrowdGain(level.gain, gain, 0, t + length - release, release);
+    source.connect(level).connect(bus);
+    const reaction = { source, level, owner, duck:cue.duck };
+    cheer = reaction;
+    source.onended = () => {
+      source.disconnect();
+      level.disconnect();
+      if (cheer !== reaction) return;
+      cheer = null;
+      mixCrowd();
+    };
+    mixCrowd();
+    source.start(t, offset, length);
+  }
+  function crowdCue(name, owner, { skipped = false, replay = false } = {}) {
+    if (!crowdTrack || !Object.hasOwn(crowdCues, name) || !begun || !owner?.classList.contains('active') ||
+        (!replay && heardCrowd.has(name))) return;
+    heardCrowd.add(name);
+    if (!canCheer(owner)) return;
+    const cue = crowdCues[name];
+    if (samples.has(crowdTrack)) { playCrowdCue(cue, owner, skipped); return; }
+    const request = { owner, time:performance.now() };
+    pendingCrowd = request;
+    sampleLoads.get(crowdTrack)?.then(() => {
+      if (pendingCrowd !== request) return;
+      pendingCrowd = null;
+      const late = (performance.now() - request.time) / 1000;
+      if (late < .5) playCrowdCue(cue, owner, skipped, late);
+    });
+  }
+
   // ---------- Videos ----------
   // A story slide's video plays its sound through the graph too, so mute and pause cover it. Each one is
   // only open while its slide is up, and the music ducks under it.
@@ -603,6 +781,11 @@ window.sound = (() => {
       v.addEventListener('playing', () => {
         if (v === shownVideo && !v.paused) g.gain.setTargetAtTime(filmLevel, ctx.currentTime, .065);
       });
+    }
+    if (crowdTrack && v.closest('.s-coach')) {
+      for (const event of ['playing', 'pause', 'ended', 'volumechange']) {
+        v.addEventListener(event, () => { if (v === shownVideo) mixCrowd(); });
+      }
     }
   }
   // iPhone only plays a video with sound if it was first started from a tap. On the tap that starts the
@@ -627,11 +810,12 @@ window.sound = (() => {
     }
   }
 
-  frame.addEventListener('timeupdate', e => {
-    if (e.target !== musicCueVideo || musicCueVideo.currentTime < Number(musicCueVideo.dataset.musicCue)) return;
+  function syncOpeningMusic(video, time) {
+    if (video !== musicCueVideo || video.dataset.musicCue === 'end' || time < Number(video.dataset.musicCue)) return;
     musicCueVideo = null;
     startMusic();
-  }, true);
+  }
+  frame.addEventListener('timeupdate', e => syncOpeningMusic(e.target, e.target.currentTime), true);
 
   // ---------- Cues ----------
   const slideOf = el => el.closest('.slide') || (finaleBg.contains(el) ? finaleBg : null);
@@ -706,7 +890,12 @@ window.sound = (() => {
     });
   }
 
-  frame.addEventListener('slideleave', e => release(e.detail));
+  frame.addEventListener('slideleave', ({ detail }) => {
+    release(detail);
+    if (detail?.matches('.intro-film')) stopOpeningCall();
+    if (pendingCrowd?.owner === detail) pendingCrowd = null;
+    if (cheer?.owner === detail) { stopCheer(); mixCrowd(); }
+  });
   new MutationObserver(() => { if (!frame.classList.contains('finale')) release(finaleBg); })
     .observe(frame, { attributes: true, attributeFilter: ['class'] });
 
@@ -764,18 +953,31 @@ window.sound = (() => {
       unlock();
       if (!ctx) return;
       begun = true;
+      heardCrowd.clear();
+      heardCalls.clear();
+      startCrowdBed();
       prime(openingVideo, entryClip);
       stopMusic(.05);
       cueOpeningMusic(openingVideo);
       startMusic();
     },
     cueOpeningMusic,
+    syncOpeningMusic,
+    openingCall,
     // Back to the start screen: the music fades out and everything stops
     end() {
       highlightPlaying = false;
       if (!ctx) return;
       begun = false;
       musicCueVideo = null;
+      pendingCrowd = null;
+      stopOpeningCall();
+      stopCheer();
+      if (crowdBed) {
+        crowdBed.stop(ctx.currentTime + .08);
+        crowdBed = null;
+      }
+      mixCrowd();
       stopMusic(paused ? 0 : .6);
       for (const g of fadingGroups) fadeRecordings(g, .045);
       for (const key of [...groups.keys()]) release(key, .045);
@@ -808,6 +1010,7 @@ window.sound = (() => {
       const duck = v?.hasAttribute('data-music-cue') ? .25 : LEVEL.duck;
       musicTarget = musicLevel * (openingMix?.music ?? (on ? duck : musicScale));
       musicBus.gain.setTargetAtTime(highlightPlaying ? 0 : musicTarget, t, on ? .25 : .5);
+      mixCrowd();
     },
     // The embedded player has its own audio. Fade the recap underneath it while existing effects ring out.
     highlight(slide, playing) {
@@ -816,6 +1019,7 @@ window.sound = (() => {
       if (!ctx) return;
       if (playing) release(slide);
       musicBus.gain.setTargetAtTime(playing ? 0 : musicTarget, ctx.currentTime, playing ? .17 : .32);
+      mixCrowd();
     },
     mute(m) {
       muted = m;
@@ -827,7 +1031,11 @@ window.sound = (() => {
       lastTick = ctx.currentTime;
       cue('tick', el);
     },
-    land(el, value) { if (live()) cue('land', el, { value }); },
+    land(el, value) {
+      if (live()) cue('land', el, { value });
+      if (value > 0 && el.matches('.attendance-total .wheel')) crowdCue('attendance', slideOf(el));
+    },
+    crowdCue,
     effect: cue,
     stopEffects: release,
     openingDrumroll(slide, progress, bassSound, cardSecondsLeft) {

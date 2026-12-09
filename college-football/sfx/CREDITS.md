@@ -20,6 +20,8 @@ The opening titles use two recorded strikes on Bass Drum 1 (`BDrumNew_hit_v5_rr1
 
 `foil-rip.mp3` uses the supplied `foil rip.mp3` recording, trimmed and retimed to the filmed tear.
 
+`stadium-cheer.mp3` is the supplied stereo stadium recording. The recap takes its continuous ambience and reveal cues from this original file.
+
 `coach-ring.mp3` is a trimmed, filtered, and level-adjusted excerpt of [Iskra Eta 80 telephone ringing](https://commons.wikimedia.org/wiki/File:WWS_AutomatictelephoneIskraEta80ringing.ogg), recorded by Boštjan Troha for Work With Sounds and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 `shell-boom.mp3` reuses the fourth public-domain field recording bundled in the finale’s `embeddedFireworks()` collection (Stephan and ezwa, PDSounds / Wikimedia Commons).

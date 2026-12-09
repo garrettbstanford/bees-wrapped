@@ -72,14 +72,7 @@ window.footballSeason = {
       { id: 'level-4', label: 'Level 4', color: '#c9a45c' },
     ],
     locker: {
-      name: 'suite',
-      image: 'art/donor/suu-eccles-suite.webp',
-      // Where each gift sits in the photo, in percent from its left and top edges.
-      gifts: { events: [14, 51], messages: [46.5, 46], footage: [84.5, 52] },
-      credit: {
-        author: 'Southern Utah University Athletics',
-        source: 'https://s3.us-east-2.amazonaws.com/sidearm.nextgen.sites/suuni.sidearmsports.com/documents/2024/8/7/Updated_Membership_Guide__9_.pdf#page=12',
-      },
+      name: 'clubhouse',
     },
     // Level 3 benefits from the guide (sideline access, the President's Tailgate, the pre-game team meal), on sample dates
     events: [

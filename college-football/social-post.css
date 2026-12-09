@@ -64,14 +64,15 @@
 .social-camera-flashes span:nth-child(3) {--flash-x:6%;--flash-y:56%;--flash-at:2.02s}
 .social-camera-flashes span:nth-child(4) {--flash-x:94%;--flash-y:55%;--flash-at:3.57s}
 .social-camera-flashes span:nth-child(5) {--flash-x:11%;--flash-y:46%;--flash-at:5.18s}
-.football .social-post {
+.football .s-social .social-post {
   --social-post-width:min(76cqw,324px,61cqh);
   z-index:2;
   justify-content:center;
+  justify-content:safe center;
   align-items:center;
   gap:clamp(7px,1.18cqh,13px);
   max-width:100%;
-  padding:clamp(62px,8.2cqh,88px) 0 clamp(42px,7cqh,63px);
+  padding:max(calc(var(--social-header-height,64px) + 10px),8.2cqh) 0 clamp(42px,7cqh,63px);
   text-align:center;
 }
 .social-post h2 {
@@ -80,7 +81,7 @@
   position:relative;
   z-index:2;
   margin:0;
-  font:italic 900 clamp(28px,min(14.4cqw,8cqh),69px)/.82 Barlow,sans-serif;
+  font:italic 900 clamp(25px,min(12.6cqw,7cqh),62px)/.88 Barlow,sans-serif;
   letter-spacing:-.018em;
   text-transform:uppercase;
   text-shadow:var(--title-afterglow);
@@ -436,11 +437,11 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
   to {opacity:0;translate:460% 0}
 }
 @container (max-height:620px) {
-  .football .s-social .social-post {justify-content:flex-start;gap:5px;padding-block:63px 43px}
-  .social-post h2 {font-size:clamp(26px,min(12.25cqw,7cqh),42px)}
+  .football .s-social .social-post {justify-content:flex-start;gap:5px;padding-block-end:43px}
+  .social-post h2 {font-size:clamp(20px,min(10.7cqw,5.7cqh),38px)}
   .social-account {gap:5px;font-size:clamp(12px,4.1cqw,15px)}
   .social-account-more {width:13px}
-  .social-image {max-height:34.4cqh}
+  .social-image {max-height:32cqh}
   .social-caption {padding-block:3px 6px}
   .social-metrics div {padding-block:4px}
   .social-original.recap-action {min-height:32px;padding-block:4px}
@@ -448,5 +449,4 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
 @container (max-width:360px) {
   .football.shared[data-active-slide~="s-social"] .top {flex-wrap:nowrap}
   .football.shared[data-active-slide~="s-social"] .story-wrapped-mark {font-size:14px}
-  .football.shared .s-social .social-post {padding-block-start:max(73px,8.2cqh)}
 }

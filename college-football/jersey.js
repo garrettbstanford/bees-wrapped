@@ -441,9 +441,9 @@
     slide.dispatchEvent(new Event('slideholdchange', { bubbles:true }));
   }
 
+  const chapterClock = window.storyTheme.createChapterClock(slide);
   // A flurry's hearts are kept once made and sent up again by the next one: taking a heart out of the page as it
   // fades costs a phone a layout of the whole story, a dozen times a flurry.
-  const heartClock = window.storyTheme.createChapterClock(slide);
   const spareHearts = [];
   function rest(heart) {
     heart.classList.remove('jersey-heart-flurry');
@@ -457,7 +457,7 @@
   }
 
   function stopHeartFlurries() {
-    heartClock.cancel(heartTimer);
+    chapterClock.cancel(heartTimer);
     hearts.querySelectorAll('.jersey-heart-flurry').forEach(rest);
   }
 
@@ -471,13 +471,13 @@
       heart.classList.add('jersey-heart-flurry');
       delay += 12 + Math.round(Math.random() * 94);
     }
-    heartTimer = heartClock.after(playHeartFlurry, delay + 1300 + Math.random() * 4300);
+    heartTimer = chapterClock.after(playHeartFlurry, delay + 1300 + Math.random() * 4300);
   }
 
   function syncHeartFlurries() {
     stopHeartFlurries();
     if (!document.hidden && !reducedMotion.matches && slide.matches('.active.is-jersey-preview')) {
-      heartTimer = heartClock.after(playHeartFlurry, 1000 + Math.random() * 2100);
+      heartTimer = chapterClock.after(playHeartFlurry, 1000 + Math.random() * 2100);
     }
   }
   reducedMotion.addEventListener('change', syncHeartFlurries);
@@ -564,6 +564,27 @@
     });
   }
 
+  let jerseyCheer, replayJerseyCheer = false;
+  function cancelJerseyCheer() {
+    chapterClock.cancel(jerseyCheer);
+    canvas.removeEventListener('jerseyrendered', queueJerseyCheer);
+  }
+  function queueJerseyCheer() {
+    if (!saved || !slide.classList.contains('active')) return;
+    const settle = displayCase.getAnimations().find(animation => animation.id === 'jersey-carry') ??
+      story.getAnimations().find(animation => animation.transitionProperty === 'transform');
+    const cue = () => {
+      const moving = settle && settle.playState !== 'idle' && settle.playState !== 'finished';
+      if (moving && settle.effect.getComputedTiming().endTime - settle.currentTime > 250) {
+        jerseyCheer = chapterClock.frame(cue);
+      } else {
+        window.sound?.crowdCue?.('jersey', slide, { skipped:!moving, replay:replayJerseyCheer });
+        replayJerseyCheer = false;
+      }
+    };
+    jerseyCheer = chapterClock.frame(cue);
+  }
+
   function showPreview() {
     if (saved) return;
     const light = !reducedMotion.matches && lightEntrance().length ? readLighting() : null;
@@ -591,6 +612,8 @@
       slide.classList.remove('is-jersey-entering');
       slide.classList.add('is-jersey-preview', 'has-seen-jersey-reveal');
     });
+    if (artwork) queueJerseyCheer();
+    else canvas.addEventListener('jerseyrendered', queueJerseyCheer, { once:true });
     if (light) settleLighting(light);
     syncHeartFlurries();
     if (focusEditor) reopen.focus({ preventScroll:true });
@@ -601,6 +624,7 @@
   }
 
   function showEditor(focusName = false) {
+    cancelJerseyCheer();
     clearTimeout(shareTimer);
     saved = file = null;
     shareButtons.forEach(button => { button.disabled = true; });
@@ -813,7 +837,10 @@
       playEditShine();
     });
   });
-  reopen.addEventListener('click', () => showEditor(true));
+  reopen.addEventListener('click', () => {
+    replayJerseyCheer = true;
+    showEditor(true);
+  });
   actions.addEventListener('transitionend', event => {
     if (event.target === actions && event.propertyName === 'opacity' && actions.inert) actions.classList.remove('is-revealing');
   });
@@ -939,9 +966,10 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
+      cancelJerseyCheer();
       if (slide.matches('.active') && !reducedMotion.matches) blendLighting(readLighting(), true);
       if (editor.contains(document.activeElement)) document.activeElement.blur();
-      heartClock.cancel(heartTimer);
+      chapterClock.cancel(heartTimer);
     }
   });
   frame.addEventListener('slidehidden', event => {
