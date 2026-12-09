@@ -173,7 +173,7 @@
     const soundOnly = !reveal && (slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe'));
     // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
     // pack's outgoing slide to clear before revealing the toolbar behind it.
-    const chapterHidesToolbar = frame.dataset.memberCard === 'open' || slides[cur] === packSlide ||
+    const chapterHidesToolbar = frame.dataset.memberCard === 'open' || frame.classList.contains('is-locker-intro') || slides[cur] === packSlide ||
       departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
     bottomToolbar.toggleAttribute('inert', cover || (!reveal && chapterHidesToolbar));
     shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter') ||

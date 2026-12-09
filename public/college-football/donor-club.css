@@ -334,6 +334,33 @@ html:not([data-perf="high"]) .locker-hint {-webkit-backdrop-filter:none;backdrop
 .locker-hint svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .s-locker.is-explored .locker-hint {opacity:0;visibility:hidden;pointer-events:none}
 
+.locker-motion-intro {
+  position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:20px;
+  background:rgba(5,4,3,.65);opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .48s ease-in-out,visibility 0s .48s;
+}
+.football.is-locker-intro:not(.is-picking,.show-pause-controls) .locker-motion-intro {
+  opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s;
+}
+.locker-motion-start {
+  display:flex;align-items:center;gap:14px;max-width:100%;padding:14px 22px;border-radius:18px;
+  border:1px solid #fae5b9;background:linear-gradient(145deg,#fae6be,#e3bf7d);
+  box-shadow:0 6px 24px #0006,inset 0 1px 0 #fff8;color:var(--club-ink);
+  font:600 15px/1.3 Barlow,sans-serif;text-align:left;cursor:pointer;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;
+}
+.locker-motion-start svg {flex:none;width:32px;height:36px}
+.locker-motion-start strong {display:block;font:800 27px/1.1 Barlow,sans-serif}
+.locker-motion-start:focus-visible {outline:3px solid white;outline-offset:5px}
+.locker-motion-start:active {background:#e9c78d}
+.football.is-locker-intro .s-locker :is(.locker-heading,.locker-gift,.locker-hint,.locker-edge) {display:none}
+.football.is-locker-intro:not(.is-picking,.show-pause-controls) > :is(.top,.progress,.pause-glyph) {
+  opacity:0!important;visibility:hidden!important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .locker-motion-intro {transition-duration:.12s,0s;transition-delay:0s,.12s}
+}
+
 /* A gift opens over the room. */
 .locker-sheet {
   position:absolute;inset:0;z-index:4;display:grid;align-items:end;
