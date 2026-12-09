@@ -350,10 +350,10 @@ html[data-perf="low"] .jersey-shine::before {content:none}
   background:#20151ddb;
 }
 .s-jersey.is-jersey-preview .jersey-viewers {animation:jersey-rise .35s .36s both ease-out}
+/* hearts rise in turn, and in flurries, for as long as the story is up: jersey.js sends them up */
 .jersey-hearts {
   position:absolute;
   inset:auto auto 5.8% 11%;
-  --heart-height:calc(var(--jersey-story-width) * .288);
 }
 .jersey-hearts svg {
   position:absolute;
@@ -366,23 +366,8 @@ html[data-perf="low"] .jersey-shine::before {content:none}
 }
 /* below "high" the hearts rise without their hairline shadow, a filter redone for every heart on every frame */
 html:not([data-perf="high"]) .jersey-hearts svg {filter:none}
-/* four hearts rise in turn for as long as the story is up; a flurry's own (.jersey-heart-spare, jersey.js) wait
-   unseen between flurries */
-.s-jersey.active.is-jersey-preview .jersey-hearts svg:not(.jersey-heart-spare) {
-  animation:jersey-heart-rise 1.32s calc(.48s + var(--beat) * .33s) infinite both ease-out;
-}
-.s-jersey.active.is-jersey-preview .jersey-hearts .jersey-heart-flurry {
-  animation:jersey-heart-rise 1.32s var(--flurry-delay) both ease-out;
-}
 .jersey-hearts svg:nth-child(3n + 1) {--heart-size:.038;--heart-color:#ff708f}
 .jersey-hearts svg:nth-child(3n + 2) {--heart-size:.058;--heart-color:#f42c54}
-@keyframes jersey-heart-rise {
-  0% {opacity:0;transform:scale(.38)}
-  13% {opacity:1;transform:translate(calc(var(--drift) * .45),calc(var(--heart-height) * -.22)) scale(1.07) rotate(-9deg)}
-  40% {opacity:.92;transform:translate(calc(var(--drift) + 3px),calc(var(--heart-height) * -.63)) scale(.96) rotate(6deg)}
-  57% {opacity:.6;transform:translate(calc(var(--drift) - 2px),calc(var(--heart-height) * -.84)) scale(.88) rotate(-4deg)}
-  72%,100% {opacity:0;transform:translate(var(--drift),calc(-1 * var(--heart-height))) scale(.74)}
-}
 
 .jersey-editor {pointer-events:none}
 .jersey-editor input,.jersey-reopen {

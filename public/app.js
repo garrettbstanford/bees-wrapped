@@ -603,7 +603,10 @@
     }
     syncBottomToolbar();
     warm(slides[cur]); warm(slides[cur + 1]);
-    if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan');
+    // An image is wanted once the viewer could ask for it: the fan type's in its chapter, the recap's past the kickoff
+    // (the Share button is hidden until the viewer moves on from it)
+    if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan', SHARE_SOON);
+    if (theme && !shared && cur > segs.findIndex(s => !s.hidden)) shareCard.prepare('season', SHARE_SOON);
     // Skipping a timed chapter, its bubble fills the rest of the way, then shrinks as the next one opens; stepping
     // back from any chapter, it empties first. Going on from a held one, its bubble is full already, so it hands over
     // at once.
@@ -1182,9 +1185,29 @@
     const GOLD = theme?.accent || '#E9B949', CREAM = theme?.paper || '#F4EAD5';
     const fontFamily = theme?.fontFamily || 'Archivo';
     const displayStyle = theme?.fontFamily ? 'italic 900' : '900 extra-condensed';
-    // Drawing the image and turning it into a file each hold the page for a moment, so each waits for a gap between
-    // frames (or a little while, where the browser has no idle callbacks), rather than landing on a moving screen
-    const idle = () => new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 4000 }) : setTimeout(ok, 200));
+    // Drawing the image and turning it into a file each hold the page for a moment. Made ahead of time, each waits for
+    // a gap between frames (or a little while, where the browser has no idle callbacks) rather than landing on a
+    // moving screen, for up to 4 s. Once the image is wanted (its chapter is up, or Share was tapped before it was
+    // ready) its waits are short, and a wait already under way is cut short (prepare).
+    const within = new Map(), waits = new Map();   // kind → how long each wait may now take; kind → the wait under way
+    function idle(kind) {
+      return new Promise(ok => {
+        let id = 0;
+        const done = () => { waits.delete(kind); ok(); };
+        const wait = () => {
+          const ms = within.get(kind) ?? 4000;
+          if (window.requestIdleCallback) {
+            cancelIdleCallback(id);
+            id = requestIdleCallback(done, { timeout: ms });
+          } else {
+            clearTimeout(id);
+            id = setTimeout(done, Math.min(ms, 200));
+          }
+        };
+        waits.set(kind, wait);
+        wait();
+      });
+    }
 
     async function make(kind) {
       const fan = kind === 'fan' ? theme?.fanShare : null;
@@ -1196,7 +1219,7 @@
       const [wordmark, logo, fanIcon] = await Promise.all(theme
         ? [theme.wordmark, fan?.emblem || theme.emblem, fan?.icon].map(src => src && load(src).catch(() => null))
         : [load('bees-wordmark.png'), load('bees-circle-logo.png')]);
-      await idle();
+      await idle(kind);
 
       // The season, read off the slides so the image always matches the story
       const recap = [...frame.querySelectorAll('.att-recap .wheel')].map(w => Number(w.dataset.value).toLocaleString('en-US'));
@@ -1223,7 +1246,7 @@
         g.fillText(text, x, y);
       }
       async function imageFile(filename) {
-        await idle();
+        await idle(kind);
         const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
         return blob && new File([blob], filename, { type: 'image/png' });
       }
@@ -1335,15 +1358,28 @@
     }
 
     return {
-      prepare(kind = 'season') {
+      // `soon`: the image is wanted, and each wait before it is ready takes at most this long (ms)
+      prepare(kind = 'season', soon) {
+        if (soon < (within.get(kind) ?? Infinity)) {
+          within.set(kind, soon);
+          waits.get(kind)?.();
+        }
         if (!pending.has(kind)) pending.set(kind, make(kind).then(file => files.set(kind, file)).catch(() => null));
         return pending.get(kind);
       },
       get(kind) { return files.get(kind); },
+      // The image, if it can be had within `ms`: made with the shortest waits from here on
+      ready(kind, ms) {
+        if (files.has(kind)) return Promise.resolve(files.get(kind));
+        return Promise.race([this.prepare(kind, 50), new Promise(ok => setTimeout(ok, ms))]).then(() => files.get(kind));
+      },
     };
   })();
+  const SHARE_SOON = 1000;   // the longest each of a wanted image's waits for a gap may take (shareCard)
 
+  let shareWaiting = false;
   async function shareStory(kind) {
+    if (shareWaiting) return;   // a tap already waiting for its image (below) shares it
     tip.hide();
     // Hold the story while the share sheet is up (and while they're off in another app posting it), then pick
     // up where it was. If they'd paused it themselves, it stays paused.
@@ -1359,10 +1395,22 @@
       text: `Check out my ${theme ? `${theme.team} Football` : 'Salt Lake Bees'} Wrapped!`,
       url: shareUrl(),
     };
-    const file = shareCard.get(kind);
+    let file = shareCard.get(kind);
+    // Tapped before its image is ready, a share where the image would go waits up to a second for it. share() only
+    // works for a few seconds after a tap, so this waits only where the browser can say the tap still counts, and
+    // checks again after; elsewhere it goes on without the image at once.
+    const activation = navigator.userActivation;
+    let tapLapsed = false;
+    if (!file && activation?.isActive && (fan || navigator.canShare)) {
+      shareWaiting = true;
+      file = await shareCard.ready(kind, 1000);
+      shareWaiting = false;
+      tapLapsed = !activation.isActive;
+    }
     try {
       const filePayload = { ...payload, files:[file] };
-      if (file && navigator.canShare?.(filePayload)) await navigator.share(filePayload);
+      if (tapLapsed) showToast(fan ? 'Preparing your fan type image. Try again in a moment.' : 'Preparing your share image. Try again in a moment.');
+      else if (file && navigator.canShare?.(filePayload)) await navigator.share(filePayload);
       else if (fan && file && navigator.canShare?.({ files:[file] })) await navigator.share({ files:[file] });
       else if (fan && file) {
         const url = URL.createObjectURL(file);
@@ -1384,7 +1432,7 @@
     }
     if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', ok, { once: true }));
     if (!wasPaused && !closed) setPaused(false);
-    shareCard.prepare(kind);   // in case it wasn't ready yet
+    shareCard.prepare(kind, SHARE_SOON);   // in case it wasn't ready yet
   }
   document.getElementById('share').addEventListener('click', () => shareStory('season'));
   frame.querySelector('[data-share-fan]')?.addEventListener('click', () => shareStory('fan'));
@@ -2136,7 +2184,7 @@
     history.replaceState(null, '', shareUrl());   // tidy the address (older links carry c=1)
     closed = false;
     go(sharedIndex);
-    setTimeout(() => shareCard.prepare(), 1500);
+    setTimeout(() => shareCard.prepare('season', SHARE_SOON), 1500);   // the one chapter is up, with its Share button
   } else {
     go(0);
     stopStory();

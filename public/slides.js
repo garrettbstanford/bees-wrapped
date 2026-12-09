@@ -702,7 +702,23 @@
     }
   }, true);   // before chapter handlers stop media or change presentation state
 
-  // Run before paint, after the incoming and outgoing CSS rules have taken effect.
+  // Run before paint, after the incoming and outgoing CSS rules have taken effect: in the frame's own pass, once the
+  // browser has worked the page out for it (a ResizeObserver hears after layout and before paint). Asking for the
+  // leaving chapter's animations straight after the change had the browser lay the whole story out there and then.
+  // A chapter that comes back first picks up as it was (release); another leaving first settles this one at once.
+  let settling = false;
+  const afterLayout = window.ResizeObserver && new ResizeObserver(() => {
+    afterLayout.unobserve(frame);
+    settling = false;
+    pickUp();
+  });
+  function pickUpSoon() {
+    for (const root of holds.keys()) if (isOn(root)) release(root);
+    if (!left || settling) return;
+    if (!afterLayout) return pickUp();
+    settling = true;
+    afterLayout.observe(frame);
+  }
   function pickUp() {
     for (const root of holds.keys()) if (isOn(root)) release(root);
     if (!left) return;
@@ -855,7 +871,7 @@
     const changed = new Set(records.map(record => record.target));
     for (const w of wheels) if (changed.has(w.slide)) { w.done = false; w.clock = null; }
     sync();
-    pickUp();
+    pickUpSoon();
   });
   slides.forEach(s => watch.observe(s, { attributes: true, attributeFilter: ['class'] }));
   const resume = () => {

@@ -438,37 +438,110 @@
     slide.dispatchEvent(new Event('slideholdchange', { bubbles:true }));
   }
 
-  // A flurry's hearts are kept once made and sent up again by the next one: taking a heart out of the page as it
-  // fades costs a phone a layout of the whole story, a dozen times a flurry.
-  const spareHearts = [];
-  function rest(heart) {
-    heart.classList.remove('jersey-heart-flurry');
-    spareHearts.push(heart);
+  // The hearts are sent up from here rather than by CSS animations: once anything in the page listens for an
+  // animation's turns (Chrome's own controls on a video do), the browser stops on the page's main thread at every turn
+  // of every endless CSS animation, some five page frames a turn for these. The rise, each step eased out, is in pixels
+  // from the story card's width (its own, should the story be shown scaled). Every pose names the same moves in the
+  // same order, still ones included: with a pose that named fewer, the browser blended whole matrices and Chrome set
+  // each rise up again on every frame the page drew, each time asking for another (as the social hearts found,
+  // social-post.css), some eight page frames a second for the four hearts alone.
+  const RISE = 1320;
+  let storyWidth = 0;
+  function riseFrames({ start, span, drift }) {
+    const height = storyWidth * .288;
+    const at = share => (start + share * RISE) / span;
+    const pose = (opacity, x, y, scale, turn) => ({ opacity, transform:`translate(${x}px,${y}px) scale(${scale}) rotate(${turn}deg)` });
+    const top = pose(0, drift, -height, .74, 0);
+    return [
+      { offset:0, ...pose(0, 0, 0, .38, 0) },
+      { offset:at(0), ...pose(0, 0, 0, .38, 0), easing:'ease-out' },
+      { offset:at(.13), ...pose(1, drift * .45, height * -.22, 1.07, -9), easing:'ease-out' },
+      { offset:at(.4), ...pose(.92, drift + 3, height * -.63, .96, 6), easing:'ease-out' },
+      { offset:at(.57), ...pose(.6, drift - 2, height * -.84, .88, -4), easing:'ease-out' },
+      { offset:at(.72), ...top },
+      { offset:1, ...top },
+    ];
   }
-  function spareHeart() {
-    const heart = hearts.firstElementChild.cloneNode(true);
-    heart.classList.add('jersey-heart-spare');
-    heart.addEventListener('animationend', () => rest(heart));
-    return hearts.appendChild(heart);
+  const rises = new Map();   // each heart's rise under way → where it sits in its span and how far it drifts
+  function rise(heart, place, timing) {
+    const animation = heart.animate(riseFrames(place), timing);
+    rises.set(animation, place);
+    return animation;
+  }
+  function settle(animation) {
+    if (animation.playState !== 'finished') animation.cancel();
+    rises.delete(animation);
+  }
+  // The card's size comes from the layout, read after it (a ResizeObserver hears then): a rise under way when it
+  // changes goes on at the new height, as a rise drawn from the card's size in CSS did
+  new ResizeObserver(([entry]) => {
+    if (!entry.contentRect.width) return;
+    storyWidth = entry.contentRect.width;
+    for (const [animation, place] of rises) animation.effect.setKeyframes(riseFrames(place));
+  }).observe(hearts.parentElement);
+  // Paused, or in a tab out of sight, the story holds the hearts where they are, as it holds the rest of the chapter
+  // (app.js marks the slide data-paused and the page page-hidden: slides.css, styles.css)
+  function holdHearts() {
+    const held = slide.hasAttribute('data-paused') || document.hidden;
+    for (const animation of rises.keys()) {
+      if (held && animation.playState === 'running') animation.pause();
+      else if (!held && animation.playState === 'paused') animation.play();
+    }
+  }
+
+  // Four hearts rise in turn, each on its own beat, for as long as the story is up
+  const beatHearts = Array.from(hearts.children, heart => [heart, {
+    start:0, span:RISE, drift:parseFloat(heart.style.getPropertyValue('--drift')) || 0,
+  }, 480 + Number(heart.style.getPropertyValue('--beat')) * 330]);
+  let beats = [];
+  function syncBeats() {
+    const on = !reducedMotion.matches && slide.matches('.active.is-jersey-preview');
+    if (on === beats.length > 0) return;
+    beats.forEach(settle);
+    beats = on ? beatHearts.map(([heart, place, delay]) => rise(heart, place, { duration:RISE, delay, iterations:Infinity, fill:'both' })) : [];
+    holdHearts();
+  }
+
+  // A flurry's hearts are kept once made and sent up again by the next one: taking a heart out of the page as it
+  // fades costs a phone a layout of the whole story, a dozen times a flurry. They go up one after another but on one
+  // clock: each rise sits at its own moment in a span all of them share. Started each after a delay of its own, the
+  // hearts had the page work out the story again as each one set off, some 30 to 60 page frames a flurry against 20.
+  const spareHearts = [];
+  let flurries = [];
+  function rest(flurry) {
+    if (!flurries.includes(flurry)) return;
+    flurries = flurries.filter(other => other !== flurry);
+    for (const animation of flurry) {
+      settle(animation);
+      spareHearts.push(animation.effect.target);
+    }
   }
 
   function stopHeartFlurries() {
     clearTimeout(heartTimer);
-    hearts.querySelectorAll('.jersey-heart-flurry').forEach(rest);
+    flurries.forEach(rest);
   }
 
   function playHeartFlurry() {
     const count = perf.count(4 + Math.floor(Math.random() * 9));   // fewer at a time on a slower phone
+    const places = [];
     let delay = 0;
     for (let i = 0; i < count; i++) {
-      const heart = spareHearts.pop() ?? spareHeart();
-      heart.style.setProperty('--drift', `${Math.round(Math.random() * 58 - 26)}px`);
-      heart.style.setProperty('--flurry-delay', `${delay}ms`);
-      heart.classList.add('jersey-heart-flurry');
+      places.push([spareHearts.pop() ?? hearts.appendChild(hearts.firstElementChild.cloneNode(true)), delay, Math.round(Math.random() * 58 - 26)]);
       delay += 12 + Math.round(Math.random() * 94);
     }
+    const span = places.at(-1)[1] + RISE;
+    const flurry = places.map(([heart, start, drift]) => rise(heart, { start, span, drift }, span));
+    flurries.push(flurry);
+    holdHearts();
+    flurry[0].finished.then(() => rest(flurry), () => {});
     heartTimer = setTimeout(playHeartFlurry, delay + 1300 + Math.random() * 4300);
   }
+  // The beats go with the story card (.active.is-jersey-preview), the hearts hold with the story (data-paused)
+  new MutationObserver(() => {
+    syncBeats();
+    holdHearts();
+  }).observe(slide, { attributes:true, attributeFilter:['class', 'data-paused'] });
 
   function syncHeartFlurries() {
     stopHeartFlurries();
@@ -476,8 +549,14 @@
       heartTimer = setTimeout(playHeartFlurry, 1000 + Math.random() * 2100);
     }
   }
-  reducedMotion.addEventListener('change', syncHeartFlurries);
-  document.addEventListener('visibilitychange', syncHeartFlurries);
+  reducedMotion.addEventListener('change', () => {
+    syncBeats();
+    syncHeartFlurries();
+  });
+  document.addEventListener('visibilitychange', () => {
+    holdHearts();
+    syncHeartFlurries();
+  });
 
   const spotlights = slide.querySelector('.jersey-spotlights'), glare = slide.querySelector('.jersey-glare');
   const beams = slide.querySelectorAll('.jersey-spotlights i');
@@ -510,6 +589,9 @@
     lightBlends = lightLayers.map(([element, pseudoElement], i) => element.animate([pose[i], {}], {
       id:leaving ? 'slide-exit' : '', pseudoElement, duration:360, easing:'cubic-bezier(.28,0,.24,1)',
     }));
+    if (!leaving) {
+      lightBlends.forEach((blend, i) => blend.finished.then(() => freeIdleLight(...lightLayers[i]), () => {}));
+    }
     syncLightPlayback();
   }
   function syncLightPlayback() {
@@ -522,6 +604,23 @@
   const lightWatch = new MutationObserver(syncLightPlayback);
   for (const el of [frame, document.documentElement]) lightWatch.observe(el, { attributes:true, attributeFilter:['class'] });
   reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) clearLightBlends(); });
+
+  // Chrome leaves an animation to the page's main thread for good if, as it starts, something on the same element
+  // animates the same property where only the page can: the light's idle sway and breathing (transitions.css) start
+  // under its entrance, which also opens the cone (--beam-spread), and under the blends above. Drawn by the page,
+  // the idle light asked for a frame of the whole story 25 to 50 times a second for as long as the room was up. Once
+  // an entrance or a blend on an element is over, its idle light is set to the time it is already at, which has
+  // Chrome look again and take it over; nothing on screen changes.
+  function freeIdleLight(target, pseudo) {
+    for (const light of [spotlights, glare].flatMap(el => el.getAnimations({ subtree:true }))) {
+      const { effect } = light;
+      if (effect.target !== target || (effect.pseudoElement || '') !== (pseudo || '')) continue;
+      if (light instanceof CSSAnimation && light.playState === 'running' && effect.getTiming().iterations === Infinity) {
+        light.currentTime = light.currentTime;
+      }
+    }
+  }
+  for (const el of [spotlights, glare]) el.addEventListener('animationend', event => freeIdleLight(event.target, event.pseudoElement));
 
   function lightEntrance() {
     return [spotlights, glare].flatMap(el => el.getAnimations({ subtree:true })).filter(a =>
@@ -927,7 +1026,7 @@
     if (event.detail === slide) {
       if (slide.matches('.active') && !reducedMotion.matches) blendLighting(readLighting(), true);
       if (editor.contains(document.activeElement)) document.activeElement.blur();
-      clearTimeout(heartTimer);
+      stopHeartFlurries();   // gone as the chapter's hearts go, with .active
     }
   });
   frame.addEventListener('slidehidden', event => {
