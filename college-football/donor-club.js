@@ -496,7 +496,7 @@
     let where = '';
     if (active === note) where = note.classList.contains('shows-card') ? 'note' : '';
     else if (active === locker) {
-      where = frame.classList.contains('is-locker-sheet') ? '' : cardOpen ? 'open' : 'peek';
+      where = frame.matches('.is-locker-sheet,.is-locker-intro') ? '' : cardOpen ? 'open' : 'peek';
     }
     if (where !== 'open') cardOpen = false;
     if ((frame.dataset.memberCard ?? '') === where) return;
@@ -615,6 +615,8 @@
   const edges = { left: locker.querySelector('.locker-edge-left'), right: locker.querySelector('.locker-edge-right') };
   const hint = locker.querySelector('.locker-hint');
   const hintText = hint.querySelector('span');
+  const motionIntro = locker.querySelector('.locker-motion-intro');
+  const motionButton = motionIntro.querySelector('button');
   const count = locker.querySelector('.locker-count');
   const sheet = locker.querySelector('.locker-sheet');
   const sheetTitle = sheet.querySelector('#locker-sheet-title');
@@ -828,23 +830,38 @@
   frame.addEventListener('pointerup', endDrag);
   frame.addEventListener('pointercancel', endDrag);
 
-  // Turning the phone. iOS asks first, from a tap: the hint, a gift, or the first touch in the room.
+  // Ask from the button's tap so iOS keeps the user gesture through the native permission prompt.
   const orientation = window.DeviceOrientationEvent;
   const asks = typeof orientation?.requestPermission === 'function';
+  const coarse = matchMedia('(pointer: coarse)');
   let motionState = asks ? 'unasked' : 'listening', sensed = false, lastHeading = null;
   if (orientation && !asks) addEventListener('deviceorientation', turn);
-  function askForMotion() {
+  function setMotionIntro(show) {
+    if (frame.classList.contains('is-locker-intro') === show) return;
+    motionIntro.inert = !show;
+    view.inert = show;
+    frame.classList.toggle('is-locker-intro', show);
+    placeCard();
+  }
+  function syncMotionIntro() {
+    setMotionIntro(locker.classList.contains('active') && coarse.matches &&
+      (motionState === 'unasked' || motionState === 'asking'));
+  }
+  motionButton.addEventListener('click', async () => {
     if (motionState !== 'unasked') return;
     motionState = 'asking';
-    orientation.requestPermission().then(answer => {
+    try {
+      const answer = await orientation.requestPermission();
       motionState = answer === 'granted' ? 'listening' : 'declined';
       if (motionState === 'listening') addEventListener('deviceorientation', turn);
-      updateHint();
-    }, () => {
+    } catch {
       motionState = 'declined';
-      updateHint();
-    });
-  }
+    }
+    const returnFocus = document.activeElement === motionButton && locker.classList.contains('active');
+    updateHint();
+    syncMotionIntro();
+    if (returnFocus) hint.focus({ preventScroll:true });
+  });
   // The compass direction the back of the phone faces (W3C Device Orientation, example 9), so a turn reads
   // the same however far the phone leans. Held flat it has no direction.
   function heading({ alpha, beta, gamma }) {
@@ -884,23 +901,14 @@
     lookY = clamp(.5 - (event.beta - 78) / 44);
     wake();
   }
-  // WebKit counts the end of a touch as the tap that may ask.
-  locker.addEventListener('touchend', askForMotion, { passive:true });
-
-  const coarse = matchMedia('(pointer: coarse)');
   function updateHint() {
-    const unasked = motionState === 'unasked' && coarse.matches;
     hintText.textContent = sensed ? 'Move your phone or swipe to look around' :
-      unasked ? 'Tap here, then move your phone' :
       coarse.matches ? 'Swipe to look around' : 'Drag to look around';
-    hint.classList.toggle('is-motion', sensed || unasked);
+    hint.classList.toggle('is-motion', sensed);
   }
   updateHint();
+  coarse.addEventListener('change', () => { updateHint(); syncMotionIntro(); });
   hint.addEventListener('click', () => {
-    if (motionState === 'unasked') {
-      askForMotion();
-      return;
-    }
     // Without the sensor, the hint shows the way by gliding toward the nearest gift off screen.
     if (!sensed && motion.matches) {
       const next = shownGifts.map(centerOn).find(at => Math.abs(at - look) > .12);
@@ -917,7 +925,6 @@
   let returnFocus = null;
   for (const gift of gifts) gift.addEventListener('click', event => {
     if (dragged && event.detail) return;   // the end of a look around, not a tap
-    askForMotion();
     openGift(gift.dataset.gift, gift, !event.detail);
   });
   function openGift(name, from, byKeyboard) {
@@ -1251,6 +1258,7 @@
       }
     }
     if (detail === locker) {
+      syncMotionIntro();
       look = shown = entryLook();
       lookY = shownY = .5;
       velocity = 0;
@@ -1270,6 +1278,7 @@
       cardReturn?.cancel();
     }
     if (detail !== locker) return;
+    setMotionIntro(false);
     filmPlayer.querySelector('video')?.pause();
     window.storyTheme.pauseYouTube(filmPlayer.querySelector('iframe'));
     if (!filmPlayer.hidden) window.sound?.highlight(locker, false);
