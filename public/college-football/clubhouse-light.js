@@ -1,21 +1,29 @@
 // Coordinates match the neutral clubhouse photograph, including its furniture silhouettes.
 import { canvasAt } from './loadout-art.js';
+import { curveBitmap, projectedY, sourceY, roomW as W, roomH as H } from './clubhouse-projection.js';
 
-const W = 1536, H = 1024;
 const clamp = n => Math.max(0, Math.min(1, n));
 const wrap = (v, span) => v - Math.floor(v / span) * span;
-const chair = new Path2D('M1176 849 L1179 708 Q1174 696 1186 687 L1200 685 L1200 617 Q1203 595 1224 595 L1414 595 Q1424 594 1428 610 L1440 668 L1536 692 V883 L1457 890 L1294 887 L1292 907 L1275 910 L1273 891 L1195 858 L1190 864 L1176 861 Z');
-const table = new Path2D('M350 1024 L350 987 Q347 952 403 930 L452 917 L463 913 L464 910 L523 883 Q529 880 537 881 L612 884 Q680 874 803 879 Q827 875 894 882 Q1074 882 1173 917 Q1238 939 1230 968 L1222 1000 L1201 1024 Z');
+const chair = new Path2D('M1177 686 L1191 687 L1185 639 Q1184 630 1199 629 L1199 614 Q1199 598 1217 596 L1405 594 Q1424 593 1427 607 L1443 678 L1536 690 V849 L1300 858 V911 L1281 912 L1178 862 Z M1193 837 L1210 837 L1281 855 L1281 901 L1194 858 Z M1193 703 L1199 706 L1205 806 L1204 827 L1193 827 Z');
+const tableEdge = 'M353 969 C356 929 510 897 665 884 C854 867 1160 891 1222 937 Q1232 945 1231 953';
+const table = new Path2D(tableEdge + ' Q1233 992 1187 1024 H366 Q352 1003 353 969 Z');
+const tableTop = new Path2D(tableEdge + ' C1229 987 1100 1010 966 1024 H531 Q350 1006 353 969 Z');
 const benchFace = new Path2D('M316 684 Q317 678 344 662 L1129 660 L1161 675 L1163 806 L316 806 Z');
 const lockerTrim = new Path2D('M48 110 L70 110 L70 830 L47 831 Z M292 112 L316 113 L315 831 L293 831 Z M70 519 H293 V530 H70 Z M70 650 H293 V662 H70 Z');
-const shelfGear = new Path2D('M119 466 Q114 426 145 409 Q176 386 207 406 Q221 415 230 433 L213 438 Q191 440 187 457 L176 469 L175 486 L159 482 Q155 496 169 511 L153 520 L134 515 Z M115 614 Q114 600 123 597 Q151 592 260 595 Q275 594 272 605 L268 621 Q276 626 266 645 Q263 650 253 650 H121 Q111 650 116 638 L117 626 Z');
+const towels = new Path2D('M115 614 Q114 600 123 597 Q151 592 260 595 Q275 594 272 605 L268 621 Q276 626 266 645 Q263 650 253 650 H121 Q111 650 116 638 L117 626 Z');
+const shellAndCage = new Path2D('M117 465 Q120 420 150 405 Q174 391 200 399 Q228 404 240 427 L252 431 L250 444 L240 446 Q263 487 248 515 H194 L163 511 L132 518 Q118 501 117 465 Z M207 447 L237 444 Q248 462 246 473 L202 481 Z M204 487 L248 480 Q253 498 244 509 L209 508 Z');
+const shelfLips = new Path2D('M72 301 H292 V318 H72 Z M71 515 H293 V527 H71 Z M72 648 H293 V660 H72 Z M71 795 H293 V811 H71 Z');
+const credenza = new Path2D('M1138 564 H1536 V823 H1164 V679 L1138 666 Z M1199 535 Q1198 527 1205 530 H1314 Q1328 531 1317 548 Q1309 559 1294 563 H1223 Q1203 561 1199 545 Z M1422 540 H1519 V564 H1422 Z');
+const books = new Path2D('M451 945 L451 935 L461 931 L462 917 L522 882 L716 892 L716 910 L725 913 L724 939 L673 985 L452 974 Z');
+const bowl = new Path2D('M758 930 C756 906 855 906 854 931 L850 950 C844 969 770 969 762 949 Z');
+const seatTop = new Path2D('M316 683 Q325 669 346 661 H1123 Q1144 665 1161 679 Q1166 687 1155 687 H324 Z');
 
 // Parallel bands of daylight enter from high camera-left. The penumbra widens with distance.
 // Three groups of shafts drift past one another as the light outdoors changes.
 const shafts = [
-  [{ x:-180, width:54, spread:.085, strength:.88 }, { x:248, width:52, spread:.093, strength:1 }, { x:940, width:58, spread:.085, strength:.76 }],
   [{ x:38, width:22, spread:.042, strength:.72 }, { x:380, width:28, spread:.053, strength:.85 }, { x:722, width:39, spread:.068, strength:.78 }],
   [{ x:155, width:34, spread:.056, strength:.73 }, { x:521, width:22, spread:.055, strength:.79 }, { x:1040, width:32, spread:.040, strength:.62 }],
+  [{ x:-180, width:54, spread:.085, strength:.88 }, { x:248, width:52, spread:.093, strength:1 }, { x:940, width:58, spread:.085, strength:.76 }],
 ];
 
 function makeSunlight() {
@@ -26,18 +34,66 @@ function makeSunlight() {
   const matte = mask.getContext('2d', {willReadFrequently:true}), surface = wash.getContext('2d');
   if (!ink || !matte || !surface) return null;
   matte.scale(.25, .25);
+  // The rear shafts cast a short shadow past each obstruction. Its dark pixels add opacity
+  // to the shadow mask without giving the dust an imaginary obstacle outside the silhouette.
+  matte.shadowColor = '#0009';
+  matte.shadowBlur = 2;
+  matte.shadowOffsetX = 1.5;
+  matte.shadowOffsetY = 2;
   matte.fillStyle = '#555';
   matte.fill(benchFace);
   matte.fill(lockerTrim);
-  matte.fill(shelfGear);
-  matte.fillRect(1209, 240, 327, 252);
+  matte.fill(towels);
+  matte.fill(shelfLips);
+  matte.fill(shellAndCage, 'evenodd');
+  matte.fill(credenza);
+  matte.fillRect(1201, 234, 335, 267);
   matte.fillStyle = '#aaa';
-  matte.fill(chair);
+  matte.fill(chair, 'evenodd');
   matte.fillStyle = '#ddd';
   matte.fill(table);
+  matte.fill(books);
+  matte.fill(bowl);
   const silhouette = matte.getImageData(0, 0, width, height).data;
   const depth = new Uint8Array(width * height);
   for (let i = 0; i < depth.length; i++) depth[i] = silhouette[i * 4] * silhouette[i * 4 + 3] / 255;
+  const backCut = curveBitmap(mask);
+  // The closest shaft is in front of the bench and locker bay, behind the chair and table.
+  const near = canvasAt(width, height), nearInk = near.getContext('2d');
+  nearInk.scale(.25, .25);
+  nearInk.fillStyle = '#0006';
+  nearInk.fill(benchFace);
+  nearInk.fill(lockerTrim);
+  nearInk.fill(shellAndCage, 'evenodd');
+  nearInk.fill(towels);
+  nearInk.fillStyle = '#000';
+  nearInk.fillRect(1201, 234, 335, 267);
+  nearInk.fill(chair, 'evenodd');
+  nearInk.fill(table);
+  nearInk.fill(books);
+  nearInk.fill(bowl);
+  const frontCut = curveBitmap(near);
+
+  // Light falling on a horizontal surface follows its outline even while light in the air moves.
+  const planes = canvasAt(width, height), planeInk = planes.getContext('2d');
+  planeInk.scale(.25, .25);
+  planeInk.fillStyle = '#fff7';
+  planeInk.fill(seatTop);
+  planeInk.fillStyle = '#fff4';
+  planeInk.fill(tableTop);
+  planeInk.fill(shelfLips);
+  planeInk.fillRect(1138, 563, 398, 7);
+  planeInk.globalCompositeOperation = 'destination-out';
+  planeInk.fillStyle = '#fff';
+  planeInk.fill(books);
+  planeInk.fill(bowl);
+  planeInk.fill(chair, 'evenodd');
+  planeInk.fill(shellAndCage, 'evenodd');
+  planeInk.globalCompositeOperation = 'source-over';
+  planeInk.fillStyle = '#fff8';
+  planeInk.fill(new Path2D('M463 917 L525 882 L713 891 L666 933 Z'));
+  const receivers = curveBitmap(planes);
+  const spill = canvasAt(width, height), spillInk = spill.getContext('2d');
 
   // Rasterize each band once, visiting only pixels inside it. The room-sized textures
   // are quarter resolution. During playback only their brightness and projection change.
@@ -64,11 +120,17 @@ function makeSunlight() {
       }
     }
     paint.putImageData(pixels, 0, 0);
-    surface.drawImage(map, 0, 0);
-    return {map, light, lean:0, gain:1};
+    const projected = curveBitmap(map);
+    surface.drawImage(projected, 0, 0);
+    return {map:projected, light, lean:0, shift:0, stretch:1, gain:1};
   });
+  spillInk.drawImage(receivers, 0, 0);
+  spillInk.globalCompositeOperation = 'source-in';
+  spillInk.drawImage(wash, 0, 0);
+  const distances = [.19, .64, 1.45];
   let previousBend, previousTilt, previousTime, previousEntry;
-  function aim(bend, tilt, time, entry) {
+  function aim(bend, tilt, time, entry, low) {
+    if (low && time === previousTime && entry === previousEntry) return;
     if (bend === previousBend && tilt === previousTilt && time === previousTime && entry === previousEntry) return;
     previousBend = bend;
     previousTilt = tilt;
@@ -81,10 +143,20 @@ function makeSunlight() {
     layers.forEach((layer, i) => {
       const drift = Math.sin(time * (.34 + i * .062) + i * 2.1);
       const shimmer = Math.sin(time * (.79 - i * .09) + i * 1.4);
-      layer.lean = bend + .043 * drift;
+      const distance = distances[i];
+      layer.lean = distance * bend + .043 * drift;
+      layer.shift = distance * bend * height;
+      layer.stretch = 1 + tilt * distance;
       const opening = clamp((entry - .16 * i) / .95);
       layer.gain = (.74 + .22 * drift + .14 * shimmer) * opening * opening * (3 - 2 * opening);
-      ink.setTransform(1, 0, layer.lean, 1 + tilt, 0, 0);
+      if (i === layers.length - 1) {
+        ink.resetTransform();
+        ink.globalCompositeOperation = 'destination-out';
+        ink.globalAlpha = .97;
+        ink.drawImage(backCut, 0, 0);
+        ink.globalCompositeOperation = 'source-over';
+      }
+      ink.setTransform(1, 0, layer.lean, layer.stretch, layer.shift, 0);
       ink.globalAlpha = Math.min(1, layer.gain);
       ink.drawImage(layer.map, 0, 0);
     });
@@ -92,15 +164,20 @@ function makeSunlight() {
     ink.save();
     ink.globalCompositeOperation = 'destination-out';
     ink.globalAlpha = .96;
-    ink.drawImage(mask, 0, 0);
+    ink.drawImage(frontCut, 0, 0);
+    ink.restore();
+    ink.save();
+    ink.globalAlpha = .30 + .60 * layers[2].gain;
+    ink.drawImage(spill, 0, 0);
     ink.restore();
   }
   function lightAt(at, x, y, z) {
-    const sourceY = y / (1 + previousTilt), row = Math.floor(sourceY / 4) * width;
     let level = 0;
     for (const layer of layers) {
-      const col = Math.floor((x - sourceY * layer.lean) / 4);
-      const air = col >= 0 && col < width && sourceY < H ? layer.light[row + col] : 0;
+      const py = y / layer.stretch;
+      const sx = x - layer.shift - py * layer.lean, col = Math.floor(sx / 4);
+      const row = Math.floor(sourceY(sx / W, py / H) * height);
+      const air = col >= 0 && col < width && row >= 0 && row < height ? layer.light[row * width + col] : 0;
       level += layer.light[at] * (1 - z) + air * z * layer.gain;
     }
     return Math.min(1, level / 255);
@@ -131,7 +208,7 @@ export function lightClubhouse(pan, clock) {
   const { rays, depth } = field;
   rays.setAttribute('aria-hidden', 'true');
   dust.setAttribute('aria-hidden', 'true');
-  pan.querySelector('.locker-photo').after(rays, dust);
+  pan.querySelector('.locker-gift').before(rays, dust);
   const slide = pan.closest('.slide'), frame = slide.closest('.frame');
   const perf = window.storyPerf;
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -153,7 +230,7 @@ export function lightClubhouse(pan, clock) {
     // Daylight changes slowly. Its three textures can be reused across many dust frames.
     const hz = perf.pick(12, 8, 4);
     const phase = motion.matches ? Math.floor(time * hz) / hz : 0;
-    field.aim(bend, tilt, phase, motion.matches ? Math.min(1.5, phase - enteredAt) : 1.5);
+    field.aim(bend, tilt, phase, motion.matches ? Math.min(1.5, phase - enteredAt) : 1.5, perf.low && motion.matches);
     const cameraX = (width / 2 - left) / scale, cameraY = (height / 2 - top) / scale;
     ctx.clearRect(0, 0, width, height);
     const count = perf.count(motes.length, .70, .46);
@@ -163,13 +240,14 @@ export function lightClubhouse(pan, clock) {
       const sway = Math.sin(time * .21 + m.phase) * m.speed;
       const x = wrap(m.x + (W / 2 - cameraX) * travel + time * m.speed * .58 + sway * 2 + 12, W + 24) - 12;
       const y = wrap(m.y + (H / 2 - cameraY) * travel - time * m.speed + Math.cos(time * .17 + m.phase) * m.speed + 12, H + 24) - 12;
-      const sx = left + scale * x, sy = top + scale * y, r = m.radius * scale;
+      const py = H * projectedY(x / W, y / H);
+      const sx = left + scale * x, sy = top + scale * py, r = m.radius * scale;
       if (sx < -r || sx > width + r || sy < -r || sy > height + r || x < 0 || x >= W || y < 0 || y >= H) continue;
       const at = Math.floor(y / 4) * rays.width + Math.floor(x / 4);
       if (m.z * 255 < depth[at]) continue;
       const near = m.z > .77;
       const twinkle = .76 + .24 * Math.sin(time * (.45 + m.z) + m.phase);
-      ctx.globalAlpha = (.065 + field.lightAt(at, x, y, m.z) * .87) * twinkle * (near ? .81 : 1);
+      ctx.globalAlpha = (.065 + field.lightAt(at, x, py, m.z) * .87) * twinkle * (near ? .81 : 1);
       ctx.drawImage(near ? soft : fine, sx - r, sy - r, r * 2, r * 2);
     }
   }
@@ -197,7 +275,7 @@ export function lightClubhouse(pan, clock) {
   motion.addEventListener('change', sync);
 
   function aim() {
-    const shift = motion.matches && !perf.low;
+    const shift = motion.matches;
     // Tiny camera changes land on the same ray-map pixel. Dust still follows every gesture frame.
     bend = shift ? Math.round((W / 2 - (width / 2 - left) / scale) * .085 * 256 / H) / 256 : 0;
     tilt = shift ? Math.round((H / 2 - (height / 2 - top) / scale) * .13 * 256 / H) / 256 : 0;

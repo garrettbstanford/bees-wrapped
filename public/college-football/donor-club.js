@@ -640,11 +640,12 @@
     const name = gift.dataset.gift;
     gift.hidden = !available[name];
   }
+  let projectRoomY;
   function placeGifts() {
     for (const gift of gifts) {
       const [x, y] = placement[gift.dataset.gift];
       gift.style.setProperty('--x', x);
-      gift.style.setProperty('--y', y);
+      gift.style.setProperty('--y', projectRoomY ? 100 * projectRoomY(x / 100, y / 100) : y);
     }
   }
   placeGifts();
@@ -684,7 +685,7 @@
     photo.src = asset('art/donor/clubhouse.webp');
   });
   async function dressRoom() {
-    const { paintClubhouse, lightClubhouse, firstImage } = await import('./donor-room.js');
+    const { paintClubhouse, lightClubhouse, firstImage, projectedY } = await import('./donor-room.js');
     const images = new Map();
     const load = path => {
       if (!images.has(path)) images.set(path, loadImage(asset(path)));
@@ -696,13 +697,14 @@
       firstImage([season.helmet?.logo, season.artwork.emblem, season.artwork.openingEmblem], load),
       document.fonts.ready, photo.decode(),
     ]);
-    const canvas = paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
-    if (!canvas) return;
-    canvas.className = 'locker-photo';
-    canvas.setAttribute('aria-hidden', 'true');
-    photo.replaceWith(canvas);
+    const layers = await paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
+    if (!layers) return;
+    for (const layer of layers) layer.setAttribute('aria-hidden', 'true');
+    photo.replaceWith(...layers);
     photo.removeAttribute('src');
     pan.classList.add('is-clubhouse');
+    projectRoomY = projectedY;
+    placeGifts();
     setLightView = lightClubhouse(pan, panClock);
     paint();
   }
@@ -747,7 +749,13 @@
 
   function paint() {
     const x = -shown * (panW - viewW), y = -shownY * (panH - viewH);
-    pan.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    let camera = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    if (projectRoomY && motion.matches) {
+      const turn = 2 * shown - 1;
+      pan.style.transformOrigin = `${viewW / 2 - x}px ${viewH / 2 - y}px`;
+      camera += ` perspective(${2.5 * viewW}px) rotateY(${turn * 3}deg) scale(${1 + .018 * Math.abs(turn)})`;
+    }
+    pan.style.transform = camera;
     setLightView?.(x, y, viewW, viewH, panW);
     let left = false, right = false;
     for (const gift of shownGifts) {
@@ -760,6 +768,10 @@
   }
 
   const panClock = window.storyTheme.createChapterClock(locker);
+  motion.addEventListener('change', () => {
+    velocity = 0;
+    paint();
+  });
   function wake() {
     if (!loop && locker.classList.contains('active')) loop = panClock.frame(step);
   }

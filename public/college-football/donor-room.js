@@ -1,5 +1,7 @@
 // Surface coordinates belong to the 1536 × 1024 neutral clubhouse photograph.
-import { canvasAt, drawCover, fitMark } from './loadout-art.js';
+import { canvasAt, drawCover, fitMark, slicer } from './loadout-art.js';
+import { curveBitmap } from './clubhouse-projection.js';
+export { projectedY } from './clubhouse-projection.js';
 export { firstImage } from './loadout-art.js';
 export { lightClubhouse } from './clubhouse-light.js';
 
@@ -16,26 +18,27 @@ const helmet = new Path2D(
   'M173.5 404 Q178 403 184 406 Q180 408 175 406 Z M163.4 506.8 a1.6 2.2 0 1 0 3.2 0 a1.6 2.2 0 1 0 -3.2 0 Z'
 );
 
-function dressHelmet(ctx, photo, color, mark) {
+function dressHelmet(photo, color, mark, density) {
   const x = 114, y = 393, w = 127, h = 124;
-  const paint = canvasAt(w, h), ink = paint.getContext('2d');
+  const paint = canvasAt(w * density, h * density), ink = paint.getContext('2d');
   const lighting = canvasAt(w, h), light = lighting.getContext('2d', {willReadFrequently:true});
   light.drawImage(photo, x, y, w, h, 0, 0, w, h);
   const shade = light.getImageData(0, 0, w, h), gloss = light.createImageData(w, h);
+  ink.scale(density, density);
   ink.fillStyle = color;
   ink.fillRect(0, 0, w, h);
   if (mark) {
     // Wrap the flat decal around the dome. Its outside columns turn away from the camera.
-    const decal = canvasAt(126, 84);
-    fitMark(decal.getContext('2d'), mark, 63, 42, 122, 80);
-    const wrapped = canvasAt(44, 32), wrapInk = wrapped.getContext('2d');
+    const decal = canvasAt(66 * density, 44 * density);
+    fitMark(decal.getContext('2d'), mark, decal.width / 2, decal.height / 2, 64 * density, 42 * density);
+    const wrapped = canvasAt(44 * density, 32 * density), wrapInk = wrapped.getContext('2d');
     const arc = .91, radius = 22 / Math.sin(arc);
-    for (let col = 0; col < 44; col++) {
-      const left = col - 22, right = left + 1;
+    for (let col = 0; col < wrapped.width; col++) {
+      const left = col / density - 22, right = (col + 1) / density - 22;
       const u = Math.asin(left / radius) / (2 * arc) + .5;
       const end = Math.asin(right / radius) / (2 * arc) + .5;
       const curve = (left / 22) ** 2;
-      wrapInk.drawImage(decal, u * 126, 0, (end - u) * 126, 84, col, 2 + 3 * curve, 1, 28 - 2 * curve);
+      wrapInk.drawImage(decal, u * decal.width, 0, (end - u) * decal.width, decal.height, col, (2 + 3 * curve) * density, 1, (28 - 2 * curve) * density);
     }
     ink.save();
     ink.translate(158 - x, 431 - y);
@@ -44,8 +47,8 @@ function dressHelmet(ctx, photo, color, mark) {
     const rgb = parseInt(color.slice(1), 16);
     const brightness = .21 * (rgb >> 16) + .72 * ((rgb >> 8) & 255) + .07 * (rgb & 255);
     ink.shadowColor = brightness > 154 ? '#261e16c0' : '#fff2d9ad';
-    ink.shadowBlur = 1.35;
-    ink.drawImage(wrapped, -22, -16);
+    ink.shadowBlur = 1.35 * density;
+    ink.drawImage(wrapped, -22, -16, 44, 32);
     ink.restore();
   }
   // Recover diffuse shading and the warm reflected highlight separately so white paint can
@@ -66,53 +69,40 @@ function dressHelmet(ctx, photo, color, mark) {
   light.putImageData(gloss, 0, 0);
   ink.globalCompositeOperation = 'screen';
   ink.drawImage(lighting, 0, 0);
-  ctx.save();
-  ctx.clip(helmet, 'evenodd');
-  ctx.drawImage(paint, x, y);
-  ctx.restore();
+  const shell = canvasAt(paint.width, paint.height), shellInk = shell.getContext('2d');
+  shellInk.setTransform(density, 0, 0, density, -x * density, -y * density);
+  shellInk.clip(helmet, 'evenodd');
+  shellInk.drawImage(paint, x, y, w, h);
+  return curveBitmap(shell, x, y, w, h);
 }
 
-export function paintClubhouse(photo, season, club, { crest, teamMark, helmetMark, stadium }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = document.documentElement.dataset.perf === 'low' ? 1152 : 1536;
-  canvas.height = canvas.width * 2 / 3;
-  const ctx = canvas.getContext('2d', { alpha:false });
-  if (!ctx) return null;
-  ctx.scale(canvas.width / 1536, canvas.height / 1024);
-  ctx.drawImage(photo, 0, 0, 1536, 1024);
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.globalAlpha = .77;
-  ctx.fillStyle = season.colors.red;
-  ctx.fill(bench);
-  ctx.restore();
-  dressHelmet(ctx, photo, season.helmet?.color || season.colors.red || '#a4a6a8', helmetMark);
-
+function makePlaque(season, club, crest, density) {
+  const x = 545, y = 284, w = 396, h = 234;
+  const art = canvasAt(w * density, h * density), ctx = art.getContext('2d');
+  ctx.setTransform(density, 0, 0, density, -x * density, -y * density);
   // Dimensional wall lettering, with a short cast shadow and a satin-metal face.
   ctx.save();
   ctx.textAlign = 'center';
   ctx.shadowColor = '#100e0bd9';
-  ctx.shadowOffsetX = 2;
-  ctx.shadowOffsetY = 4;
-  ctx.shadowBlur = 4;
+  ctx.shadowOffsetX = 2 * density;
+  ctx.shadowOffsetY = 4 * density;
+  ctx.shadowBlur = 4 * density;
   const cx = 743;
   if (crest) {
     // The mounted mark catches the same upper-left light as the brass fasteners.
-    const enamel = document.createElement('canvas');
-    enamel.width = 420;
-    enamel.height = 278;
+    const enamel = canvasAt(210 * density, 139 * density);
     const face = enamel.getContext('2d');
-    fitMark(face, crest, 210, 139, 420, 278);
+    face.scale(density, density);
+    fitMark(face, crest, 105, 69.5, 210, 139);
     face.globalCompositeOperation = 'source-atop';
-    const reflection = face.createLinearGradient(0, 0, 320, 278);
+    const reflection = face.createLinearGradient(0, 0, 160, 139);
     reflection.addColorStop(0, '#f9dfbf55');
     reflection.addColorStop(.43, '#fff4d80e');
     reflection.addColorStop(.46, '#fff4d81c');
     reflection.addColorStop(.53, '#201b170a');
     reflection.addColorStop(1, '#10141c44');
     face.fillStyle = reflection;
-    face.fillRect(0, 0, 420, 278);
+    face.fillRect(0, 0, 210, 139);
     ctx.drawImage(enamel, cx - 105, 296.5, 210, 139);
   } else {
     ctx.font = '900 76px Barlow, sans-serif';
@@ -127,11 +117,51 @@ export function paintClubhouse(photo, season, club, { crest, teamMark, helmetMar
   ctx.font = '800 34px Barlow, sans-serif';
   ctx.letterSpacing = '3px';
   ctx.fillText(club.name.toUpperCase(), cx, 469, 348);
-  ctx.shadowOffsetY = 1;
-  ctx.shadowBlur = 2;
+  ctx.shadowOffsetY = density;
+  ctx.shadowBlur = 2 * density;
   ctx.font = '700 13px Barlow, sans-serif';
   ctx.letterSpacing = '4px';
   ctx.fillText(season.shortTeam.toUpperCase() + ' FOOTBALL', cx, 500, 295);
+  ctx.restore();
+  return curveBitmap(art, x, y, w, h);
+}
+
+function practicalGlow(x, y, w, h, className, pools) {
+  const tile = canvasAt(Math.ceil(w / 3), Math.ceil(h / 3)), ink = tile.getContext('2d');
+  ink.scale(tile.width / w, tile.height / h);
+  for (const [cx, cy, rx, ry, color, strength] of pools) {
+    ink.save();
+    ink.translate(cx, cy);
+    ink.scale(rx, ry);
+    const pool = ink.createRadialGradient(0, 0, 0, 0, 0, 1);
+    pool.addColorStop(0, color);
+    pool.addColorStop(1, 'transparent');
+    ink.fillStyle = pool;
+    ink.globalAlpha = strength;
+    ink.fillRect(-1, -1, 2, 2);
+    ink.restore();
+  }
+  const glow = curveBitmap(tile, x, y, w, h);
+  glow.classList.add(className);
+  return glow;
+}
+
+export async function paintClubhouse(photo, season, club, { crest, teamMark, helmetMark, stadium }) {
+  const pause = slicer();
+  await pause();
+  const canvas = document.createElement('canvas');
+  canvas.width = document.documentElement.dataset.perf === 'low' ? 1152 : 1536;
+  canvas.height = canvas.width * 2 / 3;
+  const ctx = canvas.getContext('2d', { alpha:false });
+  if (!ctx) return null;
+  ctx.scale(canvas.width / 1536, canvas.height / 1024);
+  ctx.drawImage(photo, 0, 0, 1536, 1024);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = .77;
+  ctx.fillStyle = season.colors.red;
+  ctx.fill(bench);
   ctx.restore();
 
   // The TV continues beyond the right edge of the photograph. Its photographed glass supplies the reflections.
@@ -148,5 +178,23 @@ export function paintClubhouse(photo, season, club, { crest, teamMark, helmetMar
     if (teamMark) fitMark(ctx, teamMark, 1376, 363, 124, 84);
   }
   ctx.restore();
-  return canvas;
+  // Keep fine print and decals at phone pixel density without allocating a Retina panorama.
+  const density = Math.max(1, Math.min(3, Math.ceil(window.devicePixelRatio || 1)));
+  const panorama = curveBitmap(canvas);
+  canvas.width = canvas.height = 1;
+  panorama.className = 'locker-photo';
+  await pause();
+  const helmet = dressHelmet(photo, season.helmet?.color || season.colors.red || '#a4a6a8', helmetMark, density);
+  await pause();
+  const plaque = makePlaque(season, club, crest, density);
+  return [
+    panorama, helmet, plaque,
+    practicalGlow(301, 804, 876, 108, 'clubhouse-bench-glow', [
+      [438, 3, 427, 5, season.colors.accent || season.colors.red, 1],
+      [438, 17, 429, 49, season.colors.red, .65], [438, 32, 447, 67, season.colors.red, .44],
+    ]),
+    practicalGlow(1129, 184, 407, 471, 'clubhouse-screen-glow', [
+      [313, 339, 326, 80, '#bed5ed', .22], [57, 188, 81, 217, '#bed5ed', .13],
+    ]),
+  ];
 }

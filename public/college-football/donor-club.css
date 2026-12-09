@@ -243,6 +243,7 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   opacity:0;transition:opacity .5s ease;
 }
 .s-locker.is-photo-ready .locker-photo {opacity:1}
+.clubhouse-detail {position:absolute;pointer-events:none}
 .clubhouse-rays,.clubhouse-dust {position:absolute;top:0;left:0;pointer-events:none}
 .clubhouse-rays {width:100%;height:100%;opacity:.86}
 @media (prefers-reduced-motion:no-preference) {
@@ -251,34 +252,19 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   @keyframes clubhouse-light-in {from {opacity:0}}
 }
 
-/* The built-in bench throws a narrow line of light and a wider reflection onto the floor.
-   Both surfaces travel with the photograph when the member pans the room. */
-.locker-pan.is-clubhouse::after {
-  content:"";position:absolute;pointer-events:none;
-  left:19.6%;top:78.55%;width:57%;height:10.4%;
-  background:
-    radial-gradient(ellipse 49% 4% at 50% 2%,var(--team-accent),transparent),
-    radial-gradient(ellipse 49% 45% at 50% 16%,color-mix(in srgb,var(--team-red) 65%,transparent),transparent),
-    radial-gradient(ellipse 51% 62% at 50% 30%,color-mix(in srgb,var(--team-red) 44%,transparent),transparent);
-  opacity:.58;
-}
-.locker-pan.is-clubhouse::before {
-  content:"";position:absolute;z-index:1;pointer-events:none;
-  left:73.5%;right:0;top:18%;height:46%;
-  background:
-    radial-gradient(ellipse 80% 17% at 77% 72%,#bed5ed38,transparent),
-    radial-gradient(ellipse 20% 46% at 14% 40%,#bed5ed21,transparent);
-  opacity:.46;
-}
+/* The bench and screen spill use the same curvature as their photographed fixtures. */
+.clubhouse-bench-glow {opacity:.58}
+.clubhouse-screen-glow {opacity:.46}
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-perf="low"]) .s-locker.active .locker-pan.is-clubhouse::before {
+  html:not([data-perf="low"]) .s-locker.active .clubhouse-screen-glow {
     animation:clubhouse-screen-light 5.8s ease-in-out infinite alternate;
   }
-  html:not([data-perf="low"]) .s-locker.active .locker-pan.is-clubhouse::after {
+  html:not([data-perf="low"]) .s-locker.active .clubhouse-bench-glow {
     animation:clubhouse-bench-light 6.8s ease-in-out infinite alternate;
   }
-  .football:is(.paused,.is-locker-sheet) .s-locker.active .locker-pan.is-clubhouse::before,
-  .football:is(.paused,.is-locker-sheet) .s-locker.active .locker-pan.is-clubhouse::after {animation-play-state:paused}
+  html .football:is(.paused,.is-locker-sheet,[data-member-card="open"]) .s-locker.active :is(.clubhouse-bench-glow,.clubhouse-screen-glow) {
+    animation-play-state:paused;
+  }
   @keyframes clubhouse-screen-light {0%,52%,100% {opacity:.32} 24%,75% {opacity:.8}}
   @keyframes clubhouse-bench-light {from {opacity:.38} to {opacity:.78}}
 }
