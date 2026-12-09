@@ -254,6 +254,9 @@ body::before{
 
 /* About */
 .team-section h3{font-size:1.1rem;font-weight:700}
+.team-testimonial{margin:clamp(24px,4vw,48px) 0 0;padding-inline-start:18px;border-inline-start:3px solid var(--school-on-dark)}
+.team-testimonial blockquote{max-width:50ch;margin:0;font-size:clamp(1.25rem,2.3vw,1.75rem);font-weight:600;line-height:1.3;text-wrap:pretty}
+.team-testimonial figcaption{margin-top:10px;color:var(--muted);font-size:.95rem;line-height:1.4}
 .client-logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 0;padding:0;list-style:none;border-radius:12px;overflow:clip}
 .client-logos li{display:flex;align-items:center;justify-content:center;gap:7px;min-height:72px;padding:12px}
 .client-logos li:nth-child(odd){border-right:1px solid #ffffff40}
