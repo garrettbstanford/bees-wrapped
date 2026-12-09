@@ -24,7 +24,7 @@ function versionRecapAssets() {
   // The picker imports its scenes on demand. Map their nested imports too so
   // every scene gets the same instance of the swipe and artwork scheduler.
   const loadoutModules = [
-    'animated-marker.js', 'donor-room.js', 'fan-cave.js', 'fan-cave-lighting.js', 'gameday-result.js',
+    'animated-marker.js', 'clubhouse-light.js', 'donor-room.js', 'fan-cave.js', 'fan-cave-lighting.js', 'gameday-result.js',
     'loadout-art.js', 'loadout-stadium.js', 'loadout-tailgate.js', 'tailgate-lights.js',
   ];
   const imports = Object.fromEntries(loadoutModules.map(name => {

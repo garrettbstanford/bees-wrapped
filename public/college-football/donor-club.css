@@ -239,6 +239,13 @@ html:not([data-perf="high"]) .football .donor-preview {-webkit-backdrop-filter:n
   opacity:0;transition:opacity .5s ease;
 }
 .s-locker.is-photo-ready .locker-photo {opacity:1}
+.clubhouse-rays,.clubhouse-dust {position:absolute;top:0;left:0;pointer-events:none}
+.clubhouse-rays {width:100%;height:100%;opacity:.86}
+@media (prefers-reduced-motion:no-preference) {
+  .clubhouse-rays {animation:clubhouse-daylight 9s ease-in-out infinite alternate paused}
+  .football:not(.paused,.is-locker-sheet,[data-member-card="open"]) .s-locker.active .clubhouse-rays {animation-play-state:running}
+  @keyframes clubhouse-daylight {0%,12% {opacity:.67} 61% {opacity:1} 100% {opacity:.85}}
+}
 
 /* The built-in bench throws a narrow line of light and a wider reflection onto the floor.
    Both surfaces travel with the photograph when the member pans the room. */

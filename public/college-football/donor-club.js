@@ -669,7 +669,7 @@
   updateCount();
 
   // Only members entering the series fetch the panorama and its school-specific material.
-  let photoRequested = false;
+  let photoRequested = false, setLightView;
   function requestPhoto() {
     if (photoRequested) return;
     photoRequested = true;
@@ -684,12 +684,12 @@
     photo.src = asset('art/donor/clubhouse.webp');
   });
   async function dressRoom() {
-    const { paintClubhouse } = await import('./donor-room.js');
+    const { paintClubhouse, lightClubhouse } = await import('./donor-room.js');
     const mark = loadImage(asset(season.artwork.openingEmblem || season.artwork.emblem));
     const [teamMark, clubMark, stadium] = await Promise.all([
       mark, club.logo ? loadImage(asset(club.logo)) : mark,
       loadImage(asset(club.footage?.poster || season.artwork.stadium || season.artwork.openingStadium)),
-      document.fonts.ready,
+      document.fonts.ready, photo.decode(),
     ]);
     const canvas = paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, stadium });
     if (!canvas) return;
@@ -698,6 +698,8 @@
     photo.replaceWith(canvas);
     photo.removeAttribute('src');
     pan.classList.add('is-clubhouse');
+    setLightView = lightClubhouse(pan, panClock);
+    paint();
   }
 
   // `look` runs from 0, the photo's left edge at the screen's left edge, to 1, its right edge at the screen's right.
@@ -741,6 +743,7 @@
   function paint() {
     const x = -shown * (panW - viewW), y = -shownY * (panH - viewH);
     pan.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    setLightView?.(x, y, viewW, viewH, panW);
     let left = false, right = false;
     for (const gift of shownGifts) {
       const at = placement[gift.dataset.gift][0] / 100 * panW + x;

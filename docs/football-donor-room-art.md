@@ -4,6 +4,8 @@ The clubhouse uses one generated architectural photograph for every school. Chan
 
 The 1536 × 1024 photograph anchors the bench dye mask, helmet shell and decal, plaque lettering, TV glass and lighting. A replacement base needs all of those surfaces registered again. For a school’s own complete photograph use the custom room slot in the [team intake checklist](team-intake.md#coach-message-finale-and-launch-approval).
 
+The daylight and dust use the outlines of the locker trim, shelf gear, bench, TV, chair and coffee table to pass behind the furniture as the camera pans. Trace those outlines again if the furniture or camera angle changes. [Daylight and dust masks](../public/college-football/clubhouse-light.js)
+
 ## ImageGen prompts
 
 The built-in image generator produced the neutral photograph in two passes.
