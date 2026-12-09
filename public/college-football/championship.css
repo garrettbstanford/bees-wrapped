@@ -195,24 +195,20 @@
 @media (prefers-reduced-motion:no-preference) {
   .s-championship.active .honors-label {animation:opening-rise .35s .15s ease-out both}
   .s-championship.active .honors-heading strong span {
-    animation:title-letter-in .33s cubic-bezier(.2,.7,.3,1) calc(.26s + var(--letter-index) * 32ms) both;
+    --letter-at:calc(.26s + var(--letter-index) * 32ms);
+    animation:intro-letter-in .33s cubic-bezier(.2,.7,.3,1) var(--letter-at) both,
+      title-letter-tint .33s cubic-bezier(.2,.7,.3,1) var(--letter-at) both;
   }
   /* A letter landing in the accent color is redrawn for each frame of its landing. A weak phone lands them in gold
-     and only scales and fades them, which it does without redrawing. */
-  html[data-perf="low"] .s-championship.active .honors-heading strong span {animation-name:honors-letter-in}
+     and only scales and fades them, which it does without redrawing. The scale and fade come first at every level,
+     so a level that drops with the heading up only lets the color go. */
+  html[data-perf="low"] .s-championship.active .honors-heading strong span {animation-name:intro-letter-in,none}
   .s-championship.active .honors-photo {animation:honors-photo-in .68s .28s cubic-bezier(.2,.7,.3,1) both}
   .s-championship.active :is(.honors-record,.honors-detail,.honors-nav) {animation:opening-rise .4s .53s ease-out both}
   .s-championship.active .honors-confetti i {animation:honors-confetti var(--fall) var(--delay) linear both}
 }
 /* Half the confetti on a weak phone: each piece is a layer of its own, turning in 3D as it falls */
 html[data-perf="low"] .honors-confetti i:nth-child(2n) {display:none}
-@keyframes honors-letter-in {
-  from {opacity:0;transform:scale(1.55)}
-  22% {opacity:1}
-  45% {transform:scale(.95)}
-  72% {transform:scale(1.015)}
-  to {opacity:1;transform:none}
-}
 @keyframes honors-photo-in {
   from {opacity:0;transform:translateY(8%) scale(.95)}
 }

@@ -701,7 +701,7 @@
   still.className = 'pack-film-still';
   shade.className = 'pack-film-shade';
   filmMatte.prepend(shade, still);
-  const SHADE_ROOM = 32;   // CSS pixels around the film for the shadow to fall in (.pack-film-shade)
+  const SHADE_ROOM = 48;   // CSS pixels around the film for the shadow to fall in (.pack-film-shade): 12 down, and 3 deviations
   let stillArt, stillWidth = 0;
   async function bakeStill() {
     if (phase !== 'sealed' || !slide.classList.contains('has-pack-film')) return;
@@ -716,13 +716,14 @@
     ctx.drawImage(poster, 0, 0, cut.width, cut.height);
     ctx.globalCompositeOperation = 'destination-in';
     ctx.drawImage(matte, ...tile, 0, 0, cut.width, cut.height);
-    // drop-shadow(0 12px 12px #0008), which was cast from this same outline. Drawn small, as it is all blur, from an
-    // outline held above the canvas so that only its shadow lands on it.
+    // drop-shadow(0 12px 12px #0008), which was cast from this same outline: a drop shadow's blur is the deviation,
+    // half what a canvas counts as the same blur. Drawn small, as it is all blur, from an outline held above the
+    // canvas so that only its shadow lands on it.
     const fine = .42, above = 4000;
     const cast = scratch((width + SHADE_ROOM * 2) * fine, (height + SHADE_ROOM * 2) * fine);
     const castCtx = cast.getContext('2d');
     castCtx.shadowColor = '#0008';
-    castCtx.shadowBlur = 12 * fine;
+    castCtx.shadowBlur = 24 * fine;
     castCtx.shadowOffsetY = 12 * fine + above;
     castCtx.drawImage(matte, ...tile, SHADE_ROOM * fine, SHADE_ROOM * fine - above, width * fine, height * fine);
     stillWidth = width;

@@ -305,16 +305,18 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
   }
   .s-social.active.is-social-ready h2 .opening-letter {
     --letter-delay:calc(.29s + var(--i) * .036s);
-    animation:title-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+    animation:intro-letter-in .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
+      title-letter-tint .32s cubic-bezier(.2,.7,.3,1) var(--letter-delay) both,
       review-letter-bloom .35s ease-out var(--letter-delay) both;
   }
   /* Each letter's bloom is a wide glow drawn again on every frame of it, as on the opening's numbers card
      (football.css). A phone short of power blooms each letter in two steps; on a weak one the letters land white in
-     the glow they settle to, and only scale and fade, which the phone does without drawing them again. */
+     the glow they settle to, and only scale and fade, which the phone does without drawing them again. The scale and
+     fade come first at every level, so a level that drops with the heading up only lets the color and bloom go. */
   html[data-perf="mid"] .s-social.active.is-social-ready h2 .opening-letter {
-    animation-timing-function:cubic-bezier(.2,.7,.3,1),steps(2);
+    animation-timing-function:cubic-bezier(.2,.7,.3,1),cubic-bezier(.2,.7,.3,1),steps(2);
   }
-  html[data-perf="low"] .s-social.active.is-social-ready h2 .opening-letter {animation-name:intro-letter-in}
+  html[data-perf="low"] .s-social.active.is-social-ready h2 .opening-letter {animation-name:intro-letter-in,none,none}
   .s-social.active.is-social-ready .social-card {
     animation:social-card-in 1.08s var(--social-card-at) cubic-bezier(.2,.65,.28,1) both,
       social-card-appear .32s var(--social-card-at) ease-out both;
@@ -364,9 +366,14 @@ html[data-perf="low"] .social-heart-stream img:not(:nth-child(3n+1)) {display:no
   }
   /* The link's shine (recap-action.css) keeps its beat, from 2.6s in a crossing every 5s, starting from the first
      crossing after the link has come in. A hidden piece's moves are left to the page, so crossing unseen while the
-     counts ran, it kept the page drawing on every frame. */
-  .s-social.active.is-social-ready .social-original.recap-action .recap-action-face::before {
-    animation-delay:calc(2.6s + round(up, var(--social-original-at) - 2.75s, 5s));
+     counts ran, it kept the page drawing on every frame. A browser without round() starts at the second crossing,
+     which is the first after the link whatever counts the post shows (the link in at 3.2s with none, 4.7s with one,
+     6.1s with two). */
+  .s-social.active.is-social-ready .social-original.recap-action .recap-action-face::before {animation-delay:7.6s}
+  @supports (width:round(up, 1px, 1px)) {
+    .s-social.active.is-social-ready .social-original.recap-action .recap-action-face::before {
+      animation-delay:calc(2.6s + round(up, var(--social-original-at) - 2.75s, 5s));
+    }
   }
   .s-social.active.is-social-ready .social-heart-stream img {
     animation:social-heart-rise calc(var(--heart-life) * 8) calc(var(--social-impact-at) + .1s + var(--heart-delay))
