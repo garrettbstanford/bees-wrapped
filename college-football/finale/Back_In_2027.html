@@ -86,7 +86,7 @@
   }
 
   .flag-layer video { opacity: 0; }
-  .flag-layer.playing video { opacity: 1; }
+  .flag-layer.playing:not(.frame-motion) video { opacity: 1; }
   .flag-layer canvas { visibility: hidden; }
   .flag-layer.frame-motion canvas { visibility: visible; }
   .flag-layer.playing img, .flag-layer.frame-motion img { visibility: hidden; }
@@ -702,6 +702,7 @@
     flag.classList.toggle('is-team-mark', Boolean(campaign && !campaign.flagStill));
     let flagBlocked = false, flagTimer = 0;
     let sheets, framesFailed = false, frameRaf = 0, frameTime = 0, previousFrameTime = 0, paintedFrame = -1;
+    let videoFrame = 0;
     flagVideo.muted = true;
     flagImage.src = still;
     // The slowest phones keep the flag still: its film is the heaviest thing on this page to decode and draw
@@ -715,13 +716,32 @@
         return;
       }
       flagBlocked = false;
-      stopFrames(true);
+      // Paint HEVC frames into the canvas so Safari applies the fade and filter to
+      // one layer without compositing a transparent video underneath them.
+      if (flagVideo.currentSrc === appleFlag && flagVideo.requestVideoFrameCallback) {
+        flagFrames ??= flag.querySelector('canvas').getContext('2d');
+        if (flagFrames) {
+          stopFrames(false);
+          const { canvas } = flagFrames;
+          const scale = Math.min(1, 624 / Math.max(flagVideo.videoWidth, flagVideo.videoHeight));
+          const width = Math.round(flagVideo.videoWidth * scale);
+          const height = Math.round(flagVideo.videoHeight * scale);
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          paintVideoFrame();
+        }
+      }
+      if (!videoFrame) stopFrames(true);
       flag.classList.add('playing');
       if (flagImage.src !== still) flagImage.src = still;
     });
     flagVideo.addEventListener('error', () => {
       if (!flagVideo.hasAttribute('src')) return;
       if (flagVideo.src === appleFlag) {
+        stopFrames(true);
+        flag.classList.remove('playing');
         flagVideo.src = webmFlag;
         updateFlagMotion();
       } else {
@@ -733,10 +753,20 @@
     function stopFrames(showStill = false) {
       cancelAnimationFrame(frameRaf);
       frameRaf = previousFrameTime = 0;
+      if (videoFrame) flagVideo.cancelVideoFrameCallback(videoFrame);
+      videoFrame = 0;
       if (showStill) {
         flag.classList.remove('frame-motion');
         paintedFrame = -1;
       }
+    }
+
+    function paintVideoFrame() {
+      const { width, height } = flagFrames.canvas;
+      flagFrames.clearRect(0, 0, width, height);
+      flagFrames.drawImage(flagVideo, 0, 0, width, height);
+      flag.classList.add('frame-motion');
+      videoFrame = flagVideo.requestVideoFrameCallback(paintVideoFrame);
     }
 
     function paintFrame(time) {
@@ -759,6 +789,7 @@
     }
 
     function showMotionImage() {
+      if (videoFrame) stopFrames(true);
       flag.classList.remove('playing');
       if (flagPaused()) return;
       // A second animation decoder can exceed a phone's memory while the
@@ -769,6 +800,12 @@
         const fallback = motionImage || still;
         if (flagImage.src !== fallback) flagImage.src = fallback;
         return;
+      }
+      // The sprite sheets use 384 × 264 tiles independently of the video size.
+      const { canvas } = flagFrames;
+      if (canvas.width !== 384 || canvas.height !== 264) {
+        canvas.width = 384;
+        canvas.height = 264;
       }
       sheets ??= [1,2,3].map(sheet => {
         const image = new Image();
