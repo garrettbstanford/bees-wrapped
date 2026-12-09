@@ -129,6 +129,17 @@ body{overflow-x:clip}
 .header-lockup img{width:48px;height:36px;object-fit:contain}
 .header-lockup>span{display:grid;gap:2px;border-left:1px solid currentColor;padding-left:10px;font:italic 900 16px/.87 Barlow,sans-serif;letter-spacing:.035em;text-transform:uppercase}
 .header-lockup strong{font:inherit;font-size:1.18em}
+.header-quote{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  min-height:44px;margin-left:auto;padding:0 14px;border-radius:10px;
+  background:var(--school-color);color:#fff;font-size:.95rem;font-weight:700;text-decoration:none;
+}
+.header-quote:hover{background:#951227}
+.header-quote:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:375px){
+  .site-header:has(.header-quote){gap:8px;padding-inline:16px}
+  .header-lockup:has(+.header-quote) img{width:36px}
+}
 .hero-photo{position:relative;margin:24px 0 0;overflow:hidden;border-radius:12px}
 .hero-photo-image,.hero-hand>img{display:block;width:100%;height:auto}
 .hero-hand-clips,.hero-hand{position:absolute;inset:0;pointer-events:none}

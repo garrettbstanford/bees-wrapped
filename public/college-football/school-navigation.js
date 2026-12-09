@@ -12,6 +12,7 @@
       dialog: doc.querySelector('.add-sport-dialog'),
       backHref: back?.getAttribute('href'),
       backLabel: back?.getAttribute('aria-label'),
+      headerQuote: doc.querySelector('.site-header .header-quote'),
       title: doc.title,
     };
   }
@@ -66,6 +67,8 @@
       if (next.dialog) next.main.after(next.dialog);
       backLink.href = next.backHref;
       backLink.setAttribute('aria-label', next.backLabel);
+      current.headerQuote?.remove();
+      if (next.headerQuote) backLink.parentElement.append(next.headerQuote);
       document.title = next.title;
       current = next;
       currentUrl = destination;
