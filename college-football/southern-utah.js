@@ -21,6 +21,15 @@ window.footballSeason = {
     likes: 30,
     comments: 0,
   },
+  // One quick question after the fan type (fan-question.js): which of SUU's other teams the fan would like to see at
+  // home next. Sample choices for the demo. A release lists teams with home games on sale, each with its ticket link.
+  fanQuestion: {
+    choices: [
+      { id: 'mens-basketball', label: 'Men’s basketball' },
+      { id: 'womens-basketball', label: 'Women’s basketball' },
+      { id: 'gymnastics', label: 'Gymnastics' },
+    ],
+  },
   merch: {
     storeUrl: 'https://store.suu.edu/merchandise/bestsellers-6834',
     catalog: 'art/merch/southern-utah.json',

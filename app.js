@@ -176,7 +176,7 @@
     const chapterHidesToolbar = frame.dataset.memberCard === 'open' || frame.classList.contains('is-locker-intro') || slides[cur] === packSlide ||
       departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
     bottomToolbar.toggleAttribute('inert', cover || (!reveal && chapterHidesToolbar));
-    shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter') ||
+    shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter,.s-question') ||
       (!reveal && (soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'))));
     pauseBtn.toggleAttribute('inert', soundOnly);
     if (scenePlayback) {
