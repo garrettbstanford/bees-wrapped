@@ -497,7 +497,13 @@
   html[data-perf="low"] .s-jersey {--idle-play:paused}
   .jersey-spotlights i {--sway-time:8.5s;--breathe-time:6.2s;--light-at:.2s;--light-again-at:.2s}
   .jersey-spotlights i + i {--sway-time:11s;--breathe-time:7.4s;--light-at:.24s;--light-again-at:.34s}
-  .s-jersey.active.is-first-visit .jersey-spotlights i {
+  /* Each part of the light starts to sway and breathe only once its own entrance is over (.is-lit, .is-pool-lit),
+     and jersey.js sets it on the time it would have kept from the start. Started under the entrance, the breathing
+     would share the element's opacity with it, and a browser can then leave both to the page, which draws the whole
+     story again on every frame for as long as the room is up. Started after, it is the element's only animation of
+     what it moves, which every browser can hand to the compositor. */
+  .s-jersey.active.is-first-visit .jersey-spotlights i {animation:jersey-light-on 1.5s linear var(--light-at) backwards}
+  .s-jersey.active.is-first-visit .jersey-spotlights i.is-lit {
     animation:jersey-light-on 1.5s linear var(--light-at) backwards,
               jersey-beam-sway var(--sway-time) ease-in-out var(--idle-at) infinite var(--idle-play),
               jersey-beam-breathe var(--breathe-time) ease-in-out var(--idle-at) infinite var(--idle-play);
@@ -509,7 +515,8 @@
     78% {opacity:1;--beam-spread:34deg;transform:rotate(1.2deg);animation-timing-function:ease-in-out}
     100% {--beam-spread:34deg;transform:rotate(0deg)}
   }
-  .s-jersey.active.is-first-visit .jersey-glare {
+  .s-jersey.active.is-first-visit .jersey-glare {animation:jersey-glare-on 1.5s linear .2s backwards}
+  .s-jersey.active.is-first-visit .jersey-glare.is-lit {
     animation:jersey-glare-on 1.5s linear .2s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite var(--idle-play);
   }
   @keyframes jersey-glare-on {
@@ -527,7 +534,12 @@
   }
   .s-jersey.active.is-first-visit .jersey-spotlights::before {animation:jersey-room-up .7s ease-out .62s backwards}
   @keyframes jersey-room-up {from {opacity:1}}
+  /* The pool drifts from the start: its entrance only fades it in. Its drift is the light's clock (jersey.js). */
   .s-jersey.active.is-first-visit .jersey-spotlights::after {
+    animation:jersey-pool 1.5s ease-out .95s backwards,
+              jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite var(--idle-play);
+  }
+  .s-jersey.active.is-first-visit .jersey-spotlights.is-pool-lit::after {
     animation:jersey-pool 1.5s ease-out .95s backwards,
               jersey-pool-drift 8.5s ease-in-out var(--idle-at) infinite var(--idle-play),
               jersey-pool-breathe 6.2s ease-in-out 2.45s infinite var(--idle-play);

@@ -605,22 +605,42 @@
   for (const el of [frame, document.documentElement]) lightWatch.observe(el, { attributes:true, attributeFilter:['class'] });
   reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) clearLightBlends(); });
 
-  // Chrome leaves an animation to the page's main thread for good if, as it starts, something on the same element
-  // animates the same property where only the page can: the light's idle sway and breathing (transitions.css) start
-  // under its entrance, which also opens the cone (--beam-spread), and under the blends above. Drawn by the page,
-  // the idle light asked for a frame of the whole story 25 to 50 times a second for as long as the room was up. Once
-  // an entrance or a blend on an element is over, its idle light is set to the time it is already at, which has
-  // Chrome look again and take it over; nothing on screen changes.
+  const isOn = ({ effect }, target, pseudo) => effect.target === target && (effect.pseudoElement || '') === (pseudo || '');
+  const isIdle = light => light instanceof CSSAnimation && light.effect.getTiming().iterations === Infinity;
+  // Chrome leaves an animation to the page's main thread for good if, as it starts, something else on the same element
+  // animates the same property where only the page can: the light's idle sway and breathing (transitions.css) under
+  // the blends above, which also carry the cone (--beam-spread), or under a later visit's entrance. A finished blend
+  // still counts for as long as it is kept (lightBlends). Drawn by the page, the idle light asked for a frame of the
+  // whole story 25 to 50 times a second for as long as the room was up. Once a blend or an entrance on an element is
+  // over, its finished blend is let go and its idle light set to the time it is already at, which has Chrome look
+  // again and take it over; nothing on screen changes.
   function freeIdleLight(target, pseudo) {
+    for (const blend of lightBlends) if (blend.playState === 'finished' && isOn(blend, target, pseudo)) blend.cancel();
     for (const light of [spotlights, glare].flatMap(el => el.getAnimations({ subtree:true }))) {
-      const { effect } = light;
-      if (effect.target !== target || (effect.pseudoElement || '') !== (pseudo || '')) continue;
-      if (light instanceof CSSAnimation && light.playState === 'running' && effect.getTiming().iterations === Infinity) {
-        light.currentTime = light.currentTime;
-      }
+      if (isOn(light, target, pseudo) && isIdle(light) && light.playState === 'running') light.currentTime = light.currentTime;
     }
   }
-  for (const el of [spotlights, glare]) el.addEventListener('animationend', event => freeIdleLight(event.target, event.pseudoElement));
+  // The first visit's light starts to sway and breathe only as each part's entrance ends (transitions.css), and is set
+  // on the light's own clock: the pool's drift, under way since the entrance began and held whenever the light is. So
+  // it keeps the time it would have kept from the start.
+  const lit = { 'jersey-light-on':'is-lit', 'jersey-glare-on':'is-lit', 'jersey-pool':'is-pool-lit' };
+  for (const el of [spotlights, glare]) el.addEventListener('animationend', event => {
+    const { target, pseudoElement } = event;
+    const mark = slide.classList.contains('is-first-visit') && lit[event.animationName];
+    if (!mark) {
+      freeIdleLight(target, pseudoElement);
+      return;
+    }
+    target.classList.add(mark);
+    const lights = [spotlights, glare].flatMap(element => element.getAnimations({ subtree:true }));
+    const clock = lights.find(light => light.animationName === 'jersey-pool-drift');
+    if (!clock) return;
+    for (const light of lights) {
+      if (light === clock || !isOn(light, target, pseudoElement) || !isIdle(light)) continue;
+      if (clock.startTime !== null && light.playState === 'running') light.startTime = clock.startTime;
+      else light.currentTime = clock.currentTime;
+    }
+  });
 
   function lightEntrance() {
     return [spotlights, glare].flatMap(el => el.getAnimations({ subtree:true })).filter(a =>
