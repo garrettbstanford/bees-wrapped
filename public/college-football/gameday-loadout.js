@@ -230,6 +230,7 @@
     clock.cancel(questionTimer);
     content.classList.remove('is-presenting-question', 'is-docking-question', 'is-revealing-choices');
     if (step === 0 && !tutorialSeen && motion.matches) {
+      dots.inert = false;
       showSwipeDemo();
     } else {
       finishLocationTutorial();
@@ -787,7 +788,7 @@
   }
 
   function browse(index, direction) {
-    if (nextStep !== null || dots.inert || !locationDemo.hidden) return;
+    if (nextStep !== null || dots.inert) return;
     if (locationDrag) {
       if (locationSettle.length) locationDrag.next = {index, direction};
       return;
@@ -864,7 +865,6 @@
     locationDemo.hidden = true;
     locationDemo.classList.remove('is-select-demo', 'is-confirming');
     locationDemo.style.removeProperty('opacity');
-    resetLocationDrag();
   }
 
   function finishLocationTutorial() {
@@ -894,7 +894,6 @@
       previous = now;
       while (beat < beats.length && elapsed >= beats[beat][0]) beat++;
       if (beat === beats.length) {
-        resetLocationDrag();
         locationDemo.style.removeProperty('opacity');
         locationDemo.classList.add('is-select-demo');
         return;
@@ -923,7 +922,6 @@
         demoKnuckles.style.opacity = grip;
       }
 
-      dragLocation(offset, { fadeLabel:false });
       demoFrame = clock.frame(tick);
     }
     locationDemo.style.opacity = 0;
@@ -1060,8 +1058,10 @@
   }
 
   function lockIn({ showHeart = false } = {}) {
-    if (nextStep !== null || hit.hidden || content.inert || dots.inert || !locationDemo.hidden || locationDrag) return;
+    if (nextStep !== null || hit.hidden || content.inert || dots.inert || locationDrag) return;
     lastTap = null;
+    if (!locationDemo.hidden) finishLocationTutorial();
+    dots.inert = true;
     if (showHeart) {
       if (step > 0) celebrateChoice();
       locationDemo.classList.add('is-confirming');
@@ -1113,7 +1113,7 @@
     if (event.detail === 0) lockIn();   // keyboard and assistive technology activation
   });
   hit.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || nextStep !== null || dots.inert || !locationDemo.hidden) return;
+    if (!event.isPrimary || event.button !== 0 || nextStep !== null || dots.inert) return;
     press = { id:event.pointerId, x:event.clientX, y:event.clientY, time:event.timeStamp };
     hit.setPointerCapture(event.pointerId);
   });
