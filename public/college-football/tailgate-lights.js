@@ -11,12 +11,18 @@ const towers = [
   {x:942, y:319, radius:67, span:34},
 ];
 
-// Each light is its own mask, worked out pixel by pixel between the frames of whatever is on screen (pause).
+// The lights are worked out pixel by pixel between the frames of whatever is on screen (pause), a band of rows of
+// about this many pixels at a time: small enough that a slow phone's slice can end on time.
+const band = 1024;
+const rowsPerBand = width => Math.max(1, Math.floor(band / width));
+
+// Each light is its own mask.
 async function makeMask(pause, width, height, opacity, color = lampWhite) {
   const canvas = canvasAt(width, height), ink = canvas.getContext('2d');
   const image = ink.createImageData(width, height);
+  const rows = rowsPerBand(width);
   for (let y = 0; y < height; y++) {
-    if (y % 8 === 0) await pause();
+    if (y % rows === 0) await pause();
     for (let x = 0; x < width; x++) {
       const p = 4 * (y * width + x);
       image.data[p] = color[0];
@@ -25,6 +31,7 @@ async function makeMask(pause, width, height, opacity, color = lampWhite) {
       image.data[p + 3] = opacity(x, y) * 255;
     }
   }
+  await pause();
   ink.putImageData(image, 0, 0);
   return canvas;
 }
@@ -39,7 +46,9 @@ async function splitFloodlights(ink, add, pause) {
     // the photographed bulbs and their halos off the sky, then relight them.
     const sky = patch.data.subarray(4 * radius, 4 * radius + 3);
     const background = .213 * sky[0] + .715 * sky[1] + .072 * sky[2];
+    const rows = rowsPerBand(size);
     for (let v = 0; v < size; v++) {
+      if (v % rows === 0) await pause();
       for (let u = 0; u < size; u++) {
         const dx = u - radius, dy = v - radius, index = v * size + u, p = 4 * index;
         const coverage = clamp((1 - Math.hypot(dx / radius, dy / (.79 * radius))) * 3);
@@ -52,6 +61,7 @@ async function splitFloodlights(ink, add, pause) {
         for (let c = 0; c < 3; c++) patch.data[p + c] -= light;
       }
     }
+    await pause();
     ink.putImageData(patch, left, top);
     // Three banks per tower can change at different times. Their pools of
     // light overlap through the air while the individual bulbs stay distinct.
@@ -89,7 +99,9 @@ async function pressBox(ink, add, pause) {
   const left = 603, top = 310, w = 269, h = 71;
   const patch = ink.getImageData(left, top, w, h);
   const emission = new Uint8Array(w * h);
+  const rows = rowsPerBand(w);
   for (let y = 0; y < h; y++) {
+    if (y % rows === 0) await pause();
     for (let x = 0; x < w; x++) {
       const k = y * w + x, p = k * 4, dy = y + top - .096 * x;
       const pane = Math.max(clamp((9 - Math.abs(dy - 324)) / 2), clamp((6 - Math.abs(dy - 347)) / 2));
@@ -98,6 +110,7 @@ async function pressBox(ink, add, pause) {
       for (let c = 0; c < 3; c++) patch.data[p + c] *= 1 - .55 * light;
     }
   }
+  await pause();
   ink.putImageData(patch, left, top);
   for (let offset = 0; offset < w; offset += 32) {
     const width = Math.min(32, w - offset);
@@ -112,6 +125,7 @@ async function concourseLights(ink, add, pause) {
   for (const [x, y, radius] of [[501,427,18],[549,437,14],[602,433,11],[623,448,13],
     [669,437,12],[700,463,17],[727,441,12],[759,466,18],[783,447,12],[831,451,12],
     [873,455,18],[903,461,13]]) {
+    await pause();
     const size = radius * 2, left = x - radius, top = y - radius;
     const patch = ink.getImageData(left, top, size, size);
     const mask = await makeMask(pause, size, size, (u, v) => {
@@ -146,7 +160,12 @@ function interpolate(points, x) {
 }
 
 async function grandstand(ink, add, pause) {
-  const band = ink.getImageData(0, 294, 1024, 229);
+  // The photographed stand, read in bands of rows.
+  const stand = new Uint8ClampedArray(4 * 1024 * 229);
+  for (let y = 0; y < 229; y += 16) {
+    await pause();
+    stand.set(ink.getImageData(0, 294 + y, 1024, Math.min(16, 229 - y)).data, 4 * 1024 * y);
+  }
   const roof = Array.from({length:1024}, (_, x) => x < 752 ? interpolate(tentRoof, x) : Infinity);
   const rim = roof.map((_, x) => interpolate(fascia, x));
   for (const cx of [55,94,143,198,250,298,350,406,464,522,581,642,703,765,824,880,930,965]) {
@@ -155,8 +174,8 @@ async function grandstand(ink, add, pause) {
       const x = left + u, y = top + v;
       if (x < 36 || x > 980 || y >= roof[x] || y >= 521) return 0;
       const below = y - rim[x];
-      const at = 4 * ((y - 294) * band.width + x);
-      const r = band.data[at], g = band.data[at + 1], b = band.data[at + 2];
+      const at = 4 * ((y - 294) * 1024 + x);
+      const r = stand[at], g = stand[at + 1], b = stand[at + 2];
       const concrete = clamp((r + g + b - 75) / 345) * clamp(1 - Math.max(0, g - b - 10) / 24);
       const horizontal = (x - cx) / 24;
       const strip = Math.exp(-.61 * horizontal ** 2) *
@@ -185,6 +204,7 @@ async function reflectedLight(ink, add, primary, pause) {
   matte.fillStyle = '#150000';
   matte.fill(new Path2D('M0 965L395 938L399 981L0 1033Z M810 899L1017 879L1010 931L795 958Z'));
   const material = matte.getImageData(0, 0, sw, sh).data;
+  await pause();
   matte.setTransform(1, 0, 0, 1, 0, 0);
   matte.drawImage(ink.canvas, left, top, w, h, 0, 0, sw, sh);
   const photo = matte.getImageData(0, 0, sw, sh).data;
@@ -225,12 +245,13 @@ async function pavementSpill(ink, add, pause) {
   matte.translate(0, -top);
   parkingSurfaces(matte);
   const material = matte.getImageData(0, 0, width, height).data;
+  await pause();
   matte.setTransform(1, 0, 0, 1, 0, 0);
   matte.drawImage(ink.canvas, 0, 2 * top, 2 * width, 2 * height, 0, 0, width, height);
   const photo = matte.getImageData(0, 0, width, height).data;
   const reflectance = new Float32Array(width * height);
   for (let i = 0; i < reflectance.length; i++) {
-    if (i % 4096 === 0) await pause();
+    if (i % band === 0) await pause();
     const p = i * 4;
     const luminance = (.213 * photo[p] + .715 * photo[p + 1] + .072 * photo[p + 2]) / 255;
     // Aggregate, painted stripes and the pale cooler lid each retain their texture.

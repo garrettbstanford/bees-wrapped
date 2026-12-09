@@ -283,8 +283,9 @@
   }
 
   heading.addEventListener('animationstart', event => {
-    // A weak phone lands the letters with intro-letter-in (gameday-loadout.css).
-    if (/^(title|intro)-letter-in$/.test(event.animationName) && event.target === lastQuestionLetter) {
+    // Every level lands the letters with intro-letter-in, their color and bloom in animations of their own
+    // (gameday-loadout.css).
+    if (event.animationName === 'intro-letter-in' && event.target === lastQuestionLetter) {
       clock.whenPlaying(playQuestionMarker);
     }
   });

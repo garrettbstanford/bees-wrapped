@@ -112,8 +112,9 @@
   pointer-events:none;
 }
 /* The bubbles bob on until the intro ends, and a filter on a moving layer is drawn again each frame: short of power,
-   the round bubble casts the same shadow as a box shadow, painted once, and only its small tail goes without. */
-html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px 8px #0007}
+   the round bubble casts the same shadow as a box shadow, painted once, and only its small tail goes without. The
+   filter's 8px is a deviation and a box shadow's blur is twice its deviation, so 16px is as soft. */
+html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px 16px #0007}
 .loadout-title-bubble::before {
   content:"";
   position:absolute;
@@ -324,11 +325,13 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   from {opacity:1;scale:.24}
   to {opacity:0;scale:1.4}
 }
+/* Every pose names the same moves in the same order, still ones included, so the browser blends each move rather than
+   whole matrices. */
 @keyframes loadout-demo-heart-pop {
-  0% {opacity:0;transform:scale(.16) rotate(-13deg)}
+  0% {opacity:0;transform:translateY(0) scale(.16) rotate(-13deg)}
   27% {opacity:1;transform:translateY(-16%) scale(1.15) rotate(7deg);animation-timing-function:ease-out}
   56% {opacity:1;transform:translateY(-24%) scale(1) rotate(0)}
-  100% {opacity:var(--loadout-heart-end-opacity,0);transform:translateY(-36%) scale(.9)}
+  100% {opacity:var(--loadout-heart-end-opacity,0);transform:translateY(-36%) scale(.9) rotate(0)}
 }
 @keyframes loadout-confirm-heart-still {
   0%,75% {opacity:1}

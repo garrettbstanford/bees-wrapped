@@ -408,9 +408,8 @@ export async function renderFanCave(season, roomUrl, stadium, loadArt) {
   const source = season.gamedayLoadout?.fanCaveVideo;
   const player = source && createTelevisionPlayer(source, canvas);
   await pause();
-  const lighting = createRoomLighting(canvas, lightMap, screenStill, television, decor && {canvas:decor.canvas, x, y});
-  await pause();
-  lighting.draw();
+  // The lighting is built and drawn in the slicer's short steps (fan-cave-lighting.js).
+  const lighting = await createRoomLighting(canvas, lightMap, screenStill, television, decor && {canvas:decor.canvas, x, y}, pause);
   // What the room was dressed from is in its canvases now. Decoded pictures (ImageBitmaps) are let go at once.
   for (const picture of [room, mask, screen.image, emblem, helmetMap, helmetDecal, coolerMap, chainMap, balloons, plush, lightMap]) {
     picture?.close?.();
