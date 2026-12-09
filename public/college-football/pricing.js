@@ -108,12 +108,22 @@ function initializePricing() {
   const distinctExperiences = calculator.querySelector('input[name="distinct-experiences"]');
   const experienceDesignOption = calculator.querySelector('#experience-design-option');
   const sourceCount = calculator.querySelector('input[name="source-count"]');
-  const addOnOptions = Array.from(priceDetails.querySelectorAll('input[name="add-on"]'), input => {
-    const line = createPriceLine(input.value, '');
+  const screenWheel = priceDetails.querySelector('.screen-wheel');
+  // Screens come and go as the school adds its own (screen-wheel.js), so read them fresh each time.
+  const screenInputs = () => [...screenWheel.querySelectorAll('input[name="screen"]')];
+  const screenTotal = calculator.querySelector('.screen-total');
+  const screenTotalNumber = screenTotal.querySelector('.number-reel');
+  const screenTotalUnit = screenTotal.querySelector('.screen-total-unit');
+  let screenCount = Number(screenTotalNumber.textContent);
+  // A chapter add-on is selected when any of its screens is. The campaign services are checkboxes of their own.
+  const addOnInputs = [...screenInputs().filter(input => input.dataset.addOn), ...priceDetails.querySelectorAll('input[name="add-on"]')];
+  const addOnName = input => input.dataset.addOn || input.value;
+  const addOnOptions = [...new Set(addOnInputs.map(addOnName))].map(name => {
+    const line = createPriceLine(name, '');
     line.classList.add('add-on-estimate-line');
     line.inert = true;
     addOnBreakdown.append(line);
-    return { input, line };
+    return { name, line, inputs: addOnInputs.filter(input => addOnName(input) === name) };
   });
   const combine = calculator.querySelector('#combine-sports');
   const combineSlot = combine.closest('.combine-slot');
@@ -342,6 +352,14 @@ function initializePricing() {
       rollNumber(experienceTotalNumber, experienceCount, experiences, Math.sign(experiences - experienceCount));
       experienceCount = experiences;
     }
+    const screens = screenInputs().filter(input => input.checked).map(input => input.value);
+    const screensLeftOut = screenInputs().filter(input => !input.checked && !input.dataset.addOn && !('custom' in input.dataset)).map(input => input.value);
+    if (screenCount !== screens.length) {
+      screenTotal.setAttribute('aria-label', `${screens.length} ${screens.length === 1 ? 'screen' : 'screens'} selected`);
+      screenTotalUnit.textContent = screens.length === 1 ? 'screen' : 'screens';
+      rollNumber(screenTotalNumber, screenCount, screens.length, Math.sign(screens.length - screenCount));
+      screenCount = screens.length;
+    }
     const dataSources = Array.from(dataOptions.querySelectorAll('input[name="data-source"]:checked'), input => input.value);
     const dataPrep = dataOptions.querySelector('input[name="data-prep"]:checked');
     const dataConnection = dataOptions.querySelector('input[name="data-connection"]:checked');
@@ -361,12 +379,21 @@ function initializePricing() {
     updateScrollEnd();
     if (!teams.length || !hasLocation) return;
 
+    // Keep each screen choice, including the two donor screens that share one price.
+    const screenRequests = screenInputs().map(input => {
+      const request = input.closest('.screen-card').querySelector('.screen-note').value.trim();
+      const custom = 'custom' in input.dataset;
+      return { screen: input.value, request, selected: input.checked, ...(custom && { custom }) };
+    });
+    const customScreens = screenRequests.filter(entry => entry.custom && entry.selected);
+    const notedScreens = screenRequests.filter(entry => !entry.custom && entry.request);
     const sourceTotal = Math.max(1, Math.min(99, Math.trunc(Number(sourceCount.value) || 1)));
     const recipientRange = recipientRanges[recipientCount.valueAsNumber];
     const addOnNames = [];
-    for (const { input, line } of addOnOptions) {
-      line.inert = !input.checked;
-      if (input.checked) addOnNames.push(input.value);
+    for (const { name, line, inputs } of addOnOptions) {
+      const selected = inputs.some(input => input.checked);
+      line.inert = !selected;
+      if (selected) addOnNames.push(name);
     }
     addOnEstimate.inert = addOnNames.length === 0;
     const experienceDetails = combine.checked
@@ -378,6 +405,7 @@ function initializePricing() {
     const items = [
       ['Teams', teams.join(', ')],
       ['Experiences', experienceDetails],
+      ['Screens', `${screens.length} ${screens.length === 1 ? 'screen' : 'screens'}${customScreens.length ? ` (${customScreens.length} custom)` : ''}${screensLeftOut.length ? `, without ${screensLeftOut.join(', ')}` : ''}`],
       ['Audience', `${recipientRange.shortLabel} people`],
       ['Fan data', dataSources.join(', ')],
       ['Data sources', `${sourceTotal}`],
@@ -385,6 +413,7 @@ function initializePricing() {
       ['Data prep', dataPrep.value],
       ['Where fans open it', recapLocation.labels[0].textContent.trim()],
     ];
+    if (notedScreens.length) items.splice(3, 0, ['Screen requests', notedScreens.map(entry => entry.screen).join(', ')]);
     if (!combine.checked && experiences > 1) {
       items.splice(2, 0, ['Additional experience design', distinctExperiences.checked ? 'Distinct setup' : 'Shared setup']);
     }
@@ -401,8 +430,20 @@ function initializePricing() {
       dataConnection: dataConnection.value,
       dataPrep: dataPrep.value,
       openingMethod: recapLocation.labels[0].textContent.trim(),
-      addOns: addOnNames,
+      screenRequests,
+      // A standard screen left out travels as "Without <screen>", and a custom screen as "Custom screen: <description>",
+      // so tools/quote-pricing.mjs prices or flags them from the add-ons alone.
+      addOns: [
+        ...addOnNames,
+        ...screensLeftOut.map(screen => `Without ${screen}`),
+        ...customScreens.map(entry => entry.request ? `Custom screen: ${clip(entry.request, 135)}` : entry.screen),
+      ].slice(0, 100),
     };
+  }
+
+  function clip(text, length) {
+    const line = text.replace(/\s+/g, ' ');
+    return line.length > length ? `${line.slice(0, length - 1).trimEnd()}…` : line;
   }
 
   quoteForm.addEventListener('submit', async event => {
@@ -770,8 +811,9 @@ function initializePricing() {
   });
   sourceCount.addEventListener('input', updateEstimate);
   priceDetails.addEventListener('change', event => {
-    if (event.target.matches('input[name]')) updateEstimate();
+    if (event.target.matches('input[name], textarea.screen-note')) updateEstimate();
   });
+  priceDetails.addEventListener('screens-changed', updateEstimate);
   showMoreAddOns.addEventListener('click', () => {
     const opening = moreAddOns.inert;
     moreAddOns.inert = !opening;

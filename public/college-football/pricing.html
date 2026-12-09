@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/college-football/recipient-wheel.css">
 <script src="/college-football/haptics.js" defer></script>
 <script src="/college-football/recipient-wheel.js" defer></script>
+<script src="/college-football/screen-wheel.js" defer></script>
 <script src="/college-football/pricing.js" defer></script>
 <script src="/college-football/school-navigation.js" defer></script>
 <script src="/college-football/scroll-reveal.js" defer></script>
@@ -84,6 +85,251 @@
               </div>
             </div>
           </div>
+        </fieldset>
+        <fieldset class="screen-options" aria-labelledby="screens-title">
+          <legend class="price-panel-legend">
+            <span class="price-panel-heading">
+              <span id="screens-title">Which screens do you want?</span>
+              <output class="price-panel-count screen-total" aria-live="off" aria-label="9 screens selected">
+                <span class="number-reel" aria-hidden="true">9</span>
+                <span class="screen-total-unit" aria-hidden="true">screens</span>
+              </output>
+            </span>
+          </legend>
+          <!-- Screenshots of the Southern Utah demo recap (tools/capture-quote-screens.mjs). -->
+          <div class="screen-wheel" role="group" aria-labelledby="screens-title">
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Intro video" checked aria-labelledby="screen-intro-video-name" aria-describedby="screen-intro-video-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-intro-video-name">Intro video</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/intro-video.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Intro video"></textarea>
+              <span class="screen-description" id="screen-intro-video-description" hidden>Open with your team’s footage and a hello to each fan by name.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Kickoff" checked aria-labelledby="screen-kickoff-name" aria-describedby="screen-kickoff-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-kickoff-name">Kickoff</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/kickoff.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Kickoff"></textarea>
+              <span class="screen-description" id="screen-kickoff-description" hidden>Welcome fans to the replay of their season.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Games attended" checked aria-labelledby="screen-games-attended-name" aria-describedby="screen-games-attended-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-games-attended-name">Games attended</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/games-attended.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Games attended"></textarea>
+              <span class="screen-description" id="screen-games-attended-description" hidden>Show which home games each fan was there for.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Gameday Photos" data-add-on="Gameday Photos" aria-labelledby="screen-gameday-photos-name" aria-describedby="screen-gameday-photos-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-gameday-photos-name">Gameday Photos <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/gameday-photos.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Gameday Photos"></textarea>
+              <span class="screen-description" id="screen-gameday-photos-description" hidden>Let fans add their own photos to games they attended and save a photo card.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Scoreboard" checked aria-labelledby="screen-scoreboard-name" aria-describedby="screen-scoreboard-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-scoreboard-name">Scoreboard</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/scoreboard.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Scoreboard"></textarea>
+              <span class="screen-description" id="screen-scoreboard-description" hidden>Count the points, wins, and quarters each fan saw in person.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Trading card pack" checked aria-labelledby="screen-trading-card-pack-name" aria-describedby="screen-trading-card-pack-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-trading-card-pack-name">Trading card pack</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/trading-card-pack.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Trading card pack"></textarea>
+              <span class="screen-description" id="screen-trading-card-pack-description" hidden>Fans tear open a pack to reveal an athlete trading card.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Personalized jersey" data-add-on="Personalized jersey" aria-labelledby="screen-personalized-jersey-name" aria-describedby="screen-personalized-jersey-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-personalized-jersey-name">Personalized jersey <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/personalized-jersey.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Personalized jersey"></textarea>
+              <span class="screen-description" id="screen-personalized-jersey-description" hidden>Let fans put their name and number on a team jersey and save the result.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Gameday Loadout" data-add-on="Gameday Loadout" aria-labelledby="screen-gameday-loadout-name" aria-describedby="screen-gameday-loadout-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-gameday-loadout-name">Gameday Loadout <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/gameday-loadout.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Gameday Loadout"></textarea>
+              <span class="screen-description" id="screen-gameday-loadout-description" hidden>Let fans pick a game-day location, snack, and gear to build a shareable graphic.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Featured win" checked aria-labelledby="screen-featured-win-name" aria-describedby="screen-featured-win-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-featured-win-name">Featured win</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/featured-win.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Featured win"></textarea>
+              <span class="screen-description" id="screen-featured-win-description" hidden>Replay a big win the fan attended, with the final score and highlights.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Game Day Heroes" data-add-on="Game Day Heroes" aria-labelledby="screen-game-day-heroes-name" aria-describedby="screen-game-day-heroes-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-game-day-heroes-name">Game Day Heroes <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/game-day-heroes.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Game Day Heroes"></textarea>
+              <span class="screen-description" id="screen-game-day-heroes-description" hidden>Reveal standout athletes from the games each fan attended. Requires approved game stats and athlete media.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Fan type" checked aria-labelledby="screen-fan-type-name" aria-describedby="screen-fan-type-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-fan-type-name">Fan type</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/fan-type.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Fan type"></textarea>
+              <span class="screen-description" id="screen-fan-type-description" hidden>Spin a wheel to reveal each fan’s type, ready to share.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Post of the Season" data-add-on="Post of the Season" aria-labelledby="screen-post-of-the-season-name" aria-describedby="screen-post-of-the-season-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-post-of-the-season-name">Post of the Season <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/post-of-the-season.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Post of the Season"></textarea>
+              <span class="screen-description" id="screen-post-of-the-season-description" hidden>Feature one approved team post and link fans back to the original.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Coach message" checked aria-labelledby="screen-coach-message-name" aria-describedby="screen-coach-message-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-coach-message-name">Coach message</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/coach-message.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Coach message"></textarea>
+              <span class="screen-description" id="screen-coach-message-description" hidden>Fans answer a video call from the head coach.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Member thank-you" data-add-on="Donor member experience" aria-labelledby="screen-member-thank-you-name" aria-describedby="screen-member-thank-you-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-member-thank-you-name">Member thank-you <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/member-thank-you.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Member thank-you"></textarea>
+              <span class="screen-description" id="screen-member-thank-you-description" hidden>Thank eligible donors with a private note and a member card.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Member clubhouse" data-add-on="Donor member experience" aria-labelledby="screen-member-clubhouse-name" aria-describedby="screen-member-clubhouse-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-member-clubhouse-name">Member clubhouse <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/member-clubhouse.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Member clubhouse"></textarea>
+              <span class="screen-description" id="screen-member-clubhouse-description" hidden>Open a members-only space for club events and team messages.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Next season" checked aria-labelledby="screen-next-season-name" aria-describedby="screen-next-season-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-next-season-name">Next season</span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/next-season.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Next season"></textarea>
+              <span class="screen-description" id="screen-next-season-description" hidden>Close on next season, with a link to tickets.</span>
+            </div>
+            <div class="screen-card">
+              <label class="screen-pick">
+                <span class="screen-label">
+                  <input type="checkbox" name="screen" value="Team merchandise" data-add-on="Team merchandise" aria-labelledby="screen-team-merchandise-name" aria-describedby="screen-team-merchandise-description">
+                  <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                  <span class="screen-name" id="screen-team-merchandise-name">Team merchandise <small>Add-on</small></span>
+                </span>
+                <span class="screen-shot"><img src="/college-football/art/screens/team-merchandise.webp" width="560" height="1212" alt="" loading="lazy" decoding="async"></span>
+              </label>
+              <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Custom instructions or requests" aria-label="Custom instructions or requests for Team merchandise"></textarea>
+              <span class="screen-description" id="screen-team-merchandise-description" hidden>Add a shop screen with a store link and up to three team products.</span>
+            </div>
+            <div class="screen-card add-screen-card">
+              <span class="screen-label">
+                <span class="add-screen-mark" aria-hidden="true"><svg class="lucide" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-7-7v14"/></svg></span>
+                <span class="screen-name" id="add-screen-name">Add your own</span>
+              </span>
+              <span class="screen-shot screen-shot-custom" aria-hidden="true"><span class="custom-screen-art"><svg class="lucide" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-7-7v14"/></svg><span>Describe a screen and we’ll design it for your recap.</span></span></span>
+              <textarea class="screen-note add-screen-note" rows="2" maxlength="1000" placeholder="Describe your screen" aria-labelledby="add-screen-name"></textarea>
+              <button type="button" class="add-screen-button" disabled>Add screen</button>
+              <span class="screen-description" hidden>Add as many of your own screens as you like. Describe each one, and we’ll scope it in your quote.</span>
+            </div>
+            <!-- Copied for each screen added from the last card (screen-wheel.js). -->
+            <template class="custom-screen-template">
+              <div class="screen-card custom-screen-card">
+                <label class="screen-pick">
+                  <span class="screen-label">
+                    <input type="checkbox" name="screen" checked data-custom>
+                    <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+                    <span class="screen-name"></span>
+                  </span>
+                  <span class="screen-shot screen-shot-custom"><span class="custom-screen-art"><svg class="lucide" viewBox="0 0 24 24" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 14.06 4 20M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 3v4m2-2h-4"/></svg><span>We’ll design this screen from your description.</span></span></span>
+                </label>
+                <button type="button" class="remove-custom-screen"><svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+                <textarea class="screen-note" rows="2" maxlength="1000" placeholder="Describe your screen"></textarea>
+                <span class="screen-description" hidden>A custom screen we’ll design from your description.</span>
+              </div>
+            </template>
+          </div>
+          <p class="screen-wheel-caption" aria-hidden="true"></p>
         </fieldset>
         <fieldset aria-labelledby="recipients-title" data-reveal-on-scroll>
           <legend class="price-panel-legend">
@@ -231,75 +477,6 @@
               <span>In your app</span>
               <input type="radio" name="recap-location" value="In our app">
               <span class="price-radio-mark" aria-hidden="true"></span>
-            </label>
-          </div>
-        </fieldset>
-        <fieldset data-reveal-on-scroll data-requires-location hidden>
-          <legend>Optional recap chapters</legend>
-          <p class="price-scope-help">Choose the screens you’d like us to include in your quote.</p>
-          <div class="price-add-ons">
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/></svg>
-              <span class="add-on-copy">
-                <span id="personalized-jersey-name">Personalized jersey</span>
-                <small id="personalized-jersey-description">Let fans put their name and number on a team jersey and save the result.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Personalized jersey" aria-labelledby="personalized-jersey-name" aria-describedby="personalized-jersey-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-            </label>
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>
-              <span class="add-on-copy">
-                <span id="gameday-loadout-name">Gameday Loadout</span>
-                <small id="gameday-loadout-description">Let fans pick a game-day location, snack, and gear to build a shareable graphic.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Gameday Loadout" aria-labelledby="gameday-loadout-name" aria-describedby="gameday-loadout-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-            </label>
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-              <span class="add-on-copy">
-                <span id="gameday-photos-name">Gameday Photos</span>
-                <small id="gameday-photos-description">Let fans add their own photos to games they attended and save a photo card.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Gameday Photos" aria-labelledby="gameday-photos-name" aria-describedby="gameday-photos-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-            </label>
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4Z"/></svg>
-              <span class="add-on-copy">
-                <span id="season-post-name">Post of the Season</span>
-                <small id="season-post-description">Feature one approved team post and link fans back to the original.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Post of the Season" aria-labelledby="season-post-name" aria-describedby="season-post-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-            </label>
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg>
-              <span class="add-on-copy">
-                <span id="gameday-heroes-name">Game Day Heroes</span>
-                <small id="gameday-heroes-description">Reveal standout athletes from the games each fan attended. Requires approved game stats and athlete media.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Game Day Heroes" aria-labelledby="gameday-heroes-name" aria-describedby="gameday-heroes-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-            </label>
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18l-2 13H5L3 8Zm5 0V6a4 4 0 0 1 8 0v2"/></svg>
-              <span class="add-on-copy">
-                <span id="team-merch-name">Team merchandise</span>
-                <small id="team-merch-description">Add a shop screen with a store link and up to three team products.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Team merchandise" aria-labelledby="team-merch-name" aria-describedby="team-merch-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
-            </label>
-            <label class="price-add-on">
-              <svg class="lucide" aria-hidden="true" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.6a5 5 0 0 0-7 0L12 7.4l-1.8-1.8a5 5 0 0 0-7 7L12 21l8.8-8.4a5 5 0 0 0 0-7Z"/></svg>
-              <span class="add-on-copy">
-                <span id="donor-member-name">Donor member experience</span>
-                <small id="donor-member-description">Give eligible members a private thank-you, a member card, and a space for club events and team messages.</small>
-              </span>
-              <input type="checkbox" name="add-on" value="Donor member experience" aria-labelledby="donor-member-name" aria-describedby="donor-member-description">
-              <span class="sport-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
             </label>
           </div>
         </fieldset>

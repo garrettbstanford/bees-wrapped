@@ -31,12 +31,19 @@ if (process.argv[2] === '--price') {
   const key = JSON.stringify({ id: { S: id } });
   const { Item } = aws('dynamodb', 'get-item', '--table-name', table, '--key', key);
   if (!Item) throw new Error('Quote request not found');
-  const { lines, review, subtotal, estimate } = calculateQuote(unpackRequest(Item).answers, cap === undefined ? undefined : Number(cap));
+  const { answers } = unpackRequest(Item);
+  const { lines, review, subtotal, estimate } = calculateQuote(answers, cap === undefined ? undefined : Number(cap));
   const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   console.table(lines.map(({ scope, amount }) => ({ scope, amount: dollars.format(amount) })));
   console.log(`Priced scope subtotal: ${dollars.format(subtotal)}`);
   if (estimate !== null) console.log(`Rounded budget estimate: ${dollars.format(estimate)}`);
   for (const item of review) console.log(`• ${item}`);
+  if (answers.screenRequests) {
+    console.log('Selected screens:', answers.screenRequests.filter(item => item.selected).map(item => item.screen).join(', '));
+    for (const { screen, request, selected } of answers.screenRequests.filter(item => item.request)) {
+      console.log(`${screen}${selected ? '' : ' (left out)'}: ${request}`);
+    }
+  }
 } else {
   const result = aws('dynamodb', 'scan', '--table-name', table);
   const requests = result.Items.map(unpackRequest);
@@ -47,6 +54,7 @@ if (process.argv[2] === '--price') {
     audience: answers.audienceRange, data: answers.dataSources.join(', '), sources: answers.numberOfDataSources,
     connection: answers.dataConnection, prep: answers.dataPrep, opening: answers.openingMethod,
     addOns: answers.addOns.join(', '), combined: answers.combinedExperience,
+    screenRequests: (answers.screenRequests || []).filter(item => item.request).map(({ screen, request }) => `${screen}: ${request}`).join(' | '),
     experienceCounts: JSON.stringify(answers.experienceCounts), distinctDesign: answers.distinctExperienceDesign,
   })));
 }

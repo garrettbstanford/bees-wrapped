@@ -20,6 +20,10 @@ Run `node tools/quote-requests.mjs --price <request-id> [eligible-account-cap]`.
 
 These prices cover adaptation and testing of an existing chapter for one football campaign, using approved materials and one consolidated review. Price original art, new film, rights acquisition, new integrations and custom chapter behavior by scope.
 
+The quote form's screen wheel sends each selected chapter by its name below in `addOns`. It sends each standard screen the school left out as `Without <screen name>`, such as `Without Kickoff`, in the same list. The calculator lists these as $0 lines. The base price stays the same, and the estimate is still produced.
+
+The wheel also collects a note on any screen and descriptions of the school's own screens. The form sends every screen's selection and full note in `screenRequests` as `{ screen, request, selected, custom }`. Older quotes may omit the list. Each selected custom screen is also sent in `addOns` as `Custom screen: <description>`, and the calculator asks for it to be scoped. A note on a selected standard screen adds a review item naming that screen. `node tools/quote-requests.mjs --price` prints each request in full after the review list. A failed submission leaves the selections and notes in the form for retry.
+
 | Chapter | Starting fee | Work covered |
 | --- | ---: | --- |
 | Personalized jersey | $1,000 | Adapt a shared jersey or fit one supplied blank. Verify text and number placement, school colors and the saved graphic. |
@@ -48,4 +52,4 @@ The previous public estimate used an $18,000 first experience, $14,500 for each 
 
 ## API setup
 
-To provision the service, build the template with `node tools/build-quote-api.mjs /tmp/season-wrapped-quote-stack.json`, then deploy it as the `season-wrapped-quote-requests` CloudFormation stack in `us-east-2` with IAM capabilities. Set `quoteEndpoint` in `pricing.js` to the stack's `Endpoint` output before publishing the site. The table is retained if the stack is deleted. The public endpoint is rate limited, and retries with the same request ID overwrite the same record. API Gateway deployments are snapshots, so after changing API methods redeploy the API stage as well.
+To provision the service, build the template with `node tools/build-quote-api.mjs /tmp/season-wrapped-quote-stack.json`, then deploy it as the `season-wrapped-quote-requests` CloudFormation stack in `us-east-2` with IAM capabilities. Set `quoteEndpoint` in `pricing.js` to the stack's `Endpoint` output before publishing the site. The table is retained if the stack is deleted. The public endpoint is rate limited, and retries with the same request ID overwrite the same record. API Gateway deployments are snapshots, so after changing API methods or the request model redeploy the API stage as well. CloudFormation does not create a new deployment when only the model changes. After updating the stack to accept a new answer such as `screenRequests`, run `aws apigateway create-deployment --rest-api-id <api-id> --stage-name live` with the same profile and region.

@@ -65,10 +65,18 @@ export function calculateQuote(answers, audience) {
   else if (answers.openingMethod !== 'In your app') review.push('Confirm where fans will open the recap.');
 
   for (const name of addOns) {
+    // A standard screen the school left out of its recap ("Without Kickoff") changes the scope, not the base.
+    if (name.startsWith('Without ')) {
+      line(name, 0);
+      continue;
+    }
     const amount = addOnRates.get(name);
     if (amount === undefined) review.push(`Scope ${name}.`);
     else line(name, amount);
   }
+  // Notes on the standard screens. Custom screens arrive as add-ons too ("Custom screen: …"), flagged above.
+  const notes = (answers.screenRequests || []).filter(entry => !entry.custom && entry.selected && entry.request);
+  if (notes.length) review.push(`Review the requests for ${notes.map(entry => entry.screen).join(', ')}.`);
   if (addOns.has('Donor member experience')) review.push('Scope private donor eligibility, CRM mapping, and access.');
   if (addOns.has('Delivery support')) review.push('Confirm email or text provider fees.');
   if (addOns.has('Music integration')) review.push('Confirm music clearance and license costs.');

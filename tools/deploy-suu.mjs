@@ -31,12 +31,15 @@ function versionRecapAssets() {
     const url = '/college-football/' + name;
     return [url, versioned(url)];
   }));
-  for (const path of ['college-football/index.html', 'byu-preview/index.html', 'byu-preview/college-football/index.html']) {
+  const recapPages = ['college-football/index.html', 'byu-preview/index.html', 'byu-preview/college-football/index.html'];
+  for (const path of [...recapPages, 'college-football/for-schools.html', 'college-football/pricing.html']) {
     const page = join(checkout, path);
     let html = readFileSync(page, 'utf8');
     html = html.replace(/\b(src|href)="(\/(?!\/)[^"?#]+\.(?:css|js))"/g, (_, attribute, url) =>
       `${attribute}="${versioned(url)}"`);
-    html = html.replace('<head>', `<head>\n<script type="importmap">${JSON.stringify({ imports })}</script>`);
+    if (recapPages.includes(path)) {
+      html = html.replace('<head>', `<head>\n<script type="importmap">${JSON.stringify({ imports })}</script>`);
+    }
     writeFileSync(page, html);
   }
 }

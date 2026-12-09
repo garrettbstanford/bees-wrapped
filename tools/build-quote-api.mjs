@@ -15,6 +15,10 @@ const schema = { $schema: 'http://json-schema.org/draft-04/schema#', type: 'obje
       numberOfDataSources: { type: 'integer', minimum: 1, maximum: 99 }, dataConnection: { type: 'string', maxLength: 150 },
       dataPrep: { type: 'string', maxLength: 150 }, openingMethod: { type: 'string', maxLength: 150 },
       addOns: { type: 'array', maxItems: 100, items: { type: 'string', maxLength: 150 } },
+      // Optional: a school's note on a screen, or the description of a screen of its own.
+      screenRequests: { type: 'array', maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['screen', 'request', 'selected'], properties: {
+        screen: { type: 'string', maxLength: 150 }, request: { type: 'string', maxLength: 1000 }, selected: { type: 'boolean' }, custom: { type: 'boolean' },
+      } } },
     } },
   } };
 const cors = { 'method.response.header.Access-Control-Allow-Origin': "'*'", 'method.response.header.Access-Control-Allow-Headers': "'Content-Type'", 'method.response.header.Access-Control-Allow-Methods': "'POST,OPTIONS'" };

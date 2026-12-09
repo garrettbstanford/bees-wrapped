@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { calculateQuote } from './quote-pricing.mjs';
 
@@ -32,15 +32,59 @@ test('audience is priced at marginal rates and rounded after all additions', () 
   assert.equal(quote.estimate, 15000);
 });
 
+const pricingPage = readFileSync(new URL('../public/college-football/pricing.html', import.meta.url), 'utf8');
+const screenWheel = pricingPage.split('<div class="screen-wheel"')[1].split('</fieldset>')[0];
+const [standardScreens, addScreen] = screenWheel.split('<div class="screen-card add-screen-card">');
+const screenCards = standardScreens.split('<div class="screen-card">').slice(1);
+
 test('every new chapter is selectable and has a starting fee', () => {
-  const html = readFileSync(new URL('../public/college-football/pricing.html', import.meta.url), 'utf8');
-  const chapters = html.split('<legend>Optional recap chapters</legend>')[1].split('</fieldset>')[0];
-  const addOns = Array.from(chapters.matchAll(/name="add-on" value="([^"]+)"/g), match => match[1]);
+  const addOns = [...new Set(Array.from(screenWheel.matchAll(/data-add-on="([^"]+)"/g), match => match[1]))];
   assert.equal(addOns.length, 7);
   const quote = calculateQuote({ ...standard, addOns }, 2500);
   assert.equal(quote.subtotal, 19500);
   assert.equal(quote.estimate, null);
   assert.match(quote.review.join(' '), /private donor eligibility/);
+});
+
+test('each recap screen has a screenshot, and only the standard screens start selected', () => {
+  assert.equal(screenCards.length, 17);
+  assert.match(screenCards[0], /value="Intro video"/);
+  for (const card of screenCards) {
+    const [, src] = card.match(/<img src="([^"]+)"/);
+    assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), `${src} exists`);
+    assert.equal(/ checked[ >]/.test(card), !card.includes('data-add-on'));
+  }
+  for (const card of screenCards) {
+    // The notes field sits outside the label, so typing in it never toggles the screen.
+    assert.match(card.split('</label>')[1], /<textarea class="screen-note"[^>]*placeholder="Custom instructions or requests"/);
+  }
+  assert.match(addScreen, /<textarea class="screen-note add-screen-note"/);
+  assert.match(addScreen, /<template class="custom-screen-template">[\s\S]*name="screen" checked data-custom/);
+  const total = pricingPage.match(/class="price-panel-count screen-total"[^>]*>\s*<span class="number-reel" aria-hidden="true">(\d+)</)[1];
+  assert.equal(Number(total), screenCards.filter(card => !card.includes('data-add-on')).length);
+});
+
+test('a standard screen left out is listed at no charge and keeps the estimate', () => {
+  const quote = calculateQuote({ ...standard, addOns: ['Gameday Loadout', 'Without Kickoff', 'Without Fan type'] }, 2500);
+  assert.deepEqual(quote.lines.filter(entry => entry.scope.startsWith('Without ')), [
+    { scope: 'Without Kickoff', amount: 0 }, { scope: 'Without Fan type', amount: 0 },
+  ]);
+  assert.equal(quote.subtotal, 7500);
+  assert.equal(quote.estimate, 7500);
+});
+
+test('custom screens and screen requests are flagged for review', () => {
+  const quote = calculateQuote({
+    ...standard,
+    addOns: ['Custom screen: A map of every road trip the fan took'],
+    screenRequests: [
+      { screen: 'Kickoff', request: 'Use the stadium flyover clip.', selected: true },
+      { screen: 'Fan type', request: 'Skip the quiz wording.', selected: false },
+      { screen: 'Custom screen 1', request: 'A map of every road trip the fan took', selected: true, custom: true },
+    ],
+  }, 2500);
+  assert.equal(quote.estimate, null);
+  assert.deepEqual(quote.review, ['Scope Custom screen: A map of every road trip the fan took.', 'Review the requests for Kickoff.']);
 });
 
 test('unpriced scope stays visible and prevents a complete estimate', () => {

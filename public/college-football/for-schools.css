@@ -384,6 +384,7 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .price-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px 8px}
 .price-panel-count{display:flex;align-items:baseline;justify-content:center;gap:4px;flex:none;padding:3px 8px;border-radius:999px;background:var(--school-color);color:#fff;white-space:nowrap;font-size:.9rem;font-weight:600;line-height:1.3}
 .recipient-total{min-inline-size:calc(8em + 16px);font-variant-numeric:tabular-nums}
+.screen-total{min-inline-size:calc(5.6em + 16px)}
 .price-panel-count,.recipient-tooltip{--price-number-highlight:#ffe1e8;--price-number-glow:#ff819f}
 .recipient-control{
   --recipient-thumb-radius:11px;
@@ -537,6 +538,67 @@ html:has(.price-details[inert]) body{position:fixed;inset:0}
 .more-add-ons .experience-slot-inner{align-items:stretch;justify-content:flex-start}
 .more-add-ons .price-add-ons{margin-top:8px}
 @media(prefers-reduced-motion:reduce){.show-more-add-ons .lucide{transition:none}}
+/* Recap screens: a wheel of screenshots that tilts around the one in the middle (screen-wheel.js). */
+.screen-options{--screen-card-width:clamp(176px,60cqw,272px);--screen-card-gap:14px}
+.screen-wheel{position:relative;display:flex;gap:var(--screen-card-gap);margin-inline:-24px;padding:8px 0 18px;overflow-x:auto;overflow-y:hidden;overflow-anchor:none;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-tap-highlight-color:transparent}
+.screen-wheel::-webkit-scrollbar{display:none}
+/* Room either side, so the first and last screens can sit in the middle. */
+.screen-wheel::before,.screen-wheel::after{content:"";flex:none;width:calc(50% - var(--screen-card-width) / 2 - var(--screen-card-gap))}
+.screen-card{position:relative;flex:none;display:grid;align-content:start;gap:10px;width:var(--screen-card-width);scroll-snap-align:center}
+.screen-pick{display:grid;gap:8px;cursor:pointer}
+.screen-shot{position:relative;display:block;aspect-ratio:560/1212;overflow:hidden;border-radius:14px;background:#111}
+.screen-shot img{display:block;width:100%;height:100%;object-fit:cover;opacity:.38;transition:opacity .2s ease}
+.screen-shot::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff45;transition:box-shadow .22s ease;pointer-events:none}
+.screen-card:has(input:checked) .screen-shot img{opacity:1}
+.screen-card:has(input:checked) .screen-shot::after{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--school-on-dark) 80%,transparent)}
+.screen-card:has(input:focus-visible) .screen-shot{outline:2px solid #fff;outline-offset:2px}
+.screen-label{position:relative;display:flex;align-items:flex-end;justify-content:flex-start;gap:8px;min-height:2.4em;padding-inline:2px;font-size:1rem;font-weight:600;line-height:1.2}
+.screen-name{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;overflow-wrap:anywhere}
+.screen-name small{color:var(--school-on-dark);font-size:.75rem;font-weight:700}
+.screen-label input{position:absolute;bottom:0;left:2px;width:20px;height:20px;margin:0;opacity:0}
+.screen-label input:checked+.sport-check{background:var(--school-color);border-color:var(--school-color)}
+.screen-label input:checked+.sport-check svg{opacity:1;stroke-dashoffset:0}
+.screen-card.is-changed input:checked+.sport-check{animation:sport-check-pop .15s ease-out}
+/* Notes under each screen. 16px text keeps iOS from zooming in on focus. */
+.screen-note{display:block;width:100%;min-width:0;min-height:calc(2lh + 18px);max-height:calc(5lh + 18px);padding:8px 10px;border:1px solid #ffffff59;border-radius:10px;background:#ffffff12;color:#fff;font:400 1rem/1.35 Barlow,sans-serif;resize:none;field-sizing:content;overflow-y:auto;transition:border-color .2s ease}
+.screen-note::placeholder{color:#aaa}
+.screen-note:focus{border-color:#ffffffb3;outline:0}
+.screen-note:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* A screen the school describes: a dashed frame in place of a screenshot. */
+.screen-shot-custom{display:grid;place-items:center;background:#ffffff0a}
+.screen-shot-custom::after{box-shadow:none;border:2px dashed #ffffff59;transition:border-color .22s ease}
+.custom-screen-card:has(input:checked) .screen-shot-custom::after{box-shadow:none;border-color:color-mix(in srgb,var(--school-on-dark) 80%,transparent)}
+.custom-screen-art{display:grid;justify-items:center;gap:12px;padding:20px;color:#ddd;font-size:.95rem;font-weight:500;line-height:1.35;text-align:center;text-wrap:balance;transition:opacity .2s ease}
+.custom-screen-art .lucide{width:40px;height:40px;margin:0;color:var(--school-on-dark)}
+.custom-screen-card .custom-screen-art{opacity:.38}
+.custom-screen-card:has(input:checked) .custom-screen-art{opacity:1}
+.add-screen-mark{display:flex;flex:none;align-items:center;justify-content:center;width:20px;height:20px;border:2px dashed #aaa;border-radius:6px}
+.add-screen-mark .lucide{width:13px;height:13px;margin:0;color:#fff}
+.add-screen-button{min-height:44px;padding:10px 14px;border:0;border-radius:12px;background:var(--school-color);color:#fff;font:600 1rem/1.2 Barlow,sans-serif;cursor:pointer;transition:opacity .2s ease}
+.add-screen-button:disabled{opacity:.4;cursor:default}
+.add-screen-button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.custom-screen-card .screen-label{padding-right:38px}
+.remove-custom-screen{position:absolute;top:0;right:0;display:grid;place-items:end center;width:36px;height:2.4rem;padding:0 0 1px;border:0;border-radius:8px;background:none;color:#aaa;cursor:pointer;transition:color .15s ease}
+.remove-custom-screen:hover{color:#fff}
+.remove-custom-screen:focus-visible{outline:2px solid #fff;outline-offset:0}
+.remove-custom-screen .lucide{width:18px;height:18px;margin:0;color:currentColor}
+.custom-screen-card.is-new>*{animation:custom-screen-in .35s cubic-bezier(.2,.8,.3,1) both}
+@keyframes custom-screen-in{from{opacity:0;transform:scale(.94)}}
+.screen-wheel-caption{min-height:calc(3 * 1.4em);margin:0;padding:0 8px;color:#ddd;font-size:.9rem;line-height:1.4;text-align:center;text-wrap:balance}
+@media(prefers-reduced-motion:no-preference){
+  @supports(animation-timeline:view()){
+    .screen-card{animation:screen-wheel linear both;animation-timeline:view(inline);animation-range:cover}
+  }
+}
+/* Progress across the wheel: 0% entering on the right, 50% in the middle, 100% leaving on the left. */
+@keyframes screen-wheel{
+  0%{transform:translateY(30px) rotate(9deg) scale(.8);opacity:.5}
+  25%{transform:translateY(7px) rotate(4.5deg) scale(.9);opacity:.8}
+  50%{transform:translateY(0) rotate(0) scale(1);opacity:1}
+  75%{transform:translateY(7px) rotate(-4.5deg) scale(.9);opacity:.8}
+  100%{transform:translateY(30px) rotate(-9deg) scale(.8);opacity:.5}
+}
+@media(prefers-reduced-motion:reduce){.screen-shot img,.screen-shot::after,.custom-screen-art,.screen-note,.add-screen-button{transition:none}.screen-card.is-changed input:checked+.sport-check,.custom-screen-card.is-new>*{animation:none}}
 .data-preparation{flex:none;margin-top:var(--price-card-padding);padding:var(--price-card-padding) var(--price-card-padding) 0;border-top:var(--price-card-border)}
 .data-preparation legend{margin-bottom:6px;font-size:1rem}
 .price-scope-help{margin:0 0 12px;color:#ddd;font-size:.9rem;line-height:1.4}
