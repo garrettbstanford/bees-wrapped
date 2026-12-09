@@ -1,5 +1,6 @@
 // Surface coordinates belong to the 1536 × 1024 neutral clubhouse photograph.
 import { drawCover, fitMark } from './loadout-art.js';
+export { lightClubhouse } from './clubhouse-light.js';
 
 const bench = new Path2D('M316 683 Q316 678 324 674 L344 662 Q349 660 362 660 L1123 660 Q1132 660 1140 665 L1158 674 Q1163 676 1162 685 L1162 802 Q1161 806 1156 806 L321 806 Q316 806 316 801 Z');
 const helmet = new Path2D('M120 466 Q115 442 131 423 Q147 400 178 399 Q195 398 211 412 L219 425 L205 430 Q195 432 190 445 L179 454 L175 473 L161 470 L146 486 Q137 487 131 479 Z');
