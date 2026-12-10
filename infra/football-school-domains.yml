@@ -4,9 +4,7 @@ Parameters:
   CertificateArn: {Type: String}
   SuuCertificateArn: {Type: String}
   HostedZoneId: {Type: 'AWS::Route53::HostedZone::Id', Default: Z03435842YZFE6ZII6PY1}
-  ByuDemoCredential: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}:[a-f0-9]{64}'}
-  UsuDemoCredential: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}:[a-f0-9]{64}'}
-  SuuDemoCredential: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}:[a-f0-9]{64}'}
+  DemoUnlockBridge: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}'}
 Resources:
   Api:
     Type: AWS::ApiGatewayV2::Api
@@ -31,62 +29,68 @@ Resources:
       ApiId: !Ref Api
       RouteKey: '$default'
       Target: !Join ['/', ['integrations', !Ref Backend]]
-  DemoUnlockAttempts:
-    Type: AWS::DynamoDB::Table
+  UnlockApi:
+    Type: AWS::ApiGateway::RestApi
     Properties:
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{AttributeName: key, AttributeType: S}]
-      KeySchema: [{AttributeName: key, KeyType: HASH}]
-      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
-  DemoUnlockRole:
-    Type: AWS::IAM::Role
+      Name: football-demo-unlock
+      EndpointConfiguration: {Types: [REGIONAL]}
+      DisableExecuteApiEndpoint: true
+  UnlockMethod:
+    Type: AWS::ApiGateway::Method
     Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}
-      ManagedPolicyArns:
-        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-      Policies:
-        - PolicyName: CountDemoUnlocks
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - {Effect: Allow, Action: 'dynamodb:UpdateItem', Resource: !GetAtt DemoUnlockAttempts.Arn}
-  DemoUnlock:
-    Type: AWS::Lambda::Function
+      AuthorizationType: NONE
+      HttpMethod: POST
+      RestApiId: !Ref UnlockApi
+      ResourceId: !GetAtt UnlockApi.RootResourceId
+      Integration:
+        Type: HTTP_PROXY
+        IntegrationHttpMethod: POST
+        Uri: https://byuathletics.builtbyaether.com/_demo/unlock
+        RequestParameters:
+          integration.request.header.x-football-unlock-bridge: !Sub "'${DemoUnlockBridge}'"
+  UnlockDeployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn: UnlockMethod
     Properties:
-      Runtime: nodejs24.x
-      Handler: index.handler
-      Role: !GetAtt DemoUnlockRole.Arn
-      Timeout: 5
-      Environment:
-        Variables:
-          ATTEMPT_TABLE: !Ref DemoUnlockAttempts
-          BYU_CREDENTIAL: !Ref ByuDemoCredential
-          USU_CREDENTIAL: !Ref UsuDemoCredential
-          SUU_CREDENTIAL: !Ref SuuDemoCredential
-      Code: {ZipFile: __UNLOCK_CODE__}
-  DemoUnlockIntegration:
-    Type: AWS::ApiGatewayV2::Integration
+      RestApiId: !Ref UnlockApi
+  UnlockStage:
+    Type: AWS::ApiGateway::Stage
     Properties:
-      ApiId: !Ref Api
-      IntegrationType: AWS_PROXY
-      IntegrationUri: !GetAtt DemoUnlock.Arn
-      PayloadFormatVersion: '2.0'
-  DemoUnlockRoute:
-    Type: AWS::ApiGatewayV2::Route
+      RestApiId: !Ref UnlockApi
+      DeploymentId: !Ref UnlockDeployment
+      StageName: demo
+  UnlockACL:
+    Type: AWS::WAFv2::WebACL
     Properties:
-      ApiId: !Ref Api
-      RouteKey: 'POST /_demo/unlock'
-      Target: !Join ['/', ['integrations', !Ref DemoUnlockIntegration]]
-  DemoUnlockPermission:
-    Type: AWS::Lambda::Permission
+      Scope: REGIONAL
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {SampledRequestsEnabled: false, CloudWatchMetricsEnabled: true, MetricName: FootballUnlock}
+      Rules:
+        - Name: UnlockByIp
+          Priority: 0
+          Action: {Block: {CustomResponse: {ResponseCode: 429}}}
+          VisibilityConfig: {SampledRequestsEnabled: false, CloudWatchMetricsEnabled: true, MetricName: FootballUnlockByIp}
+          Statement: {RateBasedStatement: {AggregateKeyType: IP, Limit: 10, EvaluationWindowSec: 300}}
+        - Name: UnlockTotal
+          Priority: 1
+          Action: {Block: {CustomResponse: {ResponseCode: 429}}}
+          VisibilityConfig: {SampledRequestsEnabled: false, CloudWatchMetricsEnabled: true, MetricName: FootballUnlockTotal}
+          Statement:
+            RateBasedStatement:
+              AggregateKeyType: CONSTANT
+              Limit: 45
+              EvaluationWindowSec: 300
+              ScopeDownStatement:
+                ByteMatchStatement:
+                  FieldToMatch: {Method: {}}
+                  SearchString: POST
+                  PositionalConstraint: EXACTLY
+                  TextTransformations: [{Priority: 0, Type: NONE}]
+  UnlockProtection:
+    Type: AWS::WAFv2::WebACLAssociation
     Properties:
-      Action: lambda:InvokeFunction
-      FunctionName: !Ref DemoUnlock
-      Principal: apigateway.amazonaws.com
-      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/$default/POST/_demo/unlock
+      WebACLArn: !GetAtt UnlockACL.Arn
+      ResourceArn: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/restapis/${UnlockApi}/stages/${UnlockStage}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
@@ -156,7 +160,31 @@ Resources:
     Properties:
       ApiId: !Ref Api
       DomainName: !Ref SuuDomain
-      Stage: !Ref Stage
+      Stage: !Ref Stage  ByuUnlockMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: UnlockProtection
+    Properties:
+      ApiId: !Ref UnlockApi
+      DomainName: !Ref ByuDomain
+      Stage: !Ref UnlockStage
+      ApiMappingKey: _demo/unlock
+  UsuUnlockMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: UnlockProtection
+    Properties:
+      ApiId: !Ref UnlockApi
+      DomainName: !Ref UsuDomain
+      Stage: !Ref UnlockStage
+      ApiMappingKey: _demo/unlock
+  SuuUnlockMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: UnlockProtection
+    Properties:
+      ApiId: !Ref UnlockApi
+      DomainName: !Ref SuuDomain
+      Stage: !Ref UnlockStage
+      ApiMappingKey: _demo/unlock
+
 Outputs:
   SuuTarget:
     Value: !GetAtt SuuDomain.RegionalDomainName

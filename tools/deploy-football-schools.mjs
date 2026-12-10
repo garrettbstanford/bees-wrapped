@@ -1,6 +1,6 @@
 // Publish a built school recap atomically after its files are present in private storage.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,6 +130,12 @@ export async function publishSchool(name, option) {
   }
   const selected = name === 'all' ? Object.keys(schools) : name === 'both' ? ['byu', 'usu'] : [name];
   const overrides = {};
+  const bridgeFile = join(root, '.deploy/demo-codes/unlock-bridge');
+  if (!previous.has('DemoUnlockBridge') && !existsSync(bridgeFile)) {
+    mkdirSync(join(root, '.deploy/demo-codes'), {recursive:true, mode:0o700});
+    writeFileSync(bridgeFile, randomBytes(32).toString('hex'), {flag:'wx', mode:0o600});
+  }
+  if (existsSync(bridgeFile)) overrides.DemoUnlockBridge = readFileSync(bridgeFile, 'utf8').trim();
   const codes = {};
   for (const school of selected) {
     const local = localDemoCredential(school);
@@ -157,10 +163,10 @@ export async function publishSchool(name, option) {
     writeFileSync(frontTemplate, buildSchoolFrontDoor(readFileSync(join(root, 'infra/football-school-domains.yml'), 'utf8')));
     const frontParams = join(buildDir, 'front-parameters.json');
     const frontOverrides = { CertificateArn, SuuCertificateArn,
-      ...Object.fromEntries(Object.entries(overrides).filter(([key]) => key.endsWith('DemoCredential'))) };
+      ...(overrides.DemoUnlockBridge ? {DemoUnlockBridge:overrides.DemoUnlockBridge} : {}) };
     writeFileSync(frontParams, JSON.stringify(Object.entries(frontOverrides).map(([ParameterKey, ParameterValue]) =>
       ({ ParameterKey, ParameterValue }))), { mode: 0o600 });
-    aws([...deploy, '--stack-name', frontStack, '--template-file', frontTemplate, '--capabilities', 'CAPABILITY_IAM',
+    aws([...deploy, '--stack-name', frontStack, '--template-file', frontTemplate,
       '--parameter-overrides', 'file://' + frontParams, '--tags', 'Project=football-previews', 'ManagedBy=CloudFormation']);
     aws([...deploy, '--stack-name', stack, '--template-file', buildHosting('byu'),
       '--parameter-overrides', 'file://' + params, '--tags', 'Project=byu-wrapped', 'ManagedBy=CloudFormation']);

@@ -1,5 +1,18 @@
 // Used only on the distribution that serves the football domains and the donor site.
 var actualHost = event.request.headers.host && event.request.headers.host.value;
+if (actualHost === hosts.byu && event.request.uri === '/_demo/unlock') {
+  var bridge = readValue(event.request.headers, 'x-football-unlock-bridge');
+  var expectedBridge = '${DemoUnlockBridge}';
+  if (!/^[a-f0-9]{64}$/.test(bridge) || !/^[a-f0-9]{64}$/.test(expectedBridge) || !equalDigest(bridge, expectedBridge)) {
+    return response(403, '{"ok":false}');
+  }
+  var unlockOrigin = readValue(event.request.headers, 'origin');
+  var audience = unlockOrigin === 'https://' + hosts['byu-football'] ? 'byu-football' :
+    unlockOrigin === 'https://' + hosts['utah-state'] ? 'utah-state' :
+    unlockOrigin === 'https://' + hosts.suu ? 'suu' : '';
+  if (!audience) return response(403, '{"ok":false}');
+  return unlockDemo(event.request, audience);
+}
 var schoolHeader = event.request.headers['x-football-school'];
 var schoolHost = actualHost === hosts.byu && schoolHeader ? schoolHeader.value : '';
 var school = schoolHost === hosts['byu-football'] ? 'byu-football' : schoolHost === hosts['utah-state'] ? 'utah-state' : schoolHost === hosts.suu ? 'suu' : '';

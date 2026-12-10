@@ -20,6 +20,27 @@ function readValue(values, name) {
   return field && !field.multiValue ? field.value : '';
 }
 
+function unlockDemo(request, activeSite) {
+  var credential = /^([a-f0-9]{64}):([a-f0-9]{64})$/.exec(demoCredentials[activeSite]);
+  var now = Math.floor(Date.now() / 1000);
+  if (request.method !== 'POST') return response(405, '{"ok":false}');
+  var code = readValue(request.headers, 'x-demo-code');
+  var origin = readValue(request.headers, 'origin');
+  if (!credential) return response(503, '{"ok":false}');
+  if (origin !== 'https://' + hosts[activeSite]) return response(403, '{"ok":false}');
+  if (!/^[0-9]{4}$/.test(code) || !equalDigest(sign(credential[1], 'code:' + code), credential[2])) {
+    return response(401, '{"ok":false}');
+  }
+  var expiry = String(now + sessionAge);
+  var result = response(200, '{"ok":true}');
+  result.cookies = {};
+  result.cookies[demoCookie] = {
+    value: expiry + '.' + sign(credential[1], 'session:' + activeSite + ':' + expiry),
+    attributes: 'Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + sessionAge
+  };
+  return result;
+}
+
 function demoAccess(request, activeSite) {
   var credential = /^([a-f0-9]{64}):([a-f0-9]{64})$/.exec(demoCredentials[activeSite]);
   var path = request.uri;

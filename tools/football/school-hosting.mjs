@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { demoParameters } from './demo-credentials.mjs';
 
@@ -9,6 +10,7 @@ export function configureSchoolDomains(template, guard) {
   Object.assign(template.Parameters, {
     SchoolBucket: { Type: 'String' },
     ByuRelease: releaseParameter, UsuRelease: releaseParameter, SuuRelease: releaseParameter,
+    DemoUnlockBridge: { Type: 'String', NoEcho: true, AllowedPattern: '[a-f0-9]{64}' },
     ...Object.fromEntries(Object.values(demoParameters).map(name => [name, credentialParameter])),
   });
   const routes = readFileSync(new URL('../../infra/football-school-routes.js', import.meta.url), 'utf8');
@@ -18,7 +20,6 @@ export function configureSchoolDomains(template, guard) {
 }
 
 export function buildSchoolFrontDoor(template) {
-  const code = readFileSync(new URL('../../infra/football-demo-unlock.cjs', import.meta.url), 'utf8');
-  return template.replace('      Code: {ZipFile: __UNLOCK_CODE__}', '      Code:\n        ZipFile: |\n' +
-    code.trimEnd().split('\n').map(line => '          ' + line).join('\n'));
+  const version = createHash('sha256').update(template).digest('hex').slice(0, 12);
+  return template.replaceAll('UnlockDeployment', 'UnlockDeployment' + version);
 }
