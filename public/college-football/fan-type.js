@@ -270,6 +270,11 @@
   });
   frame.addEventListener('slidehidden', ({detail}) => {
     if (detail !== slide || slide.classList.contains('active')) return;
+    // Held at its end, the spin kept the wheel a layer of its own after the chapter. A visit back starts it over or
+    // shows the result (slideenter), and lets both animations go either way.
+    spin?.cancel();
+    kicks?.cancel();
+    spin = kicks = null;
     building = null;
     built = '';
     for (const surface of [canvas, rim, glint, pieces?.before, pieces?.after, pieces?.over]) {

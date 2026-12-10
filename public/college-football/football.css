@@ -340,7 +340,9 @@ html:not([data-perf="high"]) .chapter-arrow:is(.is-nudging,.is-tapping) :is(.cha
   html[data-perf="mid"] .field-haze {animation-timing-function:steps(260)}
   html[data-perf="mid"] .field-haze+.field-haze {animation-timing-function:steps(190)}
   html[data-perf="low"] .picker-art>i {animation:none}
-  .football:not(.is-picking,.opening-leaving) .picker-art>i {animation-play-state:paused}
+  /* Gone with the cover, the sky stops rather than holds: a paused animation keeps each glow a layer of its own the size
+     of its box, about 12 MB on a phone all through the recap. Back on the cover it starts over, unseen in light this slow. */
+  .football:not(.is-picking,.opening-leaving) .picker-art>i {animation:none}
   /* Start: the camera tilts gently up off the stands into the night above them (.sky-above) while the cover fades
      out. The sky's glows reach up past its top edge. The move eases in slowly and is still under way when the cover
      is gone. The fade starts as soon as the viewer presses Start.
@@ -1571,6 +1573,9 @@ html[data-perf="low"] .flare-ghosts::before {opacity:.66}
       mote-glint var(--glint) var(--from) ease-in-out infinite alternate;
   }
   .field-motes i,.field-flare > i::before {animation-play-state:paused}
+  /* Once the field has faded out behind a chapter of its own (season.js), its air stops rather than holds: paused, each
+     piece stayed a layer of its own, about 9 MB on a phone through every chapter after the games */
+  .football.field-at-rest .field-motes i,.football.field-at-rest .field-flare > i::before {animation:none}
   .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-motes i,
   .football[data-active-slide~="shared-field"]:not([data-active-slide~="scoreboard"],.is-picking,.paused) .field-flare > i::before {
     animation-play-state:running;
@@ -2979,6 +2984,8 @@ html:is([data-perf="mid"],[data-perf="low"]) .s-fan[data-fan-phase="result"] .fa
   pointer-events:none;
 }
 .fan-wheel {display:block;width:100%;height:auto;aspect-ratio:1;will-change:rotate}
+/* Kept a layer once its chapter has gone, the wheel held one the size of its box (about 12 MB on a phone) to the end */
+.s-fan:not(.active) .fan-wheel {will-change:auto}
 .fan-wheel-shine,.fan-wheel-rim {position:absolute;height:auto;pointer-events:none}
 .fan-wheel-rim {inset:0 auto auto 0;width:100%}
 .fan-pointer {

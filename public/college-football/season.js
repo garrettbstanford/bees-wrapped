@@ -1093,6 +1093,10 @@
     finale.allow = 'autoplay';
     finale.src = asset(season.finalePage);
     slide.classList.add('has-custom-finale');
+    // The shared theme's backdrop belongs to its own closing slide, which this page takes the place of (slides.js leaves
+    // it undrawn). Hidden but laid out, its full-screen layers were kept all through the recap: about 70 MB on a phone.
+    const sharedBackdrop = frame.querySelector('.finale-bg');
+    if (sharedBackdrop) sharedBackdrop.hidden = true;
     if (storeUrl && merchSlide) frame.classList.add('has-merch-finale');
     slide.replaceChildren();
     let visible = false;
@@ -1497,6 +1501,18 @@
     fieldPhoto.src = asset(season.artwork.recapField || 'art/kickoff-night-stadium.webp');
     // Drawn for the field's own shape, so again when that changes (a turned phone, a resized window)
     new ResizeObserver(softenField).observe(sharedField);
+    // The air over the field (football.css, .field-at-rest) stops until a chapter on the field comes up, and again once
+    // a chapter of its own has covered the field: held paused, its pieces stayed layers of their own the whole time
+    frame.classList.add('field-at-rest');
+    const onField = () => (frame.getAttribute('data-active-slide') ?? '').split(' ').includes('shared-field');
+    new MutationObserver(() => {
+      if (onField()) frame.classList.remove('field-at-rest');
+    }).observe(frame, { attributeFilter:['data-active-slide'] });
+    frame.addEventListener('slidehidden', ({ detail }) => {
+      if (detail?.hasAttribute('data-shared-field') && !onField()) {
+        frame.classList.add('field-at-rest');
+      }
+    });
   }
   // football.css fades the opening photo's own sky out right above this line
   const skyline = season.artwork.openingSkyline;
