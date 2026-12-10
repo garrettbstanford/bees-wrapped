@@ -456,6 +456,24 @@ test('builds a separate local or linked preview and leaves the previous build in
     await assert.rejects(lstat(join(mounted.destination, file)), { code: 'ENOENT' });
   }
 
+  const overviewPath = join(media, 'overview.json');
+  await writeFile(overviewPath, JSON.stringify({
+    intro: 'A sample <fan> story',
+    scenes: [
+      { image: 'venue.webp', label: 'The venue', alt: 'The home stadium' },
+      { image: 'logo.webp', label: 'The mark', alt: 'The school mark' },
+    ],
+  }));
+  await buildPreview(local, { targetRoot, overviewPath });
+  const overview = await readFile(join(compiled, 'for-schools.html'), 'utf8');
+  assert.match(overview, /Give North &amp; Summit fans their own Season Wrapped/);
+  assert.match(overview, /A sample &lt;fan&gt; story/);
+  assert.match(overview, /href="\/college-football\/">View the North &amp; Summit demo/);
+  assert.match(overview, /href="https:\/\/suu\.builtbyaether\.com\/college-football\/pricing\.html"/);
+  assert.doesNotMatch(overview, /Southern Utah|art\/suu-|private@example/);
+  assert.match(await readFile(join(compiled, 'index.html'), 'utf8'), /href="\/college-football\/for-schools\.html"/);
+  assert.deepEqual(await readFile(join(compiled, 'prospect/scene-1.webp')), await readFile(join(media, 'venue.webp')));
+
   await writeFile(join(media, 'logo.webp'), 'HTML posing as media');
   await assert.rejects(buildPreview(local, { targetRoot }), /declared file format/);
   assert.equal(await readFile(configPath, 'utf8'), config);

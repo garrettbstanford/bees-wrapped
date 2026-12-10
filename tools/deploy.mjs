@@ -10,7 +10,7 @@ const landing = process.argv.includes('--season-wrapped');
 const utahState = process.argv.includes('--utah-state');
 const site = landing ? {
   hosting: 'season-wrapped', stack: 'season-wrapped-site', hostname: 'seasonwrapped.builtbyaether.com',
-  source: 'public/season-wrapped/',
+  source: '.deploy/season-wrapped/',
 } : {
   hosting: 'wrapped', stack: 'bees-wrapped', hostname: 'bees.builtbyaether.com', source: 'public/',
 };
@@ -29,7 +29,11 @@ function aws(args, capture = false) {
   return capture ? JSON.parse(result.stdout) : undefined;
 }
 
-function publish() {
+async function publish() {
+  if (landing) {
+    const { buildSeasonWrapped } = await import('./build-season-wrapped.mjs');
+    await buildSeasonWrapped();
+  }
   const identity = aws(['sts', 'get-caller-identity', '--output', 'json'], true);
   if (identity.Account !== account) throw new Error(`Expected Aether production account ${account}; signed into ${identity.Account}.`);
   const template = buildHosting(hosting);
@@ -64,7 +68,7 @@ try {
     const { publishSchool } = await import('./deploy-football-schools.mjs');
     await publishSchool('usu', process.argv.includes('--sample') ? '--sample' : undefined);
   } else {
-    publish();
+    await publish();
   }
 } catch (error) {
   console.error(error.message);

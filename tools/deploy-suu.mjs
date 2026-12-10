@@ -47,12 +47,17 @@ function versionRecapAssets() {
 }
 
 try {
-  execFileSync('git', ['clone', '--quiet', '--depth=1', '--single-branch', '--branch', branch, repository, checkout]);
+  execFileSync('git', ['clone', '--quiet', '--depth=1', '--single-branch', '--branch', branch,
+    ...(landing ? ['--filter=blob:none', '--no-checkout'] : []), repository, checkout]);
   if (landing) {
+    git('sparse-checkout', 'set', '--no-cone', '/season-wrapped/');
+    git('checkout', '--quiet', branch);
+    const { buildSeasonWrapped } = await import('./build-season-wrapped.mjs');
+    const product = await buildSeasonWrapped(join(staging, 'product'));
     // Replace the folder so files deleted locally are removed from the live preview too.
     rmSync(join(checkout, 'season-wrapped'), { recursive: true, force: true });
-    cpSync(join(source, 'season-wrapped'), join(checkout, 'season-wrapped'), {
-      recursive:true, filter:path => !basename(path).startsWith('.'),
+    cpSync(product, join(checkout, 'season-wrapped'), {
+      recursive: true, filter: path => !basename(path).startsWith('.'),
     });
     git('add', '-A', 'season-wrapped');
   } else {

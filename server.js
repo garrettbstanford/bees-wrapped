@@ -12,11 +12,13 @@ const os = require('node:os');
 
 // --site=byu serves the BYU Football Wrapped prototype from byu/public instead
 const SITE = (process.argv.find(a => a.startsWith('--site=')) || '--site=wrapped').slice(7);
-const ROOTS = { wrapped: 'public', byu: path.join('byu', 'public') };
+const ROOTS = { wrapped: 'public', byu: path.join('byu', 'public'), 'season-wrapped': path.join('.deploy', 'season-wrapped') };
 const campaign = SITE.match(/^football:([a-z0-9]+(?:-[a-z0-9]+)*-\d{4})$/)?.[1];
 const siteRoot = campaign ? path.join('.deploy', 'football', campaign) : ROOTS[SITE];
 if (!siteRoot || !fs.existsSync(path.join(__dirname, siteRoot))) {
-  console.error(campaign ? `Build the football preview "${campaign}" first.` : 'Use --site=wrapped, --site=byu, or --site=football:<school>-<year>.');
+  console.error(campaign ? `Build the football preview "${campaign}" first.` :
+    SITE === 'season-wrapped' ? 'Run npm run build:season-wrapped first.' :
+      'Use --site=wrapped, --site=byu, --site=season-wrapped, or --site=football:<school>-<year>.');
   process.exit(1);
 }
 const ROOT = path.join(__dirname, siteRoot);
@@ -201,7 +203,8 @@ function listen(port) {
   server.listen(port, HOST, () => {
     server.off('error', onError);
     const scheme = SECURE ? 'https' : 'http';
-    console.log(`\n  ${campaign ? 'Football' : SITE === 'byu' ? 'BYU Football' : 'Bees'} Wrapped dev server (${siteRoot}/)\n\n  Local:   ${scheme}://localhost:${port}`);
+    const label = { byu: 'BYU Football', 'season-wrapped': 'Season' }[SITE] || (campaign ? 'Football' : 'Bees');
+    console.log(`\n  ${label} Wrapped dev server (${siteRoot}/)\n\n  Local:   ${scheme}://localhost:${port}`);
     if (LAN) {
       for (const ip of lanIPs()) console.log(`  Network: ${scheme}://${ip}:${port}   (phone on the same Wi-Fi)`);
       if (SECURE) console.log('\n  The first visit shows a certificate warning (it\'s this machine\'s own certificate):\n' +

@@ -16,6 +16,28 @@ body{background:#000}
 /* Dark presentation treatment. */
 :root{background:#000;color:#fff}
 .page{background:#000;padding-bottom:env(safe-area-inset-bottom,0px)}
+.prospect-page.page::before{
+  background:linear-gradient(#0009,#000a 60%,#000e),var(--prospect-stadium) center / cover no-repeat;
+}
+.prospect-page .hero h1{max-width:17ch;text-wrap:balance}
+.prospect-page .primary-link{
+  gap:16px;min-height:44px;margin-top:20px;padding:11px 14px;border:1px solid #ffffff80;border-radius:9px;
+  background:#121217aa;font-size:.95rem
+}
+.prospect-page .primary-link:hover{background:#20202b}
+.prospect-page .header-quote:hover{background:color-mix(in srgb,var(--school-color) 82%,white)}
+.prospect-scenes{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:10px;margin-top:24px}
+.prospect-scenes figure{min-width:0;margin:0;text-align:center}
+.prospect-scenes img{
+  display:block;width:100%;aspect-ratio:390/844;object-fit:cover;
+  border:2px solid #d9e1eb8c;border-radius:clamp(10px,3cqw,17px);background:#11151a;box-shadow:0 8px 18px #0007
+}
+.prospect-scenes figcaption{margin-top:8px;color:#eff1f6;font-size:.84rem;font-weight:700;line-height:1.25;text-wrap:balance}
+.prospect-page .brand-preview{grid-template-columns:72px 12px}
+.prospect-page .prospect-mini .phone-screen img{display:block;width:100%;height:100%;object-fit:cover}
+.prospect-page .timeline>li.timeline-send::after{
+  background:radial-gradient(ellipse,color-mix(in srgb,var(--school-on-dark) 28%,transparent),transparent 72%)
+}
 .page::before{
   content:"";
   position:fixed;
