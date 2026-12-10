@@ -215,7 +215,6 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
 }
 .loadout-location-card.is-shared-fan-cave {--venue-zoom:1.12}
 .loadout-post-art.is-shared-fan-cave {--venue-zoom:1.07}
-.is-shared-fan-cave img[src$="/fan-cave.webp"] {filter:brightness(.35)}
 .is-shared-fan-cave :is(.loadout-location-view,.loadout-post-view) {
   --venue-anchor-x:.44;
   inset:0 auto auto calc((1 - var(--venue-zoom)) * var(--venue-anchor-x) * 100%);
@@ -1203,7 +1202,6 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
   .loadout-stopwatch :is(img,video) {transition:opacity .16s ease-out}
   .loadout-stopwatch img,.loadout-intro.is-watch-still .loadout-stopwatch video {opacity:0;visibility:visible}
   .loadout-intro.is-watch-still .loadout-stopwatch img {opacity:1}
-  .loadout-previous-art {z-index:2;pointer-events:none;animation:loadout-art-out .32s ease-out both}
   .loadout-stadium-air,.loadout-venue-motion,.loadout-prop .is-art-ready {animation:loadout-result-fade .24s ease-out both}
   .fan-cave-tv,.loadout-prop > span {transition:opacity .24s ease-out}
   .loadout-post-card::before {transition:opacity .58s ease-out}
@@ -1217,7 +1215,6 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
     filter:opacity(var(--loadout-step-opacity));
   }
   @keyframes loadout-label-out {from {opacity:var(--label-opacity,1)} to {opacity:0}}
-  @keyframes loadout-art-out {from {opacity:1} to {opacity:0}}
   @keyframes loadout-step-out {from {--loadout-step-opacity:var(--loadout-leave-opacity,1)} to {--loadout-step-opacity:0}}
   @keyframes loadout-step-in {from {--loadout-step-opacity:0} to {--loadout-step-opacity:1}}
 }

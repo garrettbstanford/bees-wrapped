@@ -673,24 +673,36 @@
   }
   updateCount();
 
-  // Only members entering the series fetch the panorama and its school-specific material.
-  let photoRequested = false, setLightView, roomLayers = [], roomVisit = 0;
-  function requestPhoto() {
-    if (photoRequested) return;
-    photoRequested = true;
-    photo.src = asset(clubhouse ? 'art/donor/clubhouse.webp' : room.image);
-  }
-  photo.addEventListener('error', () => {
-    if (clubhouse) return;
-    clubhouse = true;
-    placement = clubhouseGifts;
-    placeGifts();
-    look = shown = entryLook();
-    photo.src = asset('art/donor/clubhouse.webp');
-  });
-  async function dressRoom() {
+  // Prepare the room during the thank-you, or on entry when the recap resumes at the room.
+  let roomPreparation, setLightView, roomLayers = [], roomVisit = 0;
+  function prepareRoom() {
     const version = roomVisit;
+    roomPreparation ??= loadRoom(version).catch(() => {
+      if (version === roomVisit) photo.removeAttribute('src');
+    }).then(() => {
+      if (version !== roomVisit) return;
+      layout();
+      look = shown = entryLook();
+      paint();
+      locker.classList.add('is-photo-ready');
+    });
+  }
+  async function loadRoom(version) {
+    if (!clubhouse) {
+      photo.src = asset(room.image);
+      const decoded = await photo.decode().then(() => true, () => false);
+      if (version !== roomVisit) return;
+      if (decoded) {
+        aspect = photo.naturalWidth / photo.naturalHeight;
+        return;
+      }
+      clubhouse = true;
+      placement = clubhouseGifts;
+      placeGifts();
+    }
+    photo.src = asset('art/donor/clubhouse.webp');
     const { paintClubhouse, lightClubhouse, firstImage, projectedY } = await import('./donor-room.js');
+    if (version !== roomVisit) return;
     const images = new Map();
     const load = path => {
       if (!images.has(path)) images.set(path, loadImage(asset(path)));
@@ -700,13 +712,17 @@
       firstImage([season.artwork.openingEmblem, season.artwork.emblem], load), club.logo && load(club.logo),
       firstImage([club.footage?.poster, season.artwork.stadium, season.artwork.openingStadium], load),
       firstImage([season.helmet?.logo, season.artwork.emblem, season.artwork.openingEmblem], load),
-      document.fonts.ready, photo.decode(),
+      document.fonts.load('800 34px Barlow').catch(() => {}),
+      document.fonts.load('700 13px Barlow').catch(() => {}),
+      document.fonts.load('900 76px Barlow').catch(() => {}),
+      photo.decode(),
     ]);
-    if (version !== roomVisit || !locker.classList.contains('active')) return;
+    if (version !== roomVisit) return;
+    aspect = photo.naturalWidth / photo.naturalHeight;
     const painted = await paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
-    if (!painted) return;
+    if (!painted) { photo.removeAttribute('src'); return; }
     const {layers, still} = painted;
-    if (version !== roomVisit || !locker.classList.contains('active')) {
+    if (version !== roomVisit) {
       for (const canvas of [...layers, still]) canvas.width = canvas.height = 0;
       return;
     }
@@ -718,7 +734,6 @@
     projectRoomY = projectedY;
     placeGifts();
     setLightView = lightClubhouse(pan, panClock, still, asset(season.gamedayLoadout?.fanCaveVideo));
-    paint();
   }
 
   // `look` runs from 0, the photo's left edge at the screen's left edge, to 1, its right edge at the screen's right.
@@ -740,12 +755,6 @@
     pan.style.height = `${panH}px`;
     paint();
   }
-  photo.addEventListener('load', () => {
-    if (photo.naturalWidth) aspect = photo.naturalWidth / photo.naturalHeight;
-    layout();
-    locker.classList.add('is-photo-ready');
-    if (clubhouse && locker.classList.contains('active')) dressRoom().catch(() => {});   // The neutral photograph and its gifts still work.
-  });
   let sized = false;
   new ResizeObserver(([entry]) => {
     viewW = entry.contentRect.width || 1;
@@ -1253,8 +1262,10 @@
   // ---------- Entering and leaving ----------
   // A completed thank-you stays on the card for the rest of this recap, from either direction.
   frame.addEventListener('slideenter', ({ detail }) => {
-    if (detail === note || detail === locker) prepareMemberCard();
-    if (detail === locker) requestPhoto();
+    if (detail === note || detail === locker) {
+      prepareMemberCard();
+      prepareRoom();
+    }
     queueMicrotask(placeCard);   // after the note below has started over
     if (detail === note) {
       note.classList.toggle('is-returning', noteComplete);
@@ -1304,8 +1315,9 @@
   });
   frame.addEventListener('slidehidden', ({detail}) => {
     if (detail !== locker && detail !== note) return;
-    if (detail === locker) {
-      closeSheet(true);
+    if (detail === locker) closeSheet(true);
+    if (locker.classList.contains('active') || note.classList.contains('active')) return;
+    if (roomPreparation) {
       roomVisit++;
       setLightView?.dispose();
       setLightView = null;
@@ -1315,12 +1327,13 @@
         canvas.remove();
       }
       roomLayers = [];
+      projectRoomY = null;
+      pan.style.removeProperty('transform-origin');
       pan.classList.remove('is-clubhouse');
       locker.classList.remove('is-photo-ready');
       photo.removeAttribute('src');
-      photoRequested = false;
+      roomPreparation = null;
     }
-    if (locker.classList.contains('active') || note.classList.contains('active')) return;
     cardVisit++;
     cardRequested = false;
     for (const canvas of memberCanvases) canvas.width = canvas.height = 0;

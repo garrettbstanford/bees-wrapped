@@ -140,6 +140,7 @@
   const sharedRoom = stages[0].options.find(option => option.image === roomUrl);
   const tailgateUrl = new URL(tailgate.image, base).href;
   const sharedTailgate = stages[0].options.find(option => option.image === tailgateUrl);
+  const sharedScenes = [sharedRoom, sharedTailgate].filter(Boolean);
   const stadium = stages[0].options.find(option => option.label.toLowerCase() === stadiumLabel.toLowerCase())
     ?? (settings?.replaceStadium && settings.locations?.length && stages[0].options.find(option =>
       option !== sharedRoom && option !== sharedTailgate && option.label === settings.locations[0].label?.trim()));
@@ -154,17 +155,17 @@
       movingVenues.delete(venue);
       preparedVenues.delete(venue);
     }
-    for (const venue of preparedVenues.keys()) if (venue !== keep) preparedVenues.delete(venue);
   }
   function prepareVenue(venue) {
-    if (!onChapter || !venue || venue !== currentVenue()) return;
+    if (!onChapter || !venue) return;
     const moving = motion.matches && !window.storyPerf?.low;
-    const room = venue === sharedRoom || venue === sharedTailgate;
-    if (room && edgeSources.has(venue) && (!moving || movingVenues.has(venue))) return;
-    if (!room && (venue !== stadium || !moving)) return;
+    const needsStill = sharedScenes.includes(venue) && !edgeSources.has(venue);
+    const needsMotion = moving && venue === currentVenue() && !movingVenues.has(venue);
+    if (!needsStill && (!needsMotion || (venue !== stadium && !sharedScenes.includes(venue)))) return;
     if (!preparedVenues.has(venue)) {
       const version = venueVisit;
-      const current = () => onChapter && version === venueVisit && venue === currentVenue() && preparedVenues.get(venue) === ready;
+      const current = () => version === venueVisit && (needsStill || (onChapter && venue === currentVenue())) &&
+        preparedVenues.get(venue) === ready;
       const ready = venueQueue.then(() => current() ? buildVenue(venue, current) : null).catch(() => null);
       preparedVenues.set(venue, ready);
       venueQueue = ready.then(() => {});
@@ -211,7 +212,8 @@
     if (!sceneArt) return;
     // The personalized still survives the chapter. Rebuild only the moving layers on a return.
     if (current() && !edgeSources.has(venue)) await installVenue(venue, sceneArt.canvas, current);
-    if (current() && motion.matches && !window.storyPerf?.low && (sceneArt.drawFrame || sceneArt.syncVideo)) {
+    if (current() && onChapter && venue === currentVenue() && motion.matches && !window.storyPerf?.low &&
+        (sceneArt.drawFrame || sceneArt.syncVideo)) {
       movingVenues.set(venue, playVenue(venue, sceneArt));
     } else {
       sceneArt.canvas.width = sceneArt.canvas.height = 0;
@@ -442,23 +444,10 @@
     const still = current() && await loadArt(decorated);
     if (!still || !current()) { URL.revokeObjectURL(decorated); return; }
     edgeSources.set(venue, decorated);
-    for (const view of views) paintEdge(view);
-    const original = venue.image;
-    venue.image = decorated;
     venueByImage.set(decorated, venue);
-    for (const image of [...locationImages, postVenue]) {
-      if (image.src !== original) continue;
-      // The moving venue covers its picture; a still one crossfades to its dressed copy.
-      const covered = image.parentElement.querySelector('.loadout-venue-motion');
-      if (motion.matches && !locationDrag && viewShown(image.parentElement) &&
-          !covered && image.complete && image.naturalWidth) {
-        const previous = image.cloneNode(false);
-        previous.classList.add('loadout-previous-art');
-        previous.addEventListener('animationend', () => previous.remove(), {once:true});
-        image.parentElement.append(previous);
-      }
-      image.src = decorated;
-    }
+    const image = locationImages[stages[0].options.indexOf(venue)];
+    setVenue(image, venue);
+    if (step === stages.length && venue === currentVenue()) setVenue(postVenue, venue);
   }
 
   function playVenue(venue, {canvas, drawFrame, syncVideo}) {
@@ -606,19 +595,16 @@
       const moving = following.get(view);
       if (moving) followMotion(view, moving);
     }
-    // A venue already dressed draws its edge from the dressed picture, which is never dimmed.
-    const source = edgeSources.get(venue);
-    const dim = !source && /brightness\(([\d.]+)\)/.exec(style.filter)?.[1];
-    const key = [source ? venue.label : image.src, dim, fit].join();
+    const key = [image.src, fit].join();
     if (edge.dataset.made === key) return;
     // The same venue keeps its old edge until the new one is ready; another venue's goes at once (where it shows, a
     // stand-in follows straight after).
     if (edge.dataset.venue !== venue?.label && !following.has(view)) edge.hidden = true;
     edge.dataset.made = key;
     edge.dataset.venue = venue?.label ?? '';
-    const want = {path:source ?? image.src, dim, made:false, standIn:false};
+    const want = {path:image.src, made:false, standIn:false};
     edgeWants.set(view, want);
-    const ready = edgeCache.get(key) ?? makeEdge(want.path, geometry, align, dim).catch(() => null);
+    const ready = edgeCache.get(key) ?? makeEdge(want.path, geometry, align).catch(() => null);
     edgeCache.delete(key);
     edgeCache.set(key, ready);
     // Keep the card and post crops handy without retaining every size of the phone's browser toolbar.
@@ -634,23 +620,12 @@
     });
     standInSoon(view);
   }
-  // A venue's picture as its edges are made from it.
-  function drawEdgePicture(ink, source, width, height, [alignX = .5, alignY = .5], dim) {
-    artModule.drawCover(ink, source, 0, 0, width, height, alignX, alignY);
-    if (!dim) return;
-    // The plain room shows dimmed until it is lit (gameday-loadout.css).
-    const operation = ink.globalCompositeOperation;
-    ink.globalCompositeOperation = 'multiply';
-    ink.fillStyle = `rgb(${[dim, dim, dim].map(value => value * 255).join(' ')})`;
-    ink.fillRect(0, 0, width, height);
-    ink.globalCompositeOperation = operation;
-  }
-  async function makeEdge(path, geometry, align, dim) {
+  async function makeEdge(path, geometry, align) {
     const version = venueVisit;
     const current = () => onChapter && version === venueVisit;
     const source = await edgeCopy(path);
     if (!source || !current()) return null;
-    return artModule.softEdge((ink, width, height) => drawEdgePicture(ink, source, width, height, align, dim),
+    return artModule.softEdge((ink, width, height) => artModule.drawCover(ink, source, 0, 0, width, height, ...align),
       geometry.viewWidth, geometry.viewHeight, geometry, artModule.slicer(current));
   }
   // Edges drawn the quick way (liveEdge), kept for the few ways an edge last lay over a view (each venue's zoom in a
@@ -694,7 +669,7 @@
       }
       want.standIn = true;
       const edge = edges.get(view);
-      quickEdge(fit).paint(edge, (ink, width, height) => drawEdgePicture(ink, copy, width, height, fit.align, want.dim));
+      quickEdge(fit).paint(edge, (ink, width, height) => artModule.drawCover(ink, copy, 0, 0, width, height, ...fit.align));
       edge.hidden = false;
     }
     standInsDue.clear();
@@ -707,7 +682,7 @@
     for (const view of views) standInSoon(view);
     if (venuesCopied || !artModule || !onChapter || !(sceneShown || intro.hidden)) return;
     venuesCopied = true;
-    for (const venue of stages[0].options) if (venue.image && !edgeSources.has(venue)) edgeCopy(venue.image);
+    for (const image of locationImages) if (image.getAttribute('src')) edgeCopy(image.src);
   });
   // Once it leaves, the view's picture is still again, and so is its edge.
   function stopFollowing(view) {
@@ -841,22 +816,22 @@
   });
 
   function setVenue(image, venue) {
-    if (image.src !== venue.image) image.parentElement.querySelector('.loadout-previous-art')?.remove();
+    const source = sharedScenes.includes(venue) ? edgeSources.get(venue) : venue.image;
     const surface = image.closest('.loadout-location-card,.loadout-post-art');
     surface.classList.toggle('is-shared-fan-cave', venue === sharedRoom);
     surface.classList.toggle('is-shared-tailgate', venue === sharedTailgate);
     surface.classList.toggle('is-stadium', venue === stadium);
-    if (!venue.image) {
+    if (!source) {
       image.hidden = true;
       image.removeAttribute('src');
       return;
     }
-    if (image.src === venue.image) {
+    if (image.src === source) {
       image.hidden = image.complete && !image.naturalWidth;
       return;
     }
     image.hidden = false;
-    image.src = venue.image;
+    image.src = source;
   }
 
   function createProp(option, kind) {
@@ -1523,7 +1498,7 @@
     if (motion.matches) return;
     if (locationSettle.length) locationDrag.finish();
     else if (locationDrag) for (const card of locationCards) card.style.removeProperty('transform');
-    for (const fading of slide.querySelectorAll('.loadout-choice-label.is-leaving,.loadout-previous-art')) fading.remove();
+    for (const fading of slide.querySelectorAll('.loadout-choice-label.is-leaving')) fading.remove();
     finishStepChange();
     content.classList.remove('is-arriving-step');
     setWatchWaiting(false);
@@ -1539,8 +1514,6 @@
   slide.addEventListener('dragstart', event => {
     if (step === stages.length) event.preventDefault();
   });
-  // The first view needs just its own photograph and lighting. Start dressing
-  // the neighbouring cards once the viewer has continued into the picker.
   window.storyTheme.loadoutProgress = {
     read: () => introSeen ? choices.slice(0, committedSteps) : null,
     restore(committed) {
@@ -1551,25 +1524,26 @@
       preview = choices[step] ?? 0;
       introSeen = tutorialSeen = true;
       intro.hidden = true;
-      content.inert = false;
     },
   };
 
   let warmup;
   function warmChoices() {
     return warmup ??= (async () => {
+      const version = venueVisit;
       const jersey = frame.querySelector('.s-jersey.is-exiting');
       if (jersey && getComputedStyle(jersey).visibility !== 'hidden') {
         await new Promise(resolve => jersey.addEventListener('slidehidden', resolve, { once:true }));
       }
-      if (!onChapter) return;
-      stages[0].options.forEach((venue, index) => setVenue(locationImages[index], venue));
-      const version = venueVisit;
-      await prepareVenue(currentVenue());
       if (!onChapter || version !== venueVisit) return;
-      const image = locationImages[stages[0].options.indexOf(currentVenue())];
-      if (image?.hasAttribute('src')) await image.decode().catch(() => {});
-      slide.classList.add('has-ready-art');
+      stages[0].options.forEach((venue, index) => setVenue(locationImages[index], venue));
+      // Queue one venue at a time, starting with the opening view. Wait for every location card a swipe can reveal.
+      const opening = currentVenue();
+      await Promise.all([opening, ...sharedScenes.filter(venue => venue !== opening)].map(prepareVenue));
+      if (version !== venueVisit) return;
+      await Promise.all([...locationImages, postVenue].filter(image => image.hasAttribute('src'))
+        .map(image => image.decode().catch(() => {})));
+      if (version === venueVisit) slide.classList.add('has-ready-art');
     })();
   }
   function enableContinue() {
@@ -1580,7 +1554,11 @@
   frame.addEventListener('slideenter', event => {
     if (event.detail !== slide) return;
     onChapter = true;
-    warmChoices();
+    warmChoices().then(() => {
+      if (!onChapter || !intro.hidden || !content.inert || !slide.classList.contains('has-ready-art')) return;
+      content.inert = false;
+      presentQuestion();
+    });
     if (!introSeen) preloadStopwatch();
     syncPlayback();
     if (initialized) {
@@ -1593,7 +1571,7 @@
     initialized = true;
     introContinue.hidden = true;
     intro.hidden = introSeen;
-    content.inert = !introSeen;
+    content.inert = true;
     setWatchWaiting(!introSeen && motion.matches);
     syncStopwatch();
     render();

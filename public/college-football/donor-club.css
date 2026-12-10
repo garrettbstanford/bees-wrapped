@@ -219,6 +219,7 @@
   background:#0b0709;color:var(--club-ivory);
 }
 .locker-view {position:absolute;inset:0;overflow:hidden}
+.s-locker:not(.is-photo-ready) .locker-view {visibility:hidden}
 .locker-view::after {   /* shade behind the heading and the hint */
   content:"";position:absolute;inset:0;pointer-events:none;
   background:
