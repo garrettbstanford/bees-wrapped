@@ -126,6 +126,23 @@ test('demo builds use each recap’s branding without exposing a code or recipie
     const plain = await readFile(join(fallback, '_demo', 'index.html'), 'utf8');
     assert.ok(plain.includes('North &amp; Summit') && plain.includes('#d7e5f6'));
     assert.ok(!plain.includes('class="team-mark"'));
+    for (const [directory, defaultName] of [[byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {
+      const campaign = await readFile(join(directory, 'college-football', 'campaign.js'), 'utf8');
+      const preview = hash => {
+        const window = { location:{ hash } };
+        runInNewContext(campaign, { window, URLSearchParams });
+        return window.footballFan;
+      };
+      assert.ok(!campaign.includes('Taylor Example'));
+      const original = preview('');
+      assert.equal(original.name, defaultName);
+      const named = preview('#previewName=%20Taylor%20%20Example%20');
+      assert.equal(named.name, 'Taylor Example');
+      assert.equal(JSON.stringify(named.attended), JSON.stringify(original.attended));
+      assert.equal(named.donorClub, undefined);
+      assert.equal(preview('#previewName=%20').name, defaultName);
+      assert.equal(preview('#previewName=' + 'X'.repeat(81)).name, defaultName);
+    }
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

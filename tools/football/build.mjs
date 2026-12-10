@@ -260,11 +260,18 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
     const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
     if (demoGate) await writeDemoGate(output, season);
     // This config serves fictional previews. The recipient endpoint supplies its own private config.
-    const donorReview = season.donorClub ? `if (new URLSearchParams(location.hash.slice(1)).get('demo') === 'donor') {
-  window.footballFan.donorClub = { level: window.footballSeason.donorClub.levels?.[0]?.id || 'Member' };
-  window.footballSeason.donorClub.sample = true;
-}\n` : '';
-    await writeFile(join(football, 'campaign.js'), config + donorReview);
+    const reviewOptions = `(() => {
+  const fragment = window.location?.hash;
+  if (!fragment) return;
+  const options = new URLSearchParams(fragment.slice(1));
+  const name = options.get('previewName')?.trim().replace(/\\s+/g, ' ');
+  if (name && name.length <= 80) window.footballFan.name = name;
+  if (window.footballSeason.donorClub && options.get('demo') === 'donor') {
+    window.footballFan.donorClub = { level: window.footballSeason.donorClub.levels?.[0]?.id || 'Member' };
+    window.footballSeason.donorClub.sample = true;
+  }
+})();\n`;
+    await writeFile(join(football, 'campaign.js'), config + reviewOptions);
     if (overviewPath) {
       await writeProspectOverview(footballRoot, football, season, overviewPath);
     }
