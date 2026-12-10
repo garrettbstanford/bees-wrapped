@@ -376,12 +376,12 @@
      back, and a second one beside it could start apart from it. */
   html:not([data-perf="high"]) .s-pack .pack-instruction {--instruction-blur:none}
   /* A weak phone keeps the pulse with each tap, and leaves out the float and the scrawl through the letters: with
-     those, something on the screen moves on every frame for as long as the pack waits. */
-  html[data-perf="low"] .s-pack.active:not(.is-revealed) .pack-instruction {
-    animation-name:pack-instruction-in,none,pack-instruction-pulse;
-  }
-  html[data-perf="low"] .s-pack.active.is-opening .pack-instruction {
-    animation-name:pack-instruction-in,none,pack-instruction-pulse,pack-instruction-off;
+     those, something on the screen moves on every frame for as long as the pack waits. The float is held where it
+     is rather than taken away, so a level that drops while it is up leaves it there instead of snapping it back in
+     one frame; on a page that opens at that level it is held before it starts. The scrawl, a flick now and then
+     with the letters at rest in between, just goes. Opening the pack holds the float at every level (above). */
+  html[data-perf="low"] .s-pack.active:not(.is-opening,.is-revealed) .pack-instruction {
+    animation-play-state:running,paused,running;
   }
   html[data-perf="low"] .s-pack.active:not(.is-revealed) .pack-char,
   html[data-perf="low"] .s-pack.active:not(.is-revealed) .pack-char::after {animation:none}
@@ -444,12 +444,13 @@
               pack-rattle 6.5s ease-in-out calc(var(--pack-in) + .62s) infinite;
   }
   /* On a weak phone the pack lands and rattles but doesn't bob: bobbing, it is drawn again on every frame for as
-     long as it waits, and a phone saving power is given nothing to rest on. */
+     long as it waits, and a phone saving power is given nothing to rest on. The bob is held where it is, as the
+     float above is, so a level that drops mid-bob leaves the pack there rather than snapping it back. */
   html[data-perf="low"] .football .s-pack.active.has-pack-film:not(.is-opening,.is-revealed) .pack-film-sway {
-    animation-name:none,pack-film-rattle;
+    animation-play-state:paused,running;
   }
   html[data-perf="low"] .football .s-pack.active:not(.has-pack-film,.is-opening,.is-revealed) :is(.pack-wrapper,.pack-guide) {
-    animation-name:pack-arrive,none,pack-rattle;
+    animation-play-state:running,paused,running;
   }
   .football .s-pack.active:not(.is-opening,.is-revealed) .pack-film-shine,
   .football .s-pack.active:not(.is-opening,.is-revealed) .pack-film-shine::after,
@@ -516,6 +517,12 @@
     100% {--beam-spread:34deg;transform:rotate(0deg)}
   }
   .s-jersey.active.is-first-visit .jersey-glare {animation:jersey-glare-on 1.5s linear .2s backwards}
+  /* Through the flash, full quality adds the lamp's light to the beams under it, so the screen whites out rather
+     than turning cream where the bloom's warm edge lies over them. That holds while a flash cut short fades out,
+     going on to the story preview (.is-flash-fading, jersey.js), and as the chapter leaves from either. Once the
+     glare is down to its glow (.is-lit) it is laid on plainly, as it always is below full quality: blended, the
+     whole room is composed again for it on every frame, and a weaker phone drops frames of the entrance for that. */
+  html[data-perf="high"] .s-jersey.is-first-visit .jersey-glare:is(:not(.is-lit),.is-flash-fading) {mix-blend-mode:screen}
   .s-jersey.active.is-first-visit .jersey-glare.is-lit {
     animation:jersey-glare-on 1.5s linear .2s backwards,jersey-glare-breathe 6.2s ease-in-out var(--idle-at) infinite var(--idle-play);
   }

@@ -421,11 +421,15 @@
     return output;
   }
 
+  // The image is only shared from here, so a viewer who has already moved on has it made on the way back
+  // (slideenter, below) rather than in the next chapter's entrance. One already being packed is not made again.
+  let preparing;
   function prepareShare() {
     clearTimeout(shareTimer);
-    if (!artwork || !saved) return;
-    const design = saved;
+    if (!artwork || !saved || file || preparing === saved || !slide.classList.contains('active')) return;
+    const design = preparing = saved;
     renderStory().toBlob(blob => {
+      if (preparing === design) preparing = null;
       if (saved !== design) return;
       if (!blob) { status.textContent = 'The story image couldn’t be prepared.'; return; }
       file = new File([blob], `${season.slug}-jersey-story.png`, { type:'image/png' });
@@ -647,8 +651,18 @@
       a instanceof CSSAnimation && a.effect.getTiming().iterations !== Infinity && a.playState !== 'finished');
   }
   function settleLighting(pose) {
-    for (const entrance of lightEntrance()) entrance.finish();
+    const entrances = lightEntrance();
+    for (const entrance of entrances) entrance.finish();
     blendLighting(pose);
+    // A first visit's flash cut short keeps its look as it fades, the lamp's light added to the beams under it
+    // (transitions.css), until the glare has settled to its glow. Left while it fades, the chapter keeps that look as
+    // it goes, as it does when left mid-flash, and drops it once out of sight (slidehidden).
+    const fading = entrances.some(entrance => entrance.animationName === 'jersey-glare-on') &&
+      lightBlends.find(blend => isOn(blend, glare));
+    if (!fading) return;
+    glare.classList.add('is-flash-fading');
+    const settled = () => glare.classList.remove('is-flash-fading');
+    fading.finished.then(settled, () => { if (slide.classList.contains('active')) settled(); });
   }
 
   // The case and the heading sit elsewhere, and the case at another size, in the story preview. They are laid out
@@ -1009,8 +1023,7 @@
       shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
       describeJersey(design());
       showJersey();
-      if (slide.classList.contains('active')) prepareShare();
-      else whenIdle(prepareShare, 2000);
+      prepareShare();
       revealArtwork();
     }).catch(() => {
       status.textContent = 'The jersey artwork is temporarily unavailable.';
@@ -1041,6 +1054,12 @@
     }
     revealArtwork();
     syncHeartFlurries();
+    // Back to a story preview left before its image was made: it is made a moment after arriving, as when the
+    // preview first opened
+    if (saved && !file) {
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(prepareShare, reducedMotion.matches ? 0 : 560);
+    }
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail === slide) {
@@ -1054,6 +1073,7 @@
       // A quick reversal ends the departure while the room is still visible.
       returningLight = !reducedMotion.matches && getComputedStyle(slide).visibility === 'visible' ? readLighting() : null;
       clearLightBlends();
+      glare.classList.remove('is-flash-fading');
       content.classList.remove('is-keyboard-compact');
       colorFade?.cancel();
       stopHeartFlurries();
