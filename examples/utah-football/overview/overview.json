@@ -1,0 +1,20 @@
+{
+  "intro": "Follow a Utah season ticket holder through five games at Rice-Eccles Stadium, relive the 28–20 win over BYU, and see how the story brings fans back to renew for 2027.",
+  "scenes": [
+    {
+      "image": "games-attended.webp",
+      "label": "Their games at Rice-Eccles",
+      "alt": "The sample fan’s attendance recap shows five of seven Utah home games, with opponent logos for each date."
+    },
+    {
+      "image": "featured-win.webp",
+      "label": "The 28–20 rivalry win",
+      "alt": "Utah and BYU helmets flank a final score of Utah 28, BYU 20."
+    },
+    {
+      "image": "next-season.webp",
+      "label": "2027 season ticket renewals",
+      "alt": "The Rice-Eccles Stadium finale displays a button to renew 2027 season tickets."
+    }
+  ]
+}

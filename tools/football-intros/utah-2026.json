@@ -1,0 +1,440 @@
+{
+  "id": "utah-2026",
+  "team": "Utah",
+  "titleAfter": 2,
+  "musicAfterTitle": 0.125,
+  "shots": [
+    {
+      "id": "rice-eccles-flares",
+      "source": "utah-byu-team",
+      "start": 109.58,
+      "seconds": 1.5,
+      "focus": 0.52,
+      "direction": "The aerial finds Rice-Eccles Stadium as the entrance pyrotechnics fire.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 109.58,
+        "end": 111.08
+      }
+    },
+    {
+      "id": "utes-entrance",
+      "source": "utah-byu-team",
+      "start": 112.12,
+      "seconds": 1.2083333333333333,
+      "focus": 0.5,
+      "direction": "Utah players emerge from the entrance smoke.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 112.12,
+        "end": 113.32833333333333
+      }
+    },
+    {
+      "id": "dampier-td",
+      "source": "utah-byu-team",
+      "start": 380.65,
+      "seconds": 1.75,
+      "track": [
+        {
+          "at": 0,
+          "x": 0.35
+        },
+        {
+          "at": 0.65,
+          "x": 0.44
+        },
+        {
+          "at": 1.25,
+          "x": 0.58
+        },
+        {
+          "at": 1.75,
+          "x": 0.52
+        }
+      ],
+      "direction": "Devon Dampier drives through contact for the fourth-quarter touchdown.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 380.65,
+        "end": 382.4
+      }
+    }
+  ],
+  "entryShots": [
+    {
+      "id": "pegan-celebration",
+      "source": "utah-byu-team",
+      "start": 346.12,
+      "seconds": 1.2916666666666667,
+      "focus": 0.55,
+      "direction": "Pegan gets back up in the end zone in front of the Utah sideline.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 346.12,
+        "end": 347.4116666666667
+      }
+    }
+  ],
+  "exitShots": [
+    {
+      "id": "red-crowd",
+      "source": "utah-byu-team",
+      "start": 465.06,
+      "seconds": 1.2916666666666667,
+      "focus": 0.52,
+      "direction": "An overhead look at the red-clad crowd after the win.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 465.06,
+        "end": 466.3516666666667
+      }
+    }
+  ],
+  "introCuts": {
+    "games": [
+      {
+        "id": "utah-rushing-attack",
+        "source": "utah-byu-team",
+        "start": 335.7,
+        "seconds": 1.2916666666666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.55
+          },
+          {
+            "at": 0.31,
+            "x": 0.45
+          },
+          {
+            "at": 0.62,
+            "x": 0.27
+          },
+          {
+            "at": 0.93,
+            "x": 0.26
+          },
+          {
+            "at": 1.24,
+            "x": 0.25
+          }
+        ],
+        "direction": "Field-level look at the Utah ball carrier turning upfield against BYU.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 335.7,
+          "end": 336.9916666666667
+        }
+      }
+    ],
+    "moments": [
+      {
+        "id": "pegan-td",
+        "source": "utah-byu-team",
+        "start": 342.78,
+        "seconds": 1.2916666666666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.51
+          },
+          {
+            "at": 0.65,
+            "x": 0.51
+          },
+          {
+            "at": 1.25,
+            "x": 0.54
+          }
+        ],
+        "direction": "Braden Pegan takes the third-quarter go-ahead touchdown catch to the turf.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 342.78,
+          "end": 344.07166666666666
+        }
+      }
+    ],
+    "memories": [
+      {
+        "id": "muss-celebration",
+        "source": "utah-byu-team",
+        "start": 423.03,
+        "seconds": 1.2916666666666667,
+        "focus": 0.53,
+        "direction": "The Rice-Eccles student section cheers late in the rivalry game.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 423.03,
+          "end": 424.32166666666666
+        }
+      }
+    ]
+  },
+  "chapterTransitions": {
+    "numbers-to-pack": [
+      {
+        "id": "tcu-stop",
+        "source": "utah-tcu-team",
+        "start": 54.95,
+        "seconds": 1.2916666666666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.63
+          },
+          {
+            "at": 0.31,
+            "x": 0.48
+          },
+          {
+            "at": 0.62,
+            "x": 0.45
+          },
+          {
+            "at": 0.93,
+            "x": 0.43
+          },
+          {
+            "at": 1.24,
+            "x": 0.45
+          }
+        ],
+        "direction": "Utah closes on the TCU ball carrier from above.",
+        "original": {
+          "url": "https://x.com/Utah_Football/status/2125424240015085852",
+          "credit": "Utah Football",
+          "start": 54.95,
+          "end": 56.24166666666667
+        }
+      }
+    ],
+    "jersey-to-loadout": [
+      {
+        "id": "muss-celebration",
+        "source": "utah-byu-team",
+        "start": 423.03,
+        "seconds": 1.2916666666666667,
+        "focus": 0.53,
+        "direction": "The Rice-Eccles student section cheers late in the rivalry game.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 423.03,
+          "end": 424.32166666666666
+        }
+      }
+    ],
+    "loadout-to-moment": [
+      {
+        "id": "pegan-td",
+        "source": "utah-byu-team",
+        "start": 342.78,
+        "seconds": 1.2916666666666667,
+        "track": [
+          {
+            "at": 0,
+            "x": 0.51
+          },
+          {
+            "at": 0.65,
+            "x": 0.51
+          },
+          {
+            "at": 1.25,
+            "x": 0.54
+          }
+        ],
+        "direction": "Braden Pegan takes the third-quarter go-ahead touchdown catch to the turf.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 342.78,
+          "end": 344.07166666666666
+        }
+      }
+    ],
+    "moment-to-fan": [
+      {
+        "id": "red-crowd",
+        "source": "utah-byu-team",
+        "start": 465.06,
+        "seconds": 1.2916666666666667,
+        "focus": 0.52,
+        "direction": "An overhead look at the red-clad crowd after the win.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 465.06,
+          "end": 466.3516666666667
+        }
+      }
+    ],
+    "fan-to-social": [
+      {
+        "id": "pegan-celebration",
+        "source": "utah-byu-team",
+        "start": 346.12,
+        "seconds": 1.2916666666666667,
+        "focus": 0.55,
+        "direction": "Pegan gets back up in the end zone in front of the Utah sideline.",
+        "original": {
+          "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+          "credit": "Utah Football",
+          "start": 346.12,
+          "end": 347.4116666666667
+        }
+      }
+    ]
+  },
+  "fanCaveShots": [
+    {
+      "id": "rice-eccles-flares",
+      "source": "utah-byu-team",
+      "start": 109.58,
+      "seconds": 1.5,
+      "focus": 0.52,
+      "direction": "The aerial finds Rice-Eccles Stadium as the entrance pyrotechnics fire.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 109.58,
+        "end": 111.08
+      }
+    },
+    {
+      "id": "utah-rushing-attack",
+      "source": "utah-byu-team",
+      "start": 335.7,
+      "seconds": 1.2916666666666667,
+      "track": [
+        {
+          "at": 0,
+          "x": 0.55
+        },
+        {
+          "at": 0.31,
+          "x": 0.45
+        },
+        {
+          "at": 0.62,
+          "x": 0.27
+        },
+        {
+          "at": 0.93,
+          "x": 0.26
+        },
+        {
+          "at": 1.24,
+          "x": 0.25
+        }
+      ],
+      "direction": "Field-level look at the Utah ball carrier turning upfield against BYU.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 335.7,
+        "end": 336.9916666666667
+      }
+    },
+    {
+      "id": "pegan-td",
+      "source": "utah-byu-team",
+      "start": 342.78,
+      "seconds": 1.2916666666666667,
+      "track": [
+        {
+          "at": 0,
+          "x": 0.51
+        },
+        {
+          "at": 0.65,
+          "x": 0.51
+        },
+        {
+          "at": 1.25,
+          "x": 0.54
+        }
+      ],
+      "direction": "Braden Pegan takes the third-quarter go-ahead touchdown catch to the turf.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 342.78,
+        "end": 344.07166666666666
+      }
+    },
+    {
+      "id": "tcu-stop",
+      "source": "utah-tcu-team",
+      "start": 54.95,
+      "seconds": 1.2916666666666667,
+      "track": [
+        {
+          "at": 0,
+          "x": 0.63
+        },
+        {
+          "at": 0.31,
+          "x": 0.48
+        },
+        {
+          "at": 0.62,
+          "x": 0.45
+        },
+        {
+          "at": 0.93,
+          "x": 0.43
+        },
+        {
+          "at": 1.24,
+          "x": 0.45
+        }
+      ],
+      "direction": "Utah closes on the TCU ball carrier from above.",
+      "original": {
+        "url": "https://x.com/Utah_Football/status/2125424240015085852",
+        "credit": "Utah Football",
+        "start": 54.95,
+        "end": 56.24166666666667
+      }
+    },
+    {
+      "id": "pegan-celebration",
+      "source": "utah-byu-team",
+      "start": 346.12,
+      "seconds": 1.2916666666666667,
+      "focus": 0.55,
+      "direction": "Pegan gets back up in the end zone in front of the Utah sideline.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 346.12,
+        "end": 347.4116666666667
+      }
+    },
+    {
+      "id": "muss-celebration",
+      "source": "utah-byu-team",
+      "start": 423.03,
+      "seconds": 1.2916666666666667,
+      "focus": 0.53,
+      "direction": "The Rice-Eccles student section cheers late in the rivalry game.",
+      "original": {
+        "url": "https://www.youtube.com/watch?v=fYysU8Hrk1Q",
+        "credit": "Utah Football",
+        "start": 423.03,
+        "end": 424.32166666666666
+      }
+    }
+  ]
+}
