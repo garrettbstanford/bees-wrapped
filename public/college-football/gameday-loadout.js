@@ -1402,7 +1402,7 @@
 
   let watchTimeout;
   function preloadStopwatch() {
-    if (!motion.matches || stopwatch.hasAttribute('src')) return;
+    if (!motion.matches || stopwatch.hasAttribute('src') || intro.classList.contains('is-watch-still')) return;
     const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
     const appleVideo = appleBrowser && stopwatch.canPlayType('video/mp4; codecs="hvc1"');
     stopwatch.preload = 'auto';
@@ -1414,6 +1414,18 @@
     stopwatch.pause();
     intro.classList.add('is-watch-still');
     setWatchWaiting(false);
+    releaseStopwatch();
+  }
+  // Once the still stands in for good, the clip lets its decoder go, after the crossfade (gameday-loadout.css). Left
+  // up behind the still as a paused video while the intro waits for its tap, it was painted again for every frame the
+  // page drew around it (the venue moves behind the words).
+  function releaseStopwatch() {
+    setTimeout(() => {
+      if (!intro.classList.contains('is-watch-still') || stopwatch.hidden) return;
+      stopwatch.removeAttribute('src');
+      stopwatch.load();
+      stopwatch.hidden = true;   // already clear (is-watch-still): an empty video left in place was still painted
+    }, 400);
   }
   // The intro waits on its stopwatch clip: its words and backdrop hold until the clip plays, or its still stands in.
   // They are held as the frame they first show in begins: asked for as the chapter arrives, their animations would
@@ -1456,6 +1468,18 @@
   });
   stopwatch.addEventListener('seeked', syncStopwatch);
   stopwatch.addEventListener('error', showStopwatchStill);
+  // Landed, the clip's last frame is its still (stopwatch-poster.webp is that frame), so the still takes over, once it
+  // is ready to show, and the clip goes.
+  const stopwatchStill = stopwatch.parentElement.querySelector('img');
+  stopwatch.addEventListener('ended', () => {
+    if (!stopwatchStill) return;
+    stopwatchStill.loading = 'eager';
+    stopwatchStill.decode().then(() => {
+      if (!stopwatch.ended || intro.hidden || intro.classList.contains('is-watch-still')) return;
+      intro.classList.add('is-watch-still');
+      releaseStopwatch();
+    }, () => {});
+  });
   const watchPlayback = new MutationObserver(syncPlayback);
   for (const target of [frame, document.documentElement]) {
     watchPlayback.observe(target, { attributes:true, attributeFilter:['class'] });

@@ -298,22 +298,30 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
     canvas.classList.add('is-painted');
     return true;
   }
+  // The page is asked only for the frames a view is drawn on, at the views' rate (perf.js, loop): asking for every
+  // refresh to draw on every second or fourth still had the browser restyle everything moving on the page for each.
+  let rate = 30;
+  const frames = window.storyPerf?.loop(() => rate, { even:false });
+  const ask = () => { request = 1; if (frames) frames.next(tick); else request = requestAnimationFrame(tick); };
+  const cancel = () => { if (frames) frames.stop(); else cancelAnimationFrame(request); request = 0; };
   function tick(now) {
     request = 0;
     const elapsed = Math.min(now - last, 100) / 1000;
-    let moving = false;
+    let moving = false, fastest = 0;
     for (const [canvas, sheet] of sheets) {
       const mode = drawing(canvas.parentElement);
       if (!(mode > 0)) continue;
       moving = true;
+      fastest = Math.max(fastest, mode);
       if (now - (sheet.drawnAt ?? -Infinity) < 1000 / mode - 2.5) continue;
       sheet.drawnAt = now;
       paint(canvas, sheet, clock + elapsed);
     }
     if (moving) {
+      rate = fastest;
       clock += elapsed;
       last = now;
-      request = requestAnimationFrame(tick);
+      ask();
     }
   }
   // Called whenever what the views show may have changed (gameday-loadout.js), and when plates are ready.
@@ -331,10 +339,9 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
     }
     if (moving && !request) {
       last = performance.now();
-      request = requestAnimationFrame(tick);
+      ask();
     } else if (!moving && request) {
-      cancelAnimationFrame(request);
-      request = 0;
+      cancel();
     }
   }
   const resize = new ResizeObserver(entries => {
