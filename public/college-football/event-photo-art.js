@@ -237,17 +237,26 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl)
     const file = variant === 'group' ? '' : `-${variant}`;
     try {
       // Decoded as a bitmap, which the browser does away from the page's own thread, and which drawing then uses
-      // as it is rather than decoding the photo again.
-      const photo = fetch(new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url))
+      // as it is rather than decoding the photo again. A browser that makes no bitmaps, or fails to make this one,
+      // has the photo as an <img>, as before, decoded on the page's thread as it is drawn. The page holds none of these
+      // photos beforehand, so the <img> asks the site as the fetch did.
+      const url = new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url);
+      const picture = () => {
+        const image = new Image();
+        image.src = url;
+        return image.decode().then(() => image);
+      };
+      const photo = !window.createImageBitmap ? picture() : fetch(url)
         .then(response => response.ok ? response.blob() : Promise.reject(response.status))
-        .then(blob => createImageBitmap(blob));
+        .then(blob => createImageBitmap(blob))
+        .catch(picture);
       const [image, emblem] = await Promise.all([photo, emblemReady]);
       await idle();
       const source = document.createElement('canvas');
       source.width = Math.round(image.width / 4);
       source.height = Math.round(image.height / 4);
       paintGamedaySelfie(source, image, { jersey:red, shirt:paper, hat:red }, variant, emblem);
-      image.close();
+      image.close?.();
       const item = { source, canvas:document.createElement('canvas') };
       if (size) blurToFrame(item, size);
       painted.push(item);

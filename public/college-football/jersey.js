@@ -85,12 +85,39 @@
 
   // A picture that will be read as pixels. Fetched as a file and decoded from that, the decoding is done off the
   // page's own thread; an <img> drawn to a canvas is decoded on it, at that moment.
+  // The <img> comes first all the same, onto the copy the page already holds (the loading script reads the jersey
+  // chapters ahead): once the file is fetched the browser forgets that copy, and a picture asked for after that goes
+  // back to the site, which a slow or dropped connection may not answer. Where the page holds no copy yet, the <img>
+  // goes ahead of pictures that are not needed so soon. The file is asked for once the <img> has it (at once, for a
+  // copy the page holds: a busy page can be seconds late to say so), from the browser's cache where the site lets it
+  // keep one. A bitmap not made within five seconds of the first ask, or not made at all, leaves the <img> to be
+  // drawn as before, and the file is no longer downloaded, nor asked for if the <img> came later than that: from a
+  // site that lets the browser keep no copy, over a slow connection, a second download would only hold the jersey
+  // back. Not one second: the jersey is asked for as the chapter before it opens, and a slow phone busy with that
+  // entrance can take four to make the bitmap.
   function loadPixels(path) {
-    if (!window.createImageBitmap) return loadImage(path);
-    return fetch(new URL(path, assetRoot))
+    const url = new URL(path, assetRoot);
+    const image = new Image();
+    image.fetchPriority = 'high';
+    const loaded = new Promise((resolve, reject) => {
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+    });
+    image.src = url;
+    if (!window.createImageBitmap) return loaded;
+    const giveUp = new AbortController();
+    const late = new Promise((resolve, reject) => setTimeout(() => {
+      giveUp.abort();
+      reject();
+    }, 5000));
+    const bitmap = (image.complete ? Promise.resolve() : loaded)
+      .then(() => fetch(url, { cache:'force-cache', signal:giveUp.signal }))
       .then(response => response.ok ? response.blob() : Promise.reject(response.status))
-      .then(picture => createImageBitmap(picture))
-      .catch(() => loadImage(path));
+      .then(picture => createImageBitmap(picture));
+    return Promise.race([bitmap, late]).catch(() => {
+      bitmap.then(picture => picture.close(), () => {});   // one that comes after all is let go
+      return loaded;
+    });
   }
 
   // A spare moment between the frames of whatever is on screen (soon enough, where the browser can't say)
