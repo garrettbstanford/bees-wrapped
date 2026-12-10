@@ -264,14 +264,19 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
   function platesFor(canvas, sheet) {
     const key = canvas.width + 'x' + canvas.height;
     if (!plates.has(key)) {
-      // The views come in two sizes: the full-screen cards and the post.
-      if (plates.size > 2) plates.delete(plates.keys().next().value);
-      const had = sheet.plates;
       // A lower level draws the same frame with fewer pixels. The plates it had, copied smaller, are the ones it would
       // make again (a third of a level apart on average), for one copy instead of the making, and its lights stay on.
-      if (had?.cssWidth === sheet.cssWidth && had.cssHeight === sheet.cssHeight && had.base.width >= canvas.width &&
-        had.base.height >= canvas.height) {
+      // A sheet that was hidden through the drop (its card at another venue) has none of its own: it takes those made
+      // for a sheet of its size before.
+      const had = [sheet.plates, ...plates.values()].find(made => made && !(made instanceof Promise) &&
+        made.cssWidth === sheet.cssWidth && made.cssHeight === sheet.cssHeight && made.base.width >= canvas.width &&
+        made.base.height >= canvas.height);
+      // The views come in two sizes: the full-screen cards and the post.
+      if (plates.size > 2) plates.delete(plates.keys().next().value);
+      if (had) {
         plates.set(key, resized(had, canvas.width, canvas.height));
+        // A level never rises, so the larger plates are done with: their picture is let go.
+        for (const [size, made] of plates) if (made === had) plates.delete(size);
       } else {
         const made = makePlates(lighting, canvas.width, canvas.height, sheet.cssWidth, sheet.cssHeight).then(made => {
           if (plates.get(key) === pending) plates.set(key, made);
