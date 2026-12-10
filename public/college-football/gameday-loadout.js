@@ -78,7 +78,11 @@
   const demoHeart = locationDemo.querySelector('.loadout-demo-heart');
   const [demoOutline, demoKnuckles] = demoHand.children;
   const uniformSource = frame.querySelector('.jersey-uniform');
+  // motion is only listened to; the setting is read from a list of its own. In Chrome a read between a change and its
+  // event (in a frame callback, a drag or an animation's end) takes the event from the list it reads, and the
+  // listeners would never hear of the change.
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const motionNow = matchMedia('(prefers-reduced-motion: no-preference)');
   // The scene's size, kept by an observer: a drag reads it every frame, just after moving things, where asking the
   // page would make it lay itself out again first.
   const sceneSize = {width:0, height:0};
@@ -209,7 +213,7 @@
     const letter = lastQuestionLetter;
     markerReady.then(() => {
       if (letter !== lastQuestionLetter || nextStep !== null || heading.hidden || content.inert) return;
-      if (!motion.matches) {
+      if (!motionNow.matches) {
         marker?.play();
       } else if (content.classList.contains('is-presenting-question')) {
         const dock = () => content.classList.add('is-docking-question');
@@ -245,7 +249,7 @@
       slide.dispatchEvent(new CustomEvent('chapterreveal', { bubbles:true, detail:.8 }));
       return;
     }
-    if (!motion.matches) {
+    if (!motionNow.matches) {
       playQuestionMarker();
       finishQuestionPresentation();
       return;
@@ -256,7 +260,7 @@
   function presentQuestion() {
     clock.cancel(questionTimer);
     if (content.inert) return;
-    if (!motion.matches) {
+    if (!motionNow.matches) {
       revealPresentedQuestion();
       return;
     }
@@ -434,7 +438,7 @@
   // it is not in focus (a blur over it would be drawn again for each of its frames, and a swipe wants every frame
   // for the cards) and its slow drift moves at 20 frames a second; a weak phone holds every venue still.
   function venueDrawing(view) {
-    if (!motion.matches) return 'still';
+    if (!motionNow.matches) return 'still';
     if (!viewShown(view)) return false;
     const perf = window.storyPerf;
     if (!playing || perf?.low) return 0;
@@ -463,7 +467,7 @@
       if (image.src !== original) continue;
       // The moving venue covers its picture; a still one crossfades to its dressed copy.
       const covered = image.parentElement.querySelector('.loadout-venue-motion');
-      if (motion.matches && !covered && image.complete && image.naturalWidth && image.getClientRects().length) {
+      if (motionNow.matches && !covered && image.complete && image.naturalWidth && image.getClientRects().length) {
         const previous = image.cloneNode(false);
         previous.classList.add('loadout-previous-art');
         previous.addEventListener('animationend', () => previous.remove(), {once:true});
@@ -505,7 +509,8 @@
       const shownIn = canvas.parentElement;
       if (visible && drawFrame && canvas.parentElement !== target.parentElement) target.after(canvas);
       if (!visible) canvas.remove();
-      if (shownIn && shownIn !== canvas.parentElement) stopFollowing(shownIn);
+      // The view it left may already follow the venue that came in (a drag turned back): that edge stays.
+      if (shownIn && shownIn !== canvas.parentElement && following.get(shownIn) === canvas) stopFollowing(shownIn);
       rate = visible && typeof mode === 'number' ? mode : 0;
       // Held where it stands, in a new view or the same one, its edge shows the frame it holds.
       if (elapsed && canvas.parentElement && (canvas.parentElement !== shownIn || !rate && followed !== elapsed)) follow();
@@ -890,13 +895,13 @@
   function settleItemRing() {
     clock.cancel(ringFrame);
     const start = ringPosition;
-    if (!motion.matches || start === ringTarget) {
+    if (!motionNow.matches || start === ringTarget) {
       paintItemRing(ringTarget);
       return;
     }
     const startTime = clock.now();
     function tick(now) {
-      const time = motion.matches ? Math.min(1, (now - startTime) / 580) : 1;
+      const time = motionNow.matches ? Math.min(1, (now - startTime) / 580) : 1;
       const spring = 1 - Math.exp(-7 * time) * (Math.cos(13 * time) + 7 / 13 * Math.sin(13 * time));
       paintItemRing(time === 1 ? ringTarget : start + (ringTarget - start) * spring);
       if (time < 1) ringFrame = clock.frame(tick);
@@ -942,7 +947,7 @@
 
   function setChoiceName(text, crossfade) {
     const previous = choiceName.lastElementChild;
-    if (previous && crossfade && motion.matches && getComputedStyle(choiceName).visibility === 'visible') {
+    if (previous && crossfade && motionNow.matches && getComputedStyle(choiceName).visibility === 'visible') {
       previous.setAttribute('aria-hidden', 'true');
       previous.style.setProperty('--label-opacity', choiceName.style.opacity || 1);
       previous.classList.add('is-leaving');
@@ -971,7 +976,7 @@
     resetGestureHint();
     if (step === 0) skipLocationDemo();
     lastTap = null;
-    if (step === 0 && motion.matches) {
+    if (step === 0 && motionNow.matches) {
       dragLocation(-direction, {index, fadeLabel:false});
       finishLocationDrag(true, false);
     } else {
@@ -1000,7 +1005,7 @@
   }
 
   function locationCardTransform(offset, width, scale) {
-    const tilt = motion.matches ? Math.max(-6, Math.min(6, offset / width * 14)) : 0;
+    const tilt = motionNow.matches ? Math.max(-6, Math.min(6, offset / width * 14)) : 0;
     return `translateX(${offset}px) rotate(${tilt}deg) scale(${scale})`;
   }
 
@@ -1015,7 +1020,7 @@
       scene.classList.add('is-location-dragging');
     }
     const progress = Math.abs(offset) / width;
-    const lift = motion.matches ? Math.min(1, progress / .42) : 0;
+    const lift = motionNow.matches ? Math.min(1, progress / .42) : 0;
     const scale = 1 - .11 * lift;
     locationDrag = { offset, index, width, scale };
     currentCard.style.transform = locationCardTransform(offset, width, scale);
@@ -1038,7 +1043,7 @@
   }
 
   function showSelectionDemo() {
-    if (selectDemoSeen || step !== 0 || !motion.matches || !slide.classList.contains('active')) return;
+    if (selectDemoSeen || step !== 0 || !motionNow.matches || !slide.classList.contains('active')) return;
     if (content.classList.contains('is-presenting-question')) {
       selectionDemoPending = true;
       return;
@@ -1068,7 +1073,7 @@
   }
 
   function scheduleLocationDemo(delay) {
-    if (demoDismissed || !motion.matches || step !== 0 || content.inert) return;
+    if (demoDismissed || !motionNow.matches || step !== 0 || content.inert) return;
     clock.cancel(demoTimer);
     demoTimer = clock.after(() => {
       if (!slide.classList.contains('active') || press || locationDrag) return;
@@ -1152,7 +1157,7 @@
         if (showHint) showSelectionDemo();
       }
     }
-    if (!motion.matches) {
+    if (!motionNow.matches) {
       finish();
       return;
     }
@@ -1237,7 +1242,7 @@
   // (gameday-loadout.css). The sweep is masked to the item's outline, so it waits for the art's URL.
   function celebrateChoice() {
     const prop = items.children[preview];
-    if (!prop || !motion.matches) return;
+    if (!prop || !motionNow.matches) return;
     prop.classList.add('is-chosen');
     const glints = document.createElement('div');
     glints.className = 'loadout-prop-glints';
@@ -1273,7 +1278,7 @@
     preview = choices[step] ?? 0;
     content.classList.remove('is-changing-step');
     releaseAnimations(heldForStep);
-    content.classList.toggle('is-arriving-step', motion.matches);
+    content.classList.toggle('is-arriving-step', motionNow.matches);
     render(true);
   }
 
@@ -1282,7 +1287,7 @@
     clock.cancel(backTimer);
     backTimer = null;
     nextStep = to;
-    if (!motion.matches) { finishStepChange(); return; }
+    if (!motionNow.matches) { finishStepChange(); return; }
     marker?.stop();
     clock.cancel(questionTimer);
     clock.cancel(ringFrame);
@@ -1327,7 +1332,7 @@
     event.preventDefault();
     if (step === 0) {
       dragLocation(dx);
-    } else if (motion.matches) {
+    } else if (motionNow.matches) {
       press.ringStart ??= ringPosition;
       clock.cancel(ringFrame);
       const travel = Math.max(-.88, Math.min(.88, dx / (sceneWidth() * .36)));
@@ -1399,7 +1404,7 @@
   }
   back.addEventListener('click', () => {
     if (nextStep !== null || back.hidden || !locationDemo.hidden || backTimer) return;
-    if (!motion.matches) {
+    if (!motionNow.matches) {
       goBack();
       return;
     }
@@ -1435,13 +1440,13 @@
     if (introSeen) return;
     introSeen = true;
     introContinue.disabled = true;
-    if (motion.matches) intro.classList.add('is-continuing');
+    if (motionNow.matches) intro.classList.add('is-continuing');
     else finishIntro();
   });
 
   let watchTimeout;
   function preloadStopwatch() {
-    if (!motion.matches || stopwatch.hasAttribute('src')) return;
+    if (!motionNow.matches || stopwatch.hasAttribute('src')) return;
     const appleBrowser = /iPhone|iPad|iPod|Version\/[\d.]+.*Safari/.test(navigator.userAgent);
     const appleVideo = appleBrowser && stopwatch.canPlayType('video/mp4; codecs="hvc1"');
     stopwatch.preload = 'auto';
@@ -1475,7 +1480,7 @@
     }
   }
   function syncStopwatch() {
-    if (!onChapter || !slide.classList.contains('active') || intro.hidden || introSeen || !motion.matches || document.hidden || frame.matches('.paused,.is-picking') ||
+    if (!onChapter || !slide.classList.contains('active') || intro.hidden || introSeen || !motionNow.matches || document.hidden || frame.matches('.paused,.is-picking') ||
       document.documentElement.classList.contains('is-loading')) {
       clearTimeout(watchTimeout);
       stopwatch.pause();
@@ -1503,7 +1508,7 @@
 
   motion.addEventListener('change', () => {
     syncStopwatch();
-    if (motion.matches) return;
+    if (motionNow.matches) return;
     for (const fading of slide.querySelectorAll('.loadout-choice-label.is-leaving,.loadout-previous-art')) fading.remove();
     finishStepChange();
     content.classList.remove('is-arriving-step');
@@ -1572,10 +1577,10 @@
     if (initialized) return;
     initialized = true;
     loadResult();
-    introContinue.hidden = motion.matches;
+    introContinue.hidden = motionNow.matches;
     intro.hidden = false;
     content.inert = true;
-    setWatchWaiting(motion.matches);
+    setWatchWaiting(motionNow.matches);
     syncStopwatch();
     render();
     if (!playing) holdAnimations(slide.getAnimations({subtree:true}), heldForPause, notHeld);

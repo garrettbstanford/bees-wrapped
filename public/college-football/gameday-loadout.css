@@ -185,6 +185,9 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
 }
 .loadout-venue-stack,.loadout-location-card {background:inherit;overflow:hidden}
 .loadout-current-card {z-index:1}
+/* The card waiting underneath stacks as one piece, below the card in front and the shade: its soft edge and stadium
+   sheet, raised over its own picture, would otherwise rise over them too. */
+.loadout-under-card {z-index:0}
 .loadout-location-card img,.loadout-venue-motion {object-fit:cover;object-position:center}
 .loadout-venue-motion {pointer-events:none}
 .fan-cave-tv {
@@ -233,6 +236,11 @@ html:not([data-perf="high"]) .loadout-title-bubble {filter:none;box-shadow:0 3px
   filter:blur(8px);
   scale:1.075;
 }
+/* A blurred venue shows without its soft edge: under the blur the edge changes only a few levels at the sides, and
+   as a canvas it would make the venue a layer of its own, blurred again on every frame that anything over it moves. */
+.loadout-content:is([inert],.is-presenting-question:not(.is-docking-question)) .loadout-scene[data-stage="0"] .loadout-venue-edge,
+.loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-current-card .loadout-venue-edge,
+.has-loadout .loadout-current-card .loadout-venue-edge {visibility:hidden}
 .loadout-scene-shade {
   z-index:2;
   background:linear-gradient(180deg,#09070bcc,transparent 26% 57%,#09080b35 74%,#09080be0);
@@ -884,6 +892,9 @@ html[data-perf="low"] .loadout-demo-heart {filter:drop-shadow(0 0 12px var(--tea
 .loadout-content .opening-letter {color:inherit}
 @media (prefers-reduced-motion:no-preference) {
   .loadout-location-view {transition:filter .28s ease-out,scale .28s ease-out}
+  /* It goes once the venue has blurred, so its sides do not sharpen as the blur begins. */
+  .loadout-scene:is([data-stage="1"],[data-stage="2"]) .loadout-current-card .loadout-venue-edge,
+  .has-loadout .loadout-current-card .loadout-venue-edge {transition:visibility 0s .28s}
   .loadout-dots button {transition:--loadout-dot-focus .22s ease-out}
   .loadout-scene.is-location-dragging ~ .loadout-details .loadout-dots button {transition:none}
   .loadout-intro:not([hidden]) {

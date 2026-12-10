@@ -243,7 +243,15 @@ async function makePlates(lighting, width, height, cssWidth, cssHeight) {
     await soften(crop, cssWidth, cssHeight, (ink, w) => place(ink, w / cropWidth), pause);
     bursts.push(crop);
   }
-  return { base, left:bursts[0], right:bursts[1] };
+  return { base, left:bursts[0], right:bursts[1], cssWidth, cssHeight };
+}
+
+// The same plates at another size: their picture copied once. The bursts are drawn to size on every frame anyway.
+function resized(made, width, height) {
+  const base = canvasAt(width, height), ink = base.getContext('2d');
+  ink.imageSmoothingQuality = 'high';
+  ink.drawImage(made.base, 0, 0, width, height);
+  return { ...made, base };
 }
 
 // The stadium's lights and paper over each view of the Stadium card. drawing(view) says how to draw a view right
@@ -258,13 +266,21 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
     if (!plates.has(key)) {
       // The views come in two sizes: the full-screen cards and the post.
       if (plates.size > 2) plates.delete(plates.keys().next().value);
-      const made = makePlates(lighting, canvas.width, canvas.height, sheet.cssWidth, sheet.cssHeight).then(made => {
-        if (plates.get(key) === pending) plates.set(key, made);
-        sync(true);
-        return made;
-      }, () => { plates.delete(key); });
-      const pending = made;
-      plates.set(key, pending);
+      const had = sheet.plates;
+      // A lower level draws the same frame with fewer pixels. The plates it had, copied smaller, are the ones it would
+      // make again (a third of a level apart on average), for one copy instead of the making, and its lights stay on.
+      if (had?.cssWidth === sheet.cssWidth && had.cssHeight === sheet.cssHeight && had.base.width >= canvas.width &&
+        had.base.height >= canvas.height) {
+        plates.set(key, resized(had, canvas.width, canvas.height));
+      } else {
+        const made = makePlates(lighting, canvas.width, canvas.height, sheet.cssWidth, sheet.cssHeight).then(made => {
+          if (plates.get(key) === pending) plates.set(key, made);
+          sync(true);
+          return made;
+        }, () => { plates.delete(key); });
+        const pending = made;
+        plates.set(key, pending);
+      }
     }
     const ready = plates.get(key);
     return ready instanceof Promise ? null : ready;
@@ -272,9 +288,18 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
   const keepAt = (x, y) => edgeKeep(x) * edgeKeep(y);
   function paint(canvas, sheet, time) {
     const ink = canvas.getContext('2d', {alpha:!lighting});
+    let exact = true;
     if (lighting) {
-      const ready = platesFor(canvas, sheet);
+      // A sheet sized for a new window draws from the plates it had, copied to its size (stretched if the window
+      // changed shape), until plates of its own are ready: its lights stay on, at the cost of an ordinary frame.
+      const own = platesFor(canvas, sheet);
+      let ready = own ?? sheet.plates;
       if (!ready) return false;
+      exact = Boolean(own);
+      if (ready.base.width !== canvas.width || ready.base.height !== canvas.height) {
+        ready = resized(ready, canvas.width, canvas.height);
+      }
+      sheet.plates = ready;
       const [left, right] = exposures(time);
       ink.globalCompositeOperation = 'copy';
       ink.globalAlpha = 1;
@@ -294,7 +319,8 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
       skyGlow(ink, 1.12 * canvas.width, .24 * canvas.height, .88 * canvas.width, .35 * canvas.height, '#ffd39a', right);
     }
     drawPaper(ink, canvas.width, canvas.height, time, colors, keepAt);
-    sheet.painted = time;
+    // A stand-in is painted again once the sheet's own plates are ready (sync).
+    if (exact) sheet.painted = time;
     canvas.classList.add('is-painted');
     return true;
   }
@@ -346,7 +372,8 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
       }
       const ratio = window.storyPerf?.ratio(2) ?? Math.min(devicePixelRatio, 2);
       const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
-      // A canvas sized again is cleared: it shows once painted again.
+      // A canvas sized again is cleared: it shows again once painted, which sync (below) does at once for a view that
+      // is drawn.
       if (target.width !== pixelWidth || target.height !== pixelHeight) {
         target.width = pixelWidth;
         target.height = pixelHeight;
@@ -354,7 +381,7 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
         if (sheets.has(target)) delete sheets.get(target).painted;
       }
       if (sheets.get(target)?.cssWidth === width && sheets.get(target).cssHeight === height) continue;
-      sheets.set(target, {cssWidth:width, cssHeight:height});
+      sheets.set(target, {cssWidth:width, cssHeight:height, plates:sheets.get(target)?.plates});
     }
     sync();
   });
