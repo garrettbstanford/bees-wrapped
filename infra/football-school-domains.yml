@@ -160,7 +160,8 @@ Resources:
     Properties:
       ApiId: !Ref Api
       DomainName: !Ref SuuDomain
-      Stage: !Ref Stage  ByuUnlockMapping:
+      Stage: !Ref Stage
+  ByuUnlockMapping:
     Type: AWS::ApiGatewayV2::ApiMapping
     DependsOn: UnlockProtection
     Properties:
