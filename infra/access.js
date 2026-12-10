@@ -24,25 +24,6 @@ function demoAccess(request, activeSite) {
   var credential = /^([a-f0-9]{64}):([a-f0-9]{64})$/.exec(demoCredentials[activeSite]);
   var path = request.uri;
   var now = Math.floor(Date.now() / 1000);
-  if (path === '/_demo/unlock') {
-    if (request.method !== 'POST') return response(405, '{"ok":false}');
-    var code = readValue(request.headers, 'x-demo-code');
-    var origin = readValue(request.headers, 'origin');
-    if (!credential) return response(503, '{"ok":false}');
-    if (origin !== 'https://' + hosts[activeSite]) return response(403, '{"ok":false}');
-    if (!/^[0-9]{4}$/.test(code) || !equalDigest(sign(credential[1], 'code:' + code), credential[2])) {
-      return response(401, '{"ok":false}');
-    }
-    var expiry = String(now + sessionAge);
-    var result = response(200, '{"ok":true}');
-    result.cookies = {};
-    result.cookies[demoCookie] = {
-      value: expiry + '.' + sign(credential[1], 'session:' + activeSite + ':' + expiry),
-      attributes: 'Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + sessionAge
-    };
-    return result;
-  }
-
   if (request.method !== 'GET' && request.method !== 'HEAD') return response(405, '{"ok":false}');
   if (/^\/_demo\/(?:gate\.(?:css|js)|Barlow-(?:Regular|Bold)\.woff2|Barlow-OFL\.txt|display\.ttf|mark\.(?:png|webp|jpe?g|svg))$/.test(path)) return;
   if (activeSite === 'suu' && publicSuuPage(path)) {

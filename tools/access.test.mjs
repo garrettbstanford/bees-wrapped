@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { accessCode } from './build-hosting.mjs';
-import { configureSchoolDomains } from './football/school-hosting.mjs';
+import { buildSchoolFrontDoor, configureSchoolDomains } from './football/school-hosting.mjs';
+import verifier from '../infra/football-demo-unlock.cjs';
 import { demoCredential } from './football/demo-credentials.mjs';
 import { buildPreview } from './football/build.mjs';
 import { buildSuuDemo } from './football/build-suu-demo.mjs';
@@ -27,10 +28,13 @@ const hosts = {
 const demoSites = ['byu-football', 'utah-state', 'suu'];
 const releases = Object.fromEntries(demoSites.map((name, i) => [name, String(i + 1).repeat(24)]));
 const codeFor = site => codes[{ 'byu-football': 'byu', 'utah-state': 'usu', suu: 'suu' }[site]];
-const cookiesFrom = result => ({ '__Host-wrapped-demo': { value: result.cookies['__Host-wrapped-demo'].value } });
+const cookiesFrom = result => ({ '__Host-wrapped-demo': { value: result.cookies[0].match(/=([^;]+)/)[1] } });
 const unlockInput = (site, code = codeFor(site)) => ({
-  method: 'POST', headers: { origin: { value: 'https://' + hosts[site] }, 'x-demo-code': { value: code } },
+  requestContext: {domainName:hosts[site], http:{method:'POST', sourceIp:'192.0.2.1'}},
+  headers: {origin:'https://' + hosts[site], 'x-demo-code':code},
 });
+const gatewayCredentials = {BYU_CREDENTIAL:credentials.byu, USU_CREDENTIAL:credentials.usu, SUU_CREDENTIAL:credentials.suu};
+const unlock = verifier.unlock({credentials:gatewayCredentials, takeAttempt:async () => true});
 const event = (uri, host, options = {}) => ({ request: { uri, method: 'GET', querystring: {}, cookies: {}, ...options,
   headers: { host: { value: host }, ...options.headers } } });
 const makeHandler = (site, demo = credentials, Date = globalThis.Date) => {
@@ -50,7 +54,7 @@ const proxy = (site, uri, options = {}) => route(event(uri, hosts.byu, { ...opti
   headers: { ...options.headers, 'x-football-school': { value: hosts[site] } } }));
 const internal = (site, path) => '/' + hosts[site] + '/' + releases[site] + path;
 
-test('all three school demos boot into the branded gate and enforce the code on story files', () => {
+test('all three school demos boot into the branded gate and enforce the code on story files', async () => {
   for (const site of demoSites) {
     const paths = ['/', '/index.html', '/college-football/', '/college-football/index.html', '/college-football/finale/index.html', '/gate.html'];
     for (const path of paths) {
@@ -63,18 +67,18 @@ test('all three school demos boot into the branded gate and enforce the code on 
       assert.equal(proxy(site, path).statusCode, 403);
       assert.equal(proxy(site, path, { method: 'HEAD' }).statusCode, 403);
     }
-    assert.equal(proxy(site, '/_demo/unlock').statusCode, 405);
-    assert.equal(proxy(site, '/_demo/unlock', unlockInput(site, '9999')).statusCode, 401);
-    assert.equal(proxy(site, '/_demo/unlock', unlockInput(site, codeFor(site) + ' ')).statusCode, 401);
-    assert.equal(proxy(site, '/_demo/unlock', unlockInput('byu', codeFor(site))).statusCode, 403);
-    assert.equal(proxy(site, '/_demo/unlock', { method: 'POST', querystring: { code: { value: codeFor(site) } } }).statusCode, 403);
-    const grant = proxy(site, '/_demo/unlock', unlockInput(site));
+    assert.equal(proxy(site, '/_demo/unlock', {method:'POST'}).statusCode, 405);
+    assert.equal((await unlock(unlockInput(site, '9999'))).statusCode, 401);
+    assert.equal((await unlock(unlockInput(site, codeFor(site) + ' '))).statusCode, 401);
+    assert.equal((await unlock({...unlockInput(site), headers:{origin:'https://example.com'}})).statusCode, 403);
+    assert.equal((await unlock({...unlockInput(site), headers:{origin:'https://' + hosts[site]}})).statusCode, 401);
+    const grant = await unlock(unlockInput(site));
     assert.equal(grant.statusCode, 200);
-    assert.equal(grant.headers['cache-control'].value, 'no-store');
-    const cookie = grant.cookies['__Host-wrapped-demo'];
+    assert.equal(grant.headers['cache-control'], 'no-store');
+    const cookie = cookiesFrom(grant)['__Host-wrapped-demo'];
     assert.match(cookie.value, /^[0-9]{10}\.[a-f0-9]{64}$/);
     assert.ok(!cookie.value.startsWith(codeFor(site) + '.'));
-    assert.equal(cookie.attributes, 'Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800');
+    assert.equal(grant.cookies[0], '__Host-wrapped-demo=' + cookie.value + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800');
     const cookies = cookiesFrom(grant);
     assert.equal(proxy(site, '/', { cookies }).uri, internal(site, '/index.html'));
     assert.equal(proxy(site, '/college-football/', { cookies }).uri, internal(site, '/college-football/index.html'));
@@ -85,21 +89,40 @@ test('all three school demos boot into the branded gate and enforce the code on 
     assert.equal(proxy(site, '/app.js', { cookies: { '__Host-wrapped-demo': { value: cookie.value.slice(0, -1) + 'z' } } }).statusCode, 403);
     for (const other of demoSites.filter(other => other !== site)) {
       assert.equal(proxy(other, '/app.js', { cookies }).statusCode, 403);
-      assert.equal(proxy(other, '/_demo/unlock', unlockInput(other, codeFor(site))).statusCode, 401);
+      assert.equal((await unlock(unlockInput(other, codeFor(site)))).statusCode, 401);
     }
   }
 });
 
-test('school sessions expire and rotation revokes them', () => {
+test('school sessions expire and rotation revokes them', async () => {
   const site = 'byu-football';
-  const current = makeHandler(site);
-  const cookies = cookiesFrom(current('/_demo/unlock', unlockInput(site)));
+  const cookies = cookiesFrom(await unlock(unlockInput(site)));
   const later = makeHandler(site, credentials, { now: () => Date.now() + 604801000 });
   assert.equal(later('/app.js', { cookies }).statusCode, 403);
   const rotated = makeHandler(site, { ...credentials, byu: demoCredential('0178', '4'.repeat(64)) });
   assert.equal(rotated('/app.js', { cookies }).statusCode, 403);
-  assert.equal(rotated('/_demo/unlock', unlockInput(site)).statusCode, 401);
-  assert.equal(makeHandler(site, {})('/_demo/unlock', unlockInput(site)).statusCode, 503);
+  const grant = verifier.unlock({credentials:{BYU_CREDENTIAL:demoCredential('0178', '4'.repeat(64))}, takeAttempt:async () => true});
+  assert.equal((await grant(unlockInput(site))).statusCode, 401);
+  assert.equal((await verifier.unlock({credentials:{}, takeAttempt:async () => true})(unlockInput(site))).statusCode, 503);
+});
+
+test('unlock checks both the shared quota and the caller quota atomically', async () => {
+  class Transaction { constructor(value) { this.value = value; } }
+  let requests = 0;
+  const db = { async send({value}) {
+    const rules = value.TransactItems.map(item => item.Update);
+    assert.deepEqual(rules.map(rule => rule.Key.key.S.split(':').slice(1).join(':')), ['global', 'ip:192.0.2.1']);
+    assert.deepEqual(rules.map(rule => rule.ExpressionAttributeValues[':limit'].N), ['45', '10']);
+    assert.ok(rules.every(rule => rule.ConditionExpression.includes('attempts < :limit')));
+    if (requests++) throw Object.assign(new Error(), {name:'TransactionCanceledException',
+      CancellationReasons:[{Code:'None'}, {Code:'ConditionalCheckFailed'}]});
+  }};
+  const limited = verifier.unlock({credentials:gatewayCredentials,
+    takeAttempt:verifier.counters(db, 'attempts', Transaction)});
+  assert.equal((await limited(unlockInput('suu'))).statusCode, 200);
+  assert.equal((await limited(unlockInput('suu'))).statusCode, 429);
+  const unavailable = verifier.unlock({credentials:gatewayCredentials, takeAttempt:async () => { throw new Error(); }});
+  assert.equal((await unavailable(unlockInput('suu'))).statusCode, 503);
 });
 
 test('demo builds use each recap’s branding without exposing a code or recipient data', async () => {
@@ -165,10 +188,11 @@ test('the public product sites stay public and the Bees origin cannot serve the 
 
 test('private infrastructure and edge routing separate the origin cache by school and release', () => {
   assert.ok(Buffer.byteLength(cloudfront) < 10000, 'the bundled CloudFront function fits its 10 KB limit');
-  assert.deepEqual(distribution.WebACLId, { 'Fn::GetAtt': ['DemoRateLimit', 'Arn'] });
-  const rules = template.Resources.DemoRateLimit.Properties.Rules;
-  assert.deepEqual(rules.map(rule => rule.Statement.RateBasedStatement.AggregateKeyType), ['IP', 'CONSTANT']);
-  assert.ok(rules.every(rule => rule.Action.Block.CustomResponse.ResponseCode === 429 && !rule.VisibilityConfig.SampledRequestsEnabled));
+  assert.equal(distribution.WebACLId, undefined);
+  const gateway = buildSchoolFrontDoor(read('../infra/football-school-domains.yml'));
+  assert.match(gateway, /RouteKey: 'POST \/_demo\/unlock'/);
+  assert.match(gateway, /TimeToLiveSpecification: \{AttributeName: expires, Enabled: true\}/);
+  assert.doesNotMatch(gateway, /__UNLOCK_CODE__/);
   for (const parameter of ['ByuDemoCredential', 'UsuDemoCredential', 'SuuDemoCredential']) assert.ok(template.Parameters[parameter].NoEcho);
   const before = origins.length;
   assert.equal(route(event('/', hosts.byu)).uri, '/');
@@ -177,7 +201,7 @@ test('private infrastructure and edge routing separate the origin cache by schoo
     assert.equal(proxy(school, '/%2e%2e/other').statusCode, 404);
     assert.equal(proxy(school, '/%252e%252e/other').statusCode, 404);
     assert.equal(proxy(school, '/_demo/..%2fapp.js').statusCode, 404);
-    assert.equal(proxy(school, '/_demo/unlock%3f', unlockInput(school)).statusCode, 405);
+    assert.equal(proxy(school, '/_demo/unlock%3f', {method:'POST'}).statusCode, 405);
     assert.equal(proxy(school, '/app.js').statusCode, 403);
   }
   assert.equal(origins.length, before);

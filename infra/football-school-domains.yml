@@ -4,6 +4,9 @@ Parameters:
   CertificateArn: {Type: String}
   SuuCertificateArn: {Type: String}
   HostedZoneId: {Type: 'AWS::Route53::HostedZone::Id', Default: Z03435842YZFE6ZII6PY1}
+  ByuDemoCredential: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}:[a-f0-9]{64}'}
+  UsuDemoCredential: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}:[a-f0-9]{64}'}
+  SuuDemoCredential: {Type: String, NoEcho: true, AllowedPattern: '[a-f0-9]{64}:[a-f0-9]{64}'}
 Resources:
   Api:
     Type: AWS::ApiGatewayV2::Api
@@ -28,6 +31,62 @@ Resources:
       ApiId: !Ref Api
       RouteKey: '$default'
       Target: !Join ['/', ['integrations', !Ref Backend]]
+  DemoUnlockAttempts:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: key, AttributeType: S}]
+      KeySchema: [{AttributeName: key, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  DemoUnlockRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: CountDemoUnlocks
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: 'dynamodb:UpdateItem', Resource: !GetAtt DemoUnlockAttempts.Arn}
+  DemoUnlock:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt DemoUnlockRole.Arn
+      Timeout: 5
+      Environment:
+        Variables:
+          ATTEMPT_TABLE: !Ref DemoUnlockAttempts
+          BYU_CREDENTIAL: !Ref ByuDemoCredential
+          USU_CREDENTIAL: !Ref UsuDemoCredential
+          SUU_CREDENTIAL: !Ref SuuDemoCredential
+      Code: {ZipFile: __UNLOCK_CODE__}
+  DemoUnlockIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt DemoUnlock.Arn
+      PayloadFormatVersion: '2.0'
+  DemoUnlockRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /_demo/unlock'
+      Target: !Join ['/', ['integrations', !Ref DemoUnlockIntegration]]
+  DemoUnlockPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref DemoUnlock
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/$default/POST/_demo/unlock
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:

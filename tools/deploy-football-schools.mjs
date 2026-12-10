@@ -9,6 +9,7 @@ import { buildPreview } from './football/build.mjs';
 import { buildSuuDemo } from './football/build-suu-demo.mjs';
 import { demoParameters, localDemoCredential } from './football/demo-credentials.mjs';
 import { retireFootballPages } from './football/retire-pages.mjs';
+import { buildSchoolFrontDoor } from './football/school-hosting.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const schools = {
@@ -152,11 +153,17 @@ export async function publishSchool(name, option) {
     for (const school of selected) overrides[schools[school].release] = await upload(school, sample, BucketName, buildDir);
     const params = join(buildDir, 'parameters.json');
     writeFileSync(params, JSON.stringify(Object.entries(overrides).map(([ParameterKey, ParameterValue]) => ({ ParameterKey, ParameterValue }))), { mode: 0o600 });
+    const frontTemplate = join(buildDir, 'school-front-door.yml');
+    writeFileSync(frontTemplate, buildSchoolFrontDoor(readFileSync(join(root, 'infra/football-school-domains.yml'), 'utf8')));
+    const frontParams = join(buildDir, 'front-parameters.json');
+    const frontOverrides = { CertificateArn, SuuCertificateArn,
+      ...Object.fromEntries(Object.entries(overrides).filter(([key]) => key.endsWith('DemoCredential'))) };
+    writeFileSync(frontParams, JSON.stringify(Object.entries(frontOverrides).map(([ParameterKey, ParameterValue]) =>
+      ({ ParameterKey, ParameterValue }))), { mode: 0o600 });
+    aws([...deploy, '--stack-name', frontStack, '--template-file', frontTemplate, '--capabilities', 'CAPABILITY_IAM',
+      '--parameter-overrides', 'file://' + frontParams, '--tags', 'Project=football-previews', 'ManagedBy=CloudFormation']);
     aws([...deploy, '--stack-name', stack, '--template-file', buildHosting('byu'),
       '--parameter-overrides', 'file://' + params, '--tags', 'Project=byu-wrapped', 'ManagedBy=CloudFormation']);
-    aws([...deploy, '--stack-name', frontStack, '--template-file', join(root, 'infra/football-school-domains.yml'),
-      '--parameter-overrides', 'CertificateArn=' + CertificateArn, 'SuuCertificateArn=' + SuuCertificateArn,
-      '--tags', 'Project=football-previews', 'ManagedBy=CloudFormation']);
     for (const school of selected.filter(school => school !== 'suu')) checkSchool(schools[school].domain, undefined, codes[school]);
     if (selected.includes('suu')) {
       if (name === 'all') {
