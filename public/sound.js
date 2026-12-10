@@ -955,9 +955,20 @@ window.sound = (() => {
   new MutationObserver(() => { if (!frame.classList.contains('finale')) release(finaleBg); })
     .observe(frame, { attributes: true, attributeFilter: ['class'] });
 
+  // The graph runs only while it can be heard. Silent (paused, muted, or back on the start screen), it stops once its
+  // fade has played out: a running context renders every buffer on the phone's real-time audio thread and keeps the
+  // audio hardware awake, the same work as playing the music, whether its gain is zero or not. Suspended, the music
+  // and anything in flight pick up where they were.
+  const heard = () => ctx && begun && !paused && !muted && !pageAway && !document.hidden && ctx.state !== 'closed';
   const wake = () => {
-    if (ctx && begun && !paused && !pageAway && !document.hidden && ctx.state !== 'closed') ctx.resume().catch(() => {});
+    if (heard()) ctx.resume().catch(() => {});
   };
+  function quiet(after) {
+    clearTimeout(suspendTimer);
+    suspendTimer = setTimeout(() => {
+      if (ctx && !heard() && ctx.state === 'running') ctx.suspend().catch(() => {});
+    }, after);
+  }
   function syncPageAudio() {
     clearTimeout(pageAudioTimer);
     if (!ctx || ctx.state === 'closed') return;
@@ -1016,6 +1027,7 @@ window.sound = (() => {
       stopMusic(.05);
       cueOpeningMusic(openingVideo);
       startMusic();
+      if (muted) quiet(300);   // started on the tap (iPhone needs that once), then left silent until unmuted
     },
     cueOpeningMusic,
     syncOpeningMusic,
@@ -1038,6 +1050,7 @@ window.sound = (() => {
       stopMusic(paused ? 0 : .6);
       for (const g of fadingGroups) fadeRecordings(g, .045);
       for (const key of [...groups.keys()]) release(key, .045);
+      quiet(paused ? 150 : 900);   // once the music has faded out
     },
     // Paused with the story: a quick fade, then the whole graph stops, so the music and any effect
     // in flight pick up exactly where they were
@@ -1046,7 +1059,7 @@ window.sound = (() => {
       paused = p;
       clearTimeout(suspendTimer);
       pauseGain.gain.setTargetAtTime(p ? 0 : 1, ctx.currentTime, p ? .03 : .06);
-      if (p) suspendTimer = setTimeout(() => ctx.suspend().catch(() => {}), 150);
+      if (p) quiet(150);
       else wake();
     },
     // From app.js: the video now showing, or null
@@ -1080,7 +1093,10 @@ window.sound = (() => {
     },
     mute(m) {
       muted = m;
-      if (ctx) muteGain.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .05);
+      if (!ctx) return;
+      muteGain.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .05);
+      if (m) quiet(300);
+      else wake();
     },
     // From slides.js: a reel's ones place turning over, a number landing, the fireworks
     tick(el) {
