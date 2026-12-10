@@ -59,6 +59,41 @@
   const scoreboard = document.querySelector('.scoreboard-fireworks');
   if (scoreboard) shells(scoreboard, SCOREBOARD_SHOW, 0, window.storyTheme.drawScoreboardReflections);
 
+  // The rivalry's photo, for the light built below and for the picture season.js bakes of the scene: read and decoded
+  // once for both, into a bitmap, off the page's thread where the browser can. An <img> drawn to a canvas is decoded
+  // on the page's thread as it draws (its decode() does not carry over), and a photo this size held up the chapter
+  // before for as long as that takes.
+  const urlOf = css => css.match(/url\(["']?(.*?)["']?\)/)?.[1];
+  const photos = new Map();
+  function photoOf(url) {
+    if (photos.has(url)) return photos.get(url);
+    // The <img> comes first, onto the copy the page already holds: once the file is fetched the browser forgets that
+    // copy, and a picture asked for after it goes back to the site, which a dropped connection never answers
+    const image = new Image();
+    image.src = url;
+    // The file is asked for once the <img> has it, so the two never download side by side, and comes from the
+    // browser's cache where the site lets it keep one, with no trip to ask if it is current
+    const bitmap = window.createImageBitmap ? new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+    }).then(() => fetch(url, { cache:'force-cache' }))
+      .then(response => response.ok ? response.blob() : Promise.reject(new Error(response.statusText)))
+      .then(file => createImageBitmap(file)) : Promise.reject(new Error('No bitmaps'));
+    // Read ahead, it can fail before anything waits for it, and then fails quietly
+    bitmap.catch(() => {});
+    const photo = { bitmap, picture:() => image.decode().then(() => image) };
+    photos.set(url, photo);
+    return photo;
+  }
+  // The bitmap, or, where it fails or is slow to come (a slow or dropped connection), the <img> as before, decoded on
+  // the page's thread as it is drawn: the light and the baked scene wait no more than a second, from the first ask
+  window.rivalryPhoto = url => {
+    if (!url) return Promise.reject(new Error('No picture'));
+    const photo = photoOf(url);
+    photo.late ??= new Promise((resolve, reject) => setTimeout(reject, 1000));
+    return Promise.race([photo.bitmap, photo.late]).catch(photo.picture);
+  };
+
   // Build the light each shell casts once. The field scatters it, the curved helmet
   // edges catch it sharply, and the foreground lettering picks up a softer rim.
   function rivalryReflections(canvas, repeat) {
@@ -73,8 +108,10 @@
       image.height = height;
       return image.getContext('2d');
     };
+    // The helmet masks stay pictures, unlike the photo: a bitmap shrunk this much is sampled a little differently
+    // along their sharp rims
     function loadImage(css) {
-      const url = css.match(/url\(["']?(.*?)["']?\)/)?.[1];
+      const url = urlOf(css);
       if (!url) return Promise.resolve(null);
       const image = new Image();
       image.src = url;
@@ -122,6 +159,8 @@
         ground.canvas.height = Math.round(full*.25);
       }
       field = layer();
+      // Shrunk this far, a bitmap is sampled the way the <img> was only at 'medium', which leaves an <img> as it was
+      field.imageSmoothingQuality = 'medium';
       // The stadium lights, yard stripe and grass blades return more light than the
       // shadows between them. Sample the plate only when the scene size changes.
       if (photo) field.drawImage(photo,0,-top,w,full);
@@ -150,7 +189,8 @@
       if (detail !== chapter && detail !== chapter.previousElementSibling) return;
       frame.removeEventListener('slideenter', prepare);
       if (window.storyPerf.low) return;
-      requestAnimationFrame(() => setTimeout(() => Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
+      requestAnimationFrame(() => setTimeout(() => Promise.all([
+        window.rivalryPhoto(urlOf(getComputedStyle(scene).backgroundImage)).catch(() => null),
         ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
         [photo,...masks] = images;
         new ResizeObserver(fit).observe(scene);
@@ -158,6 +198,20 @@
     }
     frame.addEventListener('slideenter', prepare);
     prepare({detail:frame.querySelector('.slide.active')});
+    // The photo is read a chapter earlier still, at every level (season.js bakes the scene at each), so that its
+    // bitmap is ready when the chapter before builds the light and the scene, however soon the viewer moves on: it is
+    // made off the page's thread, but each of its steps waits its turn behind that chapter's busy entrance.
+    const ahead = [chapter, chapter.previousElementSibling, chapter.previousElementSibling?.previousElementSibling];
+    function readPhoto({detail}) {
+      if (!detail || !ahead.includes(detail)) return;
+      frame.removeEventListener('slideenter', readPhoto);
+      requestAnimationFrame(() => setTimeout(() => {
+        const url = urlOf(getComputedStyle(scene).backgroundImage);
+        if (url) photoOf(url);
+      }));
+    }
+    frame.addEventListener('slideenter', readPhoto);
+    readPhoto({detail:frame.querySelector('.slide.active')});
 
     // A shell's light, in steps, so that built while the phone is idle none holds up a frame for long. The last
     // step leaves it in maps.
@@ -250,6 +304,8 @@
     // Each shell's light is built ahead, a step at a time when the phone is idle, as soon as the field is ready (on
     // the chapter before), rather than as the shell breaks. Without motion there are no shells to light it.
     let baking=0, show=null, building=null;
+    // Read on every frame the light draws, so kept for those reads alone: a query read that often can take in a change
+    // before the browser's own check, and a listener on it then never hears of it.
     const motion=matchMedia('(prefers-reduced-motion: no-preference)');
     function bakeAhead() {
       if (baking || !show || !field || dark || !motion.matches) return;
