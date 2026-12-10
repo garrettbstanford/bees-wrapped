@@ -59,7 +59,7 @@ The [Utah State opening edit](tools/football-intros/utah-state-2026-opening.json
 
 ## BYU Football Wrapped
 
-The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The public demo is available on the [BYU Football Wrapped site](https://byuwrapped.builtbyaether.com/). It includes fictional fan activity, the Stretch Y, illustrated snacks, a text-only opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
+The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The hosted demo is available on the [BYU Football Wrapped site](https://byuwrapped.builtbyaether.com/). It includes fictional fan activity, the Stretch Y, illustrated snacks, a text-only opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
 
 ```sh
 npm run football:build -- examples/byu-football/packet.json --demo-name "John Doe"
@@ -67,7 +67,7 @@ npm run dev -- --site=football:byu-2026
 npm run deploy:byu:football
 ```
 
-The two football domains forward requests through the `football-school-domains` HTTPS endpoint to the existing `byu-wrapped` distribution. Each football domain maps to its own release in private S3 storage. The original donor domain still serves the donor site. Deploying a school uploads its release before switching its hostname to those files. To initialize both football domains together using the versioned packets, run `node tools/deploy-football-schools.mjs both --sample`. Subsequent deploys can update one school at a time. See the [Utah State review instructions](examples/utah-state-football/README.md#hosted-review) for reviewer access and the full media option.
+School demo domains forward through the `football-school-domains` HTTPS endpoint to the existing `byu-wrapped` distribution. Each maps to its own release in private S3 storage. The donor domain still serves the public donor site. See [Private team demos](#private-team-demos) for deployment and reviewer access.
 
 To build the local review with real athlete photos, the video and the snack cutouts, generate the BYU video preview and run the source collector against the BYU sources manifest first. Then run `node tools/football/build-byu-review.mjs` and serve it with `npm run dev -- --site=football:byu-review-2026`. See the [BYU research packet](docs/launch/byu-football-2026-research.md) for references and media status.
 
@@ -164,12 +164,21 @@ model replacement, and placement settings are documented in [tote/README.md](tot
 
 Production: https://bees.builtbyaether.com
 
-The homepage at https://suu.builtbyaether.com/ opens the Southern Utah recap and supports shared chapter links.
-The same recap is available at `/college-football/`. The BYU preview is available at `/byu-preview/`.
-Run `npm run deploy:football` (also available as `npm run deploy:suu`) to publish both recaps and the athletics overview in one GitHub Pages release.
-SUU and BYU load the same JavaScript, styles, fonts, and shared scene artwork. The build generates BYU’s pages, campaign configuration, and team media from `examples/byu-football/packet.json`.
-Make interaction and layout changes in `public/college-football/`. Use school configuration and approved media for branding, content, and optional chapters.
-Route 53 points the SUU subdomain to `garrettbstanford.github.io`.
+### Private team demos
+
+| Demo | Reviewer link | Code label |
+| --- | --- | --- |
+| Southern Utah | [suu.builtbyaether.com](https://suu.builtbyaether.com/) | `suu` |
+| BYU Football | [byuwrapped.builtbyaether.com](https://byuwrapped.builtbyaether.com/) | `byu` |
+| Utah State | [usuwrapped.builtbyaether.com](https://usuwrapped.builtbyaether.com/) | `usu` |
+
+The shared access screen uses each school's recap palette, name, and approved mark. Send the clean link and four-digit code to the invited reviewer. One successful entry opens the recap and its media on that browser for seven days. Direct chapter links still take the reviewer to their destination after entry. Rate limits apply to unlock attempts. Keep real recipient records out of these sales demos.
+
+Generate the three codes privately with `npm run demo:code -- suu`, `npm run demo:code -- byu`, and `npm run demo:code -- usu`. Add `--show` to retrieve a code on the issuing machine. Add `--rotate` to replace it, then redeploy that school to revoke its previous code and sessions. A deploy from another machine without the ignored `.deploy/demo-codes/` folder preserves the existing credentials.
+
+Use `npm run deploy:team-demos` for the first rollout. It migrates SUU from GitHub Pages, retires the old public Pages copies, and closes the legacy football paths on the Bees domain. This requires AWS and GitHub publishing access and the full local Utah State packet. Use `-- --sample` only if deliberately replacing Utah State's full review with the versioned stadium sample. Subsequent updates can use `npm run deploy:suu`, `npm run deploy:byu:football`, or `npm run deploy:usu`. The legacy SUU `/byu-preview/` link goes to the gated BYU domain. The SUU quote, athletics overview, and interim product pages stay public.
+
+Make shared interaction and layout changes in `public/college-football/`; the entry template lives in `tools/football/demo-gate/`. Use school configuration and approved media for branding, content, and optional chapters.
 
 ```sh
 aws sso login --profile aether-prod   # when the AWS session expires
@@ -178,7 +187,7 @@ npm run deploy
 
 The deployment uses Aether's production account (`200159632733`) and the `bees-wrapped` CloudFormation stack in `us-east-1`. `infra/hosting.json` manages a private, versioned S3 bucket, CloudFront, an automatically validated ACM certificate, and the `bees` A/AAAA records in the existing `builtbyaether.com` Route 53 zone. HTTP redirects to HTTPS.
 
-Only `public/` is uploaded to S3. The development server, local certificates, and original artwork stay local. The command bundles the CloudFront access function, updates hosting, uploads the site, and waits for CloudFront's cache invalidation to finish. Browsers revalidate files and CloudFront caches them for five minutes between deployments. Existing S3 object versions are retained for 30 days; uploads do not delete old files. No application server is needed.
+The Bees files are uploaded from `public/`, excluding the football demo paths. The development server, local certificates, and original artwork stay local. The command bundles the CloudFront access function, updates hosting, uploads the site, and waits for CloudFront's cache invalidation to finish. Browsers revalidate files and CloudFront caches them for five minutes between deployments. Existing S3 object versions are retained for 30 days; uploads do not delete old files. No application server is needed.
 
 The default AWS profile is `aether-prod`; `AWS_PROFILE` can select another profile, but the deployment refuses to run against a different AWS account. AWS hosting usage is billed to the production account.
 
@@ -266,6 +275,8 @@ Pausing the story pauses the music. The mute button covers both, and a slide's v
 `npm run dev:lan` prints an `https://` `Network:` URL. Open it on a phone on the same Wi-Fi. The first time, macOS may ask whether Node can accept incoming connections; allow it.
 
 It's https because phones only allow sharing on secure pages. The server makes its own certificate (kept in `.certs/`, remade if your network address changes), so the phone warns about it on the first visit: on iPhone tap **Show Details**, then **visit this website**; on Android tap **Advanced**, then **Proceed**.
+
+For a reset investigation, run `npm run dev:lan -- --no-reload` to avoid reloading an open recap when local files change. Add `?recaptrace` to the recap URL before any `#demo=…` fragment. In Safari Web Inspector, read `window.recapTrace` after the swipe or restart. A new timestamp in the `document` field identifies a new browser document. The trace keeps the last 80 events in that tab.
 
 The Share button sends a story-sized "Season Wrapped" image (made from the slides' own numbers), which is what puts Instagram, Messages and Photos in the share sheet. Where a device can't share images it shares the link, or copies it.
 

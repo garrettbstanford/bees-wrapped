@@ -380,7 +380,7 @@ async function prepareForegroundSmoke(billow, vapor, ribbon, pause) {
   };
 }
 
-export async function renderTailgate(season, url, loadArt) {
+export async function renderTailgate(season, url, loadArt, current) {
   const [photo, mask, emblem, billow, vapor, ribbon] = await Promise.all([
     loadArt(url), loadArt('art/loadout/tailgate-canopy-mask.png'),
     firstImage([season.artwork?.emblem, season.artwork?.openingEmblem], loadArt),
@@ -391,7 +391,7 @@ export async function renderTailgate(season, url, loadArt) {
   ]);
   if (!photo) return null;
   // Dressed and lit a little at a time, between the frames of the chapter on screen.
-  const pause = slicer();
+  const pause = slicer(current);
   await pause();
   const base = canvasAt(photo.width, photo.height);
   const ink = base.getContext('2d', {willReadFrequently:true});

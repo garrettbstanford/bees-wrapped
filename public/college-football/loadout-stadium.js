@@ -54,84 +54,92 @@ async function readSheet(sheet, width, height, pause) {
 // The RGB map is registered to the uncropped photograph. Each channel says
 // how much light reaches that spot from one source. Sample the photo once so
 // short grass, pale seating and dark gaps return different amounts of light.
-export async function prepareStadiumLighting(photoUrl, mapUrl, colors, loadArt) {
+export async function prepareStadiumLighting(photoUrl, mapUrl, colors, loadArt, current) {
   if (!photoUrl) return null;
   const [photo, map] = await Promise.all([loadArt(photoUrl), loadArt(mapUrl)]);
-  if (!photo) return null;
-  const pause = slicer();
-  await pause();
-  const scale = Math.min(1, 960 / Math.max(photo.width, photo.height));
-  const width = Math.max(1, Math.round(photo.width * scale));
-  const height = Math.max(1, Math.round(photo.height * scale));
-  const sample = plate(width, height);
-  sample.drawImage(photo, 0, 0, width, height);
-  const pixels = await readSheet(sample, width, height, pause);
-  let coverage;
-  if (map && Math.abs(map.width / map.height / (photo.width / photo.height) - 1) < .01) {
+  if (!photo) { map?.close?.(); return null; }
+  try {
+    const pause = slicer(current);
     await pause();
-    sample.clearRect(0, 0, width, height);
-    sample.drawImage(map, 0, 0, width, height);
-    coverage = await readSheet(sample, width, height, pause);
-    // The photo itself is drawn again (makePlates, drawStadiumAir); the map is not.
-    map.close?.();
-  }
-  await pause();
-  sample.fillStyle = colors.accent;
-  sample.fillRect(0, 0, 1, 1);
-  const accent = sample.getImageData(0, 0, 1, 1).data;
-  const tints = [Array.from(accent.slice(0, 3), c => .65 * c + .35 * 255), [255, 212, 152], [202, 230, 255]];
-  const passes = tints.map(() => plate(width, height));
-  const layers = passes.map(ctx => ctx.createImageData(width, height));
-  await pause();
-  let upperLuma = 0;
-  const upperPixels = Math.max(1, Math.floor(height / 4)) * width;
-  for (let i = 0; i < upperPixels * 4; i += 4) {
-    upperLuma += .21 * pixels[i] + .72 * pixels[i+1] + .07 * pixels[i+2];
-  }
-  const night = clamp((105 - upperLuma / upperPixels) / 75);
-  // How strongly each channel of the photo returns light, for every value it can hold.
-  const reflectance = Float32Array.from({length:256}, (_, value) => .24 + .87 * Math.sqrt(value / 255));
-  const weights = [0, 0, 0];
-  const [first, second, third] = layers.map(layer => layer.data);
-  await pause();
-  await inSlices(height, y => {
-    const depth = y / height;
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      if (coverage) {
-        const alpha = coverage[i+3] / 65025;
-        for (let s = 0; s < 3; s++) weights[s] = coverage[i+s] * alpha;
-      } else {
-        // For older packets, limit bounce to identifiable turf; daylight and
-        // existing shadows reduce its strength. Leave people and stands alone.
-        const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
-        const turf = clamp((g - .95*r - 2) / 18) * clamp((g - b - 3) / 27) *
-          clamp((depth - .43) / .14) * clamp((g - 9) / 36) * (.41 + .59*night);
-        const haze = night * .28 * clamp((.48 - depth) / .2) * clamp((70 - Math.max(r,g,b)) / 55);
-        const u = x / width;
-        weights[0] = (turf + haze) * (1 - u*u);
-        weights[1] = (turf + haze) * (1 - (1-u)**2);
-        weights[2] = 0;
-      }
-      for (let c = 0; c < 3; c++) {
-        const light = reflectance[pixels[i+c]];
-        first[i+c] = weights[0] * light * tints[0][c];
-        second[i+c] = weights[1] * light * tints[1][c];
-        third[i+c] = weights[2] * light * tints[2][c];
-      }
-      first[i+3] = second[i+3] = third[i+3] = 255;
-    }
-  }, pause);
-  // Each light is written back a band of rows at a time.
-  const band = Math.ceil(height / 4);
-  for (const [s, ctx] of passes.entries()) {
-    if (s === 2 && !coverage) continue;
-    for (let y = 0; y < height; y += band) {
+    const scale = Math.min(1, 960 / Math.max(photo.width, photo.height));
+    const width = Math.max(1, Math.round(photo.width * scale));
+    const height = Math.max(1, Math.round(photo.height * scale));
+    const sample = plate(width, height);
+    sample.drawImage(photo, 0, 0, width, height);
+    const pixels = await readSheet(sample, width, height, pause);
+    let coverage;
+    if (map && Math.abs(map.width / map.height / (photo.width / photo.height) - 1) < .01) {
       await pause();
-      ctx.putImageData(layers[s], 0, 0, 0, y, width, Math.min(band, height - y));
+      sample.clearRect(0, 0, width, height);
+      sample.drawImage(map, 0, 0, width, height);
+      coverage = await readSheet(sample, width, height, pause);
+      // The photo itself is drawn again (makePlates, drawStadiumAir); the map is not.
     }
+    await pause();
+    sample.fillStyle = colors.accent;
+    sample.fillRect(0, 0, 1, 1);
+    const accent = sample.getImageData(0, 0, 1, 1).data;
+    const tints = [Array.from(accent.slice(0, 3), c => .65 * c + .35 * 255), [255, 212, 152], [202, 230, 255]];
+    const passes = tints.map(() => plate(width, height));
+    const layers = passes.map(ctx => ctx.createImageData(width, height));
+    await pause();
+    let upperLuma = 0;
+    const upperPixels = Math.max(1, Math.floor(height / 4)) * width;
+    for (let i = 0; i < upperPixels * 4; i += 4) {
+      upperLuma += .21 * pixels[i] + .72 * pixels[i+1] + .07 * pixels[i+2];
+    }
+    const night = clamp((105 - upperLuma / upperPixels) / 75);
+    // How strongly each channel of the photo returns light, for every value it can hold.
+    const reflectance = Float32Array.from({length:256}, (_, value) => .24 + .87 * Math.sqrt(value / 255));
+    const weights = [0, 0, 0];
+    const [first, second, third] = layers.map(layer => layer.data);
+    await pause();
+    await inSlices(height, y => {
+      const depth = y / height;
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        if (coverage) {
+          const alpha = coverage[i+3] / 65025;
+          for (let s = 0; s < 3; s++) weights[s] = coverage[i+s] * alpha;
+        } else {
+          // For older packets, limit bounce to identifiable turf; daylight and
+          // existing shadows reduce its strength. Leave people and stands alone.
+          const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+          const turf = clamp((g - .95*r - 2) / 18) * clamp((g - b - 3) / 27) *
+            clamp((depth - .43) / .14) * clamp((g - 9) / 36) * (.41 + .59*night);
+          const haze = night * .28 * clamp((.48 - depth) / .2) * clamp((70 - Math.max(r,g,b)) / 55);
+          const u = x / width;
+          weights[0] = (turf + haze) * (1 - u*u);
+          weights[1] = (turf + haze) * (1 - (1-u)**2);
+          weights[2] = 0;
+        }
+        for (let c = 0; c < 3; c++) {
+          const light = reflectance[pixels[i+c]];
+          first[i+c] = weights[0] * light * tints[0][c];
+          second[i+c] = weights[1] * light * tints[1][c];
+          third[i+c] = weights[2] * light * tints[2][c];
+        }
+        first[i+3] = second[i+3] = third[i+3] = 255;
+      }
+    }, pause);
+    // Each light is written back a band of rows at a time.
+    const band = Math.ceil(height / 4);
+    for (const [s, ctx] of passes.entries()) {
+      if (s === 2 && !coverage) continue;
+      for (let y = 0; y < height; y += band) {
+        await pause();
+        ctx.putImageData(layers[s], 0, 0, 0, y, width, Math.min(band, height - y));
+      }
+    }
+    sample.canvas.width = sample.canvas.height = 0;
+    if (!coverage) passes[2].canvas.width = passes[2].canvas.height = 0;
+    return {photo, left:passes[0].canvas, right:passes[1].canvas, lamp:coverage ? passes[2].canvas : null};
+  } catch (error) {
+    photo.close?.();
+    throw error;
+  } finally {
+    map?.close?.();
   }
-  return {photo, left:passes[0].canvas, right:passes[1].canvas, lamp:coverage ? passes[2].canvas : null};
 }
 
 function cover(ink, image, width, height, aspect) {
@@ -249,21 +257,42 @@ async function makePlates(lighting, width, height, cssWidth, cssHeight) {
 // The stadium's lights and paper over each view of the Stadium card. drawing(view) says how to draw a view right
 // now: false leaves it as it is, 'still' paints it at the start of the night, 0 paints it once if it never was and
 // then holds it, and a frame rate keeps it moving.
+export function releaseStadiumLighting(lighting) {
+  if (!lighting) return;
+  lighting.photo.close?.();
+  for (const plate of [lighting.left, lighting.right, lighting.lamp]) if (plate) plate.width = plate.height = 0;
+}
+
 export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still') {
   const sheets = new Map();   // canvas → its size and plates
+  const pendingPlates = new Set();
   const plates = new Map();   // size → plates, or the promise of them
-  let request = 0, clock = 0, last = 0;
+  let request = 0, clock = 0, last = 0, disposed = false;
+  const releasePlates = group => {
+    if (group) for (const plate of Object.values(group)) plate.width = plate.height = 0;
+  };
   function platesFor(canvas, sheet) {
     const key = canvas.width + 'x' + canvas.height;
     if (!plates.has(key)) {
       // The views come in two sizes: the full-screen cards and the post.
-      if (plates.size > 2) plates.delete(plates.keys().next().value);
+      if (plates.size >= 2) {
+        const key = plates.keys().next().value;
+        const oldest = plates.get(key);
+        plates.delete(key);
+        if (!(oldest instanceof Promise)) releasePlates(oldest);
+      }
       const made = makePlates(lighting, canvas.width, canvas.height, sheet.cssWidth, sheet.cssHeight).then(made => {
-        if (plates.get(key) === pending) plates.set(key, made);
-        sync(true);
+        if (disposed || plates.get(key) !== pending) {
+          releasePlates(made);
+          return null;
+        }
+        plates.set(key, made);
+        sync();
         return made;
-      }, () => { plates.delete(key); });
+      }, () => { if (plates.get(key) === pending) plates.delete(key); });
       const pending = made;
+      pendingPlates.add(pending);
+      pending.then(() => pendingPlates.delete(pending));
       plates.set(key, pending);
     }
     const ready = plates.get(key);
@@ -338,6 +367,7 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
     }
   }
   const resize = new ResizeObserver(entries => {
+    if (disposed) return;
     for (const {target, contentRect} of entries) {
       const {width, height} = contentRect;
       if (!width || !height) {
@@ -368,11 +398,29 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
     resize.observe(canvas);
   }
   // A lower level draws a smaller sheet: size them again.
-  window.storyPerf?.onChange(() => {
+  const stopPerf = window.storyPerf?.onChange(() => {
     for (const canvas of slide.querySelectorAll('.loadout-stadium-air')) {
       resize.unobserve(canvas);
       resize.observe(canvas);
     }
   });
-  return sync;
+  function dispose() {
+    disposed = true;
+    cancelAnimationFrame(request);
+    resize.disconnect();
+    stopPerf?.();
+    for (const view of views) {
+      const canvas = view.querySelector('.loadout-stadium-air');
+      if (!canvas) continue;
+      canvas.width = canvas.height = 0;
+      canvas.remove();
+    }
+    sheets.clear();
+    for (const group of plates.values()) if (!(group instanceof Promise)) releasePlates(group);
+    const encodes = [...pendingPlates];
+    plates.clear();
+    // In-progress plate assembly reads the lighting until it returns.
+    Promise.allSettled(encodes).then(() => releaseStadiumLighting(lighting));
+  }
+  return { sync, dispose };
 }

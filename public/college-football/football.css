@@ -3709,3 +3709,17 @@ html[data-perf="low"] .coach-answer-hint::before {filter:none}
   .s-coach :is(.coach-playback,.coach-portrait,.coach-call,.coach-accept-thumb),
   .s-coach.active:is(.is-call-ready,.has-video-started) h2 {transition:none}
 }
+
+
+.recap-recovery-skip {
+  position: absolute;
+  z-index: 100;
+  right: 12px;
+  top: max(72px, calc(env(safe-area-inset-top) + 58px));
+  border: 1px solid #fff8;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #171719;
+  color: #fff;
+  font: 700 14px Barlow, sans-serif;
+}

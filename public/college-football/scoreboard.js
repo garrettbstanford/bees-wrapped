@@ -282,7 +282,7 @@
     // middle of the chapter change, only to find the board already built for them.
     let sizes = null;
     const measured = () => [face.clientWidth, face.clientHeight, rig.clientWidth, rig.clientHeight];
-    const nearby = () => slide.matches('.active') || slide.previousElementSibling?.matches('.active');
+    const nearby = () => slide.matches('.active');
     function setup() {
       if (!nearby()) return;
       const [fv, fh, rw, rh] = sizes || measured();
@@ -953,9 +953,6 @@
       release(screen, reflections, trim, glow, dark, lit, blank, glyphSheet);
       layout = mesh = dark = lit = blank = glyphSheet = null;
       leaving = false;
-    });
-    frame.addEventListener('slideenter', ({detail}) => {
-      if (detail === slide.previousElementSibling) later(setup);
     });
     const sizer = new ResizeObserver(() => { sizes = measured(); setup(); });
     sizer.observe(rig);

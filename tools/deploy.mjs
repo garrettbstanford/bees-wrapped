@@ -48,6 +48,7 @@ function publish() {
   console.log('Uploading site files…');
   aws(['s3', 'cp', source, `s3://${outputs.BucketName}/`, '--recursive',
     '--exclude', '.*', '--exclude', '*/.*', '--exclude', 'implementation.html',
+    ...(!landing ? ['--exclude', 'college-football/*', '--exclude', 'byu-preview/*'] : []),
     '--cache-control', 'public,max-age=0,s-maxage=300,must-revalidate', '--only-show-errors']);
 
   const invalidation = aws(['cloudfront', 'create-invalidation', '--distribution-id', outputs.DistributionId,

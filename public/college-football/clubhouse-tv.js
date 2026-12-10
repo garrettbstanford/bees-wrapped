@@ -88,5 +88,10 @@ export function clubhouseTV(anchor, still, clip, mask) {
     ink.fillStyle = tint;
     ink.fillRect(0, 0, glow.width, glow.height);
   }
-  return {sync, draw};
+  return {sync, draw, dispose() {
+    sync(false, false);
+    screen.remove();
+    glow.remove();
+    for (const canvas of [glow, sampler.canvas, still, mask]) canvas.width = canvas.height = 0;
+  }};
 }

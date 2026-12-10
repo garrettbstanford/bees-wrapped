@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { assetFilename, COLUMNS, compilePacket, SETTINGS } from './packet.mjs';
 import { gamedayHeroes } from './gameday-heroes.mjs';
+import { writeDemoGate } from './demo-gate.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const publicRoot = join(repo, 'public');
@@ -107,13 +108,50 @@ function localAccess(input) {
   };
 }
 
+// A picture's width and height from its header, or null: PNG, JPEG (its first frame header, after any metadata), and
+// WebP in each of its three forms.
+export function imageSize(bytes) {
+  const ascii = (start, end) => bytes.toString('ascii', start, end);
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && ascii(12, 16) === 'IHDR') {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length >= 30 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
+    const chunk = ascii(12, 16);
+    if (chunk === 'VP8 ') return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = bytes.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === 'VP8X') return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+    return null;
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    for (let at = 2; at + 9 < bytes.length;) {
+      if (bytes[at] !== 0xff) return null;
+      const marker = bytes[at + 1];
+      if (marker === 0xff) { at++; continue; }   // fill byte
+      // Start of frame: every SOF marker but DHT (C4), JPG (C8) and DAC (CC)
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+      }
+      at += 2 + bytes.readUInt16BE(at + 2);
+    }
+  }
+  return null;
+}
+
+// A phone holds a shown picture at four bytes a pixel, whatever its file size. Past about 6 megapixels (24 MB) one
+// picture is a real share of what a tab may use before the browser reloads it.
+const DECODED_PICTURE_LIMIT = 6e6;
+
 export async function validateMedia(path, warnings = []) {
   const filename = basename(path);
   const file = await open(path);
-  const bytes = Buffer.alloc(32);
-  let size;
+  let bytes, size;
   try {
     ({ size } = await file.stat());
+    // Enough for the format check and for a picture's size, which a JPEG may put after its metadata.
+    bytes = Buffer.alloc(Math.max(32, Math.min(size, 512 * 1024)));
     await file.read(bytes, 0, bytes.length, 0);
   } finally {
     await file.close();
@@ -136,6 +174,12 @@ export async function validateMedia(path, warnings = []) {
   const isVideo = ['.mp4', '.webm', '.mov'].includes(type);
   const limit = (isVideo ? 20 : type === '.mp3' ? 8 : 3) * 1024 * 1024;
   if (size > limit) warnings.push(`${filename} is ${(size / 1024 / 1024).toFixed(1)} MB. Check loading on a phone and prepare a web export if needed.`);
+  const picture = ['.png', '.jpg', '.webp'].includes(type) && imageSize(bytes);
+  if (picture && picture.width * picture.height > DECODED_PICTURE_LIMIT) {
+    const decoded = Math.round(picture.width * picture.height * 4 / 1024 / 1024);
+    warnings.push(`${filename} is ${picture.width} × ${picture.height} px, about ${decoded} MB in a phone's memory once shown. ` +
+      'Phones reload a recap that outgrows its memory. Export it at the size its slot needs (team intake checklist, Workbook and media formats).');
+  }
 }
 
 async function copyRuntime(output) {
@@ -178,15 +222,15 @@ async function replacePreview(next, destination, staging) {
 }
 
 export async function buildPreview(input, {
-  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath,
+  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath, demoGate,
 } = {}) {
   const source = driveAccess(input, token, fetchFile) || localAccess(input);
   const packet = await source.packet();
-  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath });
+  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath, demoGate });
 }
 
 // Mounted schools use the host's football runtime. Standalone previews carry that runtime with them.
-export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '' } = {}) {
+export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '', demoGate = false } = {}) {
   const campaignBase = mountPath ? mountPath + '/college-football/' : '';
   const { season, fan, files, heroStats } = compilePacket(packet, { campaignBase });
   if (demoName?.trim()) fan.name = demoName.trim();
@@ -211,6 +255,7 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
       await validateMedia(path, warnings);
     }
     const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
+    if (demoGate) await writeDemoGate(output, season);
     // This config serves fictional previews. The recipient endpoint supplies its own private config.
     const donorReview = season.donorClub ? `if (new URLSearchParams(location.hash.slice(1)).get('demo') === 'donor') {
   window.footballFan.donorClub = { level: window.footballSeason.donorClub.levels?.[0]?.id || 'Member' };

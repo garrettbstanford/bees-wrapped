@@ -17,6 +17,14 @@ Resources:
           HostedZoneId: !Ref HostedZoneId
         - DomainName: usuwrapped.builtbyaether.com
           HostedZoneId: !Ref HostedZoneId
+  SuuCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: suu.builtbyaether.com
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: suu.builtbyaether.com
+          HostedZoneId: !Ref HostedZoneId
   ReleaseBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -49,3 +57,5 @@ Outputs:
     Value: !Ref SchoolCertificate
   BucketName:
     Value: !Ref ReleaseBucket
+  SuuCertificateArn:
+    Value: !Ref SuuCertificate

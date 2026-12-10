@@ -62,8 +62,7 @@
   const printWidth = 440;
   const printX = (size - printWidth) / 2;
   const printTop = Math.min(size - 3, Math.max(2, Math.floor(Math.min(nameY, numberY - .13) * size) - 50));
-  print.width = printWidth;
-  print.height = Math.min(size - printTop - 2, Math.ceil(Math.max(nameY, numberY + .13) * size) + 45 - printTop);
+  const printHeight = Math.min(size - printTop - 2, Math.ceil(Math.max(nameY, numberY + .13) * size) + 45 - printTop);
   editor.style.setProperty('--jersey-name-y', `${nameY * 100}%`);
   editor.style.setProperty('--jersey-number-y', `${numberY * 100}%`);
   const defaultNumber = String(settings.defaultNumber ?? '26');
@@ -110,7 +109,7 @@
   // moment that came late (the page is busy), or that the browser can't measure, takes a small slice, a tenth
   // of a second apart, so the jersey is still ready within a few seconds. When the viewer arrives at the jersey the
   // rest is done straight through: it can't show without it.
-  function spareWork(work) {
+  function spareWork(work, current) {
     return new Promise((resolve, reject) => {
       let wait = 0, hurry = slide.classList.contains('active');
       function next(deadline) {
@@ -119,6 +118,11 @@
         const until = performance.now() + 5;
         const room = () => hurry || (performance.now() < until && (!idle || deadline.timeRemaining() > 2));
         try {
+          if (!current()) {
+            frame.removeEventListener('slideenter', arrive);
+            work.return();
+            return resolve(null);
+          }
           for (;;) {
             const piece = work.next();
             if (piece.done) {
@@ -196,6 +200,7 @@
   function* dyeing(name, { fabric, light, x, y, left, top, width, height, dyes }) {
     const dyed = new ImageData(new Uint8ClampedArray(fabric.data), fabric.width, fabric.height);
     if (settings.preserveArtworkColors && name === 'team') {
+      dyes.clear();
       dyes.set(name, dyed);
       return dyed;
     }
@@ -236,6 +241,7 @@
       }
       if (row % 24 === 23) yield;
     }
+    dyes.clear();
     dyes.set(name, dyed);
     return dyed;
   }
@@ -326,7 +332,9 @@
     }
   }
   function showJersey() {
-    canvas.dataset.rendered = '';
+    thumbnail.width = thumbnail.height = 480;
+    const inset = size * .1;
+    thumbnail.getContext('2d').drawImage(canvas, inset, inset, size * .8, size * .8, 0, 0, 480, 480);
     canvas.dispatchEvent(new Event('jerseyrendered'));
   }
 
@@ -722,6 +730,7 @@
     colorFade?.cancel();
     shine.classList.remove('is-edit-shining');
     saved = readFields();
+    frame.dispatchEvent(new Event('recapchoice'));
     renderJersey();
     const focusEditor = editor.contains(document.activeElement);
     editor.inert = true;
@@ -750,6 +759,7 @@
     cancelJerseyCheer();
     clearTimeout(shareTimer);
     saved = file = null;
+    frame.dispatchEvent(new Event('recapchoice'));
     shareButtons.forEach(button => { button.disabled = true; });
     reopen.hidden = true;
     actions.inert = true;
@@ -1015,67 +1025,93 @@
     slide.classList.add(reducedMotion.matches ? 'has-seen-jersey-reveal' : 'is-jersey-entering');
   }
 
-  let loading;
-  function loadArtwork() {
+  const thumbnail = document.createElement('canvas');
+  thumbnail.width = thumbnail.height = 0;
+  let loading, artVisit = 0;
+  function releaseArtwork() {
+    artVisit++;
+    artwork = loading = null;
+    cabinet.style.removeProperty('background-image');
+    shine.style.removeProperty('mask-image');
+    for (const surface of [canvas, shadow, previous, print]) surface.width = surface.height = 0;
+  }
+
+  function loadArtwork(owner = slide) {
     const logo = season.artwork?.openingEmblem || season.artwork?.emblem;
     const uniformPath = settings.artwork ?? 'art/jersey-blank.webp';
+    const version = artVisit;
+    const current = () => version === artVisit && (slide.classList.contains('active') || owner.classList.contains('active'));
     return loading ??= Promise.all([
-      loadImage('art/jersey-display-case.webp'),
-      loadPixels(uniformPath),
+      loadImage('art/jersey-display-case.webp').catch(() => null),
+      loadPixels(uniformPath).catch(() => null),
       logo ? loadImage(logo).catch(() => null) : null,
       document.fonts.load('900 100px Barlow').catch(() => []),
       document.fonts.load('800 54px Barlow').catch(() => []),
       document.fonts.load('600 43px Barlow').catch(() => []),
     ]).then(async ([caseImage, uniform, logo]) => {
-      if (!slide.classList.contains('active') && getComputedStyle(slide).visibility === 'visible') {
-        await new Promise(resolve => slide.addEventListener('slidehidden', resolve, { once:true }));
+      try {
+        if (!current() || !uniform || !caseImage) return;
+        canvas.width = canvas.height = size;
+        shadow.width = shadow.height = 300;
+        previous.width = previous.height = size;
+        print.width = printWidth;
+        print.height = printHeight;
+        const art = await spareWork(function* () {
+          const fabric = { ...(yield* readFabric(uniform)), dyes:new Map() };
+          yield* dyeing(uniformColor, fabric);
+          castShadow(uniform, fabric);
+          const art = { cabinet:caseImage, logo, ...fabric };
+          yield;
+          yield* drawJersey(saved ?? readFields(), art);
+          return art;
+        }(), current);
+        if (!art || !current()) return;
+        artwork = art;
+        cabinet.style.backgroundImage = `url("${caseImage.src}")`;
+        shine.style.maskImage = `url("${new URL(uniformPath, assetRoot)}")`;
+        shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
+        describeJersey(saved ?? readFields());
+        showJersey();
+        prepareShare();
+        revealArtwork();
+      } finally {
+        uniform?.close?.();
+        if (version === artVisit && !slide.classList.contains('active')) releaseArtwork();
       }
-      // Build the uniform in idle slices until its editor actually needs it.
-      const design = () => saved ?? readFields();
-      const art = await spareWork(function* () {
-        const fabric = { ...(yield* readFabric(uniform)), dyes:new Map() };
-        yield* dyeing(uniformColor, fabric);
-        castShadow(uniform, fabric);
-        uniform.close?.();   // read and done with: its pixels are in the fabric now
-        const art = { cabinet:caseImage, logo, ...fabric };
-        yield;
-        yield* drawJersey(design(), art);
-        return art;
-      }());
-      artwork = art;
-      cabinet.style.backgroundImage = `url("${caseImage.src}")`;
-      shine.style.maskImage = `url("${new URL(uniformPath, assetRoot)}")`;
-      shine.style.maskSize = `${100 * artwork.width / size}% ${100 * artwork.height / size}%`;
-      describeJersey(design());
-      showJersey();
-      prepareShare();
-      revealArtwork();
     }).catch(() => {
-      status.textContent = 'The jersey artwork is temporarily unavailable.';
+      if (current()) status.textContent = 'The jersey artwork is temporarily unavailable.';
+    }).finally(() => {
+      if (version === artVisit && !artwork) loading = null;
     });
   }
-  window.storyTheme.drawGearJersey = async thumbnail => {
-    await loadArtwork();
-    if (!artwork || !thumbnail.isConnected) return;
-    const side = Math.max(artwork.width, artwork.height);
-    const inset = (size - side) / 2;
-    const ink = thumbnail.getContext('2d');
+
+  function drawThumbnail(target) {
+    if (!thumbnail.width) return false;
+    const ink = target.getContext('2d');
     ink.imageSmoothingQuality = 'high';
-    ink.drawImage(canvas, inset, inset, side, side, 0, 0, thumbnail.width, thumbnail.height);
-    thumbnail.hidden = false;
+    ink.drawImage(thumbnail, 0, 0, target.width, target.height);
+    target.hidden = false;
+    return true;
+  }
+  window.storyTheme.drawGearJersey = drawThumbnail;
+  window.storyTheme.prepareGearJersey = owner => thumbnail.width ? Promise.resolve() : loadArtwork(owner);
+  window.storyTheme.jerseyProgress = {
+    read: () => saved,
+    restore(design) {
+      if (!design || typeof design.name !== 'string' || design.name.length > 40 ||
+          !/^\d{1,2}$/.test(design.number) || !Object.hasOwn(uniforms, design.color)) return;
+      nameField.value = design.name;
+      numberField.value = design.number;
+      const index = [...swatches].findIndex(button => button.dataset.uniform === design.color);
+      if (index >= 0) selectUniform(index, false);
+      showPreview();
+    },
   };
-  // The preceding chapter gives the editor time to prepare its uniform.
-  const fullRecap = !new URLSearchParams(location.search).has('s');
-  // The first visit opens on the spotlight swinging through the camera (.is-first-visit, transitions.css). The mark
-  // stays until the next visit, so that entrance keeps its timing all the way through.
+  releaseArtwork();
   let visited = false;
   frame.addEventListener('slideenter', event => {
-    if (event.detail === slide || event.detail?.matches('.s-loadout')) loadArtwork();
-    else if (fullRecap && !loading && event.detail === slide.previousElementSibling) {
-      const pack = event.detail;
-      setTimeout(() => { if (pack.classList.contains('active')) loadArtwork(); }, 750);
-    }
     if (event.detail !== slide) return;
+    if (!artwork) loadArtwork();
     if (saved && !file) prepareShare();
     slide.classList.toggle('is-first-visit', !visited);
     visited = true;
@@ -1105,6 +1141,7 @@
       stopHeartFlurries();
       slide.classList.remove('is-jersey-entering', 'has-committed-edit', 'is-jersey-case-late');
       shine.classList.remove('is-edit-shining');
+      if (!slide.classList.contains('active')) releaseArtwork();
     }
   });
 })();

@@ -6,7 +6,7 @@
 // says about itself, a short processor check lowers it during the loading screen, and from then on a governor
 // watches frames as chapters play and steps down when they keep arriving late. It never steps back up, so the
 // picture doesn't flicker between levels. ?perf=high|mid|low holds one level for testing, and ?perfhud shows
-// the level and frame rate in a corner.
+// the level, frame rate and drawing-surface memory in a corner.
 (() => {
   const root = document.documentElement;
   const RATES = { action: [30, 60, 60], ambient: [30, 30, 60] };   // frames a second at low, mid, high
@@ -38,10 +38,15 @@
   const cores = navigator.hardwareConcurrency || 0;
   const listeners = new Set();
 
+  // iPhones report no memory. Those with a 2x screen (SE, 8, XR, 11) have 4 GB or less, like the Android phones that
+  // start at "mid", and Safari reloads a page that outgrows the share of it a tab gets. Mid's sharper-than-needed
+  // canvases go, which about halves what the drawing surfaces hold. Their frames are judged as any iPhone's.
+  const smallIphone = /iPhone|iPod/.test(ua) && (window.devicePixelRatio || 1) < 2.5;
+
   function guess() {
     if (navigator.connection?.saveData === true || memory <= 2 || (android && cores && cores <= 2)) return 'low';
     // Firefox for Android reports no memory, and paints canvases and filters on slower paths than Chrome does.
-    if (memory <= 4 || (android && (firefox || memory === undefined || (cores && cores <= 4)))) return 'mid';
+    if (memory <= 4 || smallIphone || (android && (firefox || memory === undefined || (cores && cores <= 4)))) return 'mid';
     return 'high';
   }
   let stored = null;
@@ -501,6 +506,42 @@
     }, 250);
   }
   const hud = query.has('perfhud');
+  // With the HUD, what the page's drawing surfaces hold: each canvas with pixels, shown or kept by a script, at four
+  // bytes a pixel (twice for WebGL, which draws to one buffer while showing another), and each bitmap until it is
+  // closed. A phone reloads a page that outgrows its memory, so this should drop back as each chapter is left. This
+  // script runs before the recap's others, so it sees every surface they make.
+  const surfaces = [];
+  if (hud && window.HTMLCanvasElement && window.WeakRef) {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      const context = getContext.call(this, type, ...rest);
+      if (context && !this.hudBuffers) {
+        this.hudBuffers = /webgl/.test(type) ? 2 : 1;
+        surfaces.push(new WeakRef(this));
+      }
+      return context;
+    };
+    const createImageBitmap = window.createImageBitmap;
+    if (createImageBitmap) {
+      window.createImageBitmap = function (...args) {
+        return createImageBitmap.apply(this, args).then(bitmap => {
+          bitmap.hudBuffers = 1;
+          surfaces.push(new WeakRef(bitmap));
+          return bitmap;
+        });
+      };
+    }
+  }
+  function heldBySurfaces() {
+    let bytes = 0;
+    for (let i = surfaces.length - 1; i >= 0; i--) {
+      const surface = surfaces[i].deref();
+      if (!surface) surfaces.splice(i, 1);
+      else bytes += surface.width * surface.height * 4 * surface.hudBuffers;
+    }
+    const players = [...document.querySelectorAll('video[src]')].filter(video => video.readyState >= 2).length;
+    return `${Math.round(bytes / 1048576)} MB drawn · ${players} video`;
+  }
   addEventListener('DOMContentLoaded', () => {
     const frame = document.getElementById('frame');
     frame?.addEventListener('slideenter', () => watch(true));
@@ -525,7 +566,7 @@
     if (hud) showHud();
   });
 
-  // ?perfhud: the level and the frame rate, for checking a phone in hand.
+  // ?perfhud: the level, the frame rate and the drawing surfaces' memory, for checking a phone in hand.
   function showHud() {
     const badge = document.createElement('output');
     badge.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483647;padding:3px 7px;border-radius:6px;' +
@@ -538,7 +579,7 @@
       last = now;
       if (now - since >= 500) {
         badge.textContent = `${TIERS[level]}${forced ? '*' : ''} · ${Math.round(frames * 1000 / (now - since))} fps · ` +
-          `worst ${Math.round(worst)} ms`;
+          `worst ${Math.round(worst)} ms · ${heldBySurfaces()}`;
         frames = worst = 0;
         since = now;
       }

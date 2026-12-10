@@ -62,10 +62,11 @@ export function spareTime() {
 
 // For one long piece of work: it awaits pause() as often as it likes, and pause waits for spare time only once the
 // slice it is in has been spent.
-export function slicer() {
+export function slicer(current = () => true) {
   let free = () => false;
   return async () => {
     if (!free()) free = await spareTime();
+    if (!current()) throw new DOMException('Chapter artwork was superseded', 'AbortError');
   };
 }
 
@@ -220,6 +221,9 @@ export function liveEdge(viewWidth, viewHeight, frame) {
   maskInk.putImageData(pixels, 0, 0);
   return {
     width, height,
+    dispose() {
+      for (const canvas of [mask, ...[...down, ...up].map(ink => ink.canvas)]) canvas.width = canvas.height = 0;
+    },
     paint(edge, draw) {
       if (edge.width !== width || edge.height !== height) {
         edge.width = width;

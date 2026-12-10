@@ -95,7 +95,7 @@
     const video = document.createElement('video');
     const defaultDuration = Number(slide.dataset.duration);
     let resumeOnUnpause = false;
-    let resumeOnReturn = true;
+    let resumeOnReturn = true, parkedTime = 0;
     // The card starts its own media after the reveal. Keep it out of the chapter video clock.
     video.setAttribute('data-entry-clip', '');
     video.setAttribute('aria-label', post.imageAlt);
@@ -104,7 +104,7 @@
     video.playsInline = true;
     video.preload = 'none';
     video.poster = image.src;
-    video.src = asset(post.video);
+    const clip = asset(post.video);
     for (const event of ['pointerdown', 'click']) video.addEventListener(event, e => e.stopPropagation());
     video.addEventListener('error', () => { video.hidden = true; });
     // The clip takes its controls once it knows its length, long before it shows, or as it shows if that comes first.
@@ -122,6 +122,10 @@
 
     function showVideo() {
       if (video.error || !slide.classList.contains('active')) return;
+      if (!video.hasAttribute('src')) {
+        video.src = clip;
+        if (parkedTime) video.currentTime = parkedTime;
+      }
       video.controls = true;
       video.classList.add('is-shown');
       if (resumeOnReturn && !video.ended && !reducedMotion.matches) {
@@ -141,6 +145,12 @@
       if (video.classList.contains('is-shown')) resumeOnReturn = !video.paused || resumeOnUnpause;
       resumeOnUnpause = false;
       video.pause();
+    });
+    frame.addEventListener('slidehidden', ({detail}) => {
+      if (detail !== slide || slide.classList.contains('active') || !video.hasAttribute('src')) return;
+      parkedTime = video.currentTime;
+      video.removeAttribute('src');
+      video.load();
     });
     new MutationObserver(() => {
       if (video.hidden || !video.classList.contains('is-shown') || !slide.classList.contains('active')) return;

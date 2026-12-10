@@ -216,7 +216,7 @@ const idle = () => new Promise(resolve => window.requestIdleCallback ? requestId
 // The photos behind the chapter are blurred once here, rather than by a CSS blur filter that was drawn again for
 // every frame on screen and every frame of a photo sliding in. Each photo is recoloured at a quarter of its size,
 // since the blur leaves no detail that fine, and each is a separate moment of work between frames.
-export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl) {
+export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl, signal) {
   let emblemReady = Promise.resolve(null);
   if (emblemUrl) {
     const emblem = new Image();
@@ -227,27 +227,40 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl)
   const painted = [];
   let size = null;
   // A new frame size (a turned phone, a resized window) blurs them again to fit
-  new ResizeObserver(([entry]) => {
+  const resize = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
     if (!width || !height || (size && Math.abs(width - size[0]) < 4 && Math.abs(height - size[1]) < 4)) return;
     size = [width, height];
     painted.forEach(item => blurToFrame(item, size));
-  }).observe(backdrop);
+  });
+  if (signal?.aborted) return;
+  resize.observe(backdrop);
+  signal?.addEventListener('abort', () => {
+    resize.disconnect();
+    for (const {source, canvas} of painted) {
+      source.width = source.height = canvas.width = canvas.height = 0;
+      canvas.remove();
+    }
+    painted.length = 0;
+  }, {once:true});
   for (const variant of ['group', 'mom-daughter', 'friends']) {
+    if (signal?.aborted) break;
     const file = variant === 'group' ? '' : `-${variant}`;
+    let image;
     try {
       // Decoded as a bitmap, which the browser does away from the page's own thread, and which drawing then uses
       // as it is rather than decoding the photo again.
-      const photo = fetch(new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url))
+      const photo = fetch(new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url), {signal})
         .then(response => response.ok ? response.blob() : Promise.reject(response.status))
         .then(blob => createImageBitmap(blob));
-      const [image, emblem] = await Promise.all([photo, emblemReady]);
+      image = await photo;
+      const emblem = await emblemReady;
       await idle();
+      if (signal?.aborted) break;
       const source = document.createElement('canvas');
       source.width = Math.round(image.width / 4);
       source.height = Math.round(image.height / 4);
       paintGamedaySelfie(source, image, { jersey:red, shirt:paper, hat:red }, variant, emblem);
-      image.close();
       const item = { source, canvas:document.createElement('canvas') };
       if (size) blurToFrame(item, size);
       painted.push(item);
@@ -256,6 +269,8 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl)
       backdrop.append(item.canvas);
     } catch {
       // A missing photo leaves the remaining slides or the base gradient available.
+    } finally {
+      image?.close();
     }
   }
 }

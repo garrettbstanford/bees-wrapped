@@ -242,10 +242,11 @@
   const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) +
     parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const ink = '#f6f0e4', body = mix(metal, '#0b0906', .9), pale = mix(metal, '#ffffff', .3);
-  let cardRequested = false;
+  let cardRequested = false, cardVisit = 0;
   function prepareMemberCard() {
     if (cardRequested) return;
     cardRequested = true;
+    const version = cardVisit;
     Promise.all([
       loadImage(asset(season.artwork.openingStadium)),
       loadImage(asset(club.logo || season.artwork.openingEmblem || season.artwork.emblem)),
@@ -253,8 +254,9 @@
     ]).then(([stadium, logo]) => {
       const idle = draw => window.requestIdleCallback ? requestIdleCallback(draw, { timeout:2000 }) : setTimeout(draw, 120);
       idle(() => {
-        printSide(sides.front.querySelector('canvas'), stadium, logo, printFront);
-        idle(() => printSide(sides.back.querySelector('canvas'), stadium, logo, printBack));
+        if (version !== cardVisit) return;
+        printSide(sides.front.querySelector('canvas'), stadium, logo, printFront, version);
+        idle(() => { if (version === cardVisit) printSide(sides.back.querySelector('canvas'), stadium, logo, printBack, version); });
       });
     });
   }
@@ -263,7 +265,10 @@
   // A side is drawn on a sheet of its own and handed to the card's canvas as a bitmap, which a browser keeps the way it
   // keeps a photo, as the trading cards are: a canvas drawn on can be copied out again for every frame the page draws,
   // however still it is, on a phone that draws canvases without its graphics chip.
-  function printSide(canvas, stadium, logo, draw) {
+  const memberCanvases = Object.values(sides).map(side => side.querySelector('canvas'));
+  const memberPrintSizes = memberCanvases.map(canvas => [canvas.width, canvas.height]);
+  function printSide(canvas, stadium, logo, draw, version) {
+    [canvas.width, canvas.height] = memberPrintSizes[memberCanvases.indexOf(canvas)];
     const sheet = window.createImageBitmap ?
       Object.assign(document.createElement('canvas'), { width:canvas.width, height:canvas.height }) : canvas;
     const ctx = sheet.getContext('2d');
@@ -344,11 +349,15 @@
     ctx.restore();
     if (sheet === canvas) return;
     createImageBitmap(sheet).then(bitmap => {
-      const sink = canvas.getContext('bitmaprenderer');
-      if (sink) sink.transferFromImageBitmap(bitmap);
-      else canvas.getContext('2d').drawImage(bitmap, 0, 0);
-      sheet.width = sheet.height = 0;   // hands its memory back at once
-    }, () => canvas.getContext('2d').drawImage(sheet, 0, 0));
+      if (version === cardVisit) {
+        const sink = canvas.getContext('bitmaprenderer');
+        if (sink) sink.transferFromImageBitmap(bitmap);
+        else canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+      }
+      bitmap.close();
+    }, () => {
+      if (version === cardVisit) canvas.getContext('2d')?.drawImage(sheet, 0, 0);
+    }).finally(() => { sheet.width = sheet.height = 0; });
   }
 
   // The front, line for line the trading card's: the twill spine, the shoulder with the mark, the tab (the level, where
@@ -665,7 +674,7 @@
   updateCount();
 
   // Only members entering the series fetch the panorama and its school-specific material.
-  let photoRequested = false, setLightView;
+  let photoRequested = false, setLightView, roomLayers = [], roomVisit = 0;
   function requestPhoto() {
     if (photoRequested) return;
     photoRequested = true;
@@ -680,6 +689,7 @@
     photo.src = asset('art/donor/clubhouse.webp');
   });
   async function dressRoom() {
+    const version = roomVisit;
     const { paintClubhouse, lightClubhouse, firstImage, projectedY } = await import('./donor-room.js');
     const images = new Map();
     const load = path => {
@@ -692,9 +702,15 @@
       firstImage([season.helmet?.logo, season.artwork.emblem, season.artwork.openingEmblem], load),
       document.fonts.ready, photo.decode(),
     ]);
+    if (version !== roomVisit || !locker.classList.contains('active')) return;
     const painted = await paintClubhouse(photo, season, club, { crest:clubMark || teamMark, teamMark, helmetMark, stadium });
     if (!painted) return;
     const {layers, still} = painted;
+    if (version !== roomVisit || !locker.classList.contains('active')) {
+      for (const canvas of [...layers, still]) canvas.width = canvas.height = 0;
+      return;
+    }
+    roomLayers = layers;
     for (const layer of layers) layer.setAttribute('aria-hidden', 'true');
     photo.replaceWith(...layers);
     photo.removeAttribute('src');
@@ -728,7 +744,7 @@
     if (photo.naturalWidth) aspect = photo.naturalWidth / photo.naturalHeight;
     layout();
     locker.classList.add('is-photo-ready');
-    if (clubhouse) dressRoom().catch(() => {});   // The neutral photograph and its gifts still work.
+    if (clubhouse && locker.classList.contains('active')) dressRoom().catch(() => {});   // The neutral photograph and its gifts still work.
   });
   let sized = false;
   new ResizeObserver(([entry]) => {
@@ -1237,8 +1253,8 @@
   // ---------- Entering and leaving ----------
   // A completed thank-you stays on the card for the rest of this recap, from either direction.
   frame.addEventListener('slideenter', ({ detail }) => {
-    if (detail === note || detail === locker || detail === note.previousElementSibling) prepareMemberCard();
-    if (detail === note || detail === locker) requestPhoto();
+    if (detail === note || detail === locker) prepareMemberCard();
+    if (detail === locker) requestPhoto();
     queueMicrotask(placeCard);   // after the note below has started over
     if (detail === note) {
       note.classList.toggle('is-returning', noteComplete);
@@ -1286,7 +1302,29 @@
     frame.classList.remove('is-locker-sheet');
     drag = flick = null;
   });
-  locker.addEventListener('slidehidden', () => closeSheet(true));
+  frame.addEventListener('slidehidden', ({detail}) => {
+    if (detail !== locker && detail !== note) return;
+    if (detail === locker) {
+      closeSheet(true);
+      roomVisit++;
+      setLightView?.dispose();
+      setLightView = null;
+      if (roomLayers.length) roomLayers[0].before(photo);
+      for (const canvas of roomLayers) {
+        canvas.width = canvas.height = 0;
+        canvas.remove();
+      }
+      roomLayers = [];
+      pan.classList.remove('is-clubhouse');
+      locker.classList.remove('is-photo-ready');
+      photo.removeAttribute('src');
+      photoRequested = false;
+    }
+    if (locker.classList.contains('active') || note.classList.contains('active')) return;
+    cardVisit++;
+    cardRequested = false;
+    for (const canvas of memberCanvases) canvas.width = canvas.height = 0;
+  });
 
   // The photo's credit joins the stadium's in the media credits.
   const credit = room.credit;

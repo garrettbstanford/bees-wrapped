@@ -372,7 +372,11 @@
   }
   function tick() {
     // Off the opening, or with the page hidden: nothing until the opening or the page is back (watch, below)
-    if (!frame.matches('.is-picking, .opening-leaving') || document.hidden) return rest();
+    if (!frame.matches('.is-picking, .opening-leaving')) {
+      fieldCanvas.width = fieldCanvas.height = haze.width = haze.height = 0;
+      return rest();
+    }
+    if (document.hidden) return rest();
     if (!swap || swap.playState === 'idle') {
       swap = swapper.getAnimations().find(animation => animation.animationName === 'opening-team-strike');
     }

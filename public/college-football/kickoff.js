@@ -630,10 +630,13 @@
   // travel too, before the kickoff is back up (by the time this looks): that turns the pass around instead (update).
   function travelled() {
     queueMicrotask(() => {
-      if (heading <= 0 || slide.classList.contains('active')) return;
-      out = 1;
-      heading = 0;
-      update();
+      if (slide.classList.contains('active')) return;
+      if (heading > 0) {
+        out = 1;
+        heading = 0;
+        update();
+      }
+      canvas.width = canvas.height = 0;
     });
   }
 

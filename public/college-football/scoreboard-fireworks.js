@@ -37,7 +37,6 @@
     // Spend the phone's drawing budget on moving the sparks every frame. The photo and type stay full resolution.
     let pixelRatio = rivalry && adaptSky ? window.storyPerf.pick(1.25, 1) : 1.5;
     let frames = 0, late = 0;
-    scene.resize(pixelRatio);
     const repaint = window.storyTheme.animateScene(chapter, (clock, before) => {
       // Several missed frames in a short stretch indicate that the phone needs a smaller
       // transparent surface to blend. Keep every particle and draw on the same clock.
@@ -58,23 +57,23 @@
       }
       scene.paint(clock, before, playCue);
     }, scene.end);
-    new ResizeObserver(() => { scene.resize(pixelRatio); repaint(); }).observe(canvas);
-    scene.ready.then(repaint);
-    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-    chapter.closest('.frame').addEventListener('slideenter', function warmBeforeEntry({detail}) {
-      if (detail !== chapter.previousElementSibling || !motion.matches) return;
-      scene.ready.then(() => {
-        const warm = () => {
-          if (!detail.classList.contains('active') || document.hidden || !motion.matches) return;
-          scene.warm();
-          chapter.closest('.frame').removeEventListener('slideenter', warmBeforeEntry);
-        };
-        setTimeout(() => {
-          if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout:250 });
-          else requestAnimationFrame(warm);
-        }, 650);
-      });
+    const resize = new ResizeObserver(fit);
+    function fit() {
+      if (!chapter.classList.contains('active')) return;
+      scene.resize(pixelRatio);
+      repaint();
+    }
+    chapter.closest('.frame').addEventListener('slideenter', ({detail}) => {
+      if (detail !== chapter) return;
+      resize.observe(canvas);
+      fit();
     });
+    chapter.addEventListener('slidehidden', () => {
+      if (chapter.classList.contains('active')) return;
+      resize.disconnect();
+      canvas.width = canvas.height = 0;
+    });
+    scene.ready.then(fit);
   }
 
   const scoreboard = document.querySelector('.scoreboard-fireworks');
@@ -167,18 +166,40 @@
     // The pictures are looked up once the chapter change has been drawn: asked for during it, their styles had the
     // browser work out the whole story's style and layout there and then.
     const chapter = scene.closest('.slide'), frame = chapter.closest('.frame');
+    const resize = new ResizeObserver(fit);
+    let generation = 0;
     function prepare({detail}) {
-      if (detail !== chapter && detail !== chapter.previousElementSibling) return;
-      frame.removeEventListener('slideenter', prepare);
-      if (window.storyPerf.low) return;
-      requestAnimationFrame(() => setTimeout(() => Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
-        ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
-        [photo,...masks] = images;
-        new ResizeObserver(fit).observe(scene);
-      })));
+      if (detail !== chapter || window.storyPerf.low) return;
+      const version = ++generation;
+      requestAnimationFrame(() => {
+        if (version !== generation || !chapter.classList.contains('active')) return;
+        Promise.all([loadImage(getComputedStyle(scene).backgroundImage),
+          ...shells.map(el => loadImage(getComputedStyle(el).maskImage))]).then(images => {
+          if (version !== generation || !chapter.classList.contains('active')) return;
+          [photo,...masks] = images;
+          resize.observe(scene);
+        });
+      });
     }
     frame.addEventListener('slideenter', prepare);
-    prepare({detail:frame.querySelector('.slide.active')});
+    chapter.addEventListener('slidehidden', () => {
+      if (chapter.classList.contains('active')) return;
+      generation++;
+      resize.disconnect();
+      if (window.cancelIdleCallback) cancelIdleCallback(baking);
+      else clearTimeout(baking);
+      baking = 0;
+      for (const map of maps.values()) {
+        for (const plate of [map.flash, map.tint, map.shadow]) plate.width = plate.height = 0;
+      }
+      for (const plate of [canvas, ground?.canvas, field?.canvas, ...boxes.map(box => box?.scratch.canvas)]) {
+        if (plate) plate.width = plate.height = 0;
+      }
+      maps.clear();
+      building = field = photo = null;
+      masks = boxes = [];
+      lastFrame = -1;
+    });
 
     // A shell's light, in steps, so that built while the phone is idle none holds up a frame for long. The last
     // step leaves it in maps.
@@ -273,10 +294,10 @@
     let baking=0, show=null, building=null;
     const motion=matchMedia('(prefers-reduced-motion: no-preference)');
     function bakeAhead() {
-      if (baking || !show || !field || dark || !motion.matches || maps.size===show.bursts.length) return;
+      if (!chapter.classList.contains('active') || baking || !show || !field || dark || !motion.matches || maps.size===show.bursts.length) return;
       const work=deadline => {
         baking=0;
-        if (!field || dark || !motion.matches) return;
+        if (!chapter.classList.contains('active') || !field || dark || !motion.matches) return;
         const start=performance.now();
         do {
           if (!building) {

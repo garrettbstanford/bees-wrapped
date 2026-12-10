@@ -810,6 +810,7 @@
       sheets ??= [1,2,3].map(sheet => {
         const image = new Image();
         image.addEventListener('error', () => {
+          if (!sheets?.includes(image)) return;
           framesFailed = true;
           const restarting = frameRaf;
           stopFrames(true);
@@ -827,7 +828,11 @@
       if (flagPaused()) {
         flagVideo.pause();
         stopFrames(flagHeld());
-        if (flagHeld()) flag.classList.remove('playing');
+        if (flagHeld()) {
+          flag.classList.remove('playing');
+          if (flagFrames) flagFrames.canvas.width = flagFrames.canvas.height = 0;
+          sheets = null;
+        }
         if (flagImage.src !== still) flagImage.src = still;
         if (flagHeld() && flagVideo.hasAttribute('src')) {
           // Let its decoder go
@@ -862,6 +867,8 @@
       clearTimeout(flagTimer);
       stopFrames(true);
       frameTime = 0;
+      if (flagFrames) flagFrames.canvas.width = flagFrames.canvas.height = 0;
+      sheets = null;
       flagBlocked = false;
       flag.classList.remove('playing');
       if (flagImage.src !== still) flagImage.src = still;

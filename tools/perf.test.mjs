@@ -115,6 +115,8 @@ test('a device starts at the level its hints suggest', () => {
   assert.equal(boot({ memory: 8, saveData: true }).perf.tier, 'low');
   assert.equal(boot({ ua: ANDROID_FIREFOX }).perf.tier, 'mid', 'Firefox for Android reports no memory');
   assert.equal(boot({ ua: IPHONE, cores: 4 }).perf.tier, 'high', 'iPhones are judged by their frames, not their hints');
+  assert.equal(boot({ ua: IPHONE, ratio: 2 }).perf.tier, 'mid', 'an iPhone with a 2x screen has 4 GB or less');
+  assert.equal(boot({ ua: IPHONE, ratio: 2 }).perf.ratio(), 1.5);
   assert.equal(boot({ ua: 'Mozilla/5.0 (Macintosh)', cores: 2 }).perf.tier, 'high');
   assert.equal(boot({ memory: 8 }).root.dataset.perf, 'high');
 });

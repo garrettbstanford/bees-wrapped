@@ -800,6 +800,12 @@ window.sound = (() => {
   // iPhone only plays a video with sound if it was first started from a tap. On the tap that starts the
   // story, each one starts (silently, since its sound isn't open) and stops again at once.
   function prime(openingVideo, entryClip) {
+    // Football clips have their own play gesture or are muted transition clips.
+    // Starting the recap only attaches its opening, leaving later decoders free.
+    if (window.footballSeason) {
+      if (openingVideo) attach(openingVideo);
+      return;
+    }
     for (const v of frame.querySelectorAll('.slide.story video')) {
       if (!v.hasAttribute('data-entry-clip')) {
         attach(v);

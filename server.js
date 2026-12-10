@@ -21,6 +21,7 @@ if (!siteRoot || !fs.existsSync(path.join(__dirname, siteRoot))) {
 }
 const ROOT = path.join(__dirname, siteRoot);
 const LAN = process.argv.includes('--lan');
+const LIVE_RELOAD = !process.argv.includes('--no-reload');
 const HOST = LAN ? '0.0.0.0' : '127.0.0.1';
 const FIRST_PORT = Number(process.env.PORT) || 3000;
 
@@ -79,7 +80,7 @@ async function serveHtml(req, res, file) {
   if (html.includes('<body data-load-recap="true">')) {
     html = html.replace('<script data-season-config', FOOTBALL_PREVIEW + '\n<script data-season-config');
   }
-  const body = html.includes('</body>') ? html.replace('</body>', RELOAD_SNIPPET + '\n</body>') : html + RELOAD_SNIPPET;
+  const body = !LIVE_RELOAD ? html : html.includes('</body>') ? html.replace('</body>', RELOAD_SNIPPET + '\n</body>') : html + RELOAD_SNIPPET;
   res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
   res.end(req.method === 'HEAD' ? undefined : body);
 }
@@ -189,7 +190,7 @@ function watch() {
     setTimeout(() => { watch(); reload(); }, 500);
   });
 }
-watch();
+if (LIVE_RELOAD) watch();
 
 function listen(port) {
   const onError = err => {
@@ -209,7 +210,7 @@ function listen(port) {
     } else {
       console.log('  Phone:   run `npm run dev:lan` to open it from a phone on the same Wi-Fi');
     }
-    console.log(`\n  Changes in ${siteRoot}/ reload the page. Ctrl+C to stop.\n`);
+    console.log(LIVE_RELOAD ? `\n  Changes in ${siteRoot}/ reload the page. Ctrl+C to stop.\n` : '\n  Automatic reload is disabled. Ctrl+C to stop.\n');
   });
 }
 

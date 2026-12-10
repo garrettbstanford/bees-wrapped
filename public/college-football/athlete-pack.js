@@ -398,7 +398,9 @@
   // Pictures drawn ahead of the moment they're shown wait for a quiet moment, one at a time, so that none of them
   // holds up a frame of whatever is playing.
   const chores = [];
-  let choring = false;
+  let choring = false, visit = 0, onPack = false;
+  let revealWork;
+  const owns = version => onPack && visit === version;
   const whenIdle = window.requestIdleCallback
     ? run => window.requestIdleCallback(run, { timeout:2000 })
     : run => setTimeout(run, 200);
@@ -407,7 +409,8 @@
     if (choring) return;
     choring = true;
     whenIdle(async function next() {
-      try { await chores.shift()(); } catch (error) { setTimeout(() => { throw error; }); }
+      const job = chores.shift();
+      try { if (onPack && job) await job(); } catch (error) { setTimeout(() => { throw error; }); }
       if (chores.length) whenIdle(next);
       else choring = false;
     });
@@ -419,9 +422,9 @@
   // is, on a phone that draws canvases without its graphics chip. The canvas it was drawn on is emptied unless it is
   // kept for something else. `opaque` says nothing shows through the picture, so nothing behind it needs drawing.
   const showing = new WeakMap();
-  function show(canvas, picture, { opaque = false, keep = false } = {}) {
+  function show(canvas, picture, { opaque = false } = {}) {
     const sink = window.createImageBitmap && canvas.getContext('bitmaprenderer', { alpha:!opaque });
-    const spent = () => { if (!keep) picture.width = picture.height = 0; };
+    const spent = () => { picture.width = picture.height = 0; };
     if (!sink) {
       canvas.width = picture.width;
       canvas.height = picture.height;
@@ -432,7 +435,7 @@
     showing.set(canvas, picture);
     return createImageBitmap(picture).then(bitmap => {
       spent();
-      if (showing.get(canvas) !== picture) return bitmap.close();   // a newer picture is on its way
+      if (showing.get(canvas) !== picture || !onPack) { bitmap.close(); return false; }   // a newer picture is on its way
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
       sink.transferFromImageBitmap(bitmap);
@@ -458,61 +461,63 @@
   // drawn at print size is also the picture that Save and Share send, and is kept until that has been made.
   function printFront(card) {
     const width = faceWidth();
-    if (!card.art || card.frontWidth >= width) return;
+    if (!onPack || !card.art || card.frontWidth >= width) return;
     const print = face(card.frontWidth = width);
     renderFront(card, print, ...card.art);
-    const proof = width === TRIM_WIDTH && !card.file && !card.filing;
-    if (proof) card.proof = print;
-    show(card.canvas, print, { keep:proof });
+    show(card.canvas, print);
   }
   // A card's stats face replaces the standard back it came out of the pack with once the cards are out: drawn while
   // its front is showing, it is ready behind it for the first turn.
   function printBack(card) {
     const width = faceWidth();
-    if (!card.art || phase !== 'revealed' || card.backWidth >= width) return;
+    if (!onPack || !card.art || phase !== 'revealed' || card.backWidth >= width) return;
     const print = face(card.backWidth = width);
     renderReverse(card, print, ...card.art);
-    show(card.back.querySelector('canvas'), print).then(() => card.mount.classList.add('has-player-back'));
+    show(card.back.querySelector('canvas'), print).then(shown => { if (shown) card.mount.classList.add('has-player-back'); });
   }
-  // Save and Share send the front at its print size: drawn once more for them where the card on screen is smaller.
+  // Prepare only the displayed card's attachment, so Share can use the next user gesture.
   function printFile(card) {
-    if (!card.art || card.file || card.filing) return;
-    card.filing = true;
-    let print = card.proof;
-    card.proof = null;
-    if (!print) renderFront(card, print = scratch(TRIM_WIDTH, TRIM_HEIGHT), ...card.art);
+    if (!onPack || card !== deck[activeCard] || !card.art || card.file || card.filing) return;
+    const version = visit;
+    card.filing = version;
+    const print = scratch(TRIM_WIDTH, TRIM_HEIGHT);
+    renderFront(card, print, ...card.art);
     print.toBlob(blob => {
-      print.width = print.height = 0;   // hands its memory back at once
-      card.filing = false;
-      if (!blob) return;
+      print.width = print.height = 0;
+      if (card.filing === version) card.filing = null;
+      if (!blob || !owns(version) || card !== deck[activeCard]) return;
       card.file = new File([blob], `${season.slug}-${card.athlete.id}-${season.season}.png`, { type:'image/png' });
       syncCardActions();
     }, 'image/png');
   }
-  // The previous chapter gives the card faces and store time to render before the pack arrives.
-  function preparePack() {
-    if (deck[0].ready) return;
-    film.src = film.dataset.src;
-    const cardArtwork = Promise.all([
-      loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
-      ...['600', '700', '800', '900', 'italic 900'].map(weight => document.fonts.load(`${weight} 32px Barlow`).catch(() => [])),
-    ]);
-    for (const card of deck) {
-      const { athlete } = card;
-      card.ready = Promise.all([loadImage(athlete.action), loadImage(athlete.portrait), cardArtwork])
-        .then(([action, portrait, [logo]]) => {
-          card.art = [action, portrait, logo];
-          if (phase === 'sealed') later(() => printFront(card));
-          else printFront(card);   // art that arrives after the pack is opened is already wanted
-          if (phase === 'revealed') readyCard(card);
-        });
-    }
-    // The first card's picture for Save and Share is made ahead too, so the buttons are live as they arrive. The others
-    // are made as their cards come out.
-    deck[0].ready.then(() => later(() => printFile(deck[0])));
-    later(bakeShop);
+
+  let cardArtwork;
+  function prepareCard(card) {
+    const version = visit;
+    if (!owns(version)) return;
+    card.ready ??= Promise.all([
+      loadImage(card.athlete.action), loadImage(card.athlete.portrait),
+      cardArtwork ??= Promise.all([
+        loadImage(season.artwork?.openingEmblem || season.artwork?.emblem),
+        ...['600', '700', '800', '900', 'italic 900'].map(weight => document.fonts.load(`${weight} 32px Barlow`).catch(() => [])),
+      ]),
+    ]).then(([action, portrait, [logo]]) => {
+      if (owns(version)) card.art = [action, portrait, logo];
+    });
+    return card.ready;
   }
-  const readyCard = card => later(() => { printBack(card); printFile(card); });
+
+  function readyCard(card, exportCard = false) {
+    const version = visit;
+    later(async () => {
+      if (!owns(version)) return;
+      await prepareCard(card);
+      if (!owns(version)) return;
+      printFront(card);
+      if (card === deck[activeCard] || card.angle % 360 === 0) printBack(card);
+      if (exportCard) printFile(card);
+    });
+  }
 
   // ---------- Pictures of what stands still ----------
   // A picture drawn several times smaller, halved a step at a time so that all of it counts toward the result (a canvas
@@ -599,8 +604,9 @@
     if (!width || !height || shopSize === `${width} ${height} ${blur}`) return;
     shopArt ||= Promise.all(['art/pack-team-store.webp', 'art/pack-store-fabric.webp',
       season.artwork?.emblem || season.artwork?.openingEmblem, season.artwork?.cardPack || 'art/athlete-pack.webp'].map(loadImage));
+    const version = visit;
     const [store, fabric, emblem, packArt] = await shopArt;
-    if (!store || !fabric || !packArt) return;
+    if (!owns(version) || !store || !fabric || !packArt) return;
     const canvas = scratch(width * Math.min(1, 2.2 / blur), height * Math.min(1, 2.2 / blur));
     const fine = canvas.width / width;   // canvas pixels to one of the store's
     const ctx = canvas.getContext('2d', { willReadFrequently:true });
@@ -714,7 +720,7 @@
       ctx.putImageData(pixels, 0, 0);
     } catch { return; }   // art from another site that doesn't share its pixels: the store stays as it is
     shopSize = `${width} ${height} ${blur}`;
-    if (await show(shopPicture, canvas, { opaque:true })) shop.classList.add('is-baked');
+    if (await show(shopPicture, canvas, { opaque:true }) && owns(version)) shop.classList.add('is-baked');
   }
 
   // The sealed face stays in the same place even if the phone drops its video decoder.
@@ -993,7 +999,7 @@
     }
   }
 
-  function showCard(index) {
+  function showCard(index, prepareExport = true) {
     if (index < 0 || index >= deck.length) return;
     const changed = activeCard !== index;
     if (changed) {
@@ -1003,7 +1009,9 @@
       if (old.mount.contains(document.activeElement)) turn.focus({ preventScroll:true });
       setSongOpen(old, false);
     }
+    if (changed) deck[activeCard].file = null;
     activeCard = index;
+    if (prepareExport && phase === 'revealed' && !revealWork) readyCard(deck[index], true);
     flight.style.setProperty('--deck-position', index);
     deck.forEach(({ mount, shade }, position) => {
       mount.inert = position !== index;
@@ -1172,12 +1180,15 @@
       peekDeck(335);
     }
     frame.dispatchEvent(new CustomEvent('packrevealed', { detail:slide }));
-    showCard(activeCard);
+    showCard(activeCard, false);
     if (!leaving) cheerForPull(true);
-    // The card showing first, then the ones behind it: each one's stats face and its picture for Save and Share.
-    // They are drawn once the cards behind have fanned out, so the drawing doesn't land in the middle of that.
-    const cards = [deck[activeCard], ...deck.filter((_, index) => index !== activeCard)];
-    setTimeout(() => cards.forEach(readyCard), peeking ? 335 + PEEK_TIME + PEEK_STAGGER * Math.max(0, deck.length - 2) : 0);
+    if (!leaving) {
+      clearTimeout(revealWork);
+      revealWork = setTimeout(() => {
+        revealWork = 0;
+        readyCard(deck[activeCard], true);
+      }, peeking ? 335 + PEEK_TIME + PEEK_STAGGER * Math.max(0, deck.length - 2) : 0);
+    }
     if (!leaving && focusReveal && slide.classList.contains('active')) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll:true });
@@ -1208,7 +1219,10 @@
     }
     slide.classList.add('is-opening');
     if (reduce.matches) { finish(); return; }
-    if (slide.classList.contains('is-filming')) playFilm();
+    if (slide.classList.contains('is-filming')) {
+      if (!film.hasAttribute('src')) film.src = film.dataset.src;
+      playFilm();
+    }
   }
 
   // A finger or the mouse pressing on the sealed pack pushes it in where it's pressed (.is-pack-pressed, --press-x/-y,
@@ -1413,7 +1427,7 @@
   addEventListener('resize', () => {
     clearTimeout(resized);
     resized = setTimeout(() => {
-      if (!deck[0].ready) return;
+      if (!onPack) return;
       later(bakeShop);
       later(() => deck.forEach(card => {
         printFront(card);
@@ -1423,6 +1437,10 @@
   });
   frame.addEventListener('slideleave', event => {
     if (event.detail !== slide) return;
+    onPack = false;
+    clearTimeout(revealWork);
+    revealWork = 0;
+    chores.length = 0;
     clock.cancel(pendingOpen);
     clock.cancel(pullCheer);
     pendingOpen = 0;
@@ -1446,6 +1464,21 @@
     releaseAction();
     resetDeckMotion();
     finish({ leaving:true });
+    if (onPack) return;
+    visit++;
+    cardArtwork = shopArt = null;
+    shopSize = '';
+    shop.classList.remove('is-baked');
+    for (const card of deck) {
+      card.art = card.ready = card.file = card.filing = null;
+      card.frontWidth = card.backWidth = 0;
+      card.mount.classList.remove('has-player-back');
+    }
+    for (const canvas of [shopPicture, ...flight.querySelectorAll('canvas')]) {
+      showing.delete(canvas);
+      canvas.width = canvas.height = 0;
+    }
+    syncCardActions();
   });
   // Still on the sealed pack seven seconds into a visit, as at kickoff (kickoff.js), the screen dims under "Tap to
   // open" and the hand (.is-hinting, athlete-pack.css) until the pack is opened or the viewer moves on. Counted afresh
@@ -1472,8 +1505,11 @@
   // stays until the next visit, so the pack's entrance keeps its timing all the way through.
   let visited = false;
   frame.addEventListener('slideenter', event => {
-    if (event.detail === slide.previousElementSibling || event.detail === slide) preparePack();
     if (event.detail !== slide) return;
+    onPack = true;
+    readyCard(deck[activeCard], phase === 'revealed');
+    for (const card of deck) if (card !== deck[activeCard]) readyCard(card);
+    later(bakeShop);
     if (!visited && !reduce.matches) loadImage('art/pack-opening-mask.webp').then(image => { matteReady = Boolean(image); });
     actions.hidden = phase !== 'revealed';
     slide.classList.toggle('is-returning', phase === 'revealed');

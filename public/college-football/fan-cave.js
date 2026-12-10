@@ -369,7 +369,7 @@ function seatMascotPlush(plush) {
   return tile;
 }
 
-export async function renderFanCave(season, roomUrl, stadium, loadArt) {
+export async function renderFanCave(season, roomUrl, stadium, loadArt, current) {
   const [room, mask, screen, emblem, helmetMap, helmetDecal, coolerMap, chainMap, balloons, plush, lightMap] = await Promise.all([
     loadArt(roomUrl), loadArt('art/loadout/fan-cave-blanket-mask.png'),
     screenContent(season, stadium, loadArt),
@@ -384,7 +384,7 @@ export async function renderFanCave(season, roomUrl, stadium, loadArt) {
   ]);
   if (!room) return null;
   // Dressed and lit a little at a time, between the frames of the chapter on screen.
-  const pause = slicer();
+  const pause = slicer(current);
   await pause();
   const canvas = canvasAt(room.width, room.height);
   const ink = canvas.getContext('2d');

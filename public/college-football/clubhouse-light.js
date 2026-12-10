@@ -331,7 +331,19 @@ export function lightClubhouse(pan, clock, still, clip) {
     dust.style.transform = `translate3d(${-x}px,${-y}px,0)`;
     if (visible) draw();
   }
-  perf.onChange(() => { if (width) setView(left, top, width, height, scale * W); });
+  const stopPerf = perf.onChange(() => { if (width) setView(left, top, width, height, scale * W); });
+  setView.dispose = () => {
+    clock.cancel(job);
+    observer.disconnect();
+    stopPerf();
+    document.removeEventListener('visibilitychange', sync);
+    reduced.removeEventListener('change', sync);
+    tv.dispose();
+    for (const canvas of [rays, dust, fine, soft]) {
+      canvas.width = canvas.height = 0;
+      canvas.remove();
+    }
+  };
   sync();
   return setView;
 }

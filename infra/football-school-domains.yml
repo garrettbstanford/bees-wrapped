@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: HTTPS front door for the BYU and Utah State football recaps
+Description: HTTPS front door for the BYU, Utah State and Southern Utah football recaps
 Parameters:
   CertificateArn: {Type: String}
+  SuuCertificateArn: {Type: String}
   HostedZoneId: {Type: 'AWS::Route53::HostedZone::Id', Default: Z03435842YZFE6ZII6PY1}
 Resources:
   Api:
@@ -83,3 +84,24 @@ Resources:
         DNSName: !GetAtt UsuDomain.RegionalDomainName
         HostedZoneId: !GetAtt UsuDomain.RegionalHostedZoneId
         EvaluateTargetHealth: false
+  SuuDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: suu.builtbyaether.com
+      DomainNameConfigurations:
+        - CertificateArn: !Ref SuuCertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+  SuuMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Properties:
+      ApiId: !Ref Api
+      DomainName: !Ref SuuDomain
+      Stage: !Ref Stage
+Outputs:
+  SuuTarget:
+    Value: !GetAtt SuuDomain.RegionalDomainName
+  SuuTargetZone:
+    Value: !GetAtt SuuDomain.RegionalHostedZoneId
+  HostedZoneId:
+    Value: !Ref HostedZoneId

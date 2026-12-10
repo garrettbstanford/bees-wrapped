@@ -60,7 +60,6 @@
   const beat = Object.fromEntries([...slide.querySelectorAll('[data-heroes]')].map(el => [el.dataset.heroes, el]));
   const players = new Map((season.athletes ?? []).map(athlete => [athlete.name.toLowerCase(), athlete]));
   const perf = window.storyPerf;
-  const idle = task => window.requestIdleCallback ? requestIdleCallback(task, { timeout:1500 }) : setTimeout(task, 120);
   // A picture to paint from, and a promise that settles once it has loaded or failed.
   function art(path) {
     const image = new Image();
@@ -75,8 +74,8 @@
   // isn't blurring a screen of photograph under every frame of smoke and cards. A second copy has the emblem
   // dimmed, for the summary, where it sits behind the title.
   const room = find('.heroes-locker-room');
-  const [roomArt, roomReady] = art('art/gameday-heroes-locker-room.webp');
-  const [emblemArt, emblemReady] = art(season.artwork?.emblem || season.artwork?.openingEmblem);
+  let roomArt, emblemArt, smokeArt, sceneVisit = 0;
+  const roomCanvases = [...room.querySelectorAll('canvas')];
   const roomWidth = () => Math.max(frame.clientWidth, .5628 * frame.clientHeight);
   // how soft the room is, as a share of its width: 1.4% of the screen's, between 3 and 7 px
   const roomSoftness = () => Math.min(7, Math.max(3, .014 * frame.clientWidth)) / roomWidth();
@@ -133,33 +132,28 @@
     window.storyTheme.softenCanvas(ctx, roomSoftness() * width);
   }
 
-  // Each copy is a task of its own, in idle time unless the chapter is already up.
   function paintRooms() {
-    if (!roomArt.naturalWidth || !frame.clientWidth) return;
+    if (!slide.classList.contains('active') || !roomArt?.naturalWidth || !frame.clientWidth) return;
     paintedSoftness = roomSoftness();
-    const later = task => slide.classList.contains('active') ? task() : idle(task);
-    later(() => {
-      paintRoom(find('.heroes-locker-lit'), 1);
-      later(() => paintRoom(find('.heroes-locker-dim'), .45));
+    roomCanvases.forEach((canvas, index) => {
+      canvas.width = 320;
+      canvas.height = 569;
+      paintRoom(canvas, index ? .45 : 1);
     });
   }
-  Promise.all([roomReady, emblemReady]).then(() => {
-    // The room's softness follows the screen's shape. Paint it again when that has changed enough to see.
-    new ResizeObserver(() => {
-      if (Math.abs(roomSoftness() / paintedSoftness - 1) > .08) paintRooms();
-    }).observe(frame);
+  const roomResize = new ResizeObserver(() => {
+    if (Math.abs(roomSoftness() / paintedSoftness - 1) > .08) paintRooms();
   });
 
   // ---------- The smoke ----------
   // Two sheets of one picture drift over the floor. Each is painted once, already faded out toward its top, so the
   // phone slides two finished pictures. (The fade was a mask over both sheets, cut again on every frame.)
   // A sheet is drawn no finer than the picture or than this phone draws.
-  const [smokeArt, smokeReady] = art(season.gamedayHeroes?.fog || 'art/gameday-heroes-smoke.webp');
   const smokeSheets = [...find('.heroes-fog').children];
   // where the floor's fade, 4% to 39% of its height, falls on each sheet midway through its drift
   const smokeFades = [[.1, .42], [0, .3]];
   function paintSmoke() {
-    if (!smokeArt.naturalWidth) return;
+    if (!slide.classList.contains('active') || !smokeArt?.naturalWidth) return;
     smokeSheets.forEach((sheet, i) => {
       const width = sheet.clientWidth, height = sheet.clientHeight;
       if (!width || !height) return;
@@ -179,10 +173,27 @@
       ctx.fillRect(0, 0, sheet.width, sheet.height);
     });
   }
-  smokeReady.then(() => {
-    new ResizeObserver(paintSmoke).observe(find('.heroes-fog'));
-    perf.onChange(paintSmoke);
-  });
+  const smokeResize = new ResizeObserver(paintSmoke);
+  perf.onChange(paintSmoke);
+  function prepareSceneArt() {
+    const version = ++sceneVisit;
+    const [roomImage, roomReady] = art('art/gameday-heroes-locker-room.webp');
+    const [emblemImage, emblemReady] = art(season.artwork?.emblem || season.artwork?.openingEmblem);
+    const [smokeImage, smokeReady] = art(season.gamedayHeroes?.fog || 'art/gameday-heroes-smoke.webp');
+    Promise.all([roomReady, emblemReady]).then(() => {
+      if (version !== sceneVisit) return;
+      roomArt = roomImage;
+      emblemArt = emblemImage;
+      roomResize.observe(frame);
+      paintRooms();
+    });
+    smokeReady.then(() => {
+      if (version !== sceneVisit) return;
+      smokeArt = smokeImage;
+      smokeResize.observe(find('.heroes-fog'));
+      paintSmoke();
+    });
+  }
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -606,7 +617,12 @@
     start();
   });
   if (root.classList.contains('is-loading')) loading.observe(root, { attributes:true, attributeFilter:['class'] });
-  frame.addEventListener('slideenter', ({ detail }) => { if (detail === slide) start(); });
+  frame.addEventListener('slideenter', ({ detail }) => {
+    if (detail !== slide) return;
+    prepareSceneArt();
+    start();
+    if (phase === 'summary' && !shareFile) prepareShare();
+  });
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail !== slide) return;
     holdArrow(false);
@@ -618,14 +634,22 @@
   // Coming back goes on to the teaser (start), so the opening is put away once the chapter has finished travelling
   // off the screen (app.js), or at once on a quick return, which ends that travel.
   slide.addEventListener('slidehidden', () => {
-    if (phase === 'opening' && !slide.classList.contains('active')) beat.opening.hidden = true;
+    if (slide.classList.contains('active')) return;
+    if (phase === 'opening') beat.opening.hidden = true;
+    sceneVisit++;
+    roomResize.disconnect();
+    smokeResize.disconnect();
+    roomArt = emblemArt = smokeArt = null;
+    for (const canvas of [...roomCanvases, ...smokeSheets]) canvas.width = canvas.height = 0;
   });
   start();
 
   async function prepareShare() {
+    const version = sceneVisit;
     const pictures = [...lineup.querySelectorAll('li')].map(row => row.querySelector('img'));
     await Promise.all(pictures.map(image => image?.decode().catch(() => {})));
     if (document.fonts) await document.fonts.ready;
+    if (version !== sceneVisit || !slide.classList.contains('active')) return;
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1440;
@@ -679,7 +703,8 @@
       ctx.fillText(hero.name.toUpperCase(), x + 195, y + 125, 655);
     });
     canvas.toBlob(blob => {
-      if (blob) shareFile = new File([blob], 'gameday-heroes.png', { type:'image/png' });
+      canvas.width = canvas.height = 0;
+      if (blob && version === sceneVisit) shareFile = new File([blob], 'gameday-heroes.png', { type:'image/png' });
     }, 'image/png');
   }
 

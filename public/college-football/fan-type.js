@@ -266,7 +266,16 @@
   }).observe(wheelWindow);
   perf?.onChange(() => { if (built) prepare(); });
   frame.addEventListener('slideenter', ({ detail }) => {
-    if (detail === slide.previousElementSibling || detail === slide) prepare();
+    if (detail === slide) prepare();
+  });
+  frame.addEventListener('slidehidden', ({detail}) => {
+    if (detail !== slide || slide.classList.contains('active')) return;
+    building = null;
+    built = '';
+    for (const surface of [canvas, rim, glint, pieces?.before, pieces?.after, pieces?.over]) {
+      if (surface) surface.width = surface.height = 0;
+    }
+    pieces = null;
   });
   document.fonts.load('italic 900 46px Barlow').catch(() => {}).then(() => {
     fontsSettled = true;

@@ -28,6 +28,66 @@
   const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey)
     ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
   const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
+  // The current tab can recover from a discarded document. Use the same chapter keys as shared links.
+  const recoveryKey = (() => {
+    if (!theme || shared) return null;
+    const season = window.footballSeason;
+    const fan = window.footballFan;
+    let scope = 2166136261;
+    for (const char of JSON.stringify([location.pathname, location.search, location.hash,
+      season.slug, season.season, fan.id ?? fan.name ?? ''])) scope = Math.imul(scope ^ char.charCodeAt(0), 16777619);
+    return `wrapped:resume:v1:${scope >>> 0}`;
+  })();
+  let recovered;
+  if (recoveryKey) {
+    try { recovered = JSON.parse(sessionStorage.getItem(recoveryKey)); } catch {}
+  }
+  const recoveryIndex = slides.findIndex(slide => slide.classList.contains('s-' + recovered?.chapter));
+  const recovery = recoveryIndex >= 0 ? recovered : null;
+  let interruptionChapter = recovery?.chapter;
+  let interruptions = recovery ? Math.min(2, (Number(recovery.interruptions) || 0) + 1) : 0;
+  function clearRecapProgress() {
+    if (!recoveryKey) return;
+    try { sessionStorage.removeItem(recoveryKey); } catch {}
+    interruptions = 0;
+    interruptionChapter = null;
+  }
+  function checkpoint() {
+    if (!recoveryKey || closed || !slides[cur].matches('.slide:not(.opening-chapter)')) return;
+    const chapter = keyOf(slides[cur]);
+    if (chapter !== interruptionChapter) {
+      interruptions = 0;
+      interruptionChapter = chapter;
+    }
+    try {
+      sessionStorage.setItem(recoveryKey, JSON.stringify({ chapter, interruptions,
+        jersey: theme.jerseyProgress?.read(), loadout: theme.loadoutProgress?.read() }));
+    } catch {}
+  }
+  if (theme) {
+    theme.clearRecapProgress = clearRecapProgress;
+    frame.addEventListener('recapchoice', checkpoint);
+    frame.addEventListener('slideenter', checkpoint);
+  }
+
+  // Optional, tab-only history for comparing a new document with an in-page trip to the cover.
+  if (theme && new URLSearchParams(location.search).has('recaptrace')) {
+    const traceKey = 'wrapped:recaptrace';
+    let trace = [];
+    try { trace = JSON.parse(sessionStorage.getItem(traceKey)) || []; } catch {}
+    const note = (event, chapter) => {
+      trace.push({ event, chapter, at: Date.now(), document: performance.timeOrigin });
+      if (trace.length > 80) trace.splice(0, trace.length - 80);
+      try { sessionStorage.setItem(traceKey, JSON.stringify(trace)); } catch {}
+    };
+    window.recapTrace = trace;
+    note(performance.getEntriesByType('navigation')[0]?.type || 'load');
+    frame.addEventListener('slideenter', ({detail}) => note('enter', keyOf(detail)));
+    frame.addEventListener('slideleave', ({detail}) => note('leave', keyOf(detail)));
+    frame.addEventListener('recapcover', () => note('cover'));
+    addEventListener('pagehide', ({persisted}) => note(persisted ? 'cached' : 'pagehide', keyOf(slides[cur])));
+  }
+
   function shareUrl() {
     if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
     const key = keyOf(slides[cur]);
@@ -383,6 +443,14 @@
   }
   function loadCutFrames(video) {
     const canvas = video.parentElement.querySelector('canvas');
+    if (canvas && !canvas.width && canvas.dataset.tileWidth) {
+      canvas.width = Number(canvas.dataset.tileWidth);
+      canvas.height = Number(canvas.dataset.tileHeight);
+    }
+    if (canvas) {
+      canvas.dataset.tileWidth = canvas.width;
+      canvas.dataset.tileHeight = canvas.height;
+    }
     const context = canvas?.getContext('2d');
     if (!context) return null;
     const image = new Image();
@@ -411,7 +479,11 @@
     handoffWait = 0;
   }
   function attachVideoSource(video) {
-    if (!video.hasAttribute('src') && video.dataset.src) video.src = video.dataset.src;
+    if (!video.hasAttribute('src') && video.dataset.src) {
+      video.src = video.dataset.src;
+      const time = Number(video.dataset.parkedTime);
+      if (time > 0) video.currentTime = time;
+    }
   }
   function playHandoff(video) {
     attachVideoSource(video);
@@ -658,9 +730,19 @@
         leaving.querySelector(':scope > .moment-content').inert = false;
       }
       leaving.querySelectorAll('.cut-using-frames').forEach(cut => cut.classList.remove('cut-using-frames'));
-      for (const video of leaving.querySelectorAll('.opening-athlete-cut video[data-src][src], .moment-cut video[data-src][src]')) {
-        video.removeAttribute('src');
-        video.load();
+      if (theme && leaving !== slides[i]) {
+        for (const video of leaving.querySelectorAll('video[data-src][src]')) {
+          if (video.matches('.coach-video') && leaving.classList.contains('has-video-started')) {
+            video.dataset.parkedTime = video.currentTime;
+          }
+          const src = video.getAttribute('src');
+          video.removeAttribute('src');
+          video.load();
+          if (src.startsWith('blob:') && src !== video.dataset.src) URL.revokeObjectURL(src);
+        }
+        for (const canvas of leaving.querySelectorAll('.opening-athlete-cut canvas,.moment-cut canvas')) {
+          canvas.width = canvas.height = 0;
+        }
       }
       surface?.remove();
       stadiumFrame?.remove();
@@ -698,7 +780,7 @@
         (leaving.matches('.s-merch') && slides[i].matches('.s-next.has-custom-finale')));
       const entry = slides[i].querySelector(':scope > .moment-cut video');
       const takesCut = chapterCut ? !fromCover && !direct && i === cur + 1 && entry?.dataset.entryClip === keyOf(leaving) &&
-        !frame.matches('.film-handoff,.field-handoff,.attendance-handoff,.coach-finale-handoff,.merch-handoff') : i > cur || fromCover;
+        !frame.matches('.film-handoff,.field-handoff,.attendance-handoff,.coach-finale-handoff,.merch-handoff') : !direct && (i > cur || fromCover);
       frame.classList.toggle('moment-handoff', !shared && !reduceMotion && takesCut && !playedCuts.has(slides[i]) && !!entry);
     }
     const hasCut = !!handoffVideoOf(i);
@@ -743,7 +825,8 @@
     } else if (announcement && (fromCover || !sameSlide)) {
       announcement.textContent = slides[cur].getAttribute('aria-label') || '';
     }
-    warm(slides[cur]); warm(slides[cur + 1]);
+    if (!theme || !closed) warm(slides[cur]);
+    if (!theme) warm(slides[cur + 1]);
     // An image is wanted once the viewer could ask for it: the fan type's in its chapter, the recap's past the kickoff
     // (the Share button is hidden until the viewer moves on from it)
     if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan', SHARE_SOON);
@@ -2355,6 +2438,7 @@
   }
   function showPicker() {
     frame.classList.add('is-picking');
+    if (theme) frame.dispatchEvent(new Event('recapcover'));
     if (theme) {
       slides[cur].inert = true;
       segs.forEach((seg, k) => {
@@ -2369,10 +2453,21 @@
   const focusPicker = () => frame.querySelector('.choice').focus({ preventScroll: true });
   const curtain = frame.querySelector('.recap-curtain');
   let pickerTimer, curtainTimer;
+  function returnToRecapCover() {
+    if (frame.classList.contains('is-picking')) return;
+    if (theme) {
+      const chapter = slides[cur];
+      frame.dispatchEvent(new CustomEvent('slideleave', {detail:chapter}));
+      chapter.classList.remove('active', 'is-exiting');
+      videoOf(cur)?.pause();
+      chapter.dispatchEvent(new CustomEvent('slidehidden', {bubbles:true, detail:chapter}));
+    }
+    showPicker();
+  }
   function finishClose() {
     clearTimeout(pickerTimer);
     clearTimeout(curtainTimer);
-    if (!frame.classList.contains('is-picking')) showPicker();
+    returnToRecapCover();
     if (curtain) curtain.hidden = true;
     frame.classList.remove('is-curtain-up');
     frame.inert = false;
@@ -2387,6 +2482,7 @@
   addEventListener('pagehide', finishInterruptedClose);
   closeButton.addEventListener('click', () => {
     if (closed || closeButton.disabled) return;
+    clearRecapProgress();
     if (theme && shared) {
       const coverUrl = new URL(location.href);
       coverUrl.searchParams.delete('s');
@@ -2398,12 +2494,13 @@
       curtain.hidden = false;
       frame.classList.add('is-curtain-up');   // the curtain is up: styles that depend on it key on the frame, not :has()
       // Switch under solid black. Returning control does not depend on a compositor animation finishing.
-      pickerTimer = setTimeout(showPicker, 400);
+      pickerTimer = setTimeout(returnToRecapCover, 400);
       curtainTimer = setTimeout(finishClose, 1400);
     } else finishClose();
     stopStory();
   });
   function startStory(index = 0) {
+    clearRecapProgress();
     // Straight back to the start: .snap turns the slide transition off, so the slides in between
     // don't sweep past on the way. It stays on until the next frame, which is when the finale
     // backdrop (slides.js) has gone too.
@@ -2455,7 +2552,36 @@
     closed = false;
     go(sharedIndex);
     setTimeout(() => shareCard.prepare('season', SHARE_SOON), 1500);   // the one chapter is up, with its Share button
+  } else if (recovery && !clipEl) {
+    document.documentElement.classList.remove('is-loading');
+    dispatchEvent(new Event('wrappedopeningloaded'));
+    if (interruptions >= 2) {
+      window.storyPerf?.lower('chapter-recovery', 0);
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.className = 'recap-recovery-skip';
+      skip.textContent = recoveryIndex < slides.length - 1 ? 'Skip this chapter' : 'Back to start';
+      skip.addEventListener('click', () => {
+        skip.remove();
+        if (recoveryIndex < slides.length - 1) go(recoveryIndex + 1, true, false, true);
+        else { clearRecapProgress(); stopStory(); returnToRecapCover(); }
+      });
+      frame.append(skip);
+      frame.addEventListener('slideleave', ({detail}) => {
+        if (detail === slides[recoveryIndex]) skip.remove();
+      });
+    }
+    // Apply choices before the destination's first render. Suppress writes until that chapter enters.
+    closed = true;
+    theme.jerseyProgress?.restore(recovery.jersey);
+    theme.loadoutProgress?.restore(recovery.loadout);
+    closed = false;
+    sound.begin(null);
+    frame.classList.add('snap');
+    go(recoveryIndex, true, false, true);
+    requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove('snap')));
   } else {
+    if (theme) closed = true;
     go(0);
     stopStory();
     showPicker();

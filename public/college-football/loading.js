@@ -160,10 +160,10 @@
   };
   let timeout = setTimeout(atLimit, Math.max(0, (document.body?.dataset.loadRecap ? 20000 : 8000) - performance.now()));
   const retainedImages = [];
-  const imageReady = (src, decode = true) => new Promise(resolve => {
+  const imageReady = src => new Promise(resolve => {
     const image = new Image();
-    if (decode) retainedImages.push(image);
-    image.onload = () => { if (decode && image.decode) image.decode().catch(() => {}).finally(resolve); else resolve(); };
+    retainedImages.push(image);
+    image.onload = () => { if (image.decode) image.decode().catch(() => {}).finally(resolve); else resolve(); };
     image.onerror = resolve;
     image.src = src;
   });
@@ -187,10 +187,7 @@
       if (video.currentTime > 0 || !video.paused) return;
       // season.js leaves the opening film without an address (only data-src) so it isn't fetched twice.
       if (new URL(video.currentSrc || video.src || video.dataset.src || '', location.href).href !== new URL(path, location.href).href) return;
-      // A blob URL on src can start a decoder even with preload="none".
-      // Give later chapters the encoded clip without attaching it to the player yet.
-      if (onProgress) video.src = url ??= URL.createObjectURL(blob);
-      else if (!video.hasAttribute('src')) video.dataset.src = url ??= URL.createObjectURL(blob);
+      video.src = url ??= URL.createObjectURL(blob);
     });
   }, error => {
     // No local copy is coming, so a video that was waiting for one streams from the site instead.
@@ -199,16 +196,6 @@
     });
     throw error;
   });
-  // Once the recap is open, fetch the rest of the story one slide at a time, in story order.
-  const loadLater = async groups => {
-    for (const group of groups) {
-      await Promise.allSettled([
-        ...(group.images || []).map(src => imageReady(src, false)),
-        ...(group.videos || []).map(path => videoReady(path)),
-        ...(group.pages || []).map(page => fetch(page).then(response => response.blob())),
-      ]);
-    }
-  };
   const start = async () => {
     const isRecap = document.body.dataset.loadRecap === 'true';
     const fonts = document.fonts ? Promise.allSettled([
@@ -245,7 +232,6 @@
     dispatchEvent(new Event('wrappedopeningloaded'));   // sound.js fetches the music from here
     reveal();
     retainedImages.length = 0;
-    if (assets?.later) loadLater(assets.later);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();

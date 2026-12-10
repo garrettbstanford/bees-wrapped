@@ -56,23 +56,22 @@
     current?.classList.replace('is-current', 'is-previous');
     next.classList.add('is-current', 'is-sliding');
   }
-  const mountBackdrop = () => {
-    backdropLoad ??= import(backdropModule)
-      .then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors,
-        schoolEmblem ? new URL(schoolEmblem, base) : null))
-      .catch(() => {});
-  };
   frame.addEventListener('slideenter', ({ detail }) => {
-    // The photos are painted during the chapter before, once its own entrance has played, so they are ready
-    // behind this chapter as it slides in rather than painted as it does.
-    if (detail === slide.previousElementSibling && !backdropLoad) setTimeout(mountBackdrop, 1500);
     if (detail !== slide) return;
-    mountBackdrop();
+    if (!backdropLoad) {
+      const {signal} = backdropLoad = new AbortController();
+      import(backdropModule).then(({ mountGamedayBackdrops }) => mountGamedayBackdrops(backdrop, season.colors,
+        schoolEmblem ? new URL(schoolEmblem, base) : null, signal)).catch(() => {});
+    }
     clearInterval(backdropTimer);
     backdropTimer = setInterval(advanceBackdrop, 4500);
   });
   frame.addEventListener('slideleave', ({ detail }) => {
     if (detail === slide) clearInterval(backdropTimer);
+  });
+  slide.addEventListener('slidehidden', () => {
+    backdropLoad?.abort();
+    backdropLoad = null;
   });
 
   function renderPhoto() {

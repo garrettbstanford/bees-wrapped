@@ -17,7 +17,7 @@ Point the same build command at the full local review packet to see the reviewed
 
 Run `npm run deploy:usu` to build and publish the full local review packet. To publish the versioned Maverik Stadium sample, use `npm run deploy:usu -- --sample`. Both use the same school domain and [private release storage](../../README.md#byu-football-wrapped).
 
-Share `https://usuwrapped.builtbyaether.com/?preview=<key>` with reviewers, using the value from `.deploy/utah-state-preview-key`. A deploy from another machine preserves the current invite when the local key file is absent. Opening the link establishes a browser session for the recap and its media.
+After the [gated rollout](../../README.md#private-team-demos), share `https://usuwrapped.builtbyaether.com/` with reviewers and give them the four-digit Utah State code. Use `npm run demo:code -- usu --show` on the machine that created the current code. Successful entry establishes a browser session for the recap and its media. The previous `?preview=` invite is retired by this rollout.
 
 ## Sources and preview choices
 

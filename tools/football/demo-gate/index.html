@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" style="--background:{{BACKGROUND}};--deep:{{DEEP}};--accent:{{ACCENT}};--ink:{{INK}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="{{BACKGROUND}}">
+  <title>{{TEAM}} Season Wrapped | Private Demo</title>
+  {{ICON}}
+  <link rel="stylesheet" href="/_demo/gate.css">
+  <script src="/_demo/gate.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="ticket" aria-labelledby="gate-title">
+      <header class="identity">
+        {{MARK}}
+        <div><p class="team">{{TEAM}} Football</p><p class="eyebrow">Private team demo</p></div>
+      </header>
+      <h1 id="gate-title">Season <span>Wrapped</span></h1>
+      <p class="intro" id="gate-help">Enter the four-digit code from your invitation.</p>
+      <form>
+        <label for="demo-code">Access code</label>
+        <div class="pin">
+          <input id="demo-code" type="password" inputmode="numeric" autocomplete="off" required
+            pattern="[0-9]{4}" aria-describedby="gate-help gate-status">
+          <div class="digits" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <button disabled>Open demo <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <p class="status" id="gate-status" role="status" aria-live="polite"></p>
+        <noscript><p>Turn on JavaScript to enter your access code.</p></noscript>
+      </form>
+    </section>
+    <p class="credit">Season Wrapped <span></span> Built by Aether</p>
+  </main>
+</body>
+</html>

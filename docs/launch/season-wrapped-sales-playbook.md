@@ -173,9 +173,9 @@ BYU's purchasing form says competitive bidding is required for purchases of $10,
 
 ### Demo and quote links
 
-The [SUU demo](https://suu.builtbyaether.com/), [BYU regular-season preview](https://suu.builtbyaether.com/byu-preview/), [interim marketing page](https://suu.builtbyaether.com/season-wrapped/) and [quote form](https://suu.builtbyaether.com/college-football/pricing.html) returned HTTP 200 on December 8. The quote API responded to the browser preflight. A submitted lead and mobile playback still need a first-person check.
+For one-to-one reviews, use the [SUU demo](https://suu.builtbyaether.com/), [BYU regular-season demo](https://byuwrapped.builtbyaether.com/) or [Utah State demo](https://usuwrapped.builtbyaether.com/). Once the gated release is live, give reviewers their school’s four-digit code in the invitation. Do not embed the code in a link or a public sales page. Before each send, verify the code and playback on a phone. The [interim marketing page](https://suu.builtbyaether.com/season-wrapped/) and [quote form](https://suu.builtbyaether.com/college-football/pricing.html) remain public.
 
-Use the school-specific links in approved one-to-one conversations. For broader outbound, use a cleared fictional showcase and the copy in this playbook. The interim landing page still shows SUU marks and links its demo to SUU. Update the broader sales page to distinguish the personal invitation from a separately shareable card or link before sending it widely. The dedicated Season Wrapped domain did not resolve during this check.
+For broader outbound, use a cleared fictional showcase and the copy in this playbook. Distinguish a personal team invitation from a separately shareable card or public example.
 
 ### Demo narration
 

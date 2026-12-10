@@ -398,26 +398,43 @@
       const size = `${scene.clientWidth}x${scene.clientHeight}`;
       if (size === sceneSize) return;
       sceneSize = size;
+      const version = bakes;
       decalsPrinted.then(() => Promise.all([
         decoded(urlOf(getComputedStyle(scene).backgroundImage)),
         ...[...scene.querySelectorAll('.rivalry-shell')].map(shell => {
           const style = getComputedStyle(shell);
           return decoded(urlOf(style.maskImage || style.webkitMaskImage)).catch(() => null);
         }),
-      ])).then(([photo, ...masks]) => idle(() => paintScene(photo, masks)), () => {});
+      ])).then(([photo, ...masks]) => idle(() => {
+        if (version === bakes && moment.classList.contains('active')) paintScene(photo, masks);
+      }), () => {});
     }
-    // Drawn as the chapter before it opens, when the phone is idle, and again for a new size (a turned phone)
     let bakeSoon = 0;
-    function prepareScene({ detail }) {
-      if (detail !== moment && detail !== moment.previousElementSibling) return;
-      frame.removeEventListener('slideenter', prepareScene);
-      idle(bakeScene);
-      new ResizeObserver(() => {
-        if (!sceneSize || bakeSoon) return;
-        bakeSoon = idle(() => { bakeSoon = 0; bakeScene(); });
-      }).observe(scene);
-    }
-    frame.addEventListener('slideenter', prepareScene);
+    const resize = new ResizeObserver(() => {
+      if (!moment.classList.contains('active') || bakeSoon) return;
+      bakeSoon = idle(() => {
+        bakeSoon = 0;
+        if (moment.classList.contains('active')) bakeScene();
+      });
+    });
+    frame.addEventListener('slideenter', ({detail}) => {
+      if (detail === moment) resize.observe(scene);
+    });
+    moment.addEventListener('slidehidden', () => {
+      if (moment.classList.contains('active')) return;
+      resize.disconnect();
+      if (window.cancelIdleCallback) cancelIdleCallback(bakeSoon);
+      else clearTimeout(bakeSoon);
+      bakeSoon = 0;
+      bakes++;
+      sceneSize = '';
+      if (picture) {
+        release(picture.getContext('2d'));
+        picture.remove();
+        picture = null;
+      }
+      scene.classList.remove('is-baked');
+    });
 
     let videoId = '';
     try {
@@ -1124,6 +1141,7 @@
       if (relive) {
         relive.href = location.href.split('#')[0];
         relive.target = '_top';
+        relive.addEventListener('click', () => window.storyTheme.clearRecapProgress?.());
       }
       const tickets = doc.getElementById('explore-tickets');
       if (tickets) {
