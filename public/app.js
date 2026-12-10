@@ -216,6 +216,8 @@
   let handoffTime = 0, handoffWait = 0, openingTime = 0, openingWait = 0;
   let handoffFallback = null, openingFallback = null;
   let openingCutVideo = null, openingCutFrames = null;
+  const openingCutDownloads = new Map();
+  let openingCutMode = '', openingCutLead = 0, openingCutStillTime = 0, openingCutFrameRequest = null;
   let openingCutTime = 0, openingCutWait = 0;
   let openingCards = [];
   const openingLeadDuration = 3400;
@@ -367,6 +369,39 @@
     if (meter) cards.dataset.meterLevel = meter;
     else delete cards.dataset.meterLevel;
   }
+  // Warm only the short cuts used between opening titles, and keep them encoded until they are shown.
+  function prepareOpeningCuts() {
+    if (reduceMotion || shared) return;
+    for (const video of frame.querySelectorAll('.opening-athlete-cut video[data-src]')) {
+      const still = video.parentElement.querySelector('.opening-cut-still');
+      if (still && !still.hasAttribute('src')) still.src = still.dataset.src;
+      if (openingCutDownloads.has(video) || video.hasAttribute('src')) continue;
+      const controller = new AbortController();
+      const download = { controller, pending:true, blob:null };
+      openingCutDownloads.set(video, download);
+      fetch(video.dataset.src, { signal:controller.signal, priority:'low' }).then(response => {
+        if (response.ok) return response.blob();
+      }).then(blob => { download.blob = blob; }, () => {}).finally(() => {
+        download.pending = false;
+        if (openingCutDownloads.get(video) === download && openingCutVideo === video && !closed && !paused && !document.hidden) {
+          playOpeningCut();
+        }
+      });
+    }
+  }
+  function releaseOpeningCutDownload(video) {
+    const download = openingCutDownloads.get(video);
+    openingCutDownloads.delete(video);
+    download?.controller.abort();
+  }
+  function releaseOpeningCutDownloads() {
+    for (const video of openingCutDownloads.keys()) releaseOpeningCutDownload(video);
+  }
+  function prepareOpeningCover() {
+    if (frame.classList.contains('is-picking')) prepareOpeningCuts();
+  }
+  if (theme) addEventListener('wrappedopeningloaded', prepareOpeningCover);
+
   function showOpeningCard(video) {
     const card = openingCards[openingCardIndex++];
     card.classList.remove('awaiting-player-frame');
@@ -379,8 +414,9 @@
       // Reused chapter cuts keep their fifteen-frame beat. Dedicated opening cuts can show the whole clip.
       const excerptMs = Number(card.dataset.duration) || 625;
       openingCardDuration = Math.min(excerptMs, openingCutVideo.duration * 1000 || excerptMs);
-      openingCutVideo.currentTime = 0;
-      openingCutTime = openingCutWait = 0;
+      openingCutMode = 'waiting';
+      card.dataset.cutMedia = openingCutMode;
+      openingCutLead = openingCutStillTime = openingCutTime = openingCutWait = 0;
     }
     // The film starts under the greeting once its words have landed (about 0.9s into its 3.2s), and the black behind
     // them fades to show it (greeting-reveal-film, football.css), so the words stay up over its first two seconds.
@@ -400,22 +436,95 @@
     if (openingCutVideo) playOpeningCut();
   }
   function stopOpeningCut(keepPicture = false) {
-    if (!openingCutVideo) return;
-    openingCutVideo.pause();
-    if (!keepPicture) openingCutVideo.parentElement.classList.remove('cut-using-frames');
+    const video = openingCutVideo;
+    if (!video) return;
+    video.pause();
+    if (openingCutFrameRequest !== null) video.cancelVideoFrameCallback(openingCutFrameRequest);
+    openingCutFrameRequest = null;
+    releaseOpeningCutDownload(video);
+    if (!keepPicture) {
+      const card = video.parentElement;
+      card.classList.remove('cut-using-frames');
+      delete card.dataset.cutMedia;
+      const src = video.getAttribute('src');
+      if (src) {
+        video.removeAttribute('src');
+        video.load();
+        if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+      }
+      const canvas = card.querySelector('canvas');
+      if (canvas) canvas.width = canvas.height = 0;
+    }
     openingCutVideo = null;
     openingCutFrames = null;
+    openingCutMode = '';
   }
   function useOpeningCutFrames(video) {
-    if (video !== openingCutVideo || openingCutFrames) return;
-    openingCutFrames = loadCutFrames(video);
-    if (!openingCutFrames) openingCardRemaining = 1;
+    if (video !== openingCutVideo || openingCutFrames || openingCutMode === 'still') return;
+    openingCutFrames = loadCutFrames(video, false);
   }
   function playOpeningCut() {
     const video = openingCutVideo;
-    if (openingCutFrames) return;
-    attachVideoSource(video);
+    if (!video || openingCutMode === 'frames' || openingCutMode === 'still') return;
+    const download = openingCutDownloads.get(video);
+    if (download?.pending) return;
+    if (!video.hasAttribute('src')) {
+      if (download?.blob) video.src = URL.createObjectURL(download.blob);
+      else attachVideoSource(video);
+      releaseOpeningCutDownload(video);
+      video.currentTime = 0;
+      if (video.requestVideoFrameCallback) {
+        openingCutFrameRequest = video.requestVideoFrameCallback(() => {
+          openingCutFrameRequest = null;
+          if (openingCutVideo === video && openingCutMode === 'waiting') markOpeningCutFrame(video);
+        });
+      }
+    }
     video.play().catch(error => { if (error.name !== 'AbortError') useOpeningCutFrames(video); });
+  }
+  function markOpeningCutFrame(video) {
+    openingCutMode = 'video';
+    video.parentElement.dataset.cutMedia = openingCutMode;
+    openingCutTime = video.currentTime;
+    openingCutWait = 0;
+  }
+  // The cut has its full beat once it has a picture. If neither motion source is ready promptly,
+  // use the opening still rather than blocking the sequence for another download.
+  function advanceOpeningCut(dt) {
+    const video = openingCutVideo;
+    if (openingCutMode === 'still') return true;
+    const position = video.currentTime;
+    const card = video.parentElement;
+    const still = openingCutMode === 'waiting' && card.querySelector('.opening-cut-still');
+    if (openingCutMode === 'waiting') {
+      openingCutLead += dt;
+      if (still?.naturalWidth) openingCutStillTime += dt;
+      if (!video.requestVideoFrameCallback && position > 0 && video.readyState >= 2) markOpeningCutFrame(video);
+    } else if (openingCutMode === 'video') {
+      openingCutWait = position !== openingCutTime ? 0 : openingCutWait + dt;
+      openingCutTime = position;
+    }
+    if (video.error || (openingCutMode === 'waiting' && openingCutLead >= 250) ||
+        (!video.ended && openingCutWait >= 250)) useOpeningCutFrames(video);
+    const fallback = openingCutFrames;
+    if (fallback && (openingCutMode !== 'video' || video.error || openingCutWait >= 250)) {
+      drawCutFrame(fallback, openingCardDuration - openingCardRemaining);
+      if (fallback.lastFrame >= 0 && openingCutMode !== 'frames') {
+        openingCutMode = 'frames';
+        card.dataset.cutMedia = openingCutMode;
+        video.pause();
+        releaseOpeningCutDownload(video);
+      }
+    }
+    if (openingCutMode === 'waiting' && openingCutLead >= 500) {
+      openingCutMode = 'still';
+      card.dataset.cutMedia = openingCutMode;
+      video.pause();
+      releaseOpeningCutDownload(video);
+      // If the still was already visible while we waited, count that time toward its beat.
+      openingCardRemaining = still?.naturalWidth ? Math.max(1, openingCardRemaining - openingCutStillTime + dt) : 1;
+    }
+    return openingCutMode !== 'waiting';
   }
   function paintHandoff(slide, progress) {
     // For most of the cut none of these changes: only a new value is written. The two showings inherit through the
@@ -441,7 +550,7 @@
       }
     }
   }
-  function loadCutFrames(video) {
+  function loadCutFrames(video, pause = true) {
     const canvas = video.parentElement.querySelector('canvas');
     if (canvas && !canvas.width && canvas.dataset.tileWidth) {
       canvas.width = Number(canvas.dataset.tileWidth);
@@ -455,7 +564,7 @@
     if (!context) return null;
     const image = new Image();
     image.src = canvas.dataset.source;
-    video.pause();
+    if (pause) video.pause();
     return { canvas, context, image, time:video.currentTime * 1000, lastFrame:-1 };
   }
   function drawCutFrame(fallback, elapsedMs) {
@@ -701,6 +810,7 @@
     if (i >= slides.length) return;
     dropChapterCue();
     const leaving = slides[cur];
+    if (leaving !== slides[i] && leaving.matches('.intro-film')) releaseOpeningCutDownloads();
     const soundLabel = theme && !reduceMotion && i !== cur && openingLeadRemaining > 0 ? readSoundLabel() : null;
     finishDeparture(slides[i]);
     if (theme && leaving.classList.contains('active')) departures.add(leaving);
@@ -730,6 +840,7 @@
         leaving.querySelector(':scope > .moment-content').inert = false;
       }
       leaving.querySelectorAll('.cut-using-frames').forEach(cut => cut.classList.remove('cut-using-frames'));
+      leaving.querySelectorAll('.opening-athlete-cut[data-cut-media]').forEach(cut => delete cut.dataset.cutMedia);
       if (theme && leaving !== slides[i]) {
         for (const video of leaving.querySelectorAll('video[data-src][src]')) {
           if (video.matches('.coach-video') && leaving.classList.contains('has-video-started')) {
@@ -1057,7 +1168,7 @@
       }
     } else if (openingCardRemaining > 0) {
       const heldFilm = openingHoldsFilm();
-      openingCardRemaining = Math.max(0, openingCardRemaining - dt);
+      if (!openingCutVideo || advanceOpeningCut(dt)) openingCardRemaining = Math.max(0, openingCardRemaining - dt);
       const finishedCard = openingCards[openingCardIndex - 1];
       const resumesFilm = finishedCard.dataset.resumeSound && openingSplit && !filmEnded;
       if (resumesFilm && finishedCard.dataset.meterLevel && openingCardRemaining <= openingCardDuration * .28) {
@@ -1121,17 +1232,7 @@
     // cut from its frames, lightning behind a headline
     let openingDraws = openingLeadRemaining > 0 || !!openingFallback;
     if (openingCutVideo) {
-      const elapsedMs = openingCardDuration - openingCardRemaining;
-      if (!openingCutFrames) {
-        const position = openingCutVideo.currentTime;
-        openingCutWait = position !== openingCutTime ? 0 : openingCutWait + dt;
-        openingCutTime = position;
-        if (openingCutVideo.error || (!openingCutVideo.ended && openingCutWait >= 250)) useOpeningCutFrames(openingCutVideo);
-      }
-      if (openingCutFrames) {
-        drawCutFrame(openingCutFrames, elapsedMs);
-        openingDraws = true;
-      }
+      openingDraws ||= openingCutMode === 'frames';
     } else if (openingCardRemaining && openingCards[openingCardIndex - 1].dataset.meterLevel) {
       openingDraws ||= !!theme?.drawOpeningLightning?.(openingCards[openingCardIndex - 1],
         openingCardDuration - openingCardRemaining, openingCardDuration);
@@ -2432,12 +2533,14 @@
 
   function stopStory() {
     if (introSkip) introSkip.hidden = true;
+    releaseOpeningCutDownloads();
     closed = true; setPaused(true);
     sound.end();
     tip.reset();
   }
   function showPicker() {
     frame.classList.add('is-picking');
+    if (theme && !document.documentElement.classList.contains('is-loading')) prepareOpeningCover();
     if (theme) frame.dispatchEvent(new Event('recapcover'));
     if (theme) {
       slides[cur].inert = true;
@@ -2501,6 +2604,7 @@
   });
   function startStory(index = 0) {
     clearRecapProgress();
+    if (slides[index].matches('.intro-film')) prepareOpeningCuts();
     // Straight back to the start: .snap turns the slide transition off, so the slides in between
     // don't sweep past on the way. It stays on until the next frame, which is when the finale
     // backdrop (slides.js) has gone too.

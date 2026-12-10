@@ -602,14 +602,22 @@
     video.defaultMuted = true;
     video.muted = true;
     video.playsInline = true;
-    video.preload = 'none';   // the loading script downloads the clip in the background and readies it
-    if (clip.poster) video.poster = asset(clip.poster);
+    video.preload = 'none';
+    if (clip.poster && previous === 'opening') {
+      const still = document.createElement('img');
+      still.className = 'opening-cut-still';
+      still.alt = '';
+      still.dataset.src = asset(clip.poster);
+      cut.append(still);
+    } else if (clip.poster) video.poster = asset(clip.poster);
     video.dataset.src = asset(clip.video);
     cut.append(video);
     if (clip.frames) {
       const canvas = document.createElement('canvas');
       canvas.width = 320;
       canvas.height = 568;
+      canvas.dataset.tileWidth = canvas.width;
+      canvas.dataset.tileHeight = canvas.height;
       canvas.dataset.source = asset(clip.frames);
       cut.append(canvas);
     }
