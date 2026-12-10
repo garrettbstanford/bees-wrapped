@@ -2446,10 +2446,15 @@ html[data-perf="low"] .stadium-optics.is-lit::after {animation:none;opacity:.66}
 /* Once scoreboard.js draws the board, the lettering here is unseen and only keeps its place for the reader: it
    needn't flicker, glow or carry its bulbs, each one a layer of its own to paint and blend while the board lights */
 .scoreboard-face.is-projected .scoreboard-glyph {animation:none;filter:none;background:none}
-/* nor its panels carry their grain, gradients, shadows and emblem, or the panel power up (a moving shadow, worked
-   out and painted again every frame): unseen, they only cost the chapter's entry its style and paint */
+/* nor its panels carry their grain, gradients, shadows and emblem: unseen, they only cost the chapter's entry its
+   style and paint */
 .scoreboard-face.is-projected :is(.scoreboard-brand,.scoreboard-mark,.scoreboard-main,.scoreboard-ticker) {background:none;box-shadow:none}
-.scoreboard-face.is-projected .scoreboard-main {animation:none}
+/* The panel power up (a moving shadow, worked out and painted again every frame) gives way to an animation with
+   nothing in its keyframes: it only starts and ends, with no style or paint between, and keeps the moment the board's
+   switch sound plays on (recorded-sounds.js). Like the power up it's given only while the chapter is up, so it starts
+   each time the board comes on */
+.scoreboard.active .scoreboard-face.is-projected .scoreboard-main {animation:scoreboard-power-cue .56s .22s}
+@keyframes scoreboard-power-cue {}
 .scoreboard-face.is-projected .scoreboard-main::before,.scoreboard-face.is-projected .scoreboard-main::after {display:none}
 @keyframes scoreboard-cross-zoom {
   from {transform:scale(.84);opacity:0;filter:var(--cross-blur-from,blur(9px))}

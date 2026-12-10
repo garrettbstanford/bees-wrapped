@@ -38,6 +38,7 @@ window.wrappedRecordedSounds = {
     'kickoff-pass': ['cloth'],
     'attendance-check': ['attendance'],
     'scoreboard-power': ['lights'],
+    'scoreboard-power-cue': ['lights'],   // the same moment, on a board scoreboard.js draws (football.css)
     'pack-card-fan': ['fanCards', '.pack-card-mount:nth-child(2)'],
     'pack-card-flip': ['card', '.pack-card-mount:first-child .pack-card-rotor'],
     'jersey-shine-in': ['glass', '.is-edit-shining'],

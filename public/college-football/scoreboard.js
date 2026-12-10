@@ -66,8 +66,11 @@
       if (since <= 0) return 0;
       return SWEEP.peak*(since < SWEEP.rise ? since/SWEEP.rise : Math.max(0,1-(since-SWEEP.rise)/SWEEP.fall)**2);
     }
-    // With motion reduced, and on the slowest phones, the lit board holds still: no sweep
-    const resting = () => reduced.matches || perf.low;
+    // With motion reduced, and on the slowest phones, the lit board holds still: no sweep. That's asked on every frame
+    // the board draws, so of a list of its own: in Chrome, a list read in a frame between the setting's change and the
+    // page's next style update never tells its listeners of the change (the confetti's, below, listens on reduced).
+    const reducedNow = matchMedia('(prefers-reduced-motion: reduce)');
+    const resting = () => reducedNow.matches || perf.low;
 
     function position(el) {
       let x = 0, y = 0;
@@ -370,7 +373,9 @@
     };
 
     // The board is built once its lettering's font and its emblem are in, or sooner if the chapter is up, and
-    // again if the font comes in after that
+    // again if the font or the emblem comes in after that. Whether the emblem was in is kept with the board's size:
+    // the loading screen shows the same picture, so it's often in from memory at the first build, with its load
+    // event still to come, and that event remakes only a board built without it.
     const typeset = () => ['700','800','900'].every(weight => document.fonts.check(`${weight} 16px Barlow`));
     // The face's size and the rig's as last laid out, kept by a ResizeObserver (sizer), where reading them costs
     // nothing. Read on the way into the chapter, they had the browser lay out the whole story there and then, in the
@@ -384,7 +389,7 @@
       if (!mesh && !(lettered && emblem.complete) && !slide.classList.contains('active')) return;
       // The board is the chapter, so it keeps more of its sharpness than other canvases do on slower phones
       const sharpness = Math.min(devicePixelRatio || 1, perf.pick(2,1.5,1.25));
-      const dimensions = `${fv}:${fh}:${rw}:${rh}:${sharpness}:${perf.tier}:${lettered}`;
+      const dimensions = `${fv}:${fh}:${rw}:${rh}:${sharpness}:${perf.tier}:${lettered}:${emblem.complete && emblem.naturalWidth > 0}`;
       if (layout === dimensions) return;
       layout = dimensions;
       scale = sharpness;
@@ -1049,7 +1054,7 @@
     document.fonts.addEventListener('loadingdone',setup);
     // A lower drawing level takes a smaller, softer board. It's remade off screen, never under the viewer's eyes.
     perf.onChange(() => { if (!active) later(setup); });
-    emblem.addEventListener('load',()=>{ layout=null; setup(); });
+    emblem.addEventListener('load',setup);
     emblem.addEventListener('error',setup);
     if(art.openingEmblem||art.emblem) emblem.src=new URL(art.openingEmblem||art.emblem,document.currentScript.src).href;
     sync();
