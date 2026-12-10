@@ -273,7 +273,8 @@
     // page restyle what moves on it and hand the compositor a new picture. It waits on a timer until a little over half
     // a refresh before that frame, then asks. A phone too busy to run timers on time, or holding them back to save
     // power, would have the frame under way before it was asked for and come a refresh late: while timers run late, it
-    // asks at once, and the caller is shown each frame until its own is due (due false before it). Once the screen's
+    // asks at once and calls back once, on the next frame, with due false while that frame is still early: the caller
+    // then asks again, with the same time and from, until due is true. Once the screen's
     // pace is known, a frame stamped less than half a refresh before the one asked for is that frame (due true), as a
     // loop takes it: stamps are a millisecond out in Firefox and Safari, and come a little early or late with the
     // phone's clock (until then, one stamped at time or after, below). About once a second, asked for on a frame, it

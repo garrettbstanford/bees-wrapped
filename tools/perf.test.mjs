@@ -66,21 +66,22 @@ function boot({ ua = ANDROID_CHROME, memory, cores = 8, saveData, search = '', s
     showFrames(now);
   }
   // A screen refreshing hz times a second, for ms: timers run in order at their time (or late ms after it, on a phone
-  // too busy or saving power), and a frame asked for before a refresh comes on it, stamped with its time (or with
-  // stamp(time, refresh), as a browser that rounds it or takes it a little early or late would). A page busy(refresh)
-  // misses that refresh: nothing runs until the next one it takes. Returns how many frames were asked for.
+  // too busy or saving power, or late(time) ms after it, on a page busy at some moments and not others), and a frame
+  // asked for before a refresh comes on it, stamped with its time (or with stamp(time, refresh), as a browser that
+  // rounds it or takes it a little early or late would). A page busy(refresh) misses that refresh: nothing runs until
+  // the next one it takes. Returns how many frames were asked for.
   function refreshes(hz, ms, { late = 0, stamp = time => time, busy = () => false } = {}) {
-    const period = 1000 / hz, end = now + ms, from = asked;
+    const period = 1000 / hz, end = now + ms, from = asked, lag = typeof late === 'function' ? late : () => late;
     // (the clock may end a run of another hz a hair off this one's refreshes)
     for (let next = (Math.floor(now / period + 1e-6) + 1) * period; next <= end + 1e-6; next += period) {
       const refresh = Math.round(next / period);
       if (busy(refresh)) continue;
       for (;;) {
         let first = null;
-        for (const entry of timers) if (entry[1].at + late < next && (!first || entry[1].at < first[1].at)) first = entry;
+        for (const entry of timers) if (entry[1].at + lag(entry[1].at) < next && (!first || entry[1].at < first[1].at)) first = entry;
         if (!first) break;
         timers.delete(first[0]);
-        now = Math.max(now, first[1].at + late);
+        now = Math.max(now, first[1].at + lag(first[1].at));
         first[1].callback();
       }
       now = next;
@@ -287,6 +288,50 @@ test('a paced loop asks only for the frames it draws on, evenly', () => {
       page.refreshes(hz, 4000, { stamp });
       const gaps = stamps.slice(1).map((t, i) => Math.round((t - stamps[i]) * hz / 1000));
       assert.ok(gaps.length > 50 && gaps.every(gap => gap === every), `frameAt(now + 41) at ${hz} Hz, ±${jitter} ms: every ${every} refreshes, not ${[...new Set(gaps)]}`);
+    }
+  }
+  // Two loops whose timers were both held back a long way at once (a long task, a tab put away) go back to asking
+  // only for the frames they draw on once timers run on time again, not for every frame from then on.
+  for (const [hz, held] of [[60, 100], [60, 1000], [120, 300]]) {
+    const page = boot({ memory: 8 }), loops = [page.perf.loop(30), page.perf.loop(30)];
+    let drawn = 0;
+    const ticks = loops.map(loop => { const tick = () => { drawn++; loop.next(tick); }; return tick; });
+    page.ready();
+    page.refreshes(hz, 4000);
+    loops.forEach((loop, i) => loop.next(ticks[i]));
+    page.refreshes(hz, 2000);
+    page.refreshes(hz, held * 2, { late: held });
+    page.refreshes(hz, 4000);
+    drawn = 0;
+    const asked = page.refreshes(hz, 3000);
+    assert.equal(drawn, 180, `${hz} Hz, timers held ${held} ms: drew ${drawn} in 3 s`);
+    assert.ok(asked <= drawn + 8, `${hz} Hz, timers held ${held} ms: asked for ${asked} frames to draw ${drawn}`);
+  }
+  // A page busy for a few milliseconds after each refresh (the work of its frames) runs a timer due in that stretch at
+  // its end. A loop and frameAt(now + 41) still draw on time and ask for few frames besides: a timer set sooner by as
+  // much as the last ones ran late would fall further into the stretch before, run later still, and before long count
+  // as late, and the page would ask for every frame.
+  for (const [hz, work] of [[60, 8], [60, 12], [120, 4], [120, 6]]) {
+    const period = 1000 / hz, late = time => Math.max(0, work - (time % period + period) % period);
+    for (const kind of ['loop', 'frameAt']) {
+      const page = boot({ memory: 8 }), loop = page.perf.loop(30);
+      let drawn = 0, previous = 0;
+      const tick = () => { drawn++; loop.next(tick); };
+      const step = (now, due = true) => {
+        if (previous && !due) { page.perf.frameAt(previous + 41, step, previous); return; }
+        drawn++;
+        previous = now;
+        page.perf.frameAt(now + 41, step, now);
+      };
+      page.ready();
+      page.refreshes(hz, 4000, { late });
+      if (kind === 'loop') loop.next(tick); else page.perf.frameAt(0, step);
+      page.refreshes(hz, 3000, { late });
+      drawn = 0;
+      const asked = page.refreshes(hz, 5000, { late });
+      const label = `${kind} at ${hz} Hz, busy ${work} ms after each refresh`;
+      assert.equal(drawn, kind === 'loop' ? 150 : Math.round(5000 / (Math.ceil(41 / period) * period)), `${label}: drew ${drawn} in 5 s`);
+      assert.ok(asked <= drawn + 10, `${label}: asked for ${asked} frames to draw ${drawn}`);
     }
   }
   // One waiting on its timer for a slower rate is asked for at once when the rate quickens, at any point in the wait.
