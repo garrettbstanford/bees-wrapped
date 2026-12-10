@@ -147,7 +147,11 @@
     if (shortViewport.matches) keepCurrentSegmentVisible();
   }).observe(nav);
 
-  const videoOf = i => slides[i].querySelector('video:not(.hit-clip,[data-entry-clip])');
+  // A chapter's film is the video the story plays, pauses, mutes and paces the chapter by. A video the viewer plays
+  // themselves under its own controls ([data-own-playback]: the donor locker's messages and game film) is not one:
+  // taken for the film, the first message played unseen and heard at the locker's entry, and its end moved the
+  // held locker on.
+  const videoOf = i => slides[i].querySelector('video:not(.hit-clip,[data-entry-clip],[data-own-playback])');
   const handoffVideoOf = i => frame.classList.contains('moment-handoff') && slides[i].querySelector('.moment-cut video');
   // A filmed cut opens its chapter once a story: going on to that chapter again, it's just the chapter. Starting
   // over from the cover plays them all again (startStory).
@@ -1164,6 +1168,9 @@
     muted = !muted;
     if (theme) frame.classList.toggle('muted', muted);
     slides.forEach((_, i) => { const v = videoOf(i); if (v) v.muted = muted; });
+    // Sound off quiets the videos the viewer plays themselves too, as it did the one message taken for the locker's
+    // film, also where the story's sound doesn't carry them (a shared link, the game film)
+    frame.querySelectorAll('video[data-own-playback]').forEach(v => { v.muted = muted; });
     muteBtn.querySelector('.on').style.display = muted ? 'none' : '';
     muteBtn.querySelector('.off').style.display = muted ? '' : 'none';
     muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
