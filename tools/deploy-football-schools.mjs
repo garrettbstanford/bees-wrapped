@@ -5,18 +5,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHosting } from './build-hosting.mjs';
-import { buildPreview } from './football/build.mjs';
-import { buildSuuDemo } from './football/build-suu-demo.mjs';
+import { buildSchoolDemo, schoolDemos as schools, verifySchoolRuntimeIds } from './football/school-demos.mjs';
 import { demoParameters, localDemoCredential } from './football/demo-credentials.mjs';
 import { retireFootballPages } from './football/retire-pages.mjs';
 import { buildSchoolFrontDoor } from './football/school-hosting.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const schools = {
-  byu: { domain: 'byuwrapped.builtbyaether.com', packet: 'byu-football', release: 'ByuRelease', slug: 'byu' },
-  usu: { domain: 'usuwrapped.builtbyaether.com', packet: 'utah-state-football', release: 'UsuRelease', slug: 'utah-state' },
-  suu: { domain: 'suu.builtbyaether.com', release: 'SuuRelease' },
-};
 const storageStack = 'football-regional-preview-storage';
 const frontStack = 'football-school-domains';
 const stack = 'byu-wrapped';
@@ -46,26 +40,7 @@ function releaseId(directory) {
   return hash.digest('hex').slice(0, 24);
 }
 
-async function upload(name, sample, bucket, targetRoot) {
-  const school = schools[name];
-  let destination;
-  if (name === 'suu') {
-    destination = join(targetRoot, 'suu');
-    await buildSuuDemo(destination);
-  } else {
-    const fullReview = name === 'usu' && !sample;
-    const packet = fullReview ? join(root, '.football-intake/utah-state-2026/packet.json')
-      : join(root, 'examples', school.packet, 'packet.json');
-    if (!existsSync(packet)) throw new Error('The full Utah State review packet is missing. Use --sample only if you intend to publish the stadium sample.');
-    const build = await buildPreview(packet, { targetRoot, demoName: 'John Doe', demoGate: true });
-    destination = build.destination;
-    for (const warning of build.warnings) console.warn(warning);
-    const campaign = readFileSync(join(destination, 'college-football/campaign.js'), 'utf8');
-    if (!campaign.includes('"slug": "' + school.slug + '"')) throw new Error('School packet does not match the selected host.');
-    if (fullReview && (!campaign.includes('"season": 2026') || !campaign.includes('"introCuts":'))) {
-      throw new Error('The full Utah State 2026 review packet needs its reviewed opening cuts.');
-    }
-  }
+function upload(school, destination, bucket) {
   const id = releaseId(destination);
   const prefix = 's3://' + bucket + '/' + school.domain + '/' + id + '/';
   aws(['s3', 'cp', destination, prefix, '--recursive', '--exclude', '.*', '--exclude', '*/.*',
@@ -77,7 +52,7 @@ const describe = name => JSON.parse(aws(['cloudformation', 'describe-stacks', '-
 const outputs = record => Object.fromEntries(record.Outputs.map(({ OutputKey, OutputValue }) => [OutputKey, OutputValue]));
 const deploy = ['cloudformation', 'deploy', '--no-fail-on-empty-changeset'];
 
-function checkSchool(host, target, code) {
+function checkSchool(host, target, code, release) {
   const curl = (path, flags = [], input) => execFileSync('curl', ['--silent', '--show-error', '--max-time', '15',
     ...(target ? ['--connect-to', host + ':443:' + target + ':443'] : []), ...flags, 'https://' + host + path],
     { encoding: 'utf8', input });
@@ -90,13 +65,20 @@ function checkSchool(host, target, code) {
   const headers = curl('/_demo/unlock', ['-X', 'POST', '-D', '-', '-o', '/dev/null', '--config', '-'],
     'header = "Origin: https://' + host + '"\nheader = "X-Demo-Code: ' + code + '"\n');
   const cookie = /^set-cookie: (__Host-wrapped-demo=[0-9]{10}\.[a-f0-9]{64});/im.exec(headers)?.[1];
-  if (!cookie || curl(asset, ['-o', '/dev/null', '-w', '%{http_code}', '--config', '-'],
-    'cookie = "' + cookie + '"\n') !== '200') throw new Error('The access code did not pass the smoke check on ' + host + '.');
+  const session = 'cookie = "' + cookie + '"\n';
+  if (!cookie || curl(asset, ['-o', '/dev/null', '-w', '%{http_code}', '--config', '-'], session) !== '200') {
+    throw new Error('The access code did not pass the smoke check on ' + host + '.');
+  }
+  for (const file of ['/app.js', '/college-football/campaign.js']) {
+    if (curl(file, ['--fail', '--config', '-'], session) !== readFileSync(join(release, file.slice(1)), 'utf8')) {
+      throw new Error('The live build does not match ' + file + ' on ' + host + '.');
+    }
+  }
 }
 
-function cutOverSuu({ SuuTarget, SuuTargetZone, HostedZoneId }, folder, code) {
+function cutOverSuu({ SuuTarget, SuuTargetZone, HostedZoneId }, folder, code, release) {
   const host = schools.suu.domain;
-  checkSchool(host, SuuTarget, code);
+  checkSchool(host, SuuTarget, code, release);
   const oldRecords = JSON.parse(aws(['route53', 'list-resource-record-sets', '--hosted-zone-id', HostedZoneId,
     '--query', 'ResourceRecordSets[?Name==`' + host + '.`]', '--output', 'json'], true));
   const cname = oldRecords.find(record => record.Type === 'CNAME');
@@ -156,7 +138,28 @@ export async function publishSchool(name, option) {
   mkdirSync(join(root, '.deploy'), { recursive: true, mode: 0o700 });
   const buildDir = mkdtempSync(join(root, '.deploy/school-build-'));
   try {
-    for (const school of selected) overrides[schools[school].release] = await upload(school, sample, BucketName, buildDir);
+    const releases = {};
+    const runtimeIds = {};
+    for (const school of selected) {
+      const build = await buildSchoolDemo(school, { sample, targetRoot: buildDir });
+      releases[school] = build.destination;
+      runtimeIds[school] = build.runtimeId;
+      console.log(`${school.toUpperCase()} checked ${build.chapters.length} chapters against the shared release order.`);
+      for (const warning of build.warnings) console.warn(warning);
+    }
+    for (const [name, school] of Object.entries(schools)) {
+      if (runtimeIds[name]) continue;
+      const current = existing.Parameters.find(p => p.ParameterKey === school.release)?.ParameterValue;
+      if (!/^[a-f0-9]{24}$/.test(current)) continue;
+      try {
+        const marker = `s3://${BucketName}/${school.domain}/${current}/shared-football-runtime.txt`;
+        runtimeIds[name] = aws(['s3', 'cp', marker, '-', '--only-show-errors'], true);
+      } catch {
+        throw new Error(`Could not verify the shared runtime on ${school.domain}. Check AWS access or include this school in the release.`);
+      }
+    }
+    verifySchoolRuntimeIds(runtimeIds);
+    for (const school of selected) overrides[schools[school].release] = upload(schools[school], releases[school], BucketName);
     const params = join(buildDir, 'parameters.json');
     writeFileSync(params, JSON.stringify(Object.entries(overrides).map(([ParameterKey, ParameterValue]) => ({ ParameterKey, ParameterValue }))), { mode: 0o600 });
     const frontTemplate = join(buildDir, 'school-front-door.yml');
@@ -170,13 +173,13 @@ export async function publishSchool(name, option) {
       '--parameter-overrides', 'file://' + frontParams, '--tags', 'Project=football-previews', 'ManagedBy=CloudFormation']);
     aws([...deploy, '--stack-name', stack, '--template-file', buildHosting('byu'),
       '--parameter-overrides', 'file://' + params, '--tags', 'Project=byu-wrapped', 'ManagedBy=CloudFormation']);
-    for (const school of selected.filter(school => school !== 'suu')) checkSchool(schools[school].domain, undefined, codes[school]);
+    for (const school of selected.filter(school => school !== 'suu')) checkSchool(schools[school].domain, undefined, codes[school], releases[school]);
     if (selected.includes('suu')) {
       if (name === 'all') {
         aws([...deploy, '--stack-name', 'bees-wrapped', '--template-file', buildHosting('wrapped'),
           '--tags', 'Project=bees-wrapped', 'ManagedBy=CloudFormation']);
       }
-      cutOverSuu(outputs(describe(frontStack)), buildDir, codes.suu);
+      cutOverSuu(outputs(describe(frontStack)), buildDir, codes.suu, releases.suu);
       retireFootballPages();
     }
   } finally {

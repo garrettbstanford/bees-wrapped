@@ -1,5 +1,6 @@
 import { constants, createWriteStream } from 'node:fs';
-import { cp, lstat, mkdir, mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -42,7 +43,7 @@ function campaignHtml(html, season, mountPath, finale = false, overview = false)
   if (finale) {
     html = rewrite(html, /<script data-demo-finale src="[^"]+"><\/script>\n/, '');
     html = rewrite(html, /(<a class="tickets recap-action" id="explore-tickets" href=")[^"]+"/,
-      `<a class="tickets recap-action" id="explore-tickets" href="${escapeHtml(season.ticketsUrl)}"`);
+      `<a class="tickets recap-action" id="explore-tickets" href="${escapeHtml(season.finale.ticketsUrl ?? season.ticketsUrl)}"`);
     const year = season.finale.nextYear ?? season.season + 1;
     return rewrite(html, /<span class="year"><span class="year-label">[^<]+<\/span><span class="title-shine" aria-hidden="true">[^<]+<\/span><\/span>/,
       `<span class="year"><span class="year-label">${year}</span><span class="title-shine" aria-hidden="true">${year}</span></span>`);
@@ -224,20 +225,27 @@ async function replacePreview(next, destination, staging) {
 }
 
 export async function buildPreview(input, {
-  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath, demoGate, overviewPath,
+  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath, demoGate, overviewPath, verifyRecap,
 } = {}) {
   const source = driveAccess(input, token, fetchFile) || localAccess(input);
   const packet = await source.packet();
-  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath, demoGate, overviewPath });
+  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath, demoGate, overviewPath, verifyRecap });
 }
 
 // Mounted schools use the host's football runtime. Standalone previews carry that runtime with them.
-export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '', demoGate = false, overviewPath } = {}) {
-  if (overviewPath && mountPath) throw new Error('Build the prospect overview with a standalone preview.');
+export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '', demoGate = false, overviewPath, verifyRecap } = {}) {
   const campaignBase = mountPath ? mountPath + '/college-football/' : '';
-  const { season, fan, files, heroStats } = compilePacket(packet, { campaignBase });
+  return buildCompiledCampaign(compilePacket(packet, { campaignBase }), copyMedia, targetRoot,
+    { demoName, mountPath, demoGate, overviewPath, verifyRecap });
+}
+
+// Intake packets and existing reviewed content share one release from this point on.
+export async function buildCompiledCampaign({ season, fan, files, heroStats, demoMember }, copyMedia, targetRoot, {
+  demoName, mountPath = '', demoGate = false, overviewPath, keepDecisionLink = false, addFiles, verifyRecap,
+} = {}) {
+  if ((overviewPath || keepDecisionLink || addFiles) && mountPath) throw new Error('Build the prospect overview with a standalone preview.');
   if (demoName?.trim()) fan.name = demoName.trim();
-  const heroes = gamedayHeroes(heroStats, fan.attended);
+  const heroes = heroStats && gamedayHeroes(heroStats, fan.attended);
   if (heroes) fan.gamedayHeroes = heroes;
   const name = `${season.slug}-${season.season}`;
   await mkdir(targetRoot, { recursive: true });
@@ -245,6 +253,7 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
   const output = join(staging, 'site');
   const destination = join(targetRoot, name);
   const warnings = [];
+  let runtimeId;
   try {
     const football = join(output, 'college-football');
     if (mountPath) await mkdir(football, { recursive: true });
@@ -267,30 +276,44 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
   const name = options.get('previewName')?.trim().replace(/\\s+/g, ' ');
   if (name && name.length <= 80) window.footballFan.name = name;
   if (window.footballSeason.donorClub && options.get('demo') === 'donor') {
-    window.footballFan.donorClub = { level: window.footballSeason.donorClub.levels?.[0]?.id || 'Member' };
+    window.footballFan.donorClub = __SAMPLE_MEMBER__;
     window.footballSeason.donorClub.sample = true;
   }
 })();\n`;
-    await writeFile(join(football, 'campaign.js'), config + reviewOptions);
+    const member = demoMember ?? { level: season.donorClub?.levels?.[0]?.id || 'Member' };
+    await writeFile(join(football, 'campaign.js'), config + reviewOptions.replace('__SAMPLE_MEMBER__', () => JSON.stringify(member)));
     if (overviewPath) {
       await writeProspectOverview(footballRoot, football, season, overviewPath);
     }
-    const document = campaignHtml(await readFile(join(footballRoot, 'index.html'), 'utf8'), season, mountPath, false, Boolean(overviewPath));
+    const recapTemplate = await readFile(join(footballRoot, 'index.html'), 'utf8');
+    const finaleTemplate = await readFile(join(footballRoot, 'finale', 'Back_In_2027.html'), 'utf8');
+    const document = campaignHtml(recapTemplate, season, mountPath, false, Boolean(overviewPath || keepDecisionLink));
     await Promise.all([
       writeFile(join(output, 'index.html'), document),
       writeFile(join(football, 'index.html'), document),
       writeFile(join(output, marker), 'Generated football preview\n'),
     ]);
     if (season.finalePage) {
-      const finale = await readFile(join(footballRoot, 'finale', 'Back_In_2027.html'), 'utf8');
       await mkdir(join(football, 'finale'));
-      await writeFile(join(football, 'finale', 'index.html'), campaignHtml(finale, season, mountPath, true));
+      await writeFile(join(football, 'finale', 'index.html'), campaignHtml(finaleTemplate, season, mountPath, true));
     }
+    if (verifyRecap) {
+      // Fingerprint shared source, not school data, colors, selected chapters or the sales attachment.
+      const files = [...sharedRoot, '_demo/gate.js', '_demo/gate.css',
+        ...(await readdir(football)).filter(name => /\.(?:js|css)$/.test(name) && name !== 'campaign.js')
+          .map(name => 'college-football/' + name)].sort();
+      const hash = createHash('sha256').update(recapTemplate).update(finaleTemplate).update(reviewOptions);
+      for (const file of files) hash.update(file).update(createHash('sha256').update(await readFile(join(output, file))).digest());
+      runtimeId = hash.digest('hex');
+      await writeFile(join(output, 'shared-football-runtime.txt'), runtimeId + '\n');
+    }
+    if (addFiles) await addFiles({ output, football });
+    if (verifyRecap) await verifyRecap({ document, season, fan, output });
     await replacePreview(output, destination, staging);
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
-  return { destination, name, warnings };
+  return { destination, name, warnings, ...(runtimeId && { runtimeId }) };
 }
 
 async function writeWorkbookTemplate(target) {

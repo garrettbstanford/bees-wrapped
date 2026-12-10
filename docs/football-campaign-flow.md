@@ -17,6 +17,14 @@ Leave Gameday Photos, Season Honors, and Game Day Heroes out of new demos while 
 3. **Prepare the athletics overview.** Pair the fan demo with the audience-facing overview and quote link. Follow the [prospect overview checklist](#prospect-overview).
 4. **Verify and hand over.** Inspect every enabled chapter at phone size. Start the recap and listen for the school fight song. Check the live ticket and shop destinations. For a workspace draft, save a representative edit, rebuild, and verify the updated preview. Return the working preview, athletics overview and quote link, source packet, and visual review notes. Mark the queue row built only after the preview works and passes the visual review.
 
+### Default chapter order
+
+All hosted football demos build from the same recap, gate, personalization, player, and finale templates. Keep the same story order and use the school packet for identity, approved footage, stats, choices, and destinations. SUU's existing reviewed content is adapted to the shared build. Its public sales pages are attached separately.
+
+The default review goes from the opening, kickoff, attendance, and scoreboard to the trading-card pack, jersey, Gameday Loadout, featured win, fan type, coach call, finale, and team shop. Optional slots have a fixed place within that order. Photos and honors follow attendance, Game Day Heroes follows the featured win, One Question and Post of the Season follow fan type, and the donor thank-you and clubhouse follow the coach for opted-in sample members only. Reduced-motion and single-chapter links can intentionally use a shorter path.
+
+Before uploading a school demo, the [release check](../tools/football/school-chapters.mjs) compares the configured chapters with the template and documents which optional chapters are omitted and why. A missing default chapter or unrecorded optional difference stops that release. The regular BYU demo retains Game Day Heroes as an existing review exception. SUU retains One Question. The Utah State stadium sample has no One Question or Post of the Season. These choices do not authorize additional footage or approval changes.
+
 ### Visual review for prospect demos
 
 Account for every visible image slot, including loading, reveals, alternate choices, and share or save outputs. Use the existing packet slots for finished files. Keep a short internal record of the chapter and slot, the Media ID or asset path, the choice below, and any approval or follow-up needed.

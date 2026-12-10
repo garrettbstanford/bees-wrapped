@@ -607,10 +607,10 @@
     const finaleConfig = campaign ? {
       teamName: `${school.team} Football`,
       nextYear: campaign.nextYear ?? school.season + 1,
-      ticketsUrl: school.ticketsUrl,
+      ticketsUrl: campaign.ticketsUrl ?? school.ticketsUrl,
       replayUrl: '../',
-      primary: school.colors.red,
-      accent: school.colors.accent,
+      primary: campaign.colors?.red || school.colors.red,
+      accent: campaign.colors?.accent || school.colors.accent,
       stadium: {
         alt: campaign.stadiumAlt,
         position: campaign.stadiumPosition ?? '50% 72%',
@@ -657,7 +657,7 @@
     finale.dataset.nextYear = finaleConfig.nextYear;
     finale.style.setProperty('--team-primary', finaleConfig.primary);
     finale.style.setProperty('--team-accent', finaleConfig.accent);
-    if (campaign) finale.style.setProperty('--team-paper', school.colors.paper);
+    if (campaign) finale.style.setProperty('--team-paper', campaign.colors?.paper || school.colors.paper);
     finale.style.setProperty('--stadium-position', finaleConfig.stadium.position);
     finale.querySelector('.year-label').textContent = finaleConfig.nextYear;
     finale.querySelector('.year .title-shine').textContent = finaleConfig.nextYear;
@@ -696,6 +696,7 @@
     const webmFlag = schoolAsset(campaign ? campaign.flagWebm : 'art/finale-flag.webm');
     const appleFlag = schoolAsset(campaign ? campaign.flagApple : 'art/finale-flag-apple.mov');
     const motionImage = schoolAsset(campaign ? campaign.flagMotion : 'art/finale-flag-motion.webp');
+    const sheetPaths = campaign ? campaign.flagFrameSheets : [1,2,3].map(sheet => `art/finale-flag-frames-${sheet}.webp`);
     const flagImage = flag.querySelector('img');
     let flagFrames;
     const still = campaign ? schoolAsset(campaign.flagStill || school.artwork.openingEmblem || school.artwork.emblem) : finaleConfig.flagStill;
@@ -795,8 +796,8 @@
       // A second animation decoder can exceed a phone's memory while the
       // native player is recovering. Its approved still stays in place.
       if (touchScreen) return;
-      if (!campaign && !framesFailed) flagFrames ??= flag.querySelector('canvas').getContext('2d');
-      if (campaign || !flagFrames || framesFailed) {
+      if (sheetPaths?.length && !framesFailed) flagFrames ??= flag.querySelector('canvas').getContext('2d');
+      if (!sheetPaths?.length || !flagFrames || framesFailed) {
         const fallback = motionImage || still;
         if (flagImage.src !== fallback) flagImage.src = fallback;
         return;
@@ -807,7 +808,7 @@
         canvas.width = 384;
         canvas.height = 264;
       }
-      sheets ??= [1,2,3].map(sheet => {
+      sheets ??= sheetPaths.map(path => {
         const image = new Image();
         image.addEventListener('error', () => {
           if (!sheets?.includes(image)) return;
@@ -816,7 +817,7 @@
           stopFrames(true);
           if (restarting) showMotionImage();
         });
-        image.src = schoolAsset(`art/finale-flag-frames-${sheet}.webp`);
+        image.src = schoolAsset(path);
         return image;
       });
       if (!frameRaf) frameRaf = requestAnimationFrame(paintFrame);

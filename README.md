@@ -180,6 +180,8 @@ Generate the three codes privately with `npm run demo:code -- suu`, `npm run dem
 
 Use `npm run deploy:team-demos` for the first rollout. It migrates SUU from GitHub Pages, retires the old public Pages copies, and closes the legacy football paths on the Bees domain. This requires AWS and GitHub publishing access and the full local Utah State packet. Use `-- --sample` only if deliberately replacing Utah State's full review with the versioned stadium sample. Subsequent updates can use `npm run deploy:suu`, `npm run deploy:byu:football`, or `npm run deploy:usu`. The legacy SUU `/byu-preview/` link goes to the gated BYU domain. The SUU quote, athletics overview, and interim product pages stay public.
 
+Use the all-school command for shared player and template changes. A partial deployment is allowed for school content updates, but it stops if this would leave schools on different player versions. Use `-- --sample` also when explicitly retaining an already-live Utah State stadium sample. The [chapter release checks](docs/football-campaign-flow.md#default-chapter-order) run for each selected build before upload, and publishing checks the authenticated live player and campaign against the staged files.
+
 Make shared interaction and layout changes in `public/college-football/`; the entry template lives in `tools/football/demo-gate/`. Use school configuration and approved media for branding, content, and optional chapters.
 
 ```sh

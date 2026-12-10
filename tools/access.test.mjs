@@ -5,13 +5,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { accessCode } from './build-hosting.mjs';
 import { buildSchoolFrontDoor, configureSchoolDomains } from './football/school-hosting.mjs';
 import { demoCredential } from './football/demo-credentials.mjs';
-import { buildPreview } from './football/build.mjs';
-import { buildSuuDemo } from './football/build-suu-demo.mjs';
+import { buildSchoolDemo, verifySchoolRuntimeIds } from './football/school-demos.mjs';
+import { schoolChapterOrder, verifySchoolChapters } from './football/school-chapters.mjs';
 import { writeDemoGate } from './football/demo-gate.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -103,18 +102,16 @@ test('school sessions expire and rotation revokes them', () => {
   assert.equal(rotated('/app.js', { cookies }).statusCode, 403);
 });
 
-test('demo builds use each recap’s branding without exposing a code or recipient data', async () => {
+test('school demos share the release template and chapter order without losing branding or exposing recipient data', async () => {
   const temp = await mkdtemp(join(tmpdir(), 'school-demo-test-'));
   try {
-    const suu = join(temp, 'suu');
-    const byu = buildPreview(fileURLToPath(new URL('../examples/byu-football/packet.json', import.meta.url)),
-      { targetRoot: temp, demoGate: true, demoName: 'Sample Reviewer' });
-    const usu = buildPreview(fileURLToPath(new URL('../examples/utah-state-football/packet.json', import.meta.url)),
-      { targetRoot: temp, demoGate: true });
+    const suu = buildSchoolDemo('suu', { targetRoot: temp });
+    const byu = buildSchoolDemo('byu', { targetRoot: temp, demoName: 'Sample Reviewer' });
+    const usu = buildSchoolDemo('usu', { targetRoot: temp, sample: true, demoName: '' });
     const fallback = join(temp, 'fallback');
-    const [, byuBuild, usuBuild] = await Promise.all([buildSuuDemo(suu), byu, usu,
+    const [suuBuild, byuBuild, usuBuild] = await Promise.all([suu, byu, usu,
       writeDemoGate(fallback, { team: 'North & Summit', colors: { accent: 'invalid' }, artwork: { emblem: 'missing.png' } })]);
-    for (const [directory, team, accent] of [[suu, 'Southern Utah', '#ff5e63'],
+    for (const [directory, team, accent] of [[suuBuild.destination, 'Southern Utah', '#ff5e63'],
       [byuBuild.destination, 'BYU', '#90BCFF'], [usuBuild.destination, 'Utah State', '#8AAFD0']]) {
       const html = await readFile(join(directory, '_demo', 'index.html'), 'utf8');
       assert.ok(html.includes(team + ' Football') && html.includes(accent));
@@ -126,7 +123,23 @@ test('demo builds use each recap’s branding without exposing a code or recipie
     const plain = await readFile(join(fallback, '_demo', 'index.html'), 'utf8');
     assert.ok(plain.includes('North &amp; Summit') && plain.includes('#d7e5f6'));
     assert.ok(!plain.includes('class="team-mark"'));
-    for (const [directory, defaultName] of [[byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {
+    const commonFiles = ['app.js', 'slides.js', 'sound.js', 'college-football/season.js', 'college-football/football.css',
+      'college-football/loading.js', 'college-football/athlete-pack.js', 'college-football/gameday-loadout.js'];
+    const runtimeIds = { suu:suuBuild.runtimeId, byu:byuBuild.runtimeId, usu:usuBuild.runtimeId };
+    verifySchoolRuntimeIds(runtimeIds);
+    assert.throws(() => verifySchoolRuntimeIds({ ...runtimeIds, usu:'a'.repeat(64) }), /different player versions/);
+    assert.throws(() => verifySchoolRuntimeIds({ ...runtimeIds, usu:undefined }), /different player versions/);
+    for (const file of commonFiles) {
+      const all = await Promise.all([suuBuild, byuBuild, usuBuild].map(build => readFile(join(build.destination, file), 'utf8')));
+      assert.ok(all.every(content => content === all[0]), file + ' is the same in all three releases');
+    }
+    for (const build of [suuBuild, byuBuild, usuBuild]) {
+      assert.deepEqual(build.chapters, schoolChapterOrder.filter(key => !Object.hasOwn(build.omissions, key)));
+      const page = await readFile(join(build.destination, 'college-football', 'index.html'), 'utf8');
+      assert.match(page, /data-season-config src="\/college-football\/campaign\.js"/);
+      assert.doesNotMatch(page, /src="[^"]*(?:southern-utah\.js|suu-demo-heroes\.js|championship-preview\.js)"/);
+    }
+    for (const [directory, defaultName] of [[suuBuild.destination, 'John Doe'], [byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {
       const campaign = await readFile(join(directory, 'college-football', 'campaign.js'), 'utf8');
       const preview = hash => {
         const window = { location:{ hash } };
@@ -143,6 +156,20 @@ test('demo builds use each recap’s branding without exposing a code or recipie
       assert.equal(preview('#previewName=%20').name, defaultName);
       assert.equal(preview('#previewName=' + 'X'.repeat(81)).name, defaultName);
     }
+    const suuFile = await readFile(join(suuBuild.destination, 'college-football/campaign.js'), 'utf8');
+    const window = { location:{ hash:'#demo=donor' } };
+    runInNewContext(suuFile, { window, URLSearchParams });
+    assert.equal(window.footballFan.donorClub.level, 'level-3');
+    assert.equal(window.footballFan.donorClub.since, 2019);
+    delete window.footballFan.donorClub;
+    const document = await readFile(join(suuBuild.destination, 'college-football/index.html'), 'utf8');
+    const { footballSeason:season, footballFan:fan } = window;
+    assert.throws(() => verifySchoolChapters('suu', { document, season:{ ...season, fanQuestion: undefined }, fan }), /Missing: question/);
+    assert.throws(() => verifySchoolChapters('suu', { document:document.replace('s-jersey', 's-missing'), season, fan }), /chapter order changed/);
+    for (const path of ['finale/index.html', 'finale/Back_In_2027.html', 'for-schools.html', 'pricing.html']) {
+      assert.ok((await readFile(join(suuBuild.destination, 'college-football', path))).length > 0);
+    }
+    assert.ok((await readFile(join(suuBuild.destination, 'season-wrapped', 'index.html'))).length > 0);
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
