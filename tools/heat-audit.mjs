@@ -108,7 +108,10 @@ const census = `(() => {
     const target = a.effect.target;
     const props = [...new Set(a.effect.getKeyframes().flatMap(Object.keys))]
       .filter(k => !['offset', 'computedOffset', 'easing', 'composite'].includes(k));
-    forever.push({ name: a.animationName || a.id || a.constructor.name, target: label(target) + (a.effect.pseudoElement || ''),
+    const box = target.getBoundingClientRect();
+    const cover = Math.max(0, Math.min(innerWidth, box.right) - Math.max(0, box.left)) * Math.max(0, Math.min(innerHeight, box.bottom) - Math.max(0, box.top)) / (innerWidth * innerHeight);
+    forever.push({ name: a.animationName || a.id || a.constructor.name, target: label(target) + (a.effect.pseudoElement || ''), cover: +cover.toFixed(2),
+      blend: getComputedStyle(target, a.effect.pseudoElement).mixBlendMode, filter: getComputedStyle(target, a.effect.pseudoElement).filter,
       props: props.join(','), visible: seen(target), inActive: !!active?.contains(target),
       paints: props.some(p => !/^(transform|opacity|translate|scale|rotate|offset.*)$/.test(p)) });
   }
@@ -211,6 +214,8 @@ function print(r) {
   console.log(`\n=== ${r.name} [${r.perf}]  frames ${r.frames}/s (drawn ${r.drawn}/s)  main ${r.mainPct}% gpu ${r.gpuPct}% viz ${r.vizPct}% cc ${r.ccPct}%  style ${r.stylePerS}/s ${r.styleMsPerS}ms/s` +
     `  paint ${r.paintsPerS}/s ${r.paintMsPerS}ms/s  raster ${r.rasterMsPerS}ms/s  script ${r.scriptMsPerS}ms/s  layout ${r.layoutPerS}/s` +
     `  decode ${r.decodeMsPerS}ms/s  audio ${r.audioMsPerS}ms/s  raf ${r.rafPerS}/s timers ${r.timerPerS}/s`);
+  const moving = r.forever.filter(f => f.visible).reduce((sum, f) => sum + f.cover, 0);
+  console.log(`   looping cover ${moving.toFixed(1)} screens`);
   console.log(`   anims running ${r.running}, forever ${r.forever.length} (seen ${r.forever.filter(f => f.visible).length}, unseen ${r.forever.filter(f => !f.visible).length}, painting ${r.forever.filter(f => f.paints).length})` +
     `  canvas ${r.canvasMB}MB (seen ${r.liveCanvasMB}MB)  heap ${r.jsHeapMB}MB  nodes ${r.nodes}`);
   if (r.media.length) console.log('   media:', r.media.join(' | '));
@@ -219,7 +224,7 @@ function print(r) {
   if (r.intervals.length) console.log('   intervals:', r.intervals.join('  '));
   const groups = {};
   for (const f of r.forever) {
-    const key = `${f.visible ? 'SEEN  ' : 'unseen'} ${f.paints ? 'PAINT' : 'comp '} ${f.name} [${f.props}] ${f.target}`;
+    const key = `${f.visible ? 'SEEN  ' : 'unseen'} ${f.paints ? 'PAINT' : 'comp '} ${String(Math.round(f.cover * 100)).padStart(3)}% ${f.name} [${f.props}] ${f.target}${f.blend !== 'normal' ? ' blend:' + f.blend : ''}${f.filter !== 'none' ? ' filter:' + f.filter.slice(0, 40) : ''}`;
     groups[key] = (groups[key] || 0) + 1;
   }
   for (const [k, v] of Object.entries(groups).sort()) console.log(`   ${v > 1 ? v + '× ' : ''}${k}`);
