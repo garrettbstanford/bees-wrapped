@@ -3,9 +3,11 @@ import { constants } from 'node:fs';
 import { copyFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { buildCampaign } from './build.mjs';
 import { FORM } from './packet.mjs';
 
+const { values: { overview: overviewPath } } = parseArgs({ options: { overview: { type: 'string' } } });
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const packetFolder = join(root, 'examples/byu-football');
 const references = join(root, 'docs/launch/byu-football-2026-references');
@@ -100,5 +102,5 @@ featured[15] = 'highlight-entry-webp';
 
 const { destination } = await buildCampaign(packet, (filename, path) =>
   copyFile(extra.get(filename) ?? join(packetFolder, 'media', filename), path, constants.COPYFILE_FICLONE), join(root, '.deploy/football'),
-  { demoName: 'John Doe' });
+  { demoName: 'John Doe', overviewPath });
 console.log(`Local review: ${destination}\nPreview with npm run dev -- --site=football:byu-review-2026`);

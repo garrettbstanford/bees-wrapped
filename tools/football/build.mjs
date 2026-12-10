@@ -4,9 +4,11 @@ import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { assetFilename, COLUMNS, compilePacket, SETTINGS } from './packet.mjs';
 import { gamedayHeroes } from './gameday-heroes.mjs';
 import { writeDemoGate } from './demo-gate.mjs';
+import { writeProspectOverview } from './prospect-overview.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const publicRoot = join(repo, 'public');
@@ -29,7 +31,7 @@ function rewrite(html, target, replacement) {
   return html.replace(target, () => replacement);
 }
 
-function campaignHtml(html, season, mountPath, finale = false) {
+function campaignHtml(html, season, mountPath, finale = false, overview = false) {
   const config = `<script data-season-config src="${mountPath}/college-football/campaign.js"></script>`;
   const icon = `<link rel="icon" data-season-icon href="${escapeHtml(iconPath(season))}">`;
   const title = finale ? `Back in ${season.finale.nextYear ?? season.season + 1} | ${season.team} Football` :
@@ -54,7 +56,7 @@ function campaignHtml(html, season, mountPath, finale = false) {
   html = rewrite(html, /<body data-load-recap="true">/,
     `<body data-load-recap="true" style="--loading-accent:${season.colors.accent};--loading-highlight:color-mix(in srgb,${season.colors.accent} 34%,white)">`);
   html = html.replace('Private concept preview. Fan attendance is illustrative.', 'Concept preview. Fan attendance is illustrative.');
-  return rewrite(html, /^ +<a class="header-bubble decision-link".*<\/a>\n/m, '');
+  return overview ? html : rewrite(html, /^ +<a class="header-bubble decision-link".*<\/a>\n/m, '');
 }
 
 function driveId(input) {
@@ -222,15 +224,16 @@ async function replacePreview(next, destination, staging) {
 }
 
 export async function buildPreview(input, {
-  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath, demoGate,
+  targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath, demoGate, overviewPath,
 } = {}) {
   const source = driveAccess(input, token, fetchFile) || localAccess(input);
   const packet = await source.packet();
-  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath, demoGate });
+  return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath, demoGate, overviewPath });
 }
 
 // Mounted schools use the host's football runtime. Standalone previews carry that runtime with them.
-export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '', demoGate = false } = {}) {
+export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, mountPath = '', demoGate = false, overviewPath } = {}) {
+  if (overviewPath && mountPath) throw new Error('Build the prospect overview with a standalone preview.');
   const campaignBase = mountPath ? mountPath + '/college-football/' : '';
   const { season, fan, files, heroStats } = compilePacket(packet, { campaignBase });
   if (demoName?.trim()) fan.name = demoName.trim();
@@ -262,7 +265,10 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
   window.footballSeason.donorClub.sample = true;
 }\n` : '';
     await writeFile(join(football, 'campaign.js'), config + donorReview);
-    const document = campaignHtml(await readFile(join(footballRoot, 'index.html'), 'utf8'), season, mountPath);
+    if (overviewPath) {
+      await writeProspectOverview(footballRoot, football, season, overviewPath);
+    }
+    const document = campaignHtml(await readFile(join(footballRoot, 'index.html'), 'utf8'), season, mountPath, false, Boolean(overviewPath));
     await Promise.all([
       writeFile(join(output, 'index.html'), document),
       writeFile(join(football, 'index.html'), document),
@@ -295,12 +301,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (args[0] === '--template' && args.length === 2) {
       await writeWorkbookTemplate(resolve(args[1]));
       console.log(`Workbook tab templates written to ${args[1]}`);
-    } else if (args.length === 1 || (args.length === 3 && args[1] === '--demo-name' && args[2].trim())) {
-      const { destination, name, warnings } = await buildPreview(args[0], { demoName: args[2] });
+    } else {
+      const { positionals, values } = parseArgs({
+        args,
+        allowPositionals: true,
+        options: { 'demo-name': { type: 'string' }, overview: { type: 'string' } },
+      });
+      if (positionals.length !== 1 || Object.values(values).some(value => !value.trim())) {
+        throw new Error('Usage: npm run football:build -- <packet.json or Google Drive file link> [--demo-name "Fictional Name"] [--overview <overview.json>]\n       npm run football:build -- --template <new directory>');
+      }
+      const { destination, name, warnings } = await buildPreview(positionals[0], { demoName: values['demo-name'], overviewPath: values.overview });
       console.log(`Built ${destination}\nPreview with npm run dev -- --site=football:${name}`);
       for (const warning of warnings) console.warn(warning);
-    } else {
-      throw new Error('Usage: npm run football:build -- <packet.json or Google Drive file link> [--demo-name "Fictional Name"]\n       npm run football:build -- --template <new directory>');
     }
   } catch (error) {
     console.error(error.message);

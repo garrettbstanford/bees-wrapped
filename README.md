@@ -140,16 +140,18 @@ Point `merch.catalog` to the generated JSON relative to `public/college-football
 The Season Wrapped marketing tour uses the [Redridge State Copperheads kit](examples/redridge-state/README.md),
 including an original fictional school identity, venue art, and a buildable sample football packet.
 
-The team-neutral Season Wrapped landing page lives in `public/season-wrapped/`. Preview it at
-`/season-wrapped/` on the local dev server. Its walkthrough uses the fictional Redridge State recap
-and its quote buttons open the shared quote builder. No team or recipient inputs are collected by the landing page.
+The team-neutral Season Wrapped landing page lives in `public/season-wrapped/`. Build and preview the
+standalone site with `npm run build:season-wrapped` and `npm run dev -- --site=season-wrapped`.
+The build pairs the Redridge State walkthrough with a same-site quote form generated from the
+shared calculator. The landing page uses sample fan data. The quote form collects the project scope
+and contact details through the existing quote service.
 
 The page is written for athletics departments and reuses the components of the SUU overview
 (`college-football/for-schools.html`): the hand-held phone hero, benefit cards, research cards, the
 how-it-works timeline, and the Aether section. It deploys on its own, so its artwork, fonts, and
-logos are copies under `public/season-wrapped/assets/`. Every school shown on the page is the
-fictional Redridge State, with sample fan data. Keep SUU names, marks, screens, and links off this
-page. The SUU athletics overview is at https://suu.builtbyaether.com/college-football/for-schools.html.
+logos are copies under `public/season-wrapped/assets/`. Use Redridge State Copperheads branding and
+sample recap screens on the landing and quote pages. The SUU athletics overview is at
+https://suu.builtbyaether.com/college-football/for-schools.html.
 `motion.js` runs the scroll reveals, the timeline line, the stadium fade, and the hero clips, and
 respects reduced-motion settings.
 

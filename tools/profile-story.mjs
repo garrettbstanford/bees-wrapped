@@ -6,9 +6,10 @@
 // would on a real phone. Chrome is found on macOS; elsewhere set CHROME_BIN to a Chrome or Chromium binary.
 // Headless Chrome composites in software, so the numbers compare one build with another rather than predict a phone.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { headlessChrome } from './headless-chrome.mjs';
 
 const option = (name, fallback) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const base = option('url', 'http://localhost:3000/college-football/');
@@ -24,6 +25,7 @@ const profile = mkdtempSync(join(tmpdir(), 'story-profile-'));
 const chrome = spawn(bin, ['--headless=new', `--user-data-dir=${profile}`, '--mute-audio', '--remote-debugging-port=9333',
   '--window-size=412,915', '--autoplay-policy=no-user-gesture-required', '--no-first-run', ...(process.env.CHROME_BIN ? ['--no-sandbox'] : []),
   'about:blank'], { stdio: 'ignore' });
+const closeChrome = headlessChrome(chrome, profile, 9333);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let targets;
 for (let tries = 0; !targets && tries < 40; tries++) {
@@ -115,6 +117,4 @@ for (const row of rows) {
 }
 for (const problem of problems) console.log('exception:', problem);
 socket.close();
-chrome.kill();
-await sleep(300);
-rmSync(profile, { recursive: true, force: true });
+await closeChrome();

@@ -9,6 +9,7 @@
     "dev:byu": "node server.js --site=byu",
     "dev:byu:lan": "node server.js --site=byu --lan",
     "football:build": "node tools/football/build.mjs",
+    "build:season-wrapped": "node tools/build-season-wrapped.mjs",
     "workspace": "node --experimental-sqlite tools/workspace/server.mjs",
     "workspace:admin": "node --experimental-sqlite tools/workspace/admin.mjs",
     "dev:tote": "vite --config tote/vite.config.mjs --host 0.0.0.0",

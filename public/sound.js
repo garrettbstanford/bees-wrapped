@@ -50,7 +50,7 @@ window.sound = (() => {
   const heardCrowd = new Set();
   const heardCalls = new Set();
   let crowdBedGain, crowdMusicGain, crowdLoop, crowdBed, cheer, pendingCrowd;
-  let callMusicGain, currentCall;
+  let callMusicGain, currentCall, openingCrowdLoop, openingCrowd;
 
   // The music loads and decodes behind the start screen, so it can start the moment the story does.
   // Decoding needs a context, and an offline one is allowed before any tap.
@@ -660,7 +660,42 @@ window.sound = (() => {
       mixOpeningCall(.17);
     };
     mixOpeningCall(.04);
+    fillOpeningCallGap(buffer.duration - late);
     source.start(ctx.currentTime, late);
+  }
+
+  function fillOpeningCallGap(seconds) {
+    const buffer = samples.get(crowdTrack);
+    if (!buffer) return;
+    const t = ctx.currentTime;
+    if (!openingCrowd) {
+      openingCrowdLoop ??= makeCrowdLoop(buffer, 12.4, 14.6);
+      if (!openingCrowdLoop) return;
+      const source = ctx.createBufferSource(), level = ctx.createGain();
+      source.buffer = openingCrowdLoop;
+      source.loop = true;
+      source.loopStart = crowdOverlap;
+      level.gain.value = 0;
+      source.connect(level).connect(bus);
+      source.onended = () => { source.disconnect(); level.disconnect(); };
+      source.start(t);
+      openingCrowd = { source, level };
+    }
+    const { gain } = openingCrowd.level;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(.18, t, .055);
+    // Bring the crowd up as the end of the call fades, then tuck it under the next voice.
+    gain.setTargetAtTime(.85, t + Math.max(0, seconds - .38), .17);
+  }
+
+  function stopOpeningCrowd() {
+    if (!openingCrowd) return;
+    const { source, level } = openingCrowd;
+    openingCrowd = null;
+    const t = ctx.currentTime;
+    level.gain.cancelScheduledValues(t);
+    level.gain.setTargetAtTime(0, t, .075);
+    source.stop(t + .36);
   }
 
   // ---------- Stadium ambience and reactions ----------
@@ -674,9 +709,9 @@ window.sound = (() => {
       param.linearRampToValueAtTime(from + (to - from) * crowdEase[i], at + seconds * i / steps);
     }
   }
-  function makeCrowdLoop(buffer) {
+  function makeCrowdLoop(buffer, start = .5, finish = 6.25) {
     const rate = buffer.sampleRate;
-    const first = Math.round(.5 * rate), end = Math.round(6.25 * rate), overlap = Math.round(crowdOverlap * rate);
+    const first = Math.round(start * rate), end = Math.round(finish * rate), overlap = Math.round(crowdOverlap * rate);
     if (buffer.length < end) return null;
     const loop = ctx.createBuffer(buffer.numberOfChannels, end - first, rate);
     for (let channel = 0; channel < loop.numberOfChannels; channel++) {
@@ -916,16 +951,30 @@ window.sound = (() => {
 
   frame.addEventListener('slideleave', ({ detail }) => {
     release(detail);
-    if (detail?.matches('.intro-film')) stopOpeningCall();
+    if (detail?.matches('.intro-film')) {
+      stopOpeningCall();
+      stopOpeningCrowd();
+    }
     if (pendingCrowd?.owner === detail) pendingCrowd = null;
     if (cheer?.owner === detail) { stopCheer(); mixCrowd(); }
   });
   new MutationObserver(() => { if (!frame.classList.contains('finale')) release(finaleBg); })
     .observe(frame, { attributes: true, attributeFilter: ['class'] });
 
+  // The graph runs only while it can be heard. Silent (paused, muted, or back on the start screen), it stops once its
+  // fade has played out: a running context renders every buffer on the phone's real-time audio thread and keeps the
+  // audio hardware awake, the same work as playing the music, whether its gain is zero or not. Suspended, the music
+  // and anything in flight pick up where they were.
+  const heard = () => ctx && begun && !paused && !muted && !pageAway && !document.hidden && ctx.state !== 'closed';
   const wake = () => {
-    if (ctx && begun && !paused && !pageAway && !document.hidden && ctx.state !== 'closed') ctx.resume().catch(() => {});
+    if (heard()) ctx.resume().catch(() => {});
   };
+  function quiet(after) {
+    clearTimeout(suspendTimer);
+    suspendTimer = setTimeout(() => {
+      if (ctx && !heard() && ctx.state === 'running') ctx.suspend().catch(() => {});
+    }, after);
+  }
   function syncPageAudio() {
     clearTimeout(pageAudioTimer);
     if (!ctx || ctx.state === 'closed') return;
@@ -984,6 +1033,7 @@ window.sound = (() => {
       stopMusic(.05);
       cueOpeningMusic(openingVideo);
       startMusic();
+      if (muted) quiet(300);   // started on the tap (iPhone needs that once), then left silent until unmuted
     },
     cueOpeningMusic,
     syncOpeningMusic,
@@ -996,6 +1046,7 @@ window.sound = (() => {
       musicCueVideo = null;
       pendingCrowd = null;
       stopOpeningCall();
+      stopOpeningCrowd();
       stopCheer();
       if (crowdBed) {
         crowdBed.stop(ctx.currentTime + .08);
@@ -1005,6 +1056,7 @@ window.sound = (() => {
       stopMusic(paused ? 0 : .6);
       for (const g of fadingGroups) fadeRecordings(g, .045);
       for (const key of [...groups.keys()]) release(key, .045);
+      quiet(paused ? 150 : 900);   // once the music has faded out
     },
     // Paused with the story: a quick fade, then the whole graph stops, so the music and any effect
     // in flight pick up exactly where they were
@@ -1013,7 +1065,7 @@ window.sound = (() => {
       paused = p;
       clearTimeout(suspendTimer);
       pauseGain.gain.setTargetAtTime(p ? 0 : 1, ctx.currentTime, p ? .03 : .06);
-      if (p) suspendTimer = setTimeout(() => ctx.suspend().catch(() => {}), 150);
+      if (p) quiet(150);
       else wake();
     },
     // From app.js: the video now showing, or null
@@ -1047,7 +1099,10 @@ window.sound = (() => {
     },
     mute(m) {
       muted = m;
-      if (ctx) muteGain.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .05);
+      if (!ctx) return;
+      muteGain.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .05);
+      if (m) quiet(300);
+      else wake();
     },
     // From slides.js: a reel's ones place turning over, a number landing, the fireworks
     tick(el) {

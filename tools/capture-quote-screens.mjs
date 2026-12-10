@@ -6,9 +6,10 @@
 // it opens, or after its button is tapped, so check the new images before committing them.
 // Chrome is found on macOS; elsewhere set CHROME_BIN to a Chrome or Chromium binary.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { headlessChrome } from './headless-chrome.mjs';
 import { fileURLToPath } from 'node:url';
 
 // [image name, recap chapter, ms after the screen opens (or after the tap), button to tap once it is ready]
@@ -46,6 +47,7 @@ const profile = mkdtempSync(join(tmpdir(), 'quote-screens-'));
 const chrome = spawn(bin, ['--headless=new', `--user-data-dir=${profile}`, '--mute-audio', '--remote-debugging-port=9335',
   '--window-size=390,844', '--autoplay-policy=no-user-gesture-required', '--no-first-run', ...(process.env.CHROME_BIN ? ['--no-sandbox'] : []),
   'about:blank'], { stdio: 'ignore' });
+const closeChrome = headlessChrome(chrome, profile, 9335);
 let targets;
 for (let tries = 0; !targets && tries < 40; tries++) {
   await sleep(250);
@@ -136,6 +138,4 @@ if (chapters.length) {
   }
 }
 socket.close();
-chrome.kill();
-await sleep(300);
-rmSync(profile, { recursive: true, force: true });
+await closeChrome();

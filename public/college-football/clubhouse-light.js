@@ -249,7 +249,7 @@ export function lightClubhouse(pan, clock, still, clip) {
   let width = 0, height = 0, scale = 1, left = 0, top = 0, ratio = 0;
   let bend = 0, tilt = 0;
   let time = 0, enteredAt = 0, active = false, visible = false, reduce = reduced.matches;
-  let running = false, last = null, job;
+  let running = false, last = null;
   function draw(now = clock.now()) {
     if (!width || !height) return;
     if (last !== null && running) time += Math.max(0, Math.min(.1, (now - last) / 1000));
@@ -279,17 +279,21 @@ export function lightClubhouse(pan, clock, still, clip) {
     }
   }
 
-  // Dust follows the finger at gesture speed and uses the ambient clock at rest.
-  function tick(now) {
-    if (last === null || now - last >= 1000 / perf.pick(60, 30, 30) - 2) draw(now);
-    job = clock.frame(tick);
+  // Dust follows the finger at gesture speed (the pan redraws it, setView below) and drifts at 30 frames a second at
+  // rest, as the jersey's dust does: its fastest mote crosses about three pixels a second, a tenth of a pixel a frame.
+  // The page is asked only for the frames it is drawn on (perf.js, loop): asking for every refresh and passing most
+  // over still had the browser restyle everything moving on the page for each of them.
+  const frames = perf.loop(30, { even:false });
+  function tick() {
+    draw();
+    frames.next(tick);
   }
   function sync() {
     const showing = slide.classList.contains('active');
     const uncovered = showing && !document.hidden && !slide.hasAttribute('data-paused') &&
       !frame.matches('.paused,.is-locker-sheet,[data-member-card="open"]');
     if (showing === active && uncovered === visible && reduce === reduced.matches) return;
-    clock.cancel(job);
+    frames.stop();
     last = null;
     if (showing && !active) enteredAt = time;
     active = showing;
@@ -300,7 +304,7 @@ export function lightClubhouse(pan, clock, still, clip) {
     if (visible) {
       aim();
       draw();
-      if (running) job = clock.frame(tick);
+      if (running) frames.next(tick);
     }
   }
   const observer = new MutationObserver(sync);

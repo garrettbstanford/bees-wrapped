@@ -14,7 +14,8 @@ Leave Gameday Photos, Season Honors, and Game Day Heroes out of new demos while 
 
 1. **Research and source.** Use the official schedule and box scores, current athletics identity, stadium name for the season, athlete roster and stats, gameday traditions, one completed win, and the next official ticket or interest destination. Use the source collector for athlete imagery and merch. Save source, credit and release status with the assets. Use the [Utah State test run](../examples/utah-state-football/README.md) as an example.
 2. **Build the fictional fan’s story.** Fill the existing tables using plain text and the workbook headers. Use the venue motion or text opening and the labeled silent coach sample while the school’s recording and footage are pending. Use verified social counts, approved partner placements, and game-level stats when available for the relevant chapter. Resolve every visible image slot using the [visual review rules](#visual-review-for-prospect-demos). Build from the packet and prepare a private workspace draft if edits are in scope.
-3. **Verify and hand over.** Inspect every enabled chapter at phone size. Start the recap and listen for the school fight song. Check the live ticket and shop destinations. For a workspace draft, save a representative edit, rebuild, and verify the updated preview. Return the working preview, source packet, and visual review notes. Mark the queue row built only after the preview works and passes the visual review.
+3. **Prepare the athletics overview.** Pair the fan demo with the audience-facing overview and quote link. Follow the [prospect overview checklist](#prospect-overview).
+4. **Verify and hand over.** Inspect every enabled chapter at phone size. Start the recap and listen for the school fight song. Check the live ticket and shop destinations. For a workspace draft, save a representative edit, rebuild, and verify the updated preview. Return the working preview, athletics overview and quote link, source packet, and visual review notes. Mark the queue row built only after the preview works and passes the visual review.
 
 ### Visual review for prospect demos
 
@@ -27,6 +28,18 @@ Account for every visible image slot, including loading, reveals, alternate choi
 Open the working recap from a fresh visit at phone size. Walk every enabled chapter, including all trading cards and Loadout choices, and test the images produced by each enabled share or save action. Inspect crops, contrast, loading, and readability. Check opponent marks on the attendance rows and featured matchup, the branded Tailgate on first open, spacing around Post of the Season, and the coach headshot before and after accepting the sample call. Fix what fails and recheck the affected chapter on the rebuilt preview.
 
 In the handoff, list chapters checked, fallbacks used, and any open permission or visual blockers. Call the demo sales-ready only when all enabled chapters pass and the material can be shown to the intended audience. A pass for private review does not clear assets for public or fan release.
+
+### Prospect overview
+
+Start from the [SUU athletics overview](../public/college-football/for-schools.html). It shows the recap from a buyer’s perspective and leads to **Get a quote**. Use the [team-neutral Season Wrapped page](../public/season-wrapped/index.html) as the companion page when a school-branded overview is outside the demo scope.
+
+- **Make it specific to the program.** For a school-branded overview, use the demo’s approved school name, mark, colors and stadium art. Show two or three finished scenes from that demo, such as the attendee’s season, a featured play, and the next ticket action. Explain what a fan sees and what the athletics department can customize.
+- **Show how the school gets it.** Explain that Aether prepares the first draft, the school reviews the look and chapters, and the final recap uses the program’s approved fan data and ticket destination. Point **Get a quote** to the [shared quote form](../public/college-football/pricing.html), where the school can choose screens and describe requests.
+- **Pair and test the links.** Open the recap and overview on a phone. Check that a school-specific **View demo** opens the correct recap and **Get a quote** opens the form. Include both customer-facing links in the handoff. Keep private demo invitations in the direct handoff or behind the same access as the recap. Confirm school branding if the requested scope includes a branded overview. [Team branding intake](team-intake.md#coach-message-finale-and-launch-approval)
+
+Save the overview draft alongside its captured WebP screens in the private review folder. Use an `overview.json` with an `intro` paragraph and a `scenes` array with two or three entries. Each entry needs an `image` filename, a short `label`, and descriptive `alt` text. Capture the screens from the built demo with a fictional fan. Run `npm run football:build -- <packet.json> --overview <overview.json>` to build the recap and `/college-football/for-schools.html` together. The **?** on the recap opens the overview. For the BYU media review, pass the same `--overview` option to `node tools/football/build-byu-review.mjs`.
+
+The current BYU review uses `.intro-media/byu-2026/overview/overview.json`. The Utah State review uses `.football-intake/utah-state-2026/overview/overview.json` with the packet in the parent directory.
 
 ## Paste this prompt
 

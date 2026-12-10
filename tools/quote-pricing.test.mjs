@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { buildSeasonWrapped } from './build-season-wrapped.mjs';
 import { calculateQuote } from './quote-pricing.mjs';
 
 const standard = {
@@ -36,6 +40,23 @@ const pricingPage = readFileSync(new URL('../public/college-football/pricing.htm
 const screenWheel = pricingPage.split('<div class="screen-wheel"')[1].split('</fieldset>')[0];
 const [standardScreens, addScreen] = screenWheel.split('<div class="screen-card add-screen-card">');
 const screenCards = standardScreens.split('<div class="screen-card">').slice(1);
+
+test('the product site packages a Redridge quote form with the shared screen choices', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'season-wrapped-site-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const output = await buildSeasonWrapped(join(temp, 'site'));
+  const landing = readFileSync(join(output, 'index.html'), 'utf8');
+  const quote = readFileSync(join(output, 'pricing.html'), 'utf8');
+  assert.equal([...landing.matchAll(/href="\.\/pricing\.html"/g)].length, 3);
+  assert.match(quote, /href="\.\/#pricing"/);
+  assert.match(quote, /Redridge State Season Wrapped/);
+  assert.doesNotMatch(landing + quote, /suu\.builtbyaether|Southern Utah|suu-(?:favicon|thunderbird)|\/art\/screens\//);
+  const options = html => [...html.matchAll(/name="screen" value="([^"]+)"/g)].map(([, value]) => value);
+  assert.deepEqual(options(quote), options(pricingPage));
+  for (const [, asset] of quote.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) {
+    assert.ok(existsSync(join(output, asset)), `${asset} exists`);
+  }
+});
 
 test('every new chapter is selectable and has a starting fee', () => {
   const addOns = [...new Set(Array.from(screenWheel.matchAll(/data-add-on="([^"]+)"/g), match => match[1]))];
