@@ -413,7 +413,7 @@ export function setupStadiumAir(slide, colors, lighting, drawing = () => 'still'
   });
   function dispose() {
     disposed = true;
-    cancelAnimationFrame(request);
+    cancel();
     resize.disconnect();
     stopPerf?.();
     for (const view of views) {

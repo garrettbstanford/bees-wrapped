@@ -337,7 +337,7 @@ export function lightClubhouse(pan, clock, still, clip) {
   }
   const stopPerf = perf.onChange(() => { if (width) setView(left, top, width, height, scale * W); });
   setView.dispose = () => {
-    clock.cancel(job);
+    frames.stop();
     observer.disconnect();
     stopPerf();
     document.removeEventListener('visibilitychange', sync);
