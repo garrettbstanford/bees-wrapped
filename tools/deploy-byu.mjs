@@ -1,6 +1,5 @@
-// The donor prototype and football campaign use separate hosting stacks.
+// Publish the donor prototype or the standalone BYU football recap.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildHosting } from './build-hosting.mjs';
 
@@ -8,10 +7,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = process.env.AWS_PROFILE || 'aether-prod';
 const region = 'us-east-1'; // CloudFront requires the ACM certificate in this region.
 const football = process.argv.includes('--football');
-const site = football ? 'byu-football' : 'byu';
-const stack = football ? 'byu-football-wrapped' : 'byu-wrapped';
-const source = football ? '.deploy/football/byu-2026/' : 'byu/public/';
-const domain = football ? 'byuwrapped.builtbyaether.com' : 'byuathletics.builtbyaether.com';
+const stack = 'byu-wrapped';
+const source = 'byu/public/';
+const domain = 'byuathletics.builtbyaether.com';
 const account = '200159632733';
 
 function aws(args, capture = false) {
@@ -27,13 +25,7 @@ function aws(args, capture = false) {
 }
 
 function main() {
-  if (football && !process.argv.includes('--provision-only')) {
-    const campaign = readFileSync(root + source + 'college-football/campaign.js', 'utf8');
-    if (!campaign.includes('"slug": "byu"') || !campaign.includes('"season": 2026')) {
-      throw new Error('Build the BYU 2026 football packet before deploying.');
-    }
-  }
-  const template = buildHosting(site);
+  const template = buildHosting('byu');
   const identity = aws(['sts', 'get-caller-identity', '--output', 'json'], true);
   if (identity.Account !== account) throw new Error(`Expected Aether production account ${account}; signed into ${identity.Account}.`);
 
@@ -63,7 +55,12 @@ function main() {
 }
 
 try {
-  main();
+  if (football && !process.argv.includes('--provision-only')) {
+    const { publishSchool } = await import('./deploy-football-schools.mjs');
+    await publishSchool('byu');
+  } else {
+    main();
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

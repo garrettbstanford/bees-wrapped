@@ -128,3 +128,31 @@ test('each distribution answers only for its own host', () => {
   assert.equal(call('/', { headers: { host: { value: 'byuathletics.builtbyaether.com' } } }).statusCode, 403);
   assert.ok(Buffer.byteLength(source) < 10000, 'CloudFront function must fit its 10 KB code limit');
 });
+
+test('school aliases select separate release paths and keep the donor origin isolated', () => {
+  const routes = readFileSync(new URL('../infra/football-school-routes.js', import.meta.url), 'utf8')
+    .replace('${ByuRelease}', 'byu-release').replace('${UsuRelease}', 'usu-release');
+  const shared = source.replace('__SITE__', 'byu').replace('__UTAH_STATE_REVIEW_HASH__', reviewHash)
+    .replace('// SCHOOL_ROUTES', () => routes);
+  const origins = [];
+  const route = runInNewContext(shared + '\nhandler;', { require, cf: { updateRequestOrigin: origin => origins.push(origin.domainName) } });
+  const visit = (host, path, options = {}) => {
+    const forwarded = host === byu || host === usu;
+    const headers = forwarded ? { 'x-football-school': { value: host } } : {};
+    return route({ request: request(path, forwarded ? 'byuathletics.builtbyaether.com' : host, { ...options, headers }) });
+  };
+  const byu = 'byuwrapped.builtbyaether.com';
+  const usu = 'usuwrapped.builtbyaether.com';
+  assert.equal(visit('byuathletics.builtbyaether.com', '/').uri, '/');
+  assert.equal(visit('byuathletics.builtbyaether.com', '/' + usu + '/usu-release/index.html').statusCode, 404);
+  assert.equal(visit(usu, '/college-football/campaign.js').statusCode, 403);
+  assert.equal(visit(usu, '/', { querystring: { preview: { value: reviewToken } } }).statusCode, 302);
+  assert.equal(visit('example.com', '/').statusCode, 403);
+  assert.equal(visit(byu, '/%2e%2e/other').statusCode, 404);
+  assert.equal(visit(byu, '/%252e%252e/other').statusCode, 404);
+  assert.deepEqual(origins, []);
+  assert.equal(visit(byu, '/').uri, '/' + byu + '/byu-release/index.html');
+  const session = { cookies: { '__Host-usu-preview': { value: reviewToken } } };
+  assert.equal(visit(usu, '/college-football/', session).uri, '/' + usu + '/usu-release/college-football/index.html');
+  assert.deepEqual(origins, Array(2).fill('${SchoolBucket}.s3.${AWS::Region}.${AWS::URLSuffix}'));
+});

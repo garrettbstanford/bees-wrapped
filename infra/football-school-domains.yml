@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: HTTPS front door for the BYU and Utah State football recaps
+Parameters:
+  CertificateArn: {Type: String}
+  HostedZoneId: {Type: 'AWS::Route53::HostedZone::Id', Default: Z03435842YZFE6ZII6PY1}
+Resources:
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: football-school-domains
+      ProtocolType: HTTP
+      DisableExecuteApiEndpoint: true
+  Backend:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: HTTP_PROXY
+      IntegrationMethod: ANY
+      IntegrationUri: https://byuathletics.builtbyaether.com
+      PayloadFormatVersion: '1.0'
+      RequestParameters:
+        'overwrite:header.x-football-school': '$context.domainName'
+        'overwrite:path': '$request.path'
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: '$default'
+      Target: !Join ['/', ['integrations', !Ref Backend]]
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: '$default'
+      AutoDeploy: true
+  ByuDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: byuwrapped.builtbyaether.com
+      DomainNameConfigurations:
+        - CertificateArn: !Ref CertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+  ByuMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Properties:
+      ApiId: !Ref Api
+      DomainName: !Ref ByuDomain
+      Stage: !Ref Stage
+  ByuDns:
+    Type: AWS::Route53::RecordSet
+    DependsOn: ByuMapping
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: byuwrapped.builtbyaether.com
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt ByuDomain.RegionalDomainName
+        HostedZoneId: !GetAtt ByuDomain.RegionalHostedZoneId
+        EvaluateTargetHealth: false
+  UsuDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: usuwrapped.builtbyaether.com
+      DomainNameConfigurations:
+        - CertificateArn: !Ref CertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+  UsuMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Properties:
+      ApiId: !Ref Api
+      DomainName: !Ref UsuDomain
+      Stage: !Ref Stage
+  UsuDns:
+    Type: AWS::Route53::RecordSet
+    DependsOn: UsuMapping
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: usuwrapped.builtbyaether.com
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt UsuDomain.RegionalDomainName
+        HostedZoneId: !GetAtt UsuDomain.RegionalHostedZoneId
+        EvaluateTargetHealth: false

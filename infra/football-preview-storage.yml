@@ -1,0 +1,51 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private releases and school-domain certificate for Football Wrapped
+Parameters:
+  DistributionId: {Type: String}
+  HostedZoneId: {Type: 'AWS::Route53::HostedZone::Id', Default: Z03435842YZFE6ZII6PY1}
+Resources:
+  SchoolCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: byuathletics.builtbyaether.com
+      SubjectAlternativeNames: [byuwrapped.builtbyaether.com, usuwrapped.builtbyaether.com]
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: byuathletics.builtbyaether.com
+          HostedZoneId: !Ref HostedZoneId
+        - DomainName: byuwrapped.builtbyaether.com
+          HostedZoneId: !Ref HostedZoneId
+        - DomainName: usuwrapped.builtbyaether.com
+          HostedZoneId: !Ref HostedZoneId
+  ReleaseBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  ReadBySchoolDistribution:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReleaseBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${ReleaseBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}'
+Outputs:
+  CertificateArn:
+    Value: !Ref SchoolCertificate
+  BucketName:
+    Value: !Ref ReleaseBucket

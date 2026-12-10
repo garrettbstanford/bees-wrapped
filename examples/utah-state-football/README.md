@@ -15,7 +15,9 @@ Point the same build command at the full local review packet to see the reviewed
 
 ## Hosted review
 
-Build the full local review packet and run `npm run deploy:usu` with an Aether AWS profile that can provision the `utah-state-wrapped` stack and manage its Route 53 records. The stack serves the full demo at `https://usuwrapped.builtbyaether.com`. Share the root URL with `?preview=<key>` from `.deploy/utah-state-preview-key` only with reviewers. The access link establishes a browser session for the recap and its media. The deploy keeps the key and source packet local.
+Run `npm run deploy:usu` to build and publish the full local review packet. To publish the versioned Maverik Stadium sample, use `npm run deploy:usu -- --sample`. Both use the same school domain and [private release storage](../../README.md#byu-football-wrapped).
+
+Share `https://usuwrapped.builtbyaether.com/?preview=<key>` with reviewers, using the value from `.deploy/utah-state-preview-key`. A deploy from another machine preserves the current invite when the local key file is absent. Opening the link establishes a browser session for the recap and its media.
 
 ## Sources and preview choices
 

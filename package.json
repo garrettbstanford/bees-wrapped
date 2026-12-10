@@ -22,7 +22,8 @@
     "test": "node --experimental-sqlite --test tools/access.test.mjs tools/tote.test.mjs tools/story.test.mjs tools/team-intake.test.mjs tools/quote-pricing.test.mjs tools/perf.test.mjs tools/football/packet.test.mjs tools/football/gameday-heroes.test.mjs tools/workspace/store.test.mjs",
     "deploy:football": "node tools/deploy-suu.mjs",
     "deploy:suu": "npm run deploy:football",
-    "deploy:usu": "node tools/deploy.mjs --utah-state",
+    "deploy:byu:football": "node tools/deploy-football-schools.mjs byu",
+    "deploy:usu": "node tools/deploy-football-schools.mjs usu",
     "deploy:season-wrapped": "node tools/deploy.mjs --season-wrapped",
     "deploy:season-wrapped:preview": "node tools/deploy-suu.mjs --landing"
   },

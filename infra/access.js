@@ -2,7 +2,6 @@
 // keeps the requests read-only, and keeps the staff implementation notes off the web.
 var site = '__SITE__';
 var hosts = { wrapped: 'bees.builtbyaether.com', tote: 'totebag.builtbyaether.com', byu: 'byuathletics.builtbyaether.com', 'byu-football': 'byuwrapped.builtbyaether.com', suu: 'suu.builtbyaether.com', 'season-wrapped': 'seasonwrapped.builtbyaether.com', 'utah-state': 'usuwrapped.builtbyaether.com' };
-var siteHost = hosts[site] || hosts.wrapped;
 var reviewCookie = '__Host-usu-preview';
 
 function validReviewKey(key) {
@@ -45,10 +44,10 @@ function response(status, body) {
   };
 }
 
-function handler(event) {
-  var request = event.request;
+function serveSite(request, activeSite, schoolHost) {
+  var siteHost = hosts[activeSite];
   var host = request.headers.host;
-  if (!host || host.value !== siteHost) return response(403, '{"ok":false}');
+  if (!host || (schoolHost || host.value) !== siteHost) return response(403, '{"ok":false}');
   if (request.method !== 'GET' && request.method !== 'HEAD') return response(405, '{"ok":false}');
 
   // The implementation notes are never uploaded; this also stops a copy left over from an earlier upload,
@@ -57,7 +56,7 @@ function handler(event) {
   try { path = decodeURIComponent(request.uri); } catch (e) { return response(400, '{"ok":false}'); }
   if (/implementation/i.test(path)) return response(404, '{"ok":false}');
 
-  if (site === 'utah-state') {
+  if (activeSite === 'utah-state') {
     var access = reviewAccess(request);
     if (access) return access;
   }
@@ -67,6 +66,11 @@ function handler(event) {
     var target = request.querystring && request.querystring.site;
     return redirect(target && target.value === 'tote' ? 'https://totebag.builtbyaether.com/' : '/');
   }
-  if ((site === 'suu' || site === 'byu-football' || site === 'utah-state') && request.uri === '/college-football/') request.uri = '/college-football/index.html';
+  if ((activeSite === 'suu' || activeSite === 'byu-football' || activeSite === 'utah-state') && request.uri === '/college-football/') request.uri = '/college-football/index.html';
   return request;
+}
+
+function handler(event) {
+  // SCHOOL_ROUTES
+  return serveSite(event.request, site);
 }

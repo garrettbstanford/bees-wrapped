@@ -59,15 +59,15 @@ The [Utah State opening edit](tools/football-intros/utah-state-2026-opening.json
 
 ## BYU Football Wrapped
 
-The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The concept runs on the temporary BYU preview at `suu.builtbyaether.com/byu-preview/`. It includes fictional fan activity, the Stretch Y, illustrated snacks, a text-only opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
+The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The public demo is available on the [BYU Football Wrapped site](https://byuwrapped.builtbyaether.com/). It includes fictional fan activity, the Stretch Y, illustrated snacks, a text-only opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
 
 ```sh
 npm run football:build -- examples/byu-football/packet.json --demo-name "John Doe"
 npm run dev -- --site=football:byu-2026
-node tools/deploy-byu.mjs --football
+npm run deploy:byu:football
 ```
 
-Deployment uses the `byu-football-wrapped` stack in Aether's production account. It needs a role with access to create and update the stack, the site's Route 53 and ACM records, and the stack's S3 and CloudFront resources. The donor site continues to use the original BYU deployment command and stack.
+The two football domains forward requests through the `football-school-domains` HTTPS endpoint to the existing `byu-wrapped` distribution. Each football domain maps to its own release in private S3 storage. The original donor domain still serves the donor site. Deploying a school uploads its release before switching its hostname to those files. To initialize both football domains together using the versioned packets, run `node tools/deploy-football-schools.mjs both --sample`. Subsequent deploys can update one school at a time. See the [Utah State review instructions](examples/utah-state-football/README.md#hosted-review) for reviewer access and the full media option.
 
 To build the local review with real athlete photos, the video and the snack cutouts, generate the BYU video preview and run the source collector against the BYU sources manifest first. Then run `node tools/football/build-byu-review.mjs` and serve it with `npm run dev -- --site=football:byu-review-2026`. See the [BYU research packet](docs/launch/byu-football-2026-research.md) for references and media status.
 
