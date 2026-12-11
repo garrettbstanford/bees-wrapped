@@ -247,6 +247,14 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
   if (demoName?.trim()) fan.name = demoName.trim();
   const heroes = heroStats && gamedayHeroes(heroStats, fan.attended);
   if (heroes) fan.gamedayHeroes = heroes;
+  // Only the static demonstration uses this member. The workspace releases its approved packet and private records.
+  const featured = [...season.homeGames, ...(season.otherGames ?? [])].find(game => game.id && game.id === season.highlight?.id);
+  const club = season.donorClub ?? {
+    name: 'Demo Supporters Club',
+    ...(featured?.highlightsUrl && { footage: { title: featured.title || 'Game highlights', url: featured.highlightsUrl, poster: featured.highlightsPoster } }),
+  };
+  const reviewSeason = { ...season, donorClub: { ...club, sample: true } };
+  const reviewFan = { ...fan, donorClub: demoMember ?? fan.donorClub ?? { level: club.levels?.[0]?.id || 'Member' } };
   const name = `${season.slug}-${season.season}`;
   await mkdir(targetRoot, { recursive: true });
   const staging = await mkdtemp(join(targetRoot, '.building-'));
@@ -266,22 +274,20 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
       await copyMedia(filename, path);
       await validateMedia(path, warnings);
     }
-    const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
+    const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(reviewSeason, null, 2)};\nwindow.footballFan = ${JSON.stringify(reviewFan, null, 2)};\n`;
     if (demoGate) await writeDemoGate(output, season);
     // This config serves fictional previews. The recipient endpoint supplies its own private config.
     const reviewOptions = `(() => {
   const fragment = window.location?.hash;
-  if (!fragment) return;
-  const options = new URLSearchParams(fragment.slice(1));
-  const name = options.get('previewName')?.trim().replace(/\\s+/g, ' ');
+  const options = fragment ? new URLSearchParams(fragment.slice(1)) : null;
+  const name = options?.get('previewName')?.trim().replace(/\\s+/g, ' ');
   if (name && name.length <= 80) window.footballFan.name = name;
-  if (window.footballSeason.donorClub && options.get('demo') === 'donor') {
-    window.footballFan.donorClub = __SAMPLE_MEMBER__;
-    window.footballSeason.donorClub.sample = true;
+  const search = window.location?.search;
+  if (options?.get('demo') === 'fan' || (search && new URLSearchParams(search).has('s'))) {
+    delete window.footballFan.donorClub;
   }
 })();\n`;
-    const member = demoMember ?? { level: season.donorClub?.levels?.[0]?.id || 'Member' };
-    await writeFile(join(football, 'campaign.js'), config + reviewOptions.replace('__SAMPLE_MEMBER__', () => JSON.stringify(member)));
+    await writeFile(join(football, 'campaign.js'), config + reviewOptions);
     if (overviewPath) {
       await writeProspectOverview(footballRoot, football, season, overviewPath);
     }
@@ -308,7 +314,7 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
       await writeFile(join(output, 'shared-football-runtime.txt'), runtimeId + '\n');
     }
     if (addFiles) await addFiles({ output, football });
-    if (verifyRecap) await verifyRecap({ document, season, fan, output });
+    if (verifyRecap) await verifyRecap({ document, season: reviewSeason, fan: reviewFan, output });
     await replacePreview(output, destination, staging);
   } finally {
     await rm(staging, { recursive: true, force: true });

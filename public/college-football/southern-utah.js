@@ -260,5 +260,8 @@ window.footballFan = {
   name: namedReview ? previewName : 'John Doe',
   attended: ['2026-09-05', '2026-09-26', '2026-10-17', '2026-11-07'],
 };
-// This link selects a fictional member for the public demo. Real recipients get membership from their record.
-if (previewOptions?.get('demo') === 'donor') window.footballFan.donorClub = { level: 'level-3', since: 2019 };
+// The demo defaults to its fictional member. Real recipients get membership from their records.
+const sharedChapter = window.location?.search && new URLSearchParams(window.location.search).has('s');
+if (!sharedChapter && previewOptions?.get('demo') !== 'fan') {
+  window.footballFan.donorClub = { level: 'level-3', since: 2019 };
+}

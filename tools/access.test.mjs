@@ -141,8 +141,8 @@ test('school demos share the release template and chapter order without losing b
     }
     for (const [directory, defaultName] of [[suuBuild.destination, 'John Doe'], [byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {
       const campaign = await readFile(join(directory, 'college-football', 'campaign.js'), 'utf8');
-      const preview = hash => {
-        const window = { location:{ hash } };
+      const preview = (hash, search = '') => {
+        const window = { location:{ hash, search } };
         runInNewContext(campaign, { window, URLSearchParams });
         return window.footballFan;
       };
@@ -152,7 +152,10 @@ test('school demos share the release template and chapter order without losing b
       const named = preview('#previewName=%20Taylor%20%20Example%20');
       assert.equal(named.name, 'Taylor Example');
       assert.equal(JSON.stringify(named.attended), JSON.stringify(original.attended));
-      assert.equal(named.donorClub, undefined);
+      assert.ok(original.donorClub.level);
+      assert.equal(named.donorClub.level, original.donorClub.level);
+      assert.equal(preview('#demo=fan').donorClub, undefined);
+      assert.equal(preview('#demo=donor', '?s=next').donorClub, undefined);
       assert.equal(preview('#previewName=%20').name, defaultName);
       assert.equal(preview('#previewName=' + 'X'.repeat(81)).name, defaultName);
     }
@@ -161,7 +164,6 @@ test('school demos share the release template and chapter order without losing b
     runInNewContext(suuFile, { window, URLSearchParams });
     assert.equal(window.footballFan.donorClub.level, 'level-3');
     assert.equal(window.footballFan.donorClub.since, 2019);
-    delete window.footballFan.donorClub;
     const document = await readFile(join(suuBuild.destination, 'college-football/index.html'), 'utf8');
     const { footballSeason:season, footballFan:fan } = window;
     assert.throws(() => verifySchoolChapters('suu', { document, season:{ ...season, fanQuestion: undefined }, fan }), /Missing: question/);

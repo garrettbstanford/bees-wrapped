@@ -7,8 +7,6 @@ const optional = new Set(['photos', 'championship', 'heroes', 'question', 'socia
 const commonOmissions = {
   photos: 'Gameday Photos is on hold for these reviews.',
   championship: 'Season Honors is on hold for these reviews.',
-  thanks: 'The thank-you requires an opted-in fictional member review.',
-  locker: 'The clubhouse requires an opted-in fictional member review.',
 };
 const heroesOnHold = 'Game Day Heroes is on hold for this prospect review.';
 export const schoolChapterOmissions = {
@@ -36,7 +34,7 @@ export function templateChapterOrder(html) {
   });
 }
 
-// The release contract is for the normal first visit, not a deep link, a donor opt-in, or reduced-motion mode.
+// The release contract is for the normal first visit, not a deep link, a nonmember preview, or reduced-motion mode.
 export function configuredSchoolChapters(season, fan) {
   const attended = new Set((fan.attended ?? []).map(String));
   const hasScore = game => Number.isFinite(game.points) && Number.isFinite(game.allowed);
