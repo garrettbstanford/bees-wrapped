@@ -167,7 +167,7 @@ function outlinedMark(emblem, outline, radius) {
   return mark;
 }
 
-function printLotMarks(ink, emblem) {
+function printRearCanopyMark(ink, emblem) {
   if (!emblem) return;
   // Multiply the print into the white roof panel so its weave, seam and
   // exposure come through the ink. The thin keyline carries white marks.
@@ -177,16 +177,6 @@ function printLotMarks(ink, emblem) {
   ink.globalCompositeOperation = 'multiply';
   ink.globalAlpha = .91;
   ink.drawImage(outlinedMark(emblem, '#616465', 2.4), -36, -25, 72, 50);
-  ink.restore();
-
-  // Die-cut vinyl on the pickup's painted tailgate, between the handle and
-  // the right taillight. Follow the stamped crease just below the decal.
-  ink.save();
-  ink.translate(304, 852);
-  ink.transform(1, -.048, .02, .96, 0, 0);
-  ink.imageSmoothingQuality = 'high';
-  ink.globalAlpha = .86;
-  ink.drawImage(outlinedMark(emblem, '#deded8', 4.5), -29, -20, 58, 40);
   ink.restore();
 }
 
@@ -403,7 +393,7 @@ export async function renderTailgate(season, url, loadArt, current) {
   ink.drawImage(photo, 0, 0);
   const coverage = mask && await printCanopy(ink, mask, rgb, season.team || season.shortTeam || '', emblem, lettering, pause);
   await pause();
-  printLotMarks(ink, emblem);
+  printRearCanopyMark(ink, emblem);
   await pause();
   printLicensePlate(ink, season, emblem, rgb);
   const faces = [pennantFace(lettering, primary, emblem), pennantFace(primary, lettering, emblem)];

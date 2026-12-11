@@ -63,9 +63,9 @@ Legend Glasker was named Big 12 **Offensive Freshman of the Year** and set BYU�
 
 ### BYU video edit test
 
-The private review opens on a 1.75-second drone sweep of LaVell Edwards Stadium. Legend Glasker’s one-handed catch and Walker Lyons’ diving score run 1.25 seconds each. Three more plays punctuate the opening titles and five plays cover breaks between chapters. The review leaves Game Day Heroes off, so the featured game leads directly to Fan Type. The Fan Cave television loops a nine-second widescreen cut. The edit lists the source, timecodes and crop for each shot. [Private review edit](../../tools/football-intros/byu-2026-opening.json) · [Stadium footage](https://www.youtube.com/watch?v=0_uiDcc53zQ)
+Every BYU football demo opens on a 1.75-second drone sweep of LaVell Edwards Stadium. Legend Glasker’s one-handed catch and Walker Lyons’ diving score run 1.25 seconds each. Three more plays punctuate the opening titles. In the extended local review, five plays also cover breaks between chapters. The review leaves Game Day Heroes off, so the featured game leads directly to Fan Type. The Fan Cave television loops a nine-second widescreen cut. The edit lists the source, timecodes and crop for each shot. [Private review edit](../../tools/football-intros/byu-2026-opening.json) · [Stadium footage](https://www.youtube.com/watch?v=0_uiDcc53zQ)
 
-The earlier broadcast edit includes the featured-win entry and field-rush exit assets. The coach call uses a labeled animation until an approved recording arrives. The public concept opens on an animated crop of the licensed stadium photo. [Broadcast edit](../../tools/football-intros/byu-2026.json)
+The earlier broadcast edit includes the featured-win entry and field-rush exit assets. The coach call uses a labeled animation until an approved recording arrives. The stadium photograph is available as a fallback asset. [Broadcast edit](../../tools/football-intros/byu-2026.json)
 
 | Source MP4 basename | Selected material | Published reference |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ The [BYU source manifest](../../examples/byu-football/sources.json) supplies eig
 
 The **Post of the Season** demo uses BYU Football’s “Do we have your attention now?” graphic after the Notre Dame win. Its Dec. 7 snapshot is 6,827 likes and 203 replies via [FxTwitter’s public metadata](https://api.fxtwitter.com/BYUfootball/status/2111658717683093914). It led the three official posts embedded in [Deseret News’ game-night social roundup](https://www.deseret.com/sports/2026/10/17/byu-upsets-notre-dame-social-media-reactions/). A cross-platform season-wide rank still needs the school’s analytics. [Original post](https://x.com/BYUfootball/status/2111658717683093914)
 
-The public concept opens with animated title cards and omits the Season Honors chapter. The home-opponent logo catalog lives in the [BYU packet’s Games and Media tables](../../examples/byu-football/packet.json). Notre Dame supplies the featured game decal and score-card mark. The preview uses the publisher's [official highlight thumbnail](https://i.ytimg.com/vi/sSh5GVfViLo/hqdefault.jpg), cropped to remove letterboxing. The incoming Kalani Sitake call pairs the labeled sample with [Ken Lund’s CC BY-SA 2.0 portrait](https://commons.wikimedia.org/wiki/File:Kalani_Sitake.jpg).
+The football demo pairs its opening title cards with the six team-camera shots and omits the Season Honors chapter. The home-opponent logo catalog lives in the [BYU packet’s Games and Media tables](../../examples/byu-football/packet.json). Notre Dame supplies the featured game decal and score-card mark. The preview uses the publisher's [official highlight thumbnail](https://i.ytimg.com/vi/sSh5GVfViLo/hqdefault.jpg), cropped to remove letterboxing. The incoming Kalani Sitake call pairs the labeled sample with [Ken Lund’s CC BY-SA 2.0 portrait](https://commons.wikimedia.org/wiki/File:Kalani_Sitake.jpg).
 
 ### Gameday Loadout snack photos
 

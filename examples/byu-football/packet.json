@@ -614,8 +614,40 @@
         "kalani-sitake"
       ],
       [
-        "introTextOnly",
-        "Yes"
+        "introVideo",
+        "byu-intro"
+      ],
+      [
+        "introTitleCue",
+        "3"
+      ],
+      [
+        "introMusicCue",
+        "3.125"
+      ],
+      [
+        "introCuts.games.video",
+        "byu-intro-games"
+      ],
+      [
+        "introCuts.games.poster",
+        "byu-intro-games-poster"
+      ],
+      [
+        "introCuts.moments.video",
+        "byu-intro-moments"
+      ],
+      [
+        "introCuts.moments.poster",
+        "byu-intro-moments-poster"
+      ],
+      [
+        "introCuts.memories.video",
+        "byu-intro-memories"
+      ],
+      [
+        "introCuts.memories.poster",
+        "byu-intro-memories-poster"
       ],
       [
         "chapters.eventPhotos",
@@ -797,6 +829,69 @@
         "Yes",
         "Original illustration of a chocolate Cougar Paw ice cream bar",
         "Aether"
+      ],
+      [
+        "byu-intro",
+        "byu-intro.mp4",
+        "Yes",
+        "LaVell Edwards Stadium, Legend Glasker’s one-handed catch and Walker Lyons’ diving touchdown",
+        "BYU Athletics / BYU Football (Brandon Despain)",
+        "https://www.youtube.com/watch?v=0_uiDcc53zQ",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-games",
+        "byu-intro-games.mp4",
+        "Yes",
+        "Bear Bachmeier hurdles a Cincinnati defender",
+        "BYU Athletics",
+        "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-games-poster",
+        "byu-intro-games.webp",
+        "Yes",
+        "Bear Bachmeier hurdles a Cincinnati defender (poster)",
+        "BYU Athletics",
+        "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-moments",
+        "byu-intro-moments.mp4",
+        "Yes",
+        "JoJo Phillips catches the winning two-point conversion at Kansas",
+        "BYU Football",
+        "https://x.com/BYUfootball/status/2124244334476407092",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-moments-poster",
+        "byu-intro-moments.webp",
+        "Yes",
+        "JoJo Phillips catches the winning two-point conversion at Kansas (poster)",
+        "BYU Football",
+        "https://x.com/BYUfootball/status/2124244334476407092",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-memories",
+        "byu-intro-memories.mp4",
+        "Yes",
+        "Bear Bachmeier goes airborne against TCU",
+        "BYU Football. Sydney Vellinga, editor.",
+        "https://www.instagram.com/p/DeNsg58tAXP/",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-memories-poster",
+        "byu-intro-memories.webp",
+        "Yes",
+        "Bear Bachmeier goes airborne against TCU (poster)",
+        "BYU Football. Sydney Vellinga, editor.",
+        "https://www.instagram.com/p/DeNsg58tAXP/",
+        "BYU football demo use"
       ],
       [
         "stadium-opening",

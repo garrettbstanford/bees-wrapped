@@ -59,7 +59,7 @@ The [Utah State opening edit](tools/football-intros/utah-state-2026-opening.json
 
 ## BYU Football Wrapped
 
-The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The hosted demo is available on the [BYU Football Wrapped site](https://byuwrapped.builtbyaether.com/). It includes fictional fan activity, the Stretch Y, illustrated snacks, a text-only opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
+The [BYU Football packet](examples/byu-football/packet.json) builds the 2026 regular-season concept for `byuwrapped.builtbyaether.com`. The hosted demo is available on the [BYU Football Wrapped site](https://byuwrapped.builtbyaether.com/). It includes fictional fan activity, the Stretch Y, illustrated snacks, a six-shot BYU football opening, real athlete card photos, a coach-call sample, official-store products and BYU Athletics’ highlights player. The local review also includes edited broadcast footage and the snack photo cutouts.
 
 ```sh
 npm run football:build -- examples/byu-football/packet.json --demo-name "John Doe"
