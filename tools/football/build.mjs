@@ -255,7 +255,20 @@ export async function buildCompiledCampaign({ season, fan, files }, copyMedia, t
     name: 'Demo Supporters Club',
     ...(featured?.highlightsUrl && { footage: { title: featured.title || 'Game highlights', url: featured.highlightsUrl, poster: featured.highlightsPoster } }),
   };
-  const reviewSeason = { ...season, donorClub: { ...club, sample: true } };
+  const reviewSeason = { ...season, donorClub: {
+    ...club,
+    sample: true,
+    events: club.events?.length ? club.events : [
+      { title: 'Members’ tailgate', start: `${season.season + 1}-09-04T14:00`,
+        location: season.venue || 'Stadium', detail: 'Example event for the demo.' },
+      { title: 'Meet the team', start: `${season.season + 1}-10-02T11:00`,
+        location: season.venue || 'Stadium', detail: 'Example event for the demo.' },
+    ],
+    messages: club.messages?.length ? club.messages : [
+      { from: 'demo', quote: 'Thank you for supporting our team. We’re grateful to have you with us!' },
+      { from: 'demo', quote: 'Your support helps make moments like these possible. Thank you!' },
+    ],
+  } };
   const reviewFan = { ...fan, name: demoName?.trim() || fan.name, donorClub: fan.donorClub ?? { level: club.levels?.[0]?.id || 'Member' } };
   const name = `${season.slug}-${season.season}`;
   await mkdir(targetRoot, { recursive: true });

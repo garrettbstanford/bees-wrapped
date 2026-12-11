@@ -1421,6 +1421,9 @@
   function buildMessages() {
     const athletes = new Map((season.athletes ?? []).map(athlete => [athlete.id, athlete]));
     return (club.messages ?? []).map(item => {
+      if (club.sample && item.from === 'demo') {
+        return { name:season.shortTeam || season.team, role:'Example team message', ...item };
+      }
       if (item.from === 'coach') {
         return { name:season.coachMessage?.name, role:'Head coach', photo:season.coachMessage?.headshot, ...item };
       }
