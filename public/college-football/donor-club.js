@@ -1011,6 +1011,13 @@
       video.playsInline = true;
       video.preload = 'none';
       video.dataset.entryClip = '';
+      // Only the viewer plays it: under the stack's other cards, or before the messages are opened, it is out of
+      // sight. The story leaves it alone (app.js); it is heard and paused with the story below.
+      video.toggleAttribute('data-own-playback', true);
+      // Its controls come as the messages are opened (showMessage). Given them here, Chrome's own controls put up
+      // their loading spinner, unseen, as the clip set out to load and again as the opening tap readied it (sound.js),
+      // and the spinner listens for the turns of animations: from then on the browser stopped on the page's main
+      // thread at every turn of every endless animation in the recap.
       media.append(video);
       card.classList.add('has-video');
     } else if (message.photo) {
@@ -1106,13 +1113,57 @@
   }
   frame.addEventListener('pointerup', endFlick);
   frame.addEventListener('pointercancel', endFlick);
+  // A message playing fades the story's music out, and lets its own sound through the story's (sound.js takes in
+  // every video's at the opening tap, silent until it is the one showing). Only the viewer's play counts: that tap
+  // also starts and stops each video, to free its sound on iPhone, and the opening film would go quiet for it.
+  const heldVideos = new Set();   // paused with the story, to play again as it goes on (below)
   for (const video of stack.querySelectorAll('video')) {
-    video.addEventListener('play', () => window.sound?.highlight(locker, true));
-    video.addEventListener('pause', () => window.sound?.highlight(locker, false));
+    video.addEventListener('play', () => {
+      if (!locker.classList.contains('active') || video.paused) return;
+      heldVideos.delete(video);   // played by the viewer while the story waits, it is theirs to stop again
+      window.sound?.highlight(locker, true);
+      window.sound?.showing(video);
+    });
+    video.addEventListener('pause', () => {
+      // Held by the story's pause, it is still the message up and the music stays out. Brought back here, the music
+      // rose for a moment as the story went on, until the message played again.
+      if (!heldVideos.has(video)) messageStopped();
+    });
+  }
+  function messageStopped() {
+    window.sound?.highlight(locker, false);
+    // The room's music comes back to its own level; gone from the room, the next chapter has set its own
+    if (locker.classList.contains('active')) window.sound?.showing(null);
   }
   function stopMessageVideo() {
-    for (const video of stack.querySelectorAll('video')) if (!video.paused) video.pause();
+    for (const video of stack.querySelectorAll('video')) {
+      if (!video.paused) video.pause();
+      // Held by the story's pause, it counted as playing: the viewer turning to another card, closing the messages
+      // or leaving lets it go, so the story going on doesn't play it under the stack
+      else if (heldVideos.delete(video)) messageStopped();
+    }
   }
+  // The story pausing (its pause button, the share sheet, closing) pauses a message or game film that is playing,
+  // and going on plays it again if it is still up, as the story does with its own films (app.js setPaused)
+  new MutationObserver(() => {
+    if (locker.hasAttribute('data-paused')) {
+      for (const video of locker.querySelectorAll('video[data-own-playback]')) {
+        if (video.paused) continue;
+        video.pause();
+        heldVideos.add(video);
+      }
+      return;
+    }
+    const held = [...heldVideos];
+    heldVideos.clear();
+    for (const video of held) {
+      const up = video.isConnected && locker.classList.contains('active') && sheet.classList.contains('is-open') &&
+        !video.closest('[hidden]');
+      // A phone that won't play it again leaves it paused under its controls, with the room's music back
+      if (up) video.play().catch(error => { if (error.name !== 'AbortError' && stack.contains(video)) messageStopped(); });
+      else if (stack.contains(video)) messageStopped();
+    }
+  }).observe(locker, { attributeFilter:['data-paused'] });
 
   // Member events, as a calendar file holding all of them.
   const list = bodies.events.querySelector('.locker-events');
@@ -1217,6 +1268,12 @@
         player.controls = true;
         player.dataset.entryClip = '';
         player.autoplay = true;
+        // The viewer's, like the messages: taken for the locker's film (app.js), its end moved the locker on
+        player.toggleAttribute('data-own-playback', true);
+        // Its sound isn't the story's, so sound off reaches it only through this (app.js mutes it when toggled)
+        player.muted = frame.classList.contains('muted');
+        // Played by the viewer while the story waits, it is theirs to stop again, as a message is
+        player.addEventListener('play', () => heldVideos.delete(player));
       } else if (youtube) {
         player = document.createElement('iframe');
         player.title = footage.title || 'Game film';
@@ -1293,6 +1350,9 @@
       lastTime = 0;
       paint();
       wake();
+      // No message plays as the room comes up. Started from the cover at this chapter, the opening tap's readying
+      // of every video (sound.js) leaves the ones in the chapter that is up playing, out of sight.
+      stopMessageVideo();
     }
   });
   frame.addEventListener('slideleave', ({ detail }) => {
@@ -1310,6 +1370,7 @@
     window.storyTheme.pauseYouTube(filmPlayer.querySelector('iframe'));
     if (!filmPlayer.hidden) window.sound?.highlight(locker, false);
     stopMessageVideo();
+    heldVideos.clear();   // left while paused, the game film stays stopped when the story goes on
     frame.classList.remove('is-locker-sheet');
     drag = flick = null;
   });

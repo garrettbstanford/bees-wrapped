@@ -217,8 +217,12 @@
     };
     const urlOf = value => value?.match(/url\(["']?(.*?)["']?\)/)?.[1];
     const blurOf = style => Number(style.backdropFilter?.match(/^blur\(([\d.]+)px\)$/)?.[1]);
-    const decoded = url => {
+    // Given photo, the picture is the one scoreboard-fireworks.js reads for the fireworks' light (rivalryPhoto): read
+    // and decoded once for both, off the page's thread where the browser can, as an <img> drawn to a canvas is not.
+    // The helmet masks stay pictures, as scoreboard-fireworks.js has them, so the two share one decode of each.
+    const decoded = (url, photo) => {
       if (!url) return Promise.reject(new Error('No picture'));
+      if (photo && window.rivalryPhoto) return window.rivalryPhoto(url);
       const image = new Image();
       image.src = url;
       return image.decode().then(() => image);
@@ -290,7 +294,7 @@
       const focusTop = parseFloat(getComputedStyle(focus).top), focusHigh = height - focusTop;
       // As sharp as the screen shows the photo at the top level. A still picture costs the same to show at any
       // sharpness, so the lower levels give up only a little of it, for memory and drawing time (perf.js).
-      const scale = Math.min(window.devicePixelRatio || 1, photo.naturalWidth / width, window.storyPerf?.pick(9, 2, 1.5) ?? 9);
+      const scale = Math.min(window.devicePixelRatio || 1, (photo.naturalWidth ?? photo.width) / width, window.storyPerf?.pick(9, 2, 1.5) ?? 9);
       const pixelsWide = context.canvas.width = Math.round(width * scale);
       const pixelsHigh = context.canvas.height = Math.round(height * scale);
       // The blurs hold no fine detail, so they are worked out at half a pixel per CSS pixel and stretched
@@ -325,8 +329,12 @@
         const [left, top, right, bottom] = extent(shell.mask);
         const x = Math.floor(left * pixelsWide), y = Math.floor(top * pixelsHigh);
         const w = Math.ceil(right * pixelsWide) - x, h = Math.ceil(bottom * pixelsHigh) - y;
-        const part = (image, dx = 0, dy = 0) => [image, x / pixelsWide * image.naturalWidth, y / pixelsHigh * image.naturalHeight,
-          w / pixelsWide * image.naturalWidth, h / pixelsHigh * image.naturalHeight, dx, dy, w, h];
+        // The photo may be a bitmap, which has no natural size
+        const part = (image, dx = 0, dy = 0) => {
+          const across = image.naturalWidth ?? image.width, down = image.naturalHeight ?? image.height;
+          return [image, x / pixelsWide * across, y / pixelsHigh * down, w / pixelsWide * across, h / pixelsHigh * down,
+            dx, dy, w, h];
+        };
         const helmet = sheet(w, h);
         helmet.fillStyle = '#77787b';
         helmet.fillRect(0, 0, w, h);
@@ -400,7 +408,7 @@
       sceneSize = size;
       const version = bakes;
       decalsPrinted.then(() => Promise.all([
-        decoded(urlOf(getComputedStyle(scene).backgroundImage)),
+        decoded(urlOf(getComputedStyle(scene).backgroundImage), true),
         ...[...scene.querySelectorAll('.rivalry-shell')].map(shell => {
           const style = getComputedStyle(shell);
           return decoded(urlOf(style.maskImage || style.webkitMaskImage)).catch(() => null);

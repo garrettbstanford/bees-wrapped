@@ -18,9 +18,10 @@
    turns toward the camera (--beam-spread, about its middle). At rest it breathes wider and narrower by stretching
    across instead (scale, with --beam-flip keeping the second beam mirrored): a phone's compositor does that for
    free, where opening the cone itself redraws both beams' pictures every frame.
-   The light is laid over the room as plain pictures, with no blending against what is behind them: the room is
-   dark and the light near white, where a screen blend comes to the same thing, and a blend makes a phone compose the
-   whole room again for each layer. */
+   The light is laid over the room as plain pictures, with no blending against what is behind them: once it is up the
+   room is dark and the light near white, where a screen blend comes to the same thing, and a blend makes a phone
+   compose the whole room again for each layer. The one exception is the glare's flash at full quality: its warm bloom
+   then lies over the bright beams, and laid on plainly it would turn their white to cream (transitions.css). */
 @property --beam-spread {syntax:"<angle>";inherits:true;initial-value:34deg}
 .football .s-jersey {--lamp-rise:14cqh}
 .jersey-spotlights {

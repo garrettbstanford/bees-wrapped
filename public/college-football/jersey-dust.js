@@ -291,7 +291,11 @@
   // out, and for a moment after any change is seen. A phone that goes without dust stops the loop in between, so
   // the lit room at rest costs it nothing.
   const held = () => root.classList.contains('is-loading') || frame.classList.contains('paused');
-  const dusty = () => !perf.low && !reducedMotion.matches;
+  // The loop reads the setting on every frame from a list of its own. In Chrome a list read in a frame's callbacks,
+  // after the setting changes and before that frame works out its styles, never sends the change event for it: read
+  // from the list the listener below is on, the listener missed most changes.
+  const motionEachFrame = matchMedia('(prefers-reduced-motion: reduce)');
+  const dusty = () => !perf.low && !motionEachFrame.matches;
   // With only the dust to draw, the page is asked for the dust's own frames and no others (perf.js, loop): just
   // asking for a frame has the browser run a frame of its own work, and the dust wouldn't be drawn in it. Nor for
   // every frame while timers run late, on a busy phone: a mote that drifts a refresh late now and then can't be seen.

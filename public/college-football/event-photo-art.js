@@ -249,10 +249,19 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl,
     let image;
     try {
       // Decoded as a bitmap, which the browser does away from the page's own thread, and which drawing then uses
-      // as it is rather than decoding the photo again.
-      const photo = fetch(new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url), {signal})
+      // as it is rather than decoding the photo again. A browser that makes no bitmaps, or fails to make this one,
+      // has the photo as an <img>, as before, decoded on the page's thread as it is drawn. The page holds none of these
+      // photos beforehand, so the <img> asks the site as the fetch did; a chapter left in the meantime asks for none.
+      const url = new URL(`art/gameday-selfie${file}-night-backdrop.webp`, import.meta.url);
+      const picture = () => {
+        const image = new Image();
+        image.src = url;
+        return image.decode().then(() => image);
+      };
+      const photo = !window.createImageBitmap ? picture() : fetch(url, {signal})
         .then(response => response.ok ? response.blob() : Promise.reject(response.status))
-        .then(blob => createImageBitmap(blob));
+        .then(blob => createImageBitmap(blob))
+        .catch(error => signal?.aborted ? Promise.reject(error) : picture());
       image = await photo;
       const emblem = await emblemReady;
       await idle();
@@ -270,7 +279,7 @@ export async function mountGamedayBackdrops(backdrop, { red, paper }, emblemUrl,
     } catch {
       // A missing photo leaves the remaining slides or the base gradient available.
     } finally {
-      image?.close();
+      image?.close?.();   // a bitmap; the <img> it falls back to has nothing to close
     }
   }
 }

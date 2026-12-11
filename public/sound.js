@@ -846,8 +846,11 @@ window.sound = (() => {
         attach(v);
         v.muted = false;
       }
-      // An answered call keeps its current frame when the viewer opens the recap again.
-      if (v === openingVideo || v === entryClip || v.closest('.s-coach.has-video-started') ||
+      // An answered call keeps its current frame when the viewer opens the recap again. A video the viewer starts
+      // from its own controls (data-own-playback) is started by a tap of its own, and started here it would be
+      // fetched in full for a sheet the viewer may never open (or keep playing, unseen, from a story begun at it).
+      if (v === openingVideo || v === entryClip || v.hasAttribute('data-own-playback') ||
+          v.closest('.s-coach.has-video-started') ||
           (v.hasAttribute('data-entry-clip') && (v.dataset.src || !v.closest('.moment-cut'))) ||
           (v.dataset.src && v.closest('.slide').querySelector('[data-video-accept]'))) continue;
       const p = v.play();
@@ -1068,7 +1071,8 @@ window.sound = (() => {
       if (p) quiet(150);
       else wake();
     },
-    // From app.js: the video now showing, or null
+    // From app.js: the video now showing, or null. Also from donor-club.js: a message or the game film the viewer
+    // plays, and null when it stops.
     showing(v, musicScale = 1) {
       if (!ctx) return;
       if (musicCueVideo && musicCueVideo !== v) {
