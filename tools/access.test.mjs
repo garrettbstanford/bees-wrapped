@@ -115,7 +115,9 @@ test('school demos share the release template and chapter order without losing b
       [byuBuild.destination, 'BYU', '#90BCFF'], [usuBuild.destination, 'Utah State', '#8AAFD0']]) {
       const html = await readFile(join(directory, '_demo', 'index.html'), 'utf8');
       assert.ok(html.includes(team + ' Football') && html.includes(accent));
-      assert.ok(html.includes('inputmode="numeric"') && html.includes('Private team demo'));
+      assert.match(html, /inputmode="numeric"/);
+      assert.match(html, /<label for="demo-code">Enter your four-digit code<\/label>/);
+      assert.doesNotMatch(html, /Private team demo|Built by Aether|Season Wrapped/i);
       assert.ok(!html.includes('Sample Reviewer') && !html.includes('window.footballFan'));
       const mark = /src="\/_demo\/(mark\.[a-z]+)"/.exec(html)?.[1];
       assert.ok((await readFile(join(directory, '_demo', mark))).length > 0);
@@ -133,10 +135,14 @@ test('school demos share the release template and chapter order without losing b
       const all = await Promise.all([suuBuild, byuBuild, usuBuild].map(build => readFile(join(build.destination, file), 'utf8')));
       assert.ok(all.every(content => content === all[0]), file + ' is the same in all three releases');
     }
-    for (const build of [suuBuild, byuBuild, usuBuild]) {
+    for (const [build, team] of [[suuBuild, 'Southern Utah'], [byuBuild, 'BYU'], [usuBuild, 'Utah State']]) {
       assert.deepEqual(build.chapters, schoolChapterOrder.filter(key => !Object.hasOwn(build.omissions, key)));
       const page = await readFile(join(build.destination, 'college-football', 'index.html'), 'utf8');
       assert.match(page, /data-season-config src="\/college-football\/campaign\.js"/);
+      assert.match(page, /class="header-bubble decision-link" href="\/college-football\/for-schools\.html"/);
+      const overview = await readFile(join(build.destination, 'college-football', 'for-schools.html'), 'utf8');
+      assert.ok(overview.includes(team + ' Season Wrapped'));
+      assert.ok(overview.includes('src="/college-football/school-entry.js"'));
       assert.doesNotMatch(page, /src="[^"]*(?:southern-utah\.js|suu-demo-heroes\.js|championship-preview\.js)"/);
     }
     for (const [directory, defaultName] of [[suuBuild.destination, 'John Doe'], [byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {

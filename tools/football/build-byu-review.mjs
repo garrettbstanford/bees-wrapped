@@ -102,5 +102,5 @@ featured[15] = 'highlight-entry-webp';
 
 const { destination } = await buildCampaign(packet, (filename, path) =>
   copyFile(extra.get(filename) ?? join(packetFolder, 'media', filename), path, constants.COPYFILE_FICLONE), join(root, '.deploy/football'),
-  { demoName: 'John Doe', overviewPath });
+  { demoName: 'John Doe', overviewPath: overviewPath ?? join(packetFolder, 'overview/overview.json') });
 console.log(`Local review: ${destination}\nPreview with npm run dev -- --site=football:byu-review-2026`);
