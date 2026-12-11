@@ -351,6 +351,15 @@ test('packages one optional social post and validates its platform and engagemen
   assert.throws(() => compilePacket(packet), /supply socialPost.comments/);
 });
 
+test('the BYU demo hides Game Day Heroes and offers the three sample survey choices', async () => {
+  const packet = JSON.parse(await readFile(new URL('../../examples/byu-football/packet.json', import.meta.url), 'utf8'));
+  const { season } = compilePacket(packet);
+  assert.equal(season.chapters.gamedayHeroes, false);
+  assert.deepEqual(season.fanQuestion.choices.map(choice => choice.label), [
+    'Men’s basketball', 'Women’s basketball', 'Women’s volleyball',
+  ]);
+});
+
 test('packages an optional fan question with up to three team choices', () => {
   const packet = fixture();
   assert.equal(compilePacket(packet).season.fanQuestion, undefined);
@@ -423,6 +432,7 @@ test('builds a separate local or linked preview and leaves the previous build in
   const recap = await readFile(join(compiled, 'index.html'), 'utf8');
   const finale = await readFile(join(compiled, 'finale', 'index.html'), 'utf8');
   assert.match(recap, /North &amp; Summit Football Wrapped/);
+  assert.match(recap, /class="header-bubble decision-link" href="https:\/\/suu\.builtbyaether\.com\/season-wrapped\/"/);
   assert.match(recap, /team-media\/logo\.webp/);
   assert.match(recap, /--loading-accent:#87BAFF/);
   assert.match(finale, /Back in 2030 \| North &amp; Summit Football/);
@@ -436,6 +446,8 @@ test('builds a separate local or linked preview and leaves the previous build in
   const window = {};
   runInNewContext(config, { window });
   assert.equal(window.footballFan.name, 'Alex Taylor');
+  assert.equal(window.footballSeason.donorClub.name, 'Demo Supporters Club');
+  assert.equal(window.footballFan.donorClub.level, 'Member');
   assert.doesNotMatch(config, /private@example|do not publish|drive\.google/);
 
   const mounted = await buildPreview(local, { targetRoot: join(temp, 'mounted'), mountPath: '/summit' });

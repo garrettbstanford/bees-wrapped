@@ -29,6 +29,9 @@
     ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
   const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
   // The current tab can recover from a discarded document. Use the same chapter keys as shared links.
+  // A close from a shared or standalone finale explicitly returns to the menu, even with a saved chapter.
+  const returnToMenu = theme && location.hash === '#cover';
+  if (returnToMenu) history.replaceState(history.state, '', location.pathname + location.search);
   const recoveryKey = (() => {
     if (!theme || shared) return null;
     const season = window.footballSeason;
@@ -40,7 +43,10 @@
   })();
   let recovered;
   if (recoveryKey) {
-    try { recovered = JSON.parse(sessionStorage.getItem(recoveryKey)); } catch {}
+    try {
+      if (returnToMenu) sessionStorage.removeItem(recoveryKey);
+      else recovered = JSON.parse(sessionStorage.getItem(recoveryKey));
+    } catch {}
   }
   const recoveryIndex = slides.findIndex(slide => slide.classList.contains('s-' + recovered?.chapter));
   const recovery = recoveryIndex >= 0 ? recovered : null;
@@ -232,7 +238,8 @@
     if (!theme) return;
     const reveal = frame.classList.contains('show-pause-controls');
     const cover = frame.classList.contains('is-picking');
-    closeButton.disabled = cover || (!reveal && (shared || !slides[cur].matches('.opening-chapter,.kickoff,.s-next')));
+    const showClose = reveal || slides[cur].matches('.s-next') || (!shared && slides[cur].matches('.opening-chapter,.kickoff'));
+    closeButton.disabled = cover || !showClose;
     const soundOnly = !reveal && (slides[cur].matches('.opening-chapter') || frame.classList.contains('awaiting-swipe'));
     // Keep controls in their slots so a fade can reverse mid-swipe. Wait for the
     // pack's outgoing slide to clear before revealing the toolbar behind it.
@@ -2595,6 +2602,7 @@
     if (theme && shared) {
       const coverUrl = new URL(location.href);
       coverUrl.searchParams.delete('s');
+      coverUrl.hash = 'cover';
       location.assign(coverUrl);
       return;
     }

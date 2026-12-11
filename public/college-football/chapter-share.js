@@ -13,7 +13,7 @@
   const notice = find('.chapter-share-notice');
   const manual = find('.chapter-share-manual');
   let selected;
-  const blocked = new Set(['opening', 'question', 'thanks', 'locker']);
+  const blocked = new Set(['opening', 'heroes', 'question', 'thanks', 'locker']);
   theme.isShareableChapter = key => /^[a-z0-9-]{1,24}$/.test(key) && !blocked.has(key);
   theme.chapterShareLink = (key, href) => {
     if (!theme.isShareableChapter(key)) return '';

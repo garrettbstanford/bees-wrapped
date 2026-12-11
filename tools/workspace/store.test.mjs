@@ -73,6 +73,8 @@ test('campaigns keep private, revocable links and publish a stable season separa
   assert.equal(config.team,'Summit State');
   assert.equal(config.coachMessage,undefined);
   assert.equal(config.heroStats,undefined);
+  assert.equal(config.donorClub,undefined);
+  assert.equal(config.cardAnswerSamples,undefined);
   const releaseStats = JSON.parse(await readFile(join(directory,'builds',published.release,'.hero-stats.json'),'utf8'));
   assert.equal(releaseStats[0].players[0].id,'player-1');
   const publicDemo = await readFile(join(directory,'builds',published.release,'college-football/campaign.js'),'utf8');

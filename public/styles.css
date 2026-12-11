@@ -169,7 +169,7 @@ body{background:var(--black);color:var(--white);font-family:"Archivo",system-ui,
              -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:pill-in .5s cubic-bezier(.2,.8,.2,1) .3s both}
 .frame.light .shared-pill{color:#17130E;background:rgba(255,255,255,.72);border-color:rgba(23,19,14,.12)}
 .frame.shared .shared-pill{display:inline-flex}
-.frame.shared #close,.frame.shared #mute,.frame.shared #pause{display:none}
+.frame.shared:not(.football) #close,.frame.shared #mute,.frame.shared #pause{display:none}
 @keyframes pill-in{from{opacity:0;transform:translateY(-8px)}}
 .btn.close svg{width:16px;height:16px}
 .frame.light .btn.close{background:var(--black);color:var(--white)}

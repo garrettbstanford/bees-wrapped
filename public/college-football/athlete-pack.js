@@ -92,12 +92,13 @@
     const samples = season.cardAnswerSamples;
     const hasPlayerCopy = athlete.walkoutSong || athlete.walkoutReason || athlete.numberReason;
     const sample = !hasPlayerCopy && samples?.length ? samples[(setNumbers.get(athlete.id)-1) % samples.length] : null;
-    const { walkoutSong, walkoutReason, numberReason } = sample || athlete;
+    const { walkoutSong, walkoutReason } = sample || athlete;
     const walkout = back.querySelector('.pack-walkout');
     const toggle = walkout.querySelector('.pack-song-toggle');
     const note = walkout.querySelector('.pack-song-note');
     walkout.hidden = !walkoutSong && !walkoutReason;
     if (!walkout.hidden) {
+      if (sample) walkout.querySelector('.pack-song-kicker').textContent = 'Sample walkout song';
       const credits = walkoutSong?.match(/^(.+)\s+—\s+(.+)$/) || walkoutSong?.match(/^(.+)\s+[-–]\s+(.+)$/);
       const title = credits?.[1] || walkoutSong;
       walkout.querySelector('.pack-song-title').textContent = title || 'Why I chose it';
@@ -140,7 +141,7 @@
     shade.firstChild.append(document.createElement('i'));
     shades.append(shade);
     const rotors = [mount.querySelector('.pack-card-rotor'), shade.firstChild];
-    return { athlete, mount, shade, rotors, canvas, back, stats, numberReason, walkout, toggle, note, file:null, angle:180, spread:1 };
+    return { athlete, mount, shade, rotors, canvas, back, stats, walkout, toggle, note, file:null, angle:180, spread:1 };
   });
   flight.insertBefore(shades, turn);
   slide.classList.toggle('has-card-deck', deck.length > 1);
@@ -293,51 +294,29 @@
 
     mark(logo, 26, 21, 106, 71);
     type(`#${athlete.number}`, 201, 78, 57, 91, { color:jerseyInk, weight:'800', align:'center' });
-    const hasInset = action && portrait;
-    playerName(athlete.name, 56, 1042, hasInset ? 554 : 744, 130);
-    if (hasInset) {
-      const x = 728, y = 968, radius = 95;
-      ctx.beginPath();
-      ctx.arc(x, y, radius+7, 0, Math.PI*2);
-      ctx.fillStyle = foil;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, radius+2, 0, Math.PI*2);
-      ctx.fillStyle = graphite;
-      ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI*2);
-      ctx.clip();
-      cover(portrait, x-radius, y-radius, radius*2, radius*2, [.5,.33], 1.16);
-      ctx.restore();
-    }
+    playerName(athlete.name, 56, 1042, 554, 130);
+    const x = 728, y = 968, radius = 95;
+    ctx.beginPath();
+    ctx.arc(x, y, radius+7, 0, Math.PI*2);
+    ctx.fillStyle = foil;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, radius+2, 0, Math.PI*2);
+    ctx.fillStyle = graphite;
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI*2);
+    ctx.clip();
+    if (portrait) cover(portrait, x-radius, y-radius, radius*2, radius*2, [.5,.33], 1.16);
+    else mark(logo, x-72, y-56, 144, 112);
+    ctx.restore();
     const positionInset = 53;
     type(athlete.position.toUpperCase(), positionInset, 1157, 40, TRIM_WIDTH - 2 * positionInset, { spacing:2.2 });
     ctx.restore();
   }
 
-  // Keep the former number story's footprint so hiding it doesn't move the portrait or stats.
-  function numberStorySpace(ctx, answer, width, maxHeight) {
-    if (!answer) return 0;
-    let size = 40;
-    while (true) {
-      ctx.font = `600 ${size}px Barlow, sans-serif`;
-      let line = '', lineCount = 1;
-      for (const word of answer.trim().split(/\s+/)) {
-        const joined = line ? line + ' ' + word : word;
-        if (line && ctx.measureText(joined).width > width) {
-          lineCount++;
-          line = word;
-        } else line = joined;
-      }
-      const height = 40 + lineCount * (size * 1.12);
-      if (height <= maxHeight) return height;
-      size *= .9;
-    }
-  }
-
-  function renderReverse({ athlete, stats, numberReason, walkout }, canvas, action, portrait, logo) {
+  function renderReverse({ athlete, stats, walkout }, canvas, action, portrait, logo) {
     const { ctx, type, playerName, cover, block, mark, foil } = printFace(canvas);
     const edge = 44, right = TRIM_WIDTH-edge, span = right-edge;
     const cardNumber = String(setNumbers.get(athlete.id)).padStart(3,'0');
@@ -357,21 +336,16 @@
       walkout.style.bottom = `${100 * (TRIM_HEIGHT - stripBottom) / TRIM_HEIGHT}%`;
       walkout.style.setProperty('--song-block-height', `${100 * stripHeight / span}cqw`);
     }
-    const storyBottom = walkout.hidden ? footerTop : stripBottom - stripHeight - 20;
-    const hasDetails = !!numberReason || !walkout.hidden;
-    const reservedSpace = numberStorySpace(ctx, numberReason, span-4, storyBottom - 653 + (3-stats.length)*66);
-    const widePhoto = !hasDetails && action && portrait && stats.length > 0;
-    const statsBottom = hasDetails ? storyBottom - reservedSpace - 32 : widePhoto ? 720 : 1024;
-    const rowHeight = hasDetails ? 66 : 80;
-    const statsTop = statsBottom - stats.length*rowHeight;
-    const photoTop = 153;
-    const photoHeight = (stats.length ? statsTop-90 : hasDetails ? statsBottom : 1004) - photoTop;
-    const photoWidth = Math.min(369, Math.round(photoHeight*.78));
-    const infoX = photo ? edge+photoWidth+30 : edge;
-    const infoWidth = right-infoX;
-    if (photo) {
-      block(edge, photoTop, photoWidth, photoHeight, foil);
-      cover(photo, edge+3, photoTop+3, photoWidth-6, photoHeight-6, portrait ? [.5,.33] : athlete.focus);
+    // All schools use the same SUU print layout, including cards with fewer than three stats.
+    const statsTop = 508, rowHeight = 66;
+    const photoTop = 153, photoHeight = statsTop - 90 - photoTop;
+    const photoWidth = Math.round(photoHeight * .78);
+    const infoX = edge + photoWidth + 30, infoWidth = right - infoX;
+    block(edge, photoTop, photoWidth, photoHeight, foil);
+    if (photo) cover(photo, edge+3, photoTop+3, photoWidth-6, photoHeight-6, portrait ? [.5,.33] : athlete.focus);
+    else {
+      block(edge+3, photoTop+3, photoWidth-6, photoHeight-6, graphite);
+      mark(logo, edge+20, photoTop+24, photoWidth-40, photoHeight-48);
     }
     const middle = photoTop+photoHeight/2;
     playerName(athlete.name, infoX, middle+24, infoWidth, 96);
@@ -383,13 +357,12 @@
       block(edge, statsTop, span, 3, foil);
       stats.forEach(([value, label], i) => {
         const bottom = statsTop + rowHeight*(i+1);
-        const baseline = bottom - (hasDetails ? 15 : 22);
+        const baseline = bottom - 15;
         type(label, edge+4, baseline, 44, span*.63, { weight:'600' });
         type(value, right-4, baseline, 55, span*.32, { align:'right', weight:'800' });
         block(edge, bottom, span, 2, '#62666a');
       });
     }
-    if (widePhoto) cover(action, edge, statsBottom+32, span, 1088-statsBottom-32, athlete.focus);
     block(edge, footerTop, span, 4, red);
     type(`${season.season}  /  FOOTBALL`, edge, 1153, 31, span*.65, { color:silver, spacing:2 });
     type(`NO. ${cardNumber}`, right, 1153, 31, 200, { align:'right', color:silver, spacing:2 });

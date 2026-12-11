@@ -666,7 +666,7 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 }
 .football #close:disabled {pointer-events:none}
 .football.shared .header-actions {position:absolute;right:var(--opening-gutter)}
-.football.shared #close {display:grid}
+.football.shared[data-active-slide~="s-next"] .shared-pill {margin-inline-end:46px}
 .football.shared .shared-pill {transition:opacity .35s ease,visibility .35s}
 .football.shared.show-pause-controls .shared-pill {opacity:0;visibility:hidden}
 .header-bubble {
@@ -840,7 +840,6 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
      the browser went through them all each time the intro, the cover or its fade began or ended. */
   .football.title-intro.is-picking .story-lockup > :is(.story-team-mark,.story-wrapped-mark) {animation:title-intro-in .5s calc(var(--title-reveal-at) + .15s) both}
   .football.title-intro:is(.is-picking,.opening-leaving) .choices {animation:title-intro-rise .5s calc(var(--title-reveal-at) + .2s) both}
-  .football.title-intro.is-picking .header-actions {animation:title-intro-in .5s calc(var(--title-reveal-at) + .28s) both}
   .football.title-intro:is(.is-picking,.opening-leaving) .legal {animation:title-intro-in .5s calc(var(--title-reveal-at) + .36s) both}
 }
 @keyframes cover-letter-in {
@@ -971,8 +970,8 @@ html:not([data-perf="high"]) .football:not(.light) .shared-pill {background:rgba
 }
 .football.show-pause-controls:not(.shared,.is-picking,[data-active-slide~="opening-chapter"]) .progress,
 .football.show-pause-controls[data-active-slide~="opening-chapter"] .story-lockup {visibility:visible;opacity:1}
-/* The pack reveal or the open member card can hide the header even after the cover returns. */
-.football:is(.show-pause-controls,.is-picking) > .top {visibility:visible!important;opacity:1!important}
+/* The close control stays visible through the handoff from the member chapters to tickets. */
+.football:is(.show-pause-controls,.is-picking,[data-active-slide~="s-next"]) > .top {visibility:visible!important;opacity:1!important}
 @media (prefers-reduced-motion:no-preference) {
   /* The skip button pops in like the sound button (sound-button-in), once the film has faded up, and shrinks away.
      The press rule repeats the entrance so a tap mid-fade doesn't cut it short; [hidden] comes last to win over it. */

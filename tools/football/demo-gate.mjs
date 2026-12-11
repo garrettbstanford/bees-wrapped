@@ -38,6 +38,5 @@ export async function writeDemoGate(output, season) {
     writeFile(join(target, 'index.html'), html),
     ...['gate.css', 'gate.js'].map(name => copyFile(join(dir, name), join(target, name))),
     ...['Barlow-Regular.woff2', 'Barlow-Bold.woff2', 'Barlow-OFL.txt'].map(name => copyFile(join(fonts, name), join(target, name))),
-    copyFile(join(fonts, 'barlow-black-italic.ttf'), join(target, 'display.ttf')),
   ]);
 }

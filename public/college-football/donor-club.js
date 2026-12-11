@@ -665,6 +665,7 @@
   }));
   const opened = new Set();
   const countWords = ['No', 'One', 'Two', 'Three', 'Four'];
+  count.hidden = !shownGifts.length;
   function updateCount() {
     const total = shownGifts.length;
     if (!opened.size) count.textContent = `${countWords[total] ?? total} ${total === 1 ? 'gift' : 'gifts'} inside`;

@@ -7,7 +7,6 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { assetFilename, COLUMNS, compilePacket, SETTINGS } from './packet.mjs';
-import { gamedayHeroes } from './gameday-heroes.mjs';
 import { writeDemoGate } from './demo-gate.mjs';
 import { writeProspectOverview } from './prospect-overview.mjs';
 
@@ -50,14 +49,15 @@ function campaignHtml(html, season, mountPath, finale = false, overview = false)
   }
 
   const mark = htmlAsset(season.artwork.loadingMark || season.artwork.openingEmblem || season.artwork.emblem);
-  html = rewrite(html, /<script data-demo-heroes src="[^"]+"><\/script>\n/, '');
+  html = rewrite(html, /<script data-demo-review src="[^"]+"><\/script>\n/, '');
   html = rewrite(html, /<script data-honors-preview src="[^"]+"><\/script>\n/, '');
   html = rewrite(html, /(<span class="site-loading-spinner"><\/span>)<img src="[^"]+" alt="">/,
     `<span class="site-loading-spinner"></span><img src="${escapeHtml(mark)}" alt="">`);
   html = rewrite(html, /<body data-load-recap="true">/,
     `<body data-load-recap="true" style="--loading-accent:${season.colors.accent};--loading-highlight:color-mix(in srgb,${season.colors.accent} 34%,white)">`);
   html = html.replace('Private concept preview. Fan attendance is illustrative.', 'Concept preview. Fan attendance is illustrative.');
-  return overview ? html : rewrite(html, /^ +<a class="header-bubble decision-link".*<\/a>\n/m, '');
+  return overview ? html : rewrite(html, /class="header-bubble decision-link" href="[^"]+"/,
+    'class="header-bubble decision-link" href="https://suu.builtbyaether.com/season-wrapped/" referrerpolicy="no-referrer"');
 }
 
 function driveId(input) {
@@ -193,7 +193,7 @@ async function copyRuntime(output) {
       const file = basename(source);
       if (source === footballRoot) return true;
       return !file.startsWith('.') && !salesFiles.test(file) && !previewAssets.test(file) &&
-        !teamAssetDirectories.has(file) && !['southern-utah.js', 'championship-preview.js'].includes(file) && !/implementation/i.test(file) &&
+        !teamAssetDirectories.has(file) && !['southern-utah.js', 'demo-review.js', 'championship-preview.js'].includes(file) && !/implementation/i.test(file) &&
         !relative(footballRoot, source).split(/[\\/]/).includes('team-media');
     } }),
   ]);
@@ -245,13 +245,18 @@ export async function buildCampaign(packet, copyMedia, targetRoot, { demoName, m
 }
 
 // Intake packets and existing reviewed content share one release from this point on.
-export async function buildCompiledCampaign({ season, fan, files, heroStats, demoMember }, copyMedia, targetRoot, {
+export async function buildCompiledCampaign({ season, fan, files }, copyMedia, targetRoot, {
   demoName, mountPath = '', demoGate = false, overviewPath, keepDecisionLink = false, addFiles, verifyRecap,
 } = {}) {
   if ((overviewPath || keepDecisionLink || addFiles) && mountPath) throw new Error('Build the prospect overview with a standalone preview.');
-  if (demoName?.trim()) fan.name = demoName.trim();
-  const heroes = heroStats && gamedayHeroes(heroStats, fan.attended);
-  if (heroes) fan.gamedayHeroes = heroes;
+  // Only the static demonstration uses this member. The workspace releases its approved packet and private records.
+  const featured = [...season.homeGames, ...(season.otherGames ?? [])].find(game => game.id && game.id === season.highlight?.id);
+  const club = season.donorClub ?? {
+    name: 'Demo Supporters Club',
+    ...(featured?.highlightsUrl && { footage: { title: featured.title || 'Game highlights', url: featured.highlightsUrl, poster: featured.highlightsPoster } }),
+  };
+  const reviewSeason = { ...season, donorClub: { ...club, sample: true } };
+  const reviewFan = { ...fan, name: demoName?.trim() || fan.name, donorClub: fan.donorClub ?? { level: club.levels?.[0]?.id || 'Member' } };
   const name = `${season.slug}-${season.season}`;
   await mkdir(targetRoot, { recursive: true });
   const staging = await mkdtemp(join(targetRoot, '.building-'));
@@ -271,22 +276,10 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
       await copyMedia(filename, path);
       await validateMedia(path, warnings);
     }
-    const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(season, null, 2)};\nwindow.footballFan = ${JSON.stringify(fan, null, 2)};\n`;
+    const config = `// Generated from an approved team intake packet. The recipient below is fictional.\nwindow.footballSeason = ${JSON.stringify(reviewSeason, null, 2)};\nwindow.footballFan = ${JSON.stringify(reviewFan, null, 2)};\n`;
     if (demoGate) await writeDemoGate(output, season);
-    // This config serves fictional previews. The recipient endpoint supplies its own private config.
-    const reviewOptions = `(() => {
-  const fragment = window.location?.hash;
-  if (!fragment) return;
-  const options = new URLSearchParams(fragment.slice(1));
-  const name = options.get('previewName')?.trim().replace(/\\s+/g, ' ');
-  if (name && name.length <= 80) window.footballFan.name = name;
-  if (window.footballSeason.donorClub && options.get('demo') === 'donor') {
-    window.footballFan.donorClub = __SAMPLE_MEMBER__;
-    window.footballSeason.donorClub.sample = true;
-  }
-})();\n`;
-    const member = demoMember ?? { level: season.donorClub?.levels?.[0]?.id || 'Member' };
-    await writeFile(join(football, 'campaign.js'), config + reviewOptions.replace('__SAMPLE_MEMBER__', () => JSON.stringify(member)));
+    const reviewOptions = await readFile(join(footballRoot, 'demo-review.js'), 'utf8');
+    await writeFile(join(football, 'campaign.js'), config + reviewOptions);
     const recapTemplate = await readFile(join(footballRoot, 'index.html'), 'utf8');
     const finaleTemplate = await readFile(join(footballRoot, 'finale', 'Back_In_2027.html'), 'utf8');
     const document = campaignHtml(recapTemplate, season, mountPath, false, Boolean(overviewPath || keepDecisionLink));
@@ -311,7 +304,7 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
     }
     if (overviewPath) await writeProspectOverview(footballRoot, football, season, overviewPath);
     if (addFiles) await addFiles({ output, football });
-    if (verifyRecap) await verifyRecap({ document, season, fan, output });
+    if (verifyRecap) await verifyRecap({ document, season: reviewSeason, fan: reviewFan, output });
     await replacePreview(output, destination, staging);
   } finally {
     await rm(staging, { recursive: true, force: true });

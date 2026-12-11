@@ -622,6 +622,10 @@
         "No"
       ],
       [
+        "chapters.gamedayHeroes",
+        "No"
+      ],
+      [
         "socialPost.platform",
         "X"
       ],
@@ -648,6 +652,28 @@
       [
         "socialPost.comments",
         "203"
+      ]
+    ],
+    "FanQuestion": [
+      [
+        "id",
+        "label",
+        "url"
+      ],
+      [
+        "mens-basketball",
+        "Men’s basketball",
+        ""
+      ],
+      [
+        "womens-basketball",
+        "Women’s basketball",
+        ""
+      ],
+      [
+        "womens-volleyball",
+        "Women’s volleyball",
+        ""
       ]
     ],
     "Media": [

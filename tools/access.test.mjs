@@ -47,7 +47,7 @@ test('football sharing keeps chapter links clean and hands Story images to the p
   runInNewContext(read('../public/college-football/chapter-share.js'), context);
   const sourceURL = 'https://demo.example/college-football/?s=games&perf=low#previewName=Example&demo=donor';
   assert.equal(theme.chapterShareLink('jersey', sourceURL), 'https://demo.example/college-football/?s=jersey');
-  for (const key of ['opening', 'question', 'thanks', 'locker', '/anything']) assert.equal(theme.chapterShareLink(key, sourceURL), '');
+  for (const key of ['opening', 'heroes', 'question', 'thanks', 'locker', '/anything']) assert.equal(theme.chapterShareLink(key, sourceURL), '');
   const url = theme.chapterShareLink('jersey', sourceURL);
   const file = new File(['fixture'], 'selected-jersey.png', { type:'image/png' });
   assert.equal(theme.openChapterShare({ key:'jersey', label:'Personalized jersey', url, source:{file} }), true);
@@ -90,6 +90,45 @@ const proxy = (site, uri, options = {}) => route(event(uri, hosts.byu, { ...opti
 const gateway = (site, options = {}) => route(event('/_demo/unlock', hosts.byu, {...options,
   headers:{...options.headers, 'x-football-unlock-bridge':{value:bridge}}}));
 const internal = (site, path) => '/' + hosts[site] + '/' + releases[site] + path;
+
+test('entering four digits checks the code once and accepts a correction after rejection', async () => {
+  const form = new EventTarget();
+  form.querySelector = () => ({ hidden: true });
+  form.requestSubmit = () => form.dispatchEvent(new Event('submit', { cancelable: true }));
+  const input = Object.assign(new EventTarget(), {
+    form, validity: { valid: true }, setAttribute() {}, removeAttribute() {}, focus() {},
+  });
+  const status = {};
+  const requests = [];
+  let reloads = 0;
+  runInNewContext(read('./football/demo-gate/gate.js'), {
+    document: { getElementById: id => id === 'demo-code' ? input : status },
+    fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
+    location: { reload() { reloads++; } },
+  });
+  function enter(value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+  enter('012');
+  assert.equal(requests.length, 0);
+  enter('0124');
+  form.requestSubmit();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/_demo/unlock');
+  assert.equal(requests[0].options.headers['X-Demo-Code'], '0124');
+  requests[0].resolve({ status: 401, ok: false });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(input.value, '');
+  assert.equal(reloads, 0);
+
+  enter('01 23');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].options.headers['X-Demo-Code'], '0123');
+  requests[1].resolve({ status: 200, ok: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(reloads, 1);
+});
 
 test('all three school demos boot into the branded gate and enforce the code on story files', () => {
   for (const site of demoSites) {
@@ -159,7 +198,9 @@ test('school demos share the release template and chapter order without losing b
       [byuBuild.destination, 'BYU', '#90BCFF'], [usuBuild.destination, 'Utah State', '#8AAFD0']]) {
       const html = await readFile(join(directory, '_demo', 'index.html'), 'utf8');
       assert.ok(html.includes(team + ' Football') && html.includes(accent));
-      assert.ok(html.includes('inputmode="numeric"') && html.includes('Private team demo'));
+      assert.match(html, /inputmode="numeric"/);
+      assert.match(html, /<label for="demo-code">Enter your four-digit code<\/label>/);
+      assert.doesNotMatch(html, /Private team demo|Built by Aether|Season Wrapped/i);
       assert.ok(!html.includes('Sample Reviewer') && !html.includes('window.footballFan'));
       const mark = /src="\/_demo\/(mark\.[a-z]+)"/.exec(html)?.[1];
       assert.ok((await readFile(join(directory, '_demo', mark))).length > 0);
@@ -179,8 +220,10 @@ test('school demos share the release template and chapter order without losing b
       assert.ok(all.every(content => content === all[0]), file + ' is the same in all three releases');
     }
     for (const [build, team] of [[suuBuild, 'Southern Utah'], [byuBuild, 'BYU'], [usuBuild, 'Utah State']]) {
+      assert.ok(build.chapters.includes('thanks') && build.chapters.includes('locker') && !build.chapters.includes('heroes'));
       assert.deepEqual(build.chapters, schoolChapterOrder.filter(key => !Object.hasOwn(build.omissions, key)));
       const page = await readFile(join(build.destination, 'college-football', 'index.html'), 'utf8');
+      assert.match(page, /class="slide story s-heroes" hidden/);
       assert.match(page, /data-season-config src="\/college-football\/campaign\.js"/);
       assert.match(page, /class="header-bubble decision-link" href="\/college-football\/for-schools\.html"/);
       const overview = await readFile(join(build.destination, 'college-football', 'for-schools.html'), 'utf8');
@@ -190,8 +233,8 @@ test('school demos share the release template and chapter order without losing b
     }
     for (const [directory, defaultName] of [[suuBuild.destination, 'John Doe'], [byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {
       const campaign = await readFile(join(directory, 'college-football', 'campaign.js'), 'utf8');
-      const preview = hash => {
-        const window = { location:{ hash } };
+      const preview = (hash, search = '') => {
+        const window = { location:{ hash, search } };
         runInNewContext(campaign, { window, URLSearchParams });
         return window.footballFan;
       };
@@ -201,7 +244,10 @@ test('school demos share the release template and chapter order without losing b
       const named = preview('#previewName=%20Taylor%20%20Example%20');
       assert.equal(named.name, 'Taylor Example');
       assert.equal(JSON.stringify(named.attended), JSON.stringify(original.attended));
-      assert.equal(named.donorClub, undefined);
+      assert.ok(original.donorClub.level);
+      assert.equal(named.donorClub.level, original.donorClub.level);
+      assert.equal(preview('#demo=fan').donorClub, undefined);
+      assert.equal(preview('#demo=donor', '?s=next').donorClub, undefined);
       assert.equal(preview('#previewName=%20').name, defaultName);
       assert.equal(preview('#previewName=' + 'X'.repeat(81)).name, defaultName);
     }
@@ -210,7 +256,6 @@ test('school demos share the release template and chapter order without losing b
     runInNewContext(suuFile, { window, URLSearchParams });
     assert.equal(window.footballFan.donorClub.level, 'level-3');
     assert.equal(window.footballFan.donorClub.since, 2019);
-    delete window.footballFan.donorClub;
     const document = await readFile(join(suuBuild.destination, 'college-football/index.html'), 'utf8');
     const { footballSeason:season, footballFan:fan } = window;
     assert.throws(() => verifySchoolChapters('suu', { document, season:{ ...season, fanQuestion: undefined }, fan }), /Missing: question/);
