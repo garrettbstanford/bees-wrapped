@@ -52,6 +52,45 @@ const gateway = (site, options = {}) => route(event('/_demo/unlock', hosts.byu, 
   headers:{...options.headers, 'x-football-unlock-bridge':{value:bridge}}}));
 const internal = (site, path) => '/' + hosts[site] + '/' + releases[site] + path;
 
+test('entering four digits checks the code once and accepts a correction after rejection', async () => {
+  const form = new EventTarget();
+  form.querySelector = () => ({ hidden: true });
+  form.requestSubmit = () => form.dispatchEvent(new Event('submit', { cancelable: true }));
+  const input = Object.assign(new EventTarget(), {
+    form, validity: { valid: true }, setAttribute() {}, removeAttribute() {}, focus() {},
+  });
+  const status = {};
+  const requests = [];
+  let reloads = 0;
+  runInNewContext(read('./football/demo-gate/gate.js'), {
+    document: { getElementById: id => id === 'demo-code' ? input : status },
+    fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
+    location: { reload() { reloads++; } },
+  });
+  function enter(value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+  enter('012');
+  assert.equal(requests.length, 0);
+  enter('0124');
+  form.requestSubmit();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/_demo/unlock');
+  assert.equal(requests[0].options.headers['X-Demo-Code'], '0124');
+  requests[0].resolve({ status: 401, ok: false });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(input.value, '');
+  assert.equal(reloads, 0);
+
+  enter('01 23');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].options.headers['X-Demo-Code'], '0123');
+  requests[1].resolve({ status: 200, ok: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(reloads, 1);
+});
+
 test('all three school demos boot into the branded gate and enforce the code on story files', () => {
   for (const site of demoSites) {
     const paths = ['/', '/index.html', '/college-football/', '/college-football/index.html', '/college-football/finale/index.html', '/gate.html'];
