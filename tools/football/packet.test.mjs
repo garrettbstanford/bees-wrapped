@@ -351,6 +351,15 @@ test('packages one optional social post and validates its platform and engagemen
   assert.throws(() => compilePacket(packet), /supply socialPost.comments/);
 });
 
+test('the BYU demo hides Game Day Heroes and offers the three sample survey choices', async () => {
+  const packet = JSON.parse(await readFile(new URL('../../examples/byu-football/packet.json', import.meta.url), 'utf8'));
+  const { season } = compilePacket(packet);
+  assert.equal(season.chapters.gamedayHeroes, false);
+  assert.deepEqual(season.fanQuestion.choices.map(choice => choice.label), [
+    'Men’s basketball', 'Women’s basketball', 'Women’s volleyball',
+  ]);
+});
+
 test('packages an optional fan question with up to three team choices', () => {
   const packet = fixture();
   assert.equal(compilePacket(packet).season.fanQuestion, undefined);

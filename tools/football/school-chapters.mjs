@@ -7,13 +7,13 @@ const optional = new Set(['photos', 'championship', 'heroes', 'question', 'socia
 const commonOmissions = {
   photos: 'Gameday Photos is on hold for these reviews.',
   championship: 'Season Honors is on hold for these reviews.',
+  heroes: 'Game Day Heroes is on hold for all school demos.',
 };
-const heroesOnHold = 'Game Day Heroes is on hold for this prospect review.';
 export const schoolChapterOmissions = {
-  suu: { ...commonOmissions, heroes: heroesOnHold },
-  byu: { ...commonOmissions, question: 'The BYU review does not have a school-specific question configured.' },
-  usuSample: { ...commonOmissions, heroes: heroesOnHold, question: 'The stadium sample has no question.', social: 'The stadium sample has no social post.' },
-  usuFull: { ...commonOmissions, heroes: heroesOnHold, question: 'The Utah State review does not have a school-specific question configured.' },
+  suu: { ...commonOmissions },
+  byu: { ...commonOmissions },
+  usuSample: { ...commonOmissions, question: 'The stadium sample has no question.', social: 'The stadium sample has no social post.' },
+  usuFull: { ...commonOmissions, question: 'The Utah State review does not have a school-specific question configured.' },
 };
 
 const attrs = node => Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value]));
