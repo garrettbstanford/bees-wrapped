@@ -27,6 +27,45 @@ const bridge = 'f'.repeat(64);
 const demoSites = ['byu-football', 'utah-state', 'suu'];
 const releases = Object.fromEntries(demoSites.map((name, i) => [name, String(i + 1).repeat(24)]));
 const codeFor = site => codes[{ 'byu-football': 'byu', 'utah-state': 'usu', suu: 'suu' }[site]];
+
+test('football sharing keeps chapter links clean and hands Story images to the phone by themselves', async () => {
+  const elements = new Map(), shares = [], copy = [];
+  const find = selector => {
+    if (!elements.has(selector)) elements.set(selector, {
+      listeners: {}, addEventListener(event, handler) { this.listeners[event] = handler; },
+      showModal() { this.open = true; }, removeAttribute() {}, querySelector: find,
+    });
+    return elements.get(selector);
+  };
+  const theme = {};
+  const context = {
+    document: { querySelector:find }, window: { storyTheme:theme }, URL,
+    navigator: { share: async payload => shares.push(payload), canShare: ({files}) => files?.length === 1,
+      clipboard: { writeText: async url => copy.push(url) } },
+    Image: class { naturalWidth = 1080; naturalHeight = 1920; set src(value) { queueMicrotask(() => this.onload()); } },
+  };
+  runInNewContext(read('../public/college-football/chapter-share.js'), context);
+  const sourceURL = 'https://demo.example/college-football/?s=games&perf=low#previewName=Example&demo=donor';
+  assert.equal(theme.chapterShareLink('jersey', sourceURL), 'https://demo.example/college-football/?s=jersey');
+  for (const key of ['opening', 'question', 'thanks', 'locker', '/anything']) assert.equal(theme.chapterShareLink(key, sourceURL), '');
+  const url = theme.chapterShareLink('jersey', sourceURL);
+  const file = new File(['fixture'], 'selected-jersey.png', { type:'image/png' });
+  assert.equal(theme.openChapterShare({ key:'jersey', label:'Personalized jersey', url, source:{file} }), true);
+  await new Promise(resolve => setImmediate(resolve));
+  await find('[data-share-link]').listeners.click();
+  await find('[data-share-image]').listeners.click();
+  await find('[data-copy-link]').listeners.click();
+  assert.equal(shares.length,2);
+  assert.equal(shares[0].url,url);
+  assert.equal(shares[0].files,undefined);
+  assert.equal(shares[1].files[0],file);
+  assert.equal(shares[1].url,undefined);
+  assert.deepEqual(copy,[url]);
+  find('#chapter-share').open = false;
+  find('#chapter-share').listeners.close();
+  assert.equal(theme.openChapterShare({ key:'coach', label:'Coach message', url:theme.chapterShareLink('coach',sourceURL) }),true);
+  assert.equal(find('[data-story-options]').hidden,true);
+});
 const cookiesFrom = result => ({ '__Host-wrapped-demo': { value: result.cookies['__Host-wrapped-demo'].value } });
 const unlockInput = (site, code = codeFor(site)) => ({
   method: 'POST', headers: { origin: { value: 'https://' + hosts[site] }, 'x-demo-code': { value: code } },
@@ -109,8 +148,13 @@ test('school demos share the release template and chapter order without losing b
     const byu = buildSchoolDemo('byu', { targetRoot: temp, demoName: 'Sample Reviewer' });
     const usu = buildSchoolDemo('usu', { targetRoot: temp, sample: true, demoName: '' });
     const fallback = join(temp, 'fallback');
-    const [suuBuild, byuBuild, usuBuild] = await Promise.all([suu, byu, usu,
+    // Wait for all builds before cleaning the shared scratch directory, even if a build fails.
+    const built = await Promise.allSettled([suu, byu, usu,
       writeDemoGate(fallback, { team: 'North & Summit', colors: { accent: 'invalid' }, artwork: { emblem: 'missing.png' } })]);
+    const [suuBuild, byuBuild, usuBuild] = built.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
     for (const [directory, team, accent] of [[suuBuild.destination, 'Southern Utah', '#ff5e63'],
       [byuBuild.destination, 'BYU', '#90BCFF'], [usuBuild.destination, 'Utah State', '#8AAFD0']]) {
       const html = await readFile(join(directory, '_demo', 'index.html'), 'utf8');
@@ -124,7 +168,8 @@ test('school demos share the release template and chapter order without losing b
     assert.ok(plain.includes('North &amp; Summit') && plain.includes('#d7e5f6'));
     assert.ok(!plain.includes('class="team-mark"'));
     const commonFiles = ['app.js', 'slides.js', 'sound.js', 'college-football/season.js', 'college-football/football.css',
-      'college-football/loading.js', 'college-football/athlete-pack.js', 'college-football/gameday-loadout.js'];
+      'college-football/loading.js', 'college-football/athlete-pack.js', 'college-football/gameday-loadout.js',
+      'college-football/chapter-share.js', 'college-football/chapter-share.css'];
     const runtimeIds = { suu:suuBuild.runtimeId, byu:byuBuild.runtimeId, usu:usuBuild.runtimeId };
     verifySchoolRuntimeIds(runtimeIds);
     assert.throws(() => verifySchoolRuntimeIds({ ...runtimeIds, usu:'a'.repeat(64) }), /different player versions/);
@@ -133,10 +178,14 @@ test('school demos share the release template and chapter order without losing b
       const all = await Promise.all([suuBuild, byuBuild, usuBuild].map(build => readFile(join(build.destination, file), 'utf8')));
       assert.ok(all.every(content => content === all[0]), file + ' is the same in all three releases');
     }
-    for (const build of [suuBuild, byuBuild, usuBuild]) {
+    for (const [build, team] of [[suuBuild, 'Southern Utah'], [byuBuild, 'BYU'], [usuBuild, 'Utah State']]) {
       assert.deepEqual(build.chapters, schoolChapterOrder.filter(key => !Object.hasOwn(build.omissions, key)));
       const page = await readFile(join(build.destination, 'college-football', 'index.html'), 'utf8');
       assert.match(page, /data-season-config src="\/college-football\/campaign\.js"/);
+      assert.match(page, /class="header-bubble decision-link" href="\/college-football\/for-schools\.html"/);
+      const overview = await readFile(join(build.destination, 'college-football', 'for-schools.html'), 'utf8');
+      assert.ok(overview.includes(team + ' Season Wrapped'));
+      assert.ok(overview.includes('src="/college-football/school-entry.js"'));
       assert.doesNotMatch(page, /src="[^"]*(?:southern-utah\.js|suu-demo-heroes\.js|championship-preview\.js)"/);
     }
     for (const [directory, defaultName] of [[suuBuild.destination, 'John Doe'], [byuBuild.destination, 'Sample Reviewer'], [usuBuild.destination, 'Alex Taylor']]) {

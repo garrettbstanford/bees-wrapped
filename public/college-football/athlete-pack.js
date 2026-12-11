@@ -146,6 +146,7 @@
   slide.classList.toggle('has-card-deck', deck.length > 1);
   if (deck.length === 1) pagination.dataset.hint = 'details';
   let activeCard = 0;
+  slide.storyShareFile = () => deck[activeCard].file;
 
   function loadImage(source) {
     if (!source) return Promise.resolve(null);
@@ -1533,6 +1534,7 @@
   share.addEventListener('click', async () => {
     const { athlete, file:cardFile } = deck[activeCard];
     if (!cardFile) return;
+    if (window.storyTheme.shareCurrentChapter?.(slide)) return;
     const attachment = { files:[cardFile] };
     if (!navigator.canShare?.(attachment)) { downloadCard(cardFile); return; }
     const payload = {

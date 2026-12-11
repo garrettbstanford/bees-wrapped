@@ -314,6 +314,7 @@
   const number = new Intl.NumberFormat('en-US', { maximumFractionDigits:1 });
   const clock = window.storyTheme.createChapterClock(slide);
   let phase, heroIndex = 0, timer, shareFile;
+  slide.storyShareFile = () => shareFile;
 
   function statPairs(hero) {
     const t = hero.totals;
@@ -714,6 +715,7 @@
       status.textContent = 'The share image is still preparing.';
       return;
     }
+    if (window.storyTheme.shareCurrentChapter?.(slide)) return;
     const files = [shareFile];
     if (navigator.share && navigator.canShare?.({ files })) {
       try {

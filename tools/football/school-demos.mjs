@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCompiledCampaign, buildPreview } from './build.mjs';
 import { verifySchoolChapters } from './school-chapters.mjs';
@@ -40,9 +40,11 @@ export async function buildSchoolDemo(name, { targetRoot = join(root, '.deploy',
     });
     return { ...build, ...plan };
   }
-  const packet = fullReview ? join(root, '.football-intake/utah-state-2026/packet.json')
-    : join(root, 'examples', school.packet, 'packet.json');
+  const example = join(root, 'examples', school.packet);
+  const packet = fullReview ? join(root, '.football-intake/utah-state-2026/packet.json') : join(example, 'packet.json');
   if (!existsSync(packet)) throw new Error('The full Utah State review packet is missing. Use --sample only if you intend to publish the stadium sample.');
-  const build = await buildPreview(packet, { ...options, targetRoot });
+  const reviewOverview = join(dirname(packet), 'overview', 'overview.json');
+  const overviewPath = fullReview && existsSync(reviewOverview) ? reviewOverview : join(example, 'overview', 'overview.json');
+  const build = await buildPreview(packet, { ...options, targetRoot, overviewPath });
   return { ...build, ...plan };
 }

@@ -47,7 +47,7 @@ Start from the [SUU athletics overview](../public/college-football/for-schools.h
 
 Save the overview draft alongside its captured WebP screens in the private review folder. Use an `overview.json` with an `intro` paragraph and a `scenes` array with two or three entries. Each entry needs an `image` filename, a short `label`, and descriptive `alt` text. Capture the screens from the built demo with a fictional fan. Run `npm run football:build -- <packet.json> --overview <overview.json>` to build the recap and `/college-football/for-schools.html` together. The **?** on the recap opens the overview. For the BYU media review, pass the same `--overview` option to `node tools/football/build-byu-review.mjs`.
 
-The current BYU review uses `.intro-media/byu-2026/overview/overview.json`. The Utah State review uses `.football-intake/utah-state-2026/overview/overview.json` with the packet in the parent directory.
+Standalone local packet builds also pick up `overview/overview.json` beside the packet. BYU and Utah State include an overview in their example packets. The full Utah State release uses its private review overview when present and otherwise uses the bundled Utah State overview. Verify that scrolling past the final chapter lands on the school’s overview and that **View demo** returns to the same school.
 
 ## Paste this prompt
 

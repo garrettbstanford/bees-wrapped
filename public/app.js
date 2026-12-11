@@ -25,7 +25,7 @@
   const keyOf = s => (s.className.match(/\bs-([a-z0-9-]+)/) || [, 'pregame'])[1];
   const requestedKey = (new URLSearchParams(location.search).get('s') || '').split('.')[0];
   const sharedKey = theme && requestedKey === 'pregame' ? 'games' : requestedKey;
-  const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey)
+  const sharedIndex = /^[a-z0-9-]{1,24}$/.test(sharedKey) && theme?.isShareableChapter?.(sharedKey) !== false
     ? slides.findIndex(s => s.classList.contains('s-' + sharedKey) || s.dataset.shareAlias === sharedKey) : -1;
   const shared = theme ? sharedIndex >= 0 : sharedIndex > 0;
   // The current tab can recover from a discarded document. Use the same chapter keys as shared links.
@@ -89,14 +89,15 @@
   }
 
   function shareUrl() {
-    if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
-    const key = keyOf(slides[cur]);
     if (theme) {
+      const key = keyOf(slides[shared ? sharedIndex : cur]);
+      if (theme.chapterShareLink) return theme.chapterShareLink(key, location.href);
       const url = new URL(location.pathname, location.origin);
       url.searchParams.set('s', key);
       return url.href;
     }
-    return location.origin + '/?s=' + key;
+    if (shared) { const u = new URL(location.href); u.searchParams.delete('c'); return u.href; }
+    return location.origin + '/?s=' + keyOf(slides[cur]);
   }
 
   const segs = slides.map((slide, i) => {
@@ -238,7 +239,9 @@
     const chapterHidesToolbar = frame.dataset.memberCard === 'open' || frame.classList.contains('is-locker-intro') || slides[cur] === packSlide ||
       departures.has(packSlide) || Boolean(loadoutContent?.matches('.s-loadout.active .is-result-ready'));
     bottomToolbar.toggleAttribute('inert', cover || (!reveal && chapterHidesToolbar));
-    shareButton.toggleAttribute('inert', cover || slides[cur].matches('.opening-chapter,.s-question') ||
+    const canShareChapter = !slides[cur].classList.contains('opening-chapter') && theme.isShareableChapter?.(keyOf(slides[cur])) !== false;
+    shareButton.hidden = !canShareChapter;
+    shareButton.toggleAttribute('inert', cover || !canShareChapter ||
       (!reveal && (soundOnly || slides[cur].matches('.s-photos,.s-jersey,.s-fan'))));
     pauseBtn.toggleAttribute('inert', soundOnly);
     if (scenePlayback) {
@@ -938,10 +941,6 @@
     }
     if (!theme || !closed) warm(slides[cur]);
     if (!theme) warm(slides[cur + 1]);
-    // An image is wanted once the viewer could ask for it: the fan type's in its chapter, the recap's past the kickoff
-    // (the Share button is hidden until the viewer moves on from it)
-    if (slides[cur].classList.contains('s-fan')) shareCard.prepare('fan', SHARE_SOON);
-    if (theme && !shared && cur > segs.findIndex(s => !s.hidden)) shareCard.prepare('season', SHARE_SOON);
     // An untimed chapter opens with a full marker. A timed chapter starts its fill at zero on every visit.
     holdFill();
     segs.forEach((seg, k) => {
@@ -1602,10 +1601,8 @@
   });
 
   // ---------- Share ----------
-  // Where the device can share files, the share button sends a story-sized "Season Wrapped" image. Images are
-  // what bring up Instagram (Stories, Feed, Messages), Messages and Photos in the share sheet; a bare link
-  // doesn't. Otherwise it shares the link, or copies it. The image is made ahead of time, because phones only
-  // allow share() straight from a tap.
+  // Keep the legacy baseball season export and the football Fan Type artwork. The football share dialog
+  // handles chapter links separately and does not send this season image for other chapters.
   const shareCard = (() => {
     const files = new Map(), pending = new Map();
     const load = src => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
@@ -1809,14 +1806,6 @@
   })();
   const SHARE_SOON = 1000;   // the longest each of a wanted image's waits for a gap may take (shareCard)
 
-  // Football's export data is ready before the cover opens. Prepare the files during
-  // loading so a chapter shortcut doesn't rasterize two 1080 × 1920 cards mid-animation.
-  if (theme && document.documentElement.classList.contains('is-loading')) {
-    shareCard.prepare().then(() => {
-      if (theme.fanShare && !shared) shareCard.prepare('fan');
-    });
-  }
-
   let shareWaiting = false;
   async function shareStory(kind) {
     if (shareWaiting) return;   // a tap already waiting for its image (below) shares it
@@ -1874,8 +1863,25 @@
     if (!wasPaused && !closed) setPaused(false);
     shareCard.prepare(kind, SHARE_SOON);   // in case it wasn't ready yet
   }
-  shareButton.addEventListener('click', () => shareStory('season'));
-  frame.querySelector('[data-share-fan]')?.addEventListener('click', () => shareStory('fan'));
+  if (theme?.openChapterShare) {
+    theme.shareCurrentChapter = (slide = slides[cur]) => {
+      if (closed || slide !== slides[cur] || slide.classList.contains('opening-chapter')) return false;
+      const key = keyOf(slide);
+      let source = theme.chapterStoryImages?.[key];
+      const file = slide.storyShareFile?.();
+      if (file) source = { file };
+      else if (key === 'fan' && theme.fanShare) source = { file:shareCard.ready('fan', 2000) };
+      return theme.openChapterShare({ key, label:slide.getAttribute('aria-label') || 'Season Wrapped', url:shareUrl(), source });
+    };
+  }
+  shareButton.addEventListener('click', () => {
+    if (theme?.openChapterShare) theme.shareCurrentChapter();
+    else shareStory('season');
+  });
+  frame.querySelector('[data-share-fan]')?.addEventListener('click', () => {
+    if (theme?.openChapterShare) theme.shareCurrentChapter();
+    else shareStory('fan');
+  });
 
   // ---------- Fan-type pennant lettering ----------
   // Real felt pennants taper their lettering with the felt: big at the pole, smaller toward the tip. Each
@@ -2370,7 +2376,7 @@
 
   // The viewer scrolled: bring in the UI and move on to the next slide
   function finishIntro(next) {
-    setTimeout(() => shareCard.prepare(), 1500);   // make the share image once the intro's animations are done
+    if (!theme?.openChapterShare) setTimeout(() => shareCard.prepare(), 1500);
     introAnims.forEach(a => a.finish());
     // The scroll cue fades out as the slide goes, then is put away for good
     const fade = cueEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
@@ -2621,9 +2627,7 @@
     else frame.classList.remove('is-picking');
     setTimeout(comb.stop, 700);
     if (clipEl) runIntro();
-    else {
-      // Drawing a share image stalls the page for a moment, so both are made early and apart from the
-      // tap: a little into the opening, then the fan-type one after it (not as its slide comes up).
+    else if (!theme?.openChapterShare) {
       clearTimeout(shareTimer);
       shareTimer = setTimeout(async () => {
         await shareCard.prepare();
@@ -2655,7 +2659,7 @@
     history.replaceState(null, '', shareUrl());   // tidy the address (older links carry c=1)
     closed = false;
     go(sharedIndex);
-    setTimeout(() => shareCard.prepare('season', SHARE_SOON), 1500);   // the one chapter is up, with its Share button
+    if (!theme?.openChapterShare) setTimeout(() => shareCard.prepare('season', SHARE_SOON), 1500);
   } else if (recovery && !clipEl) {
     document.documentElement.classList.remove('is-loading');
     dispatchEvent(new Event('wrappedopeningloaded'));

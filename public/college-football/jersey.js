@@ -71,6 +71,7 @@
   let artwork;
   let saved;
   let file;
+  slide.storyShareFile = () => file;
   let exporting;
   let heartTimer;
   let shareTimer;
@@ -1001,6 +1002,7 @@
     const button = event.target.closest('.jersey-share, .jersey-social');
     if (!button) return;
     if (!file) return;
+    if ((!button.dataset.social || button.dataset.social === 'Instagram') && window.storyTheme.shareCurrentChapter?.(slide)) return;
     const image = file;
     const service = button.dataset.social;
     const attachment = { files:[image] };

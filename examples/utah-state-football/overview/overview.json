@@ -1,0 +1,15 @@
+{
+  "intro": "Follow an Aggie fan through their home games at Maverik Stadium and see how they can put their name on a Utah State jersey.",
+  "scenes": [
+    {
+      "image": "games.webp",
+      "label": "Games at Maverik Stadium",
+      "alt": "The Utah State recap checks off four of the sample fan’s six home games."
+    },
+    {
+      "image": "jersey.webp",
+      "label": "A personalized Aggie jersey",
+      "alt": "A navy Utah State jersey shows the sample fan’s name and number 26."
+    }
+  ]
+}

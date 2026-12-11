@@ -1580,6 +1580,12 @@
     accent, paper, background, fireworks,
     team: season.team,
     fanTypes: fanTypes.map(type => type.name),
+    shareEmblem: asset(season.artwork.openingEmblem || season.artwork.emblem),
+    chapterStoryImages: {
+      games: { rows:[[games.length, 'Home games attended'], [`${percent}%`, 'Of home games']] },
+      numbers: { rows:[[points, 'Points you saw'], [wins, 'Wins you saw'], [games.length * 4, 'Quarters you saw']] },
+      ...(highlight && { moment: { rows:[[`${highlight.points} – ${highlight.allowed}`, `vs. ${highlight.opponent}`]] } }),
+    },
     fanShare: fanType && {
       name: fanType.name,
       detail: fanType.detail,

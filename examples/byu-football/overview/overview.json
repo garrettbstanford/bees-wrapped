@@ -1,0 +1,15 @@
+{
+  "intro": "Follow a BYU fan from the games they attended at LaVell Edwards Stadium to the jersey they can personalize and share.",
+  "scenes": [
+    {
+      "image": "games.webp",
+      "label": "Games at LaVell Edwards Stadium",
+      "alt": "The BYU recap checks off five of the sample fan’s seven home games."
+    },
+    {
+      "image": "jersey.webp",
+      "label": "A personalized BYU jersey",
+      "alt": "A royal blue BYU jersey shows the sample fan’s name and number 26."
+    }
+  ]
+}

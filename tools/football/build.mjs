@@ -1,4 +1,4 @@
-import { constants, createWriteStream } from 'node:fs';
+import { constants, createWriteStream, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
@@ -227,7 +227,12 @@ async function replacePreview(next, destination, staging) {
 export async function buildPreview(input, {
   targetRoot = outputRoot, token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN, fetchFile = fetchDriveFile, demoName, mountPath, demoGate, overviewPath, verifyRecap,
 } = {}) {
-  const source = driveAccess(input, token, fetchFile) || localAccess(input);
+  const drive = driveAccess(input, token, fetchFile);
+  const source = drive || localAccess(input);
+  if (!drive && !mountPath && overviewPath === undefined) {
+    const sibling = join(dirname(input), 'overview', 'overview.json');
+    if (existsSync(sibling)) overviewPath = sibling;
+  }
   const packet = await source.packet();
   return buildCampaign(packet, (filename, path) => source.copy(filename, packet, path), targetRoot, { demoName, mountPath, demoGate, overviewPath, verifyRecap });
 }
@@ -282,9 +287,6 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
 })();\n`;
     const member = demoMember ?? { level: season.donorClub?.levels?.[0]?.id || 'Member' };
     await writeFile(join(football, 'campaign.js'), config + reviewOptions.replace('__SAMPLE_MEMBER__', () => JSON.stringify(member)));
-    if (overviewPath) {
-      await writeProspectOverview(footballRoot, football, season, overviewPath);
-    }
     const recapTemplate = await readFile(join(footballRoot, 'index.html'), 'utf8');
     const finaleTemplate = await readFile(join(footballRoot, 'finale', 'Back_In_2027.html'), 'utf8');
     const document = campaignHtml(recapTemplate, season, mountPath, false, Boolean(overviewPath || keepDecisionLink));
@@ -307,6 +309,7 @@ export async function buildCompiledCampaign({ season, fan, files, heroStats, dem
       runtimeId = hash.digest('hex');
       await writeFile(join(output, 'shared-football-runtime.txt'), runtimeId + '\n');
     }
+    if (overviewPath) await writeProspectOverview(footballRoot, football, season, overviewPath);
     if (addFiles) await addFiles({ output, football });
     if (verifyRecap) await verifyRecap({ document, season, fan, output });
     await replacePreview(output, destination, staging);

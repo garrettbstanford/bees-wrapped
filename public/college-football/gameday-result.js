@@ -291,6 +291,7 @@ export function setupGamedayResult(slide, season, venueReady) {
   const share = slide.querySelector('.loadout-result-actions .pack-share');
   const status = slide.querySelector('.loadout-result-status');
   let revision = 0, frame, file;
+  slide.storyShareFile = () => file;
   const fanAvatar = renderFanAvatar(season).then(src => {
     if (src) avatar.src = src;
   }).catch(() => {});
@@ -459,6 +460,7 @@ export function setupGamedayResult(slide, season, venueReady) {
   });
   share.addEventListener('click', async () => {
     if (!file) return;
+    if (window.storyTheme.shareCurrentChapter?.(slide)) return;
     const image = file;
     const attachment = { files:[image] };
     if (!navigator.canShare?.(attachment)) {

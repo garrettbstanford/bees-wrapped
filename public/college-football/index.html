@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="/college-football/championship.css">
 <link rel="stylesheet" href="/college-football/donor-club.css">
 <link rel="stylesheet" href="/college-football/transitions.css">
+<link rel="stylesheet" href="/college-football/chapter-share.css">
 </head>
 <body data-load-recap="true">
 <div class="site-loading" role="status" aria-live="polite"><div class="site-loading-content"><span class="site-loading-mark" aria-hidden="true"><span class="site-loading-spinner"></span><img src="/college-football/art/suu-thunderbird.png" alt=""></span><span class="loading-label" aria-label="Season Wrapped"><span class="loading-character" aria-hidden="true" style="--char-index:0">S</span><span class="loading-character" aria-hidden="true" style="--char-index:1">e</span><span class="loading-character" aria-hidden="true" style="--char-index:2">a</span><span class="loading-character" aria-hidden="true" style="--char-index:3">s</span><span class="loading-character" aria-hidden="true" style="--char-index:4">o</span><span class="loading-character" aria-hidden="true" style="--char-index:5">n</span><span class="loading-character" aria-hidden="true" style="--char-index:6">&nbsp;</span><span class="loading-character" aria-hidden="true" style="--char-index:7">W</span><span class="loading-character" aria-hidden="true" style="--char-index:8">r</span><span class="loading-character" aria-hidden="true" style="--char-index:9">a</span><span class="loading-character" aria-hidden="true" style="--char-index:10">p</span><span class="loading-character" aria-hidden="true" style="--char-index:11">p</span><span class="loading-character" aria-hidden="true" style="--char-index:12">e</span><span class="loading-character" aria-hidden="true" style="--char-index:13">d</span></span><span class="loading-percent" aria-hidden="true">0%</span></div></div>
@@ -1010,7 +1011,7 @@
       </span>
     </button>
     <div class="share-tip" id="share-tip" aria-hidden="true">Share your story here!</div>
-    <button class="btn" id="share" aria-label="Share" inert>
+    <button class="btn" id="share" aria-label="Share this chapter" inert>
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#recap-share-icon"/></svg>
     </button>
     <button class="btn" id="mute" aria-label="Mute">
@@ -1065,6 +1066,28 @@
   </div>
   <div class="recap-curtain" aria-hidden="true" hidden></div>
 </main>
+<dialog class="chapter-share" id="chapter-share" aria-labelledby="chapter-share-title">
+  <header class="chapter-share-top">
+    <h2 id="chapter-share-title">Share this chapter</h2>
+    <form method="dialog"><button class="chapter-share-close" type="submit" aria-label="Close sharing" autofocus>×</button></form>
+  </header>
+  <p class="chapter-share-name" data-share-title></p>
+  <div class="chapter-share-actions">
+    <button type="button" data-share-link>Share link</button>
+    <button type="button" data-copy-link>Copy link</button>
+  </div>
+  <section class="chapter-share-story" data-story-options aria-labelledby="chapter-story-title" hidden>
+    <img class="chapter-share-preview" alt="Preview of the selected Story image" hidden>
+    <h3 id="chapter-story-title">Instagram Stories</h3>
+    <p>Share the image if Instagram is offered, or save it and add it from Instagram’s Story picker.</p>
+    <div class="chapter-share-actions">
+      <button type="button" data-share-image disabled>Share image</button>
+      <button type="button" data-save-image disabled>Save Story image</button>
+    </div>
+  </section>
+  <p class="chapter-share-notice" role="status" aria-live="polite"></p>
+  <input class="chapter-share-manual" aria-label="Chapter link" type="url" readonly hidden>
+</dialog>
 <dialog id="media-credits" class="media-credits" aria-labelledby="credits-title">
   <div class="credits-panel">
     <header>
@@ -1121,6 +1144,7 @@
 <script src="/college-football/donor-club.js"></script>
 <script src="/college-football/recorded-sounds.js"></script>
 <script src="/sound.js" data-recorded-effects></script>
+<script src="/college-football/chapter-share.js"></script>
 <script src="/app.js"></script>
 <script src="/slides.js"></script>
 </body>

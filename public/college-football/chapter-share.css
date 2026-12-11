@@ -1,0 +1,41 @@
+.football #share[hidden], .chapter-share [hidden] {display:none}
+.chapter-share {
+  box-sizing:border-box;
+  width:min(calc(100% - 24px),430px);
+  max-height:calc(100dvh - 32px);
+  margin:auto auto max(12px,env(safe-area-inset-bottom));
+  padding:20px;
+  overflow:auto;
+  border:1px solid #ffffff26;
+  border-radius:22px;
+  color:#fff;
+  background:#1a191e;
+  font:500 16px/1.35 Barlow,sans-serif;
+}
+.chapter-share::backdrop {background:#0009}
+.chapter-share-top {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chapter-share h2,.chapter-share h3,.chapter-share p {margin:0}
+.chapter-share h2 {font-size:22px;font-weight:800}
+.chapter-share h3 {font-size:17px;font-weight:800}
+.chapter-share-name {color:#cfccd4;margin-block:0 14px!important}
+.chapter-share-actions {display:flex;flex-wrap:wrap;gap:8px}
+.chapter-share-actions button,.chapter-share-close {
+  min-height:44px;
+  border:1px solid #ffffff29;
+  border-radius:10px;
+  color:#fff;
+  background:#ffffff0c;
+  font:700 15px Barlow,sans-serif;
+  cursor:pointer;
+}
+.chapter-share-actions button {flex:1 1 120px;padding:8px 12px}
+.chapter-share-actions button[data-save-image] {color:#17151a;background:#f5f1eb}
+.chapter-share-actions button:disabled {opacity:.55;cursor:default}
+.chapter-share-close {width:44px;font-size:23px}
+.chapter-share button:focus-visible,.chapter-share input:focus-visible {outline:2px solid #fff;outline-offset:2px}
+.chapter-share-story {display:flow-root;border-top:1px solid #ffffff26;margin-top:15px;padding-top:14px}
+.chapter-share-story p,.chapter-share-notice {color:#cfccd4;font-size:14px}
+.chapter-share-story p {margin:5px 0 10px}
+.chapter-share-preview {float:right;width:60px;aspect-ratio:9/16;object-fit:contain;margin:0 0 6px 10px;border-radius:6px;background:#0c0b0d}
+.chapter-share-notice:not(:empty) {margin-top:10px}
+.chapter-share-manual {box-sizing:border-box;width:100%;margin-top:8px;padding:8px;color:#fff;background:#19181c;border:1px solid #ffffff44;font:inherit}
