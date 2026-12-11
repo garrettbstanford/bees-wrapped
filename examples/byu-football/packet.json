@@ -634,6 +634,10 @@
         "byu-intro-games-poster"
       ],
       [
+        "introCuts.games.frames",
+        "byu-intro-games-frames"
+      ],
+      [
         "introCuts.moments.video",
         "byu-intro-moments"
       ],
@@ -642,12 +646,20 @@
         "byu-intro-moments-poster"
       ],
       [
+        "introCuts.moments.frames",
+        "byu-intro-moments-frames"
+      ],
+      [
         "introCuts.memories.video",
         "byu-intro-memories"
       ],
       [
         "introCuts.memories.poster",
         "byu-intro-memories-poster"
+      ],
+      [
+        "introCuts.memories.frames",
+        "byu-intro-memories-frames"
       ],
       [
         "chapters.eventPhotos",
@@ -858,6 +870,15 @@
         "BYU football demo use"
       ],
       [
+        "byu-intro-games-frames",
+        "byu-intro-games-frames.webp",
+        "Yes",
+        "Bear Bachmeier hurdles a Cincinnati defender (motion frames)",
+        "BYU Athletics",
+        "https://www.youtube.com/watch?v=bVIukqvH5_w",
+        "BYU football demo use"
+      ],
+      [
         "byu-intro-moments",
         "byu-intro-moments.mp4",
         "Yes",
@@ -876,6 +897,15 @@
         "BYU football demo use"
       ],
       [
+        "byu-intro-moments-frames",
+        "byu-intro-moments-frames.webp",
+        "Yes",
+        "JoJo Phillips catches the winning two-point conversion at Kansas (motion frames)",
+        "BYU Football",
+        "https://x.com/BYUfootball/status/2124244334476407092",
+        "BYU football demo use"
+      ],
+      [
         "byu-intro-memories",
         "byu-intro-memories.mp4",
         "Yes",
@@ -889,6 +919,15 @@
         "byu-intro-memories.webp",
         "Yes",
         "Bear Bachmeier goes airborne against TCU (poster)",
+        "BYU Football. Sydney Vellinga, editor.",
+        "https://www.instagram.com/p/DeNsg58tAXP/",
+        "BYU football demo use"
+      ],
+      [
+        "byu-intro-memories-frames",
+        "byu-intro-memories-frames.webp",
+        "Yes",
+        "Bear Bachmeier goes airborne against TCU (motion frames)",
         "BYU Football. Sydney Vellinga, editor.",
         "https://www.instagram.com/p/DeNsg58tAXP/",
         "BYU football demo use"

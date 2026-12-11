@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { buildPreview } from './build.mjs';
+import { buildPreview, imageSize } from './build.mjs';
 import { inspectPage } from './source-media.mjs';
 import { COLUMNS, compilePacket, FORM } from './packet.mjs';
 
@@ -349,6 +349,21 @@ test('packages one optional social post and validates its platform and engagemen
   assert.throws(() => compilePacket(packet), /direct link on the selected platform/);
   settings.find(([key]) => key === 'socialPost.comments')[1] = '';
   assert.throws(() => compilePacket(packet), /supply socialPost.comments/);
+});
+
+test('the BYU opening packages motion for each title insert when autoplay is blocked', async () => {
+  const folder = new URL('../../examples/byu-football/', import.meta.url);
+  const packet = JSON.parse(await readFile(new URL('packet.json', folder), 'utf8'));
+  const { season } = compilePacket(packet);
+  assert.ok(season.introVideo);
+  assert.ok(season.introTitleCue > 0);
+  for (const slot of ['games', 'moments', 'memories']) {
+    const cut = season.introCuts[slot];
+    assert.ok(cut.video);
+    const sheet = new URL(cut.frames.replace(/^team-media\//, 'media/'), folder);
+    const { width, height } = imageSize(await readFile(sheet));
+    assert.ok(Math.floor(width / 320) * Math.floor(height / 568) >= 31, slot);
+  }
 });
 
 test('the BYU demo hides Game Day Heroes and offers the three sample survey choices', async () => {
