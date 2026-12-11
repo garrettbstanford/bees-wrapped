@@ -14,12 +14,10 @@ export async function suuDemoContent() {
     readFile(join(footballRoot, 'finale/suu-finale-art.js'), 'utf8'),
     readFile(join(footballRoot, 'art/merch/southern-utah.json'), 'utf8'),
   ]);
-  const context = { window: { location: { hash: '#demo=donor' } }, URLSearchParams };
+  const context = { window: {} };
   runInNewContext(source, context);
   runInNewContext(finaleSource, context);
   const { footballSeason:season, footballFan:fan, suuFinale:finale } = structuredClone(context.window);
-  const demoMember = fan.donorClub;
-  delete fan.donorClub;
 
   season.artwork.favicon = 'art/suu-favicon.png';
   season.merch.items = JSON.parse(catalog).items;
@@ -57,7 +55,7 @@ export async function suuDemoContent() {
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, stage(child)]));
     return value;
   }
-  const compiled = { season: stage(season), fan, demoMember, files: [...media.keys()].sort() };
+  const compiled = { season: stage(season), fan, files: [...media.keys()].sort() };
   return {
     compiled,
     copyMedia: (name, path) => {

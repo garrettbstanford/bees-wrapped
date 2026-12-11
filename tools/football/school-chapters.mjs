@@ -7,15 +7,13 @@ const optional = new Set(['photos', 'championship', 'heroes', 'question', 'socia
 const commonOmissions = {
   photos: 'Gameday Photos is on hold for these reviews.',
   championship: 'Season Honors is on hold for these reviews.',
-  thanks: 'The thank-you requires an opted-in fictional member review.',
-  locker: 'The clubhouse requires an opted-in fictional member review.',
+  heroes: 'Game Day Heroes is on hold for all recaps.',
 };
-const heroesOnHold = 'Game Day Heroes is on hold for this prospect review.';
 export const schoolChapterOmissions = {
-  suu: { ...commonOmissions, heroes: heroesOnHold },
-  byu: { ...commonOmissions, question: 'The BYU review does not have a school-specific question configured.' },
-  usuSample: { ...commonOmissions, heroes: heroesOnHold, question: 'The stadium sample has no question.', social: 'The stadium sample has no social post.' },
-  usuFull: { ...commonOmissions, heroes: heroesOnHold, question: 'The Utah State review does not have a school-specific question configured.' },
+  suu: { ...commonOmissions },
+  byu: { ...commonOmissions },
+  usuSample: { ...commonOmissions, question: 'The stadium sample has no question.', social: 'The stadium sample has no social post.' },
+  usuFull: { ...commonOmissions, question: 'The Utah State review does not have a school-specific question configured.' },
 };
 
 const attrs = node => Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value]));
@@ -36,7 +34,7 @@ export function templateChapterOrder(html) {
   });
 }
 
-// The release contract is for the normal first visit, not a deep link, a donor opt-in, or reduced-motion mode.
+// The release contract is for the normal first visit, not a deep link, a nonmember preview, or reduced-motion mode.
 export function configuredSchoolChapters(season, fan) {
   const attended = new Set((fan.attended ?? []).map(String));
   const hasScore = game => Number.isFinite(game.points) && Number.isFinite(game.allowed);
@@ -55,8 +53,7 @@ export function configuredSchoolChapters(season, fan) {
     moment: season.chapters?.featuredWin !== false && allGames.some(game => game.completed !== false && hasScore(game) &&
       game.points > game.allowed && (game.rivalry || game.bowl || game.majorWin || (highlight?.id != null
         ? String(game.id) === String(highlight.id) : highlight?.date === game.date))),
-    heroes: season.chapters?.gamedayHeroes !== false && allGames.some(isAttended) &&
-      Object.values(fan.gamedayHeroes?.units ?? {}).some(unit => unit.status === 'ready'),
+    heroes: false,
     fan: season.chapters?.fanType !== false && hasAttendedHome,
     question: season.fanQuestion?.choices?.length,
     social: season.socialPost?.url && season.socialPost?.image,

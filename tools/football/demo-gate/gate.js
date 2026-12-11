@@ -1,56 +1,48 @@
 (() => {
-  const form = document.querySelector('form');
   const input = document.getElementById('demo-code');
-  const button = form.querySelector('button');
+  const form = input.form;
+  const retry = form.querySelector('button');
   const status = document.getElementById('gate-status');
-  const slots = Array.from(form.querySelectorAll('.digits i'));
-  const sync = () => {
-    const digits = input.value.replace(/[^0-9]/g, '').slice(0, 4);
-    if (digits !== input.value) input.value = digits;
-    slots.forEach((slot, index) => slot.classList.toggle('filled', index < digits.length));
-  };
-  button.disabled = false;
+
   input.addEventListener('input', () => {
-    sync();
+    const digits = input.value.replace(/[^0-9]/g, '').slice(0, 4);
+    if (input.value !== digits) input.value = digits;
     input.removeAttribute('aria-invalid');
     status.textContent = '';
+    retry.hidden = true;
+    if (digits.length === 4) form.requestSubmit();
   });
-  input.addEventListener('invalid', () => {
-    if (!input.validity.valid) status.textContent = 'Enter all four digits.';
-  });
+
+  input.addEventListener('invalid', () => { status.textContent = 'Enter all four digits.'; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    button.disabled = true;
+    if (input.readOnly || !input.validity.valid) return;
+
     input.readOnly = true;
+    retry.hidden = true;
     status.textContent = 'Checking your code…';
-    let granted = false;
     try {
       const response = await fetch('/_demo/unlock', {
         method: 'POST', credentials: 'same-origin', headers: { 'X-Demo-Code': input.value },
       });
       if (response.ok) {
-        granted = true;
         location.reload();
         return;
       }
       if (response.status === 401) {
-        status.textContent = 'That code didn’t match. Try again.';
-        input.setAttribute('aria-invalid', 'true');
         input.value = '';
-        sync();
+        input.setAttribute('aria-invalid', 'true');
+        status.textContent = 'That code didn’t match. Try again.';
       } else if (response.status === 429) {
-        status.textContent = 'Too many attempts. Give it a few minutes and try again.';
+        status.textContent = 'Too many attempts. Try again in a few minutes.';
       } else {
         status.textContent = 'Couldn’t open the demo. Please try again.';
       }
     } catch {
       status.textContent = 'Couldn’t connect. Check your connection and try again.';
-    } finally {
-      if (!granted) {
-        input.readOnly = false;
-        button.disabled = false;
-        input.focus();
-      }
     }
+    input.readOnly = false;
+    retry.hidden = !input.value;
+    input.focus();
   });
 })();

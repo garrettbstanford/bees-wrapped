@@ -293,9 +293,9 @@
   .finale-control:hover { background: #13070bbd; }
   .finale-control:focus-visible { outline: 2px solid #fff2dc; outline-offset: 2px; }
   .finale-control svg { width: 21px; height: 21px; }
-  #relive-season { left: max(12px, env(safe-area-inset-left)); }
+  #relive-season { right: max(12px, env(safe-area-inset-right)); }
   #fireworks-sound[hidden] { display: none; }
-  #fireworks-sound { right: max(12px, env(safe-area-inset-right)); }
+  #fireworks-sound { left: max(12px, env(safe-area-inset-left)); }
   #fireworks-sound .sound-on, #fireworks-sound[aria-pressed="true"] .sound-off { display: none; }
   #fireworks-sound[aria-pressed="true"] .sound-on { display: inline; }
 
@@ -545,9 +545,9 @@
     <canvas class="fireworks" aria-hidden="true"></canvas>
     <div class="foreground" aria-hidden="true"></div>
 
-    <a class="finale-control" id="relive-season" href="../" aria-label="Restart the season" title="Restart the season">
+    <a class="finale-control" id="relive-season" href="../#cover" aria-label="Close Wrapped" title="Close Wrapped">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M4 11a8 8 0 1 1 2.1 6.3M4 5v6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m5 5 14 14M19 5 5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </a>
     <button class="finale-control" id="fireworks-sound" type="button" aria-pressed="false" aria-label="Fireworks sound" title="Enable fireworks sound">
@@ -675,7 +675,9 @@
     availabilityGlow.setAttribute('aria-hidden', 'true');
     availabilityGlow.textContent = availability.textContent;
     availability.append(availabilityGlow);
-    finale.querySelector('#relive-season').href = finaleConfig.replayUrl;
+    const menu = new URL(finaleConfig.replayUrl, location.href);
+    menu.hash = 'cover';
+    finale.querySelector('#relive-season').href = menu.href;
     const stadiumPhoto = finale.querySelector('.venue img');
     stadiumPhoto.alt = finaleConfig.stadium.alt;
     stadiumPhoto.src = finaleConfig.stadium.src;

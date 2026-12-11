@@ -34,6 +34,7 @@
   };
 
   const slide = document.querySelector('.s-heroes');
+  if (slide.hidden) { slide.remove(); return; }
   const season = window.footballSeason;
   const fan = window.footballFan;
   const unitNames = { offense:'Offense', defense:'Defense', specialTeams:'Special Teams' };
